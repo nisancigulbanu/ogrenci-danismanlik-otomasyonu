@@ -38,6 +38,11 @@
   --success: #1f6e46;
   --success-soft: #e6f4ec;
 
+  /* Grafik (dönem ortalamaları çubukları) */
+  --chart-bar: #4c7fa8;
+  --chart-bar-warning: #c2662a;
+  --chart-track: #eef0f3;
+
   /* Tipografi */
   --font-family: 'IBM Plex Sans', system-ui, sans-serif;
   --font-size-xs: 12px;

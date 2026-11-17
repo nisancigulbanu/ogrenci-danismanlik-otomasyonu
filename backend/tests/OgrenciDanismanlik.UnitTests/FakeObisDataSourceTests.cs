@@ -38,6 +38,7 @@ public class FakeObisDataSourceTests
         var snapshot = FakeObisDataSource.Generate(Today);
 
         Assert.Contains(snapshot.Students, s => s.Gpa < 2.00m);
+        Assert.Contains(snapshot.Students, s => s.Status == StudentStatus.Graduated);   // tüm dersleri geçenler mezun
         Assert.Contains(snapshot.Enrollments, e => e.AttemptNumber >= 2);
         Assert.Contains(snapshot.Enrollments,
             e => e.Status == EnrollmentStatus.Enrolled && e.AbsenceCount == e.AbsenceLimit - 1);
@@ -62,7 +63,9 @@ public class FakeObisDataSourceTests
         });
         Assert.All(snapshot.Students, s =>
         {
-            Assert.Single(snapshot.AdvisorAssignments, a => a.StudentNumber == s.StudentNumber);
+            // Mezunların aktif danışmanı olmaz; diğer herkesin tam bir danışmanı vardır
+            var assignmentCount = snapshot.AdvisorAssignments.Count(a => a.StudentNumber == s.StudentNumber);
+            Assert.Equal(s.Status == StudentStatus.Graduated ? 0 : 1, assignmentCount);
             Assert.InRange(s.Gpa ?? 0m, 0m, 4m);
             Assert.EndsWith("@ogr.ornek.edu.tr", s.Email);
         });

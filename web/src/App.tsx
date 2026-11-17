@@ -2,15 +2,21 @@ import { Navigate, Route, Routes } from 'react-router'
 import { homePathFor } from './auth/paths'
 import { useAuth } from './auth/useAuth'
 import { RequireAuth } from './auth/RequireAuth'
+import { RequireRole } from './auth/RequireRole'
 import { AppShell } from './layout/AppShell'
 import { navigationByRole } from './layout/navigation'
 import { ChangePasswordPage } from './pages/ChangePasswordPage'
 import { KvkkConsentPage } from './pages/KvkkConsentPage'
 import { LoginPage } from './pages/LoginPage'
 import { PlaceholderPage } from './pages/PlaceholderPage'
+import { StudentDetailPage } from './pages/students/StudentDetailPage'
+import { StudentListPage } from './pages/students/StudentListPage'
 
-/** Tüm menü sayfalarının yolları (henüz yer tutucu; ekranlar yol haritasına göre eklenecek). */
-const menuPaths = [...new Set(Object.values(navigationByRole).flatMap((items) => items.map((i) => i.path)))]
+/** Gerçek ekranı olan sayfalar; diğer menü sayfaları yol haritasına göre eklenene kadar yer tutucudur. */
+const implementedPaths = new Set(['/ogrencilerim', '/ogrenciler'])
+const placeholderPaths = [...new Set(Object.values(navigationByRole).flatMap((items) => items.map((i) => i.path)))].filter(
+  (path) => !implementedPaths.has(path),
+)
 
 /** Giriş yapmış kullanıcıyı rolünün ana sayfasına yönlendirir. */
 function HomeRedirect() {
@@ -49,7 +55,31 @@ export function App() {
         }
       >
         <Route index element={<HomeRedirect />} />
-        {menuPaths.map((path) => (
+        <Route
+          path="/ogrencilerim"
+          element={
+            <RequireRole roles={['Advisor']}>
+              <StudentListPage mode="advisor" />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/ogrencilerim/:id"
+          element={
+            <RequireRole roles={['Advisor']}>
+              <StudentDetailPage />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/ogrenciler"
+          element={
+            <RequireRole roles={['DepartmentAdmin']}>
+              <StudentListPage mode="department" />
+            </RequireRole>
+          }
+        />
+        {placeholderPaths.map((path) => (
           <Route key={path} path={path} element={<PlaceholderPage />} />
         ))}
         <Route path="*" element={<PlaceholderPage />} />

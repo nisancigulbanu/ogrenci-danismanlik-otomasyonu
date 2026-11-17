@@ -1,0 +1,25 @@
+.terms {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.summary {
+  font-weight: 600;
+}
+
+.termTitle {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  font-size: var(--font-size-lg);
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+.termGpa {
+  font-size: var(--font-size-sm);
+  font-weight: 400;
+  color: var(--text-muted);
+}

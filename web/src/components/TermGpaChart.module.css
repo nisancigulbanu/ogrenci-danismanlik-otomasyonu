@@ -1,0 +1,59 @@
+.figure {
+  margin: 0;
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 90px 1fr 40px;
+  align-items: center;
+  gap: 12px;
+  font-size: var(--font-size-md);
+}
+
+.label {
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.track {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--chart-track);
+  overflow: hidden;
+}
+
+.bar {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--chart-bar);
+}
+
+.barWarning {
+  background: var(--chart-bar-warning);
+}
+
+.value {
+  text-align: right;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.caption {
+  margin-top: 16px;
+  font-size: var(--font-size-xs);
+  color: var(--text-muted);
+}
+
+.empty {
+  color: var(--text-muted);
+}

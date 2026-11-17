@@ -24,4 +24,16 @@ public static class TermLabels
             _ => $"{startYear + 1} Yaz"
         };
     }
+
+    /// <summary>"2026-2027" + Güz → "2026–2027 Güz" (üst bardaki dönem rozeti).</summary>
+    public static string FormatAcademic(string academicYear, TermSeason season)
+    {
+        var name = season switch
+        {
+            TermSeason.Fall => "Güz",
+            TermSeason.Spring => "Bahar",
+            _ => "Yaz"
+        };
+        return $"{academicYear.Replace('-', '–')} {name}";
+    }
 }

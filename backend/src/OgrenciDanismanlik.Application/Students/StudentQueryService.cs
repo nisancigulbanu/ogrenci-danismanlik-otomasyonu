@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using OgrenciDanismanlik.Application.Auditing;
 using OgrenciDanismanlik.Application.Common;
+using OgrenciDanismanlik.Application.Terms;
 using OgrenciDanismanlik.Domain;
 using OgrenciDanismanlik.Domain.Entities;
 
@@ -20,7 +21,7 @@ public class StudentQueryService(
     IStudentAccessPolicy accessPolicy,
     ICurrentUser currentUser,
     IAuditLogger audit,
-    TimeProvider time,
+    ITermCalendar termCalendar,
     IOptions<AcademicOptions> academicOptions) : IStudentQueryService
 {
     /// <summary>Türkçe harfler için (ı/I, i/İ eşleşmesi; Ç, Ş, Ü sıralaması) sorguda kullanılan karşılaştırma kuralı.</summary>
@@ -132,7 +133,7 @@ public class StudentQueryService(
             .Select(r => new TermResultItem(r.AcademicYear, r.Season, TermLabels.Format(r.AcademicYear, r.Season), r.TermGpa, r.EctsEarned))
             .ToList();
 
-        var currentTerm = await GetCurrentTermAsync(cancellationToken);
+        var currentTerm = await termCalendar.GetCurrentTermAsync(cancellationToken);
         var currentCourses = currentTerm is null
             ? []
             : await db.StudentCourseEnrollments.AsNoTracking()
@@ -214,16 +215,6 @@ public class StudentQueryService(
 
         return ServiceResult<Transcript>.Ok(new Transcript(
             student.Id, student.StudentNumber, $"{student.FirstName} {student.LastName}", student.Gpa, terms));
-    }
-
-    /// <summary>Bugünü içeren dönem; dönem arasındaysak en son başlamış dönem.</summary>
-    private Task<Term?> GetCurrentTermAsync(CancellationToken cancellationToken)
-    {
-        var today = DateOnly.FromDateTime(time.GetLocalNow().DateTime);
-        return db.Terms.AsNoTracking()
-            .Where(t => t.StartDate <= today)
-            .OrderByDescending(t => t.StartDate)
-            .FirstOrDefaultAsync(cancellationToken);
     }
 
     private async Task<ServiceResult<T>?> CheckAccessAsync<T>(int studentId, CancellationToken cancellationToken) =>

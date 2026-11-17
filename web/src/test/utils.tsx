@@ -7,25 +7,35 @@ import type { AuthResponse, UserInfo } from '../api/types'
 import { App } from '../App'
 import { AuthProvider } from '../auth/AuthContext'
 
-type Handler = (request: { body: unknown; headers: Record<string, string> }) => { status: number; body?: unknown }
+type Handler = (request: { body: unknown; headers: Record<string, string>; query: URLSearchParams }) => {
+  status: number
+  body?: unknown
+}
+
+/** Her testte tanımlanmasına gerek olmayan istekler (üst bardaki dönem rozeti). Test kendi yanıtını verebilir. */
+const defaultHandlers: Record<string, Handler> = {
+  'GET /api/terms/current': () => ({ status: 204 }),
+}
 
 /**
- * fetch'i sahteler. Anahtar "METHOD /yol" biçimindedir; eşleşmeyen istek testi hata ile durdurur.
- * Dönen fonksiyon, yapılan çağrıların listesini verir.
+ * fetch'i sahteler. Anahtar "METHOD /yol" biçimindedir (sorgu parametreleri hariç; handler'a "query" olarak verilir).
+ * Eşleşmeyen istek testi hata ile durdurur. Dönen dizi yapılan çağrıları içerir.
  */
 export function mockFetch(handlers: Record<string, Handler>) {
-  const calls: { key: string; headers: Record<string, string> }[] = []
+  const calls: { key: string; headers: Record<string, string>; query: URLSearchParams }[] = []
+  const allHandlers = { ...defaultHandlers, ...handlers }
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: string, init: RequestInit = {}) => {
-      const key = `${init.method ?? 'GET'} ${input}`
+      const url = new URL(input, 'http://localhost')
+      const key = `${init.method ?? 'GET'} ${url.pathname}`
       const headers = (init.headers ?? {}) as Record<string, string>
-      calls.push({ key, headers })
-      const handler = handlers[key]
+      calls.push({ key, headers, query: url.searchParams })
+      const handler = allHandlers[key]
       if (!handler) {
         throw new Error(`Beklenmeyen istek: ${key}`)
       }
-      const result = handler({ body: init.body ? JSON.parse(String(init.body)) : undefined, headers })
+      const result = handler({ body: init.body ? JSON.parse(String(init.body)) : undefined, headers, query: url.searchParams })
       return new Response(result.body === undefined ? null : JSON.stringify(result.body), {
         status: result.status,
         headers: { 'Content-Type': 'application/json' },

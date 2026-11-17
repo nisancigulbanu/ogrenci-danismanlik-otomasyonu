@@ -129,6 +129,15 @@
   gap: 12px;
 }
 
+.termBadge {
+  padding: 8px 14px;
+  border-radius: var(--radius-md);
+  background: var(--divider);
+  color: var(--text-secondary);
+  font-size: var(--font-size-md);
+  white-space: nowrap;
+}
+
 .iconButton {
   width: 44px;
   height: 44px;

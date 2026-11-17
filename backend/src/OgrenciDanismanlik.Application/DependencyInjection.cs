@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using OgrenciDanismanlik.Application.Students;
+using OgrenciDanismanlik.Application.Terms;
 
 namespace OgrenciDanismanlik.Application;
 
@@ -12,6 +13,7 @@ public static class DependencyInjection
     {
         services.AddScoped<IStudentAccessPolicy, StudentAccessPolicy>();
         services.AddScoped<IStudentQueryService, StudentQueryService>();
+        services.AddScoped<ITermCalendar, TermCalendar>();
         return services;
     }
 }

@@ -199,6 +199,17 @@ public class AuthTests(TestDatabaseFixture fixture) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task User_waiting_for_kvkk_consent_can_read_the_notice()
+    {
+        await CreateUserAsync("bolum.admin", Roles.DepartmentAdmin, kvkkAccepted: false);
+        var auth = await LoginAsync("bolum.admin", Password);
+
+        var response = await AuthorizedClient(auth.AccessToken).GetAsync("/api/kvkk/notice");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
     public async Task Kvkk_notice_is_readable_without_login()
     {
         var notice = await fixture.Factory.CreateClient().GetFromJsonAsync<KvkkNotice>("/api/kvkk/notice");

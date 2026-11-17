@@ -8,9 +8,13 @@ namespace OgrenciDanismanlik.Api.Controllers;
 [Route("api/kvkk")]
 public class KvkkController(IKvkkNoticeProvider noticeProvider, IAuthService authService) : ApiControllerBase
 {
-    /// <summary>KVKK aydınlatma metni (giriş yapmadan da okunabilir).</summary>
+    /// <summary>
+    /// KVKK aydınlatma metni. Giriş yapmadan da okunabilir; onay bekleyen kullanıcı da okuyabilmeli
+    /// (hesap kapısı bu endpoint'i engellerse kullanıcı onaylayacağı metni göremez).
+    /// </summary>
     [HttpGet("notice")]
     [AllowAnonymous]
+    [AllowDuringAccountSetup]
     public ActionResult<KvkkNotice> Notice() => Ok(noticeProvider.GetNotice());
 
     /// <summary>Aydınlatma metninin güncel sürümünü onaylar; yeni token çifti döner.</summary>

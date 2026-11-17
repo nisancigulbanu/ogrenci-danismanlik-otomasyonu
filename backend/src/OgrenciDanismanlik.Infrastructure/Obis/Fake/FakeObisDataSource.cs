@@ -51,6 +51,11 @@ public sealed class FakeObisDataSource(TimeProvider time) : IObisDataSource
             termResults.AddRange(history.TermResults);
             enrollments.AddRange(history.Enrollments);
 
+            // Mezunların aktif danışmanı olmaz (danışman listelerinde görünmezler)
+            if (history.Student.Status == StudentStatus.Graduated)
+            {
+                continue;
+            }
             var advisor = profile.Number == FixedStudentNumber
                 ? advisors[0]
                 : advisors[(profile.Sequence + profile.EntryYear) % advisors.Count];
@@ -110,7 +115,7 @@ public sealed class FakeObisDataSource(TimeProvider time) : IObisDataSource
         var profiles = new List<StudentProfile>
         {
             // Tasarımdaki örnek: ortalaması düşük, ders tekrarı ve devamsızlık riski olan öğrenci
-            new(FixedStudentNumber, "Mehmet", "Yılmaz", 2022, 34, Ability: 0.36, AbsenceRisk: true, Frozen: false)
+            new(FixedStudentNumber, "Mehmet", "Yılmaz", 2022, 34, Ability: 0.44, AbsenceRisk: true, Frozen: false)
         };
 
         // 1–4. sınıflar + birkaç uzatmalı (5. ve 6. yılında) öğrenci
@@ -226,7 +231,9 @@ public sealed class FakeObisDataSource(TimeProvider time) : IObisDataSource
         var student = new ObisStudent(
             p.Number, p.FirstName, p.LastName, DepartmentCode,
             ClassYear: Math.Min(4, currentStartYear - p.EntryYear + 1),
-            Status: p.Frozen ? StudentStatus.Frozen : StudentStatus.Active,
+            Status: passedEcts == ectsByCode.Values.Sum() ? StudentStatus.Graduated   // tüm dersleri geçmiş
+                : p.Frozen ? StudentStatus.Frozen
+                : StudentStatus.Active,
             Email: $"{p.Number}@ogr.ornek.edu.tr",
             EnrolledOn: new DateOnly(p.EntryYear, 9, 1),
             Gpa: gpa,

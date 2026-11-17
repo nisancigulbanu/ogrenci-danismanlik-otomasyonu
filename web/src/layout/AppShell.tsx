@@ -1,6 +1,8 @@
+import { useQuery } from '@tanstack/react-query'
 import { Bell, LogOut, Menu, X } from 'lucide-react'
 import { useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router'
+import { termsApi } from '../api/students'
 import { useAuth } from '../auth/useAuth'
 import { Avatar } from '../components/Avatar'
 import { Logo } from '../components/Logo'
@@ -12,6 +14,7 @@ export function AppShell() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const [menuOpen, setMenuOpen] = useState(false)
+  const currentTerm = useQuery({ queryKey: ['current-term'], queryFn: termsApi.current, staleTime: 60 * 60 * 1000 })
 
   const navigation = user ? navigationFor(user.roles) : null
   if (!user || !navigation) {
@@ -70,6 +73,11 @@ export function AppShell() {
             <Menu size={22} />
           </button>
           <div className={styles.topbarActions}>
+            {currentTerm.data ? (
+              <span className={styles.termBadge} title="Güncel dönem">
+                {currentTerm.data.label}
+              </span>
+            ) : null}
             {/* Bildirimler 3.3'te eklenecek */}
             <button type="button" className={styles.iconButton} aria-label="Bildirimler" disabled title="Bildirimler yakında">
               <Bell size={20} />
