@@ -7,7 +7,7 @@ Akademik danışmanların öğrencilerini takip ettiği; görüşme, randevu ve 
 | Klasör | İçerik |
 | --- | --- |
 | `backend/` | ASP.NET Core 10 Web API (katmanlı mimari) |
-| `web/` | React + TypeScript web arayüzü *(henüz yok)* |
+| `web/` | React + TypeScript web arayüzü (Vite) |
 | `mobile/` | Expo mobil uygulama *(henüz yok)* |
 | `Danışmanlık Otomasyonu Ekranları-png/` | Arayüz tasarım referansları |
 
@@ -40,6 +40,13 @@ dotnet run --project src/OgrenciDanismanlik.Api
 ```
 
 İlk çalıştırmada boş veritabanı sahte OBİS verisiyle doldurulur ve demo hesaplar açılır. API'yi tarayıcıdan denemek için: http://localhost:5249/scalar
+
+```bash
+# 5. Web arayüzü (ayrı terminalde, backend çalışırken)
+cd web
+npm install
+npm run dev        # http://localhost:5173
+```
 
 ## Demo hesaplar (yalnızca geliştirme)
 

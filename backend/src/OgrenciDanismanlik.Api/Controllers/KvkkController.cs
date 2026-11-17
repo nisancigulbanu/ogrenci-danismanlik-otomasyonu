@@ -15,7 +15,7 @@ public class KvkkController(IKvkkNoticeProvider noticeProvider, IAuthService aut
 
     /// <summary>Aydınlatma metninin güncel sürümünü onaylar; yeni token çifti döner.</summary>
     [HttpPost("consent")]
-    [AllowDuringAccountSetup]
+    [AllowDuringAccountSetup(AllowWhilePasswordChangeRequired = false)]   // sıra: önce şifre, sonra KVKK
     public async Task<ActionResult<AuthResponse>> Consent(CancellationToken cancellationToken) =>
-        FromResult(await authService.AcceptKvkkNoticeAsync(CurrentUserId, cancellationToken));
+        FromAuthResult(await authService.AcceptKvkkNoticeAsync(CurrentUserId, cancellationToken));
 }

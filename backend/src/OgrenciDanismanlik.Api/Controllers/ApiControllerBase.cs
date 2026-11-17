@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using OgrenciDanismanlik.Api.Auth;
 using OgrenciDanismanlik.Application.Auth;
 using OgrenciDanismanlik.Application.Common;
 
@@ -35,6 +36,22 @@ public abstract class ApiControllerBase : ControllerBase
             Extensions = { ["code"] = result.Error.ToString(), ["messages"] = result.Messages }
         };
         return new ObjectResult(problem) { StatusCode = status };
+    }
+
+    /// <summary>
+    /// Token üreten işlemlerin sonucu. Web istemcisinde refresh token httpOnly cookie'ye yazılır ve gövdeden çıkarılır.
+    /// rememberMe verilmezse mevcut cookie'nin kalıcılığı korunur.
+    /// </summary>
+    protected ActionResult<AuthResponse> FromAuthResult(AuthResult<AuthResponse> result, bool? rememberMe = null)
+    {
+        if (result.Succeeded && WebAuthCookies.IsWebClient(Request))
+        {
+            var auth = result.Value!;
+            WebAuthCookies.Write(Response, auth.RefreshToken!, auth.RefreshTokenExpiresAt,
+                rememberMe ?? WebAuthCookies.ReadPersistent(Request));
+            return Ok(auth with { RefreshToken = null });
+        }
+        return FromResult(result);
     }
 
     /// <summary>Servis sonucunu HTTP yanıtına çevirir: 400 / 403 / 404 + Türkçe mesaj.</summary>

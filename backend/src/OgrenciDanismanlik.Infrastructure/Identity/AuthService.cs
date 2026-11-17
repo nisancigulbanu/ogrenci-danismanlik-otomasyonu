@@ -137,6 +137,12 @@ public class AuthService(
             return AuthResult<AuthResponse>.Fail(AuthError.UserNotFound, "Kullanıcı bulunamadı.");
         }
 
+        // Sıra: önce şifre değişikliği, sonra KVKK onayı (hesap kapısı da aynı sırayı uygular)
+        if (user.MustChangePassword)
+        {
+            return AuthResult<AuthResponse>.Fail(AuthError.Forbidden, "Önce şifrenizi değiştirmeniz gerekiyor.");
+        }
+
         var version = kvkkNoticeProvider.GetNotice().Version;
         user.KvkkConsentVersion = version;
         user.KvkkConsentAt = Now();

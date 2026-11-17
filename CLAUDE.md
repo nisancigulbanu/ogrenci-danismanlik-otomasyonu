@@ -46,7 +46,7 @@ mobile/    Expo (React Native) + TypeScript
 - **Katman bağımlılığı:** Api → Application → Domain; Infrastructure → Application/Domain. Domain hiçbir katmana bağımlı değildir.
 - **Servisler** Application'da yazılır, veritabanına `IApplicationDbContext`, kullanıcıya `ICurrentUser` ile erişir. Projenin kendi entity'leri `IAuditedEntity` ile işaretlenir (değişiklikler otomatik loglanır). Endpoint'ler varsayılan olarak giriş ister.
 - **Veritabanı:** MSSQL, EF Core Code-First. Geliştirmede Docker ile SQL Server (`docker-compose.yml`). Connection string `appsettings.Development.json` / user-secrets'ta; gizli bilgi repoya girmez.
-- **Kimlik doğrulama:** ASP.NET Core Identity (şifre hash) + JWT access token ve refresh token. Web ve mobil aynı token akışını kullanır. İleride kurumsal giriş (SSO) eklenebilecek şekilde tasarla.
+- **Kimlik doğrulama:** ASP.NET Core Identity (şifre hash) + JWT access token ve refresh token. Web (`X-Auth-Client: web`) refresh token'ı httpOnly/SameSite=Strict cookie'de taşır, access token yalnızca bellekte; mobil gövdede taşır. Web isteklerinde Origin doğrulanır (`WebAuth:AllowedOrigins`). Hesap kurulum sırası sunucuda zorunlu: önce şifre değişikliği, sonra KVKK onayı. İleride kurumsal giriş (SSO) eklenebilecek şekilde tasarla.
 - **API:** REST, JSON. Listeleme endpoint'leri sayfalama (`page`, `pageSize`) destekler.
 
 ## Komutlar
@@ -64,10 +64,12 @@ dotnet run --project src/OgrenciDanismanlik.Api      # API denemesi: http://loca
 dotnet ef migrations add <Ad> --project src/OgrenciDanismanlik.Infrastructure --startup-project src/OgrenciDanismanlik.Api
 dotnet ef database update --project src/OgrenciDanismanlik.Infrastructure --startup-project src/OgrenciDanismanlik.Api
 
-# Web (web/ içinde)
+# Web (web/ içinde) — backend çalışırken; /api istekleri Vite proxy ile backend'e gider
 npm install
-npm run dev
+npm run dev                                # http://localhost:5173
 npm test                                   # Vitest + Testing Library
+npm run lint && npm run build              # oxlint + tsc (strict) + vite build
+npm run api:types                          # backend API değişince TS tiplerini yeniden üret (src/api/schema.d.ts, elle düzenlenmez)
 
 # Mobil (mobile/ içinde)
 npm install

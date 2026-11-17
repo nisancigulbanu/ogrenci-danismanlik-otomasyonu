@@ -1,0 +1,36 @@
+.markdown {
+  color: var(--text-secondary);
+  font-size: var(--font-size-md);
+  line-height: 1.6;
+}
+
+.markdown h2 {
+  font-size: var(--font-size-title);
+  font-weight: 600;
+  color: var(--text);
+  margin: 0 0 12px;
+}
+
+.markdown h3 {
+  font-size: var(--font-size-lg);
+  font-weight: 600;
+  color: var(--text);
+  margin: 20px 0 8px;
+}
+
+.markdown p {
+  margin: 0 0 12px;
+}
+
+.markdown ul {
+  margin: 0 0 12px;
+  padding-left: 20px;
+}
+
+.markdown blockquote {
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  background: var(--warning-soft);
+  color: var(--warning);
+  border-radius: var(--radius-md);
+}

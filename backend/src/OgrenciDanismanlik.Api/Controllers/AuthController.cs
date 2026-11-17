@@ -1,10 +1,15 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using OgrenciDanismanlik.Api.Auth;
 using OgrenciDanismanlik.Application.Auth;
 
 namespace OgrenciDanismanlik.Api.Controllers;
 
+/// <summary>
+/// Giriş ve oturum. Web istemcisi ("X-Auth-Client: web") refresh token'ı httpOnly cookie'de alır/gönderir;
+/// mobil istemci yanıt gövdesinde alır ve istek gövdesinde gönderir.
+/// </summary>
 [Route("api/auth")]
 public class AuthController(IAuthService authService) : ApiControllerBase
 {
@@ -12,19 +17,42 @@ public class AuthController(IAuthService authService) : ApiControllerBase
     [HttpPost("login")]
     [AllowAnonymous]
     public async Task<ActionResult<AuthResponse>> Login(LoginRequest request, CancellationToken cancellationToken) =>
-        FromResult(await authService.LoginAsync(request, cancellationToken));
+        FromAuthResult(await authService.LoginAsync(request, cancellationToken), request.RememberMe);
 
     /// <summary>Refresh token ile yeni token çifti alır; gönderilen refresh token geçersiz olur.</summary>
     [HttpPost("refresh")]
     [AllowAnonymous]
-    public async Task<ActionResult<AuthResponse>> Refresh(RefreshRequest request, CancellationToken cancellationToken) =>
-        FromResult(await authService.RefreshAsync(request.RefreshToken, cancellationToken));
+    public async Task<ActionResult<AuthResponse>> Refresh(
+        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] RefreshRequest? request, CancellationToken cancellationToken)
+    {
+        var refreshToken = ResolveRefreshToken(request);
+        if (refreshToken is null)
+        {
+            return FromResult(AuthResult<AuthResponse>.Fail(AuthError.InvalidRefreshToken, "Oturum bulunamadı. Lütfen giriş yapın."));
+        }
+
+        var result = await authService.RefreshAsync(refreshToken, cancellationToken);
+        if (!result.Succeeded && WebAuthCookies.IsWebClient(Request))
+        {
+            WebAuthCookies.Clear(Response);
+        }
+        return FromAuthResult(result);
+    }
 
     [HttpPost("logout")]
     [AllowDuringAccountSetup]
-    public async Task<IActionResult> Logout(RefreshRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> Logout(
+        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] RefreshRequest? request, CancellationToken cancellationToken)
     {
-        await authService.LogoutAsync(CurrentUserId, request.RefreshToken, cancellationToken);
+        var refreshToken = ResolveRefreshToken(request);
+        if (refreshToken is not null)
+        {
+            await authService.LogoutAsync(CurrentUserId, refreshToken, cancellationToken);
+        }
+        if (WebAuthCookies.IsWebClient(Request))
+        {
+            WebAuthCookies.Clear(Response);
+        }
         return NoContent();
     }
 
@@ -37,5 +65,9 @@ public class AuthController(IAuthService authService) : ApiControllerBase
     [HttpPost("change-password")]
     [AllowDuringAccountSetup]
     public async Task<ActionResult<AuthResponse>> ChangePassword(ChangePasswordRequest request, CancellationToken cancellationToken) =>
-        FromResult(await authService.ChangePasswordAsync(CurrentUserId, request, cancellationToken));
+        FromAuthResult(await authService.ChangePasswordAsync(CurrentUserId, request, cancellationToken));
+
+    /// <summary>Web: token cookie'den; mobil: istek gövdesinden.</summary>
+    private string? ResolveRefreshToken(RefreshRequest? request) =>
+        WebAuthCookies.IsWebClient(Request) ? WebAuthCookies.ReadRefreshToken(Request) : request?.RefreshToken;
 }

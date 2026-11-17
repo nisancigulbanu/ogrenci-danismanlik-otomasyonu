@@ -1,8 +1,10 @@
 namespace OgrenciDanismanlik.Application.Auth;
 
-public sealed record LoginRequest(string UserName, string Password);
+/// <summary>RememberMe: web'de refresh cookie'si kalıcı olur (tarayıcı kapanınca silinmez).</summary>
+public sealed record LoginRequest(string UserName, string Password, bool RememberMe = false);
 
-public sealed record RefreshRequest(string RefreshToken);
+/// <summary>Mobil istemci içindir; web istemcisi refresh token'ı cookie ile gönderir.</summary>
+public sealed record RefreshRequest(string? RefreshToken);
 
 public sealed record ChangePasswordRequest(string CurrentPassword, string NewPassword);
 
@@ -17,11 +19,11 @@ public sealed record UserInfo(
     bool MustChangePassword,
     bool KvkkConsentRequired);
 
-/// <summary>Giriş/yenileme sonrası istemciye dönen token'lar ve kullanıcı bilgisi.</summary>
+/// <summary>Giriş/yenileme sonrası istemciye dönen token'lar ve kullanıcı bilgisi. Web istemcisinde RefreshToken boştur (cookie'dedir).</summary>
 public sealed record AuthResponse(
     string AccessToken,
     DateTime AccessTokenExpiresAt,
-    string RefreshToken,
+    string? RefreshToken,
     DateTime RefreshTokenExpiresAt,
     UserInfo User);
 

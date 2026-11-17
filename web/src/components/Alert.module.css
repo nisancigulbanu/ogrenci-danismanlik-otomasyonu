@@ -1,0 +1,23 @@
+.alert {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-md);
+}
+
+.icon {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.warning {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+.info {
+  background: var(--primary-soft);
+  color: var(--primary);
+}

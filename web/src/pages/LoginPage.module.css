@@ -1,0 +1,147 @@
+.page {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 100vh;
+}
+
+/* Sol: lacivert tanıtım paneli */
+.intro {
+  background: var(--sidebar-bg);
+  color: #fff;
+  padding: 56px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 48px;
+}
+
+.introText {
+  max-width: 480px;
+}
+
+.headline {
+  font-size: 38px;
+  line-height: 1.25;
+  font-weight: 600;
+}
+
+.lead {
+  margin-top: 24px;
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--sidebar-text);
+}
+
+.assurances {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  color: var(--sidebar-text);
+  font-size: var(--font-size-lg);
+}
+
+.assurances li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Sağ: form */
+.formSide {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 24px;
+}
+
+.form {
+  width: 100%;
+  max-width: 420px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.title {
+  font-size: 28px;
+  font-weight: 600;
+}
+
+.subtitle {
+  margin-top: -12px;
+  color: var(--text-muted);
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.linkButton {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--primary);
+  text-decoration: underline;
+  cursor: pointer;
+  font-size: var(--font-size-md);
+}
+
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  color: var(--text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.divider::before,
+.divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+.ssoButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: var(--control-height);
+  border: 1px dashed var(--border-input);
+  border-radius: var(--radius-md);
+  background: var(--surface-obs);
+  color: var(--text-subtle);
+  font-weight: 500;
+  font-size: var(--font-size-lg);
+  cursor: not-allowed;
+}
+
+.ssoNote {
+  margin-top: -12px;
+  text-align: center;
+  font-size: var(--font-size-xs);
+  color: var(--text-muted);
+}
+
+@media (max-width: 900px) {
+  .page {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+
+  .intro {
+    padding: 24px 16px;
+    gap: 24px;
+  }
+
+  .introText,
+  .assurances {
+    display: none;
+  }
+}
