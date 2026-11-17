@@ -1,0 +1,33 @@
+namespace OgrenciDanismanlik.Application.Auditing;
+
+/// <summary>Kritik işlemleri AuditLogs tablosuna yazar (KVKK izlenebilirliği). IP adresi istekten otomatik alınır.</summary>
+public interface IAuditLogger
+{
+    Task LogAsync(
+        string action,
+        string? userId = null,
+        string? entityType = null,
+        string? entityId = null,
+        string? details = null,
+        CancellationToken cancellationToken = default);
+}
+
+/// <summary>Audit log eylem adları; tek yerde tutulur ki raporlamada tutarlı olsun.</summary>
+public static class AuditActions
+{
+    public const string LoginSucceeded = "LoginSucceeded";
+    public const string LoginFailed = "LoginFailed";
+    public const string AccountLockedOut = "AccountLockedOut";
+    public const string Logout = "Logout";
+    public const string RefreshTokenReuseDetected = "RefreshTokenReuseDetected";
+    public const string PasswordChanged = "PasswordChanged";
+    public const string PasswordReset = "PasswordReset";
+    public const string KvkkConsentGiven = "KvkkConsentGiven";
+    public const string StudentViewed = "StudentViewed";
+    public const string StudentAccessDenied = "StudentAccessDenied";
+
+    // Kayıt değişiklikleri (AuditSaveChangesInterceptor otomatik yazar)
+    public const string Created = "Created";
+    public const string Updated = "Updated";
+    public const string Deleted = "Deleted";
+}

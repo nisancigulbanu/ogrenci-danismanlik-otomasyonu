@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/OgrenciDanismanlik.Api/OgrenciDanismanlik.Api.csproj" />
+    <Project Path="src/OgrenciDanismanlik.Application/OgrenciDanismanlik.Application.csproj" />
+    <Project Path="src/OgrenciDanismanlik.Domain/OgrenciDanismanlik.Domain.csproj" />
+    <Project Path="src/OgrenciDanismanlik.Infrastructure/OgrenciDanismanlik.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/OgrenciDanismanlik.IntegrationTests/OgrenciDanismanlik.IntegrationTests.csproj" />
+    <Project Path="tests/OgrenciDanismanlik.UnitTests/OgrenciDanismanlik.UnitTests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,23 @@
+using Microsoft.EntityFrameworkCore;
+using OgrenciDanismanlik.Domain.Entities;
+
+namespace OgrenciDanismanlik.Application.Common;
+
+/// <summary>
+/// İş kurallarının veritabanına eriştiği arayüz. Infrastructure'daki AppDbContext tarafından uygulanır.
+/// OBİS kaynaklı tablolar burada okunur ama değiştirilmez (yalnızca ObisSyncService yazar).
+/// </summary>
+public interface IApplicationDbContext
+{
+    DbSet<Department> Departments { get; }
+    DbSet<Student> Students { get; }
+    DbSet<Advisor> Advisors { get; }
+    DbSet<Course> Courses { get; }
+    DbSet<StudentTermResult> StudentTermResults { get; }
+    DbSet<StudentCourseEnrollment> StudentCourseEnrollments { get; }
+    DbSet<Term> Terms { get; }
+    DbSet<AdvisorAssignment> AdvisorAssignments { get; }
+    DbSet<SyncRun> SyncRuns { get; }
+
+    Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
+}

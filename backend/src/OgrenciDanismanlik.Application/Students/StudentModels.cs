@@ -1,0 +1,79 @@
+using OgrenciDanismanlik.Domain.Enums;
+
+namespace OgrenciDanismanlik.Application.Students;
+
+/// <summary>Öğrenci listesi sorgu parametreleri (query string).</summary>
+public class StudentListQuery
+{
+    /// <summary>Ad, soyad veya öğrenci no içinde arar (Türkçe büyük/küçük harf duyarsız).</summary>
+    public string? Search { get; set; }
+    public int? ClassYear { get; set; }
+    public decimal? GpaMin { get; set; }
+    public decimal? GpaMax { get; set; }
+
+    /// <summary>Mezun / ilişiği kesilmiş (OBİS'te pasif) öğrencileri de getirir.</summary>
+    public bool IncludeInactive { get; set; }
+
+    /// <summary>name (varsayılan), number, gpa, classYear</summary>
+    public string? Sort { get; set; }
+    public int Page { get; set; } = 1;
+    public int PageSize { get; set; } = 20;
+}
+
+/// <summary>Liste satırı. Bölüm yetkilisi için Gpa ve TotalEcts boş döner (yalnızca temel bilgi).</summary>
+public sealed record StudentListItem(
+    int Id,
+    string StudentNumber,
+    string FirstName,
+    string LastName,
+    int ClassYear,
+    StudentStatus Status,
+    bool IsActive,
+    decimal? Gpa,
+    int? TotalEcts,
+    string? AdvisorName);
+
+public sealed record AdvisorSummary(int Id, string Title, string FirstName, string LastName, string Email);
+
+public sealed record TermResultItem(string AcademicYear, TermSeason Season, string Label, decimal TermGpa, int EctsEarned);
+
+public sealed record CurrentCourseItem(
+    string Code,
+    string Name,
+    int Ects,
+    int AttemptNumber,
+    bool IsRepeat,
+    int? AbsenceCount,
+    int? AbsenceLimit,
+    string? LetterGrade);
+
+/// <summary>Öğrenci detay ekranının OBS (salt okunur) kısmı.</summary>
+public sealed record StudentDetail(
+    int Id,
+    string StudentNumber,
+    string FirstName,
+    string LastName,
+    string DepartmentName,
+    string FacultyName,
+    int ClassYear,
+    StudentStatus Status,
+    bool IsActive,
+    string Email,
+    DateOnly EnrolledOn,
+    decimal? Gpa,
+    decimal? LastTermGpa,
+    int TotalEcts,
+    int GraduationEcts,
+    int CurrentTermEcts,
+    string? CurrentTermLabel,
+    IReadOnlyList<TermResultItem> TermResults,
+    IReadOnlyList<CurrentCourseItem> CurrentCourses,
+    AdvisorSummary? Advisor,
+    DateTime? ObisLastSyncedAt);
+
+public sealed record TranscriptCourse(
+    string Code, string Name, int Credit, int Ects, string? LetterGrade, EnrollmentStatus Status, int AttemptNumber);
+
+public sealed record TranscriptTerm(string AcademicYear, TermSeason Season, string Label, decimal? TermGpa, IReadOnlyList<TranscriptCourse> Courses);
+
+public sealed record Transcript(int StudentId, string StudentNumber, string FullName, decimal? Gpa, IReadOnlyList<TranscriptTerm> Terms);

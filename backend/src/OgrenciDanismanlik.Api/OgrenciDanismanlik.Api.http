@@ -1,0 +1,24 @@
+@host = http://localhost:5249
+
+### Sağlık kontrolü
+GET {{host}}/health
+
+### Giriş (demo hesap) — yanıttaki accessToken'ı aşağıdaki @token'a yapıştırın
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{ "userName": "ayse.kaya", "password": "Demo123!" }
+
+###
+@token = buraya-access-token
+
+### Giriş yapmış kullanıcı
+GET {{host}}/api/auth/me
+Authorization: Bearer {{token}}
+
+### KVKK aydınlatma metni (giriş gerekmez)
+GET {{host}}/api/kvkk/notice
+
+### KVKK onayı
+POST {{host}}/api/kvkk/consent
+Authorization: Bearer {{token}}

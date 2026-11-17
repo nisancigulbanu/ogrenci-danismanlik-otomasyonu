@@ -1,0 +1,21 @@
+namespace OgrenciDanismanlik.Application.Common;
+
+public enum ServiceError
+{
+    Validation,
+    Forbidden,
+    NotFound
+}
+
+/// <summary>Servis sonucu: başarılıysa değer, değilse hata türü ve kullanıcıya gösterilecek Türkçe mesaj.</summary>
+public sealed record ServiceResult<T>(T? Value, ServiceError? Error, string? Message)
+{
+    public bool Succeeded => Error is null;
+
+    public static ServiceResult<T> Ok(T value) => new(value, null, null);
+
+    public static ServiceResult<T> Fail(ServiceError error, string message) => new(default, error, message);
+}
+
+/// <summary>Sayfalı liste yanıtı.</summary>
+public sealed record PagedResult<T>(IReadOnlyList<T> Items, int TotalCount, int Page, int PageSize);

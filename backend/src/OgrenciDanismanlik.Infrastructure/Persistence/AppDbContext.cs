@@ -1,0 +1,61 @@
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
+using OgrenciDanismanlik.Application.Common;
+using OgrenciDanismanlik.Domain.Entities;
+using OgrenciDanismanlik.Domain.Enums;
+using OgrenciDanismanlik.Infrastructure.Identity;
+
+namespace OgrenciDanismanlik.Infrastructure.Persistence;
+
+public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbContext<AppUser>(options), IApplicationDbContext
+{
+    /// <summary>Açıkken kayıt değişiklikleri audit log'a yazılmaz (senkronizasyon gibi toplu sistem işlemleri için).</summary>
+    public bool SuppressEntityAudit { get; set; }
+
+    // OBİS kaynaklı tablolar (uygulama düzenlemez, yalnızca senkronizasyon günceller)
+    public DbSet<Department> Departments => Set<Department>();
+    public DbSet<Student> Students => Set<Student>();
+    public DbSet<Advisor> Advisors => Set<Advisor>();
+    public DbSet<Course> Courses => Set<Course>();
+    public DbSet<StudentTermResult> StudentTermResults => Set<StudentTermResult>();
+    public DbSet<StudentCourseEnrollment> StudentCourseEnrollments => Set<StudentCourseEnrollment>();
+
+    // Yönetici tarafından girilen / projenin kendi tabloları
+    public DbSet<Term> Terms => Set<Term>();
+    public DbSet<AdvisorAssignment> AdvisorAssignments => Set<AdvisorAssignment>();
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+    public DbSet<SyncRun> SyncRuns => Set<SyncRun>();
+
+    // Kimlik doğrulama (Identity tabloları base sınıftan gelir)
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        // Identity tablolarının (AspNetUsers, AspNetRoles ...) tanımı
+        base.OnModelCreating(modelBuilder);
+
+        // Configurations klasöründeki tüm IEntityTypeConfiguration sınıflarını uygular
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
+    }
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        // Enum'lar veritabanında okunabilir olsun diye metin olarak saklanır ("Active", "Fall" ...)
+        configurationBuilder.Properties<StudentStatus>().HaveConversion<string>().HaveMaxLength(20);
+        configurationBuilder.Properties<TermSeason>().HaveConversion<string>().HaveMaxLength(20);
+        configurationBuilder.Properties<EnrollmentStatus>().HaveConversion<string>().HaveMaxLength(20);
+        configurationBuilder.Properties<AssignmentSource>().HaveConversion<string>().HaveMaxLength(20);
+
+        // Not ortalamaları 0.00–4.00 aralığında
+        configurationBuilder.Properties<decimal>().HavePrecision(3, 2);
+
+        // Tüm zamanlar UTC saklanır; okurken de UTC olarak işaretlenir ki JSON'da "Z" ile dönsün
+        // (aksi halde istemci saati yerel saat sanıp Türkiye'de 3 saat kaydırır)
+        configurationBuilder.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();
+        configurationBuilder.Properties<DateTime?>().HaveConversion<UtcDateTimeConverter>();
+    }
+
+    private sealed class UtcDateTimeConverter() : Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<DateTime, DateTime>(
+        value => value.Kind == DateTimeKind.Utc ? value : value.ToUniversalTime(),
+        value => DateTime.SpecifyKind(value, DateTimeKind.Utc));
+}

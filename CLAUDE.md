@@ -1,0 +1,98 @@
+# CLAUDE.md
+
+Öğrenci Danışmanlık Otomasyonu: akademik danışmanların öğrencilerini takip ettiği, görüşme/randevu/belge süreçlerini yönettiği bir sistem (Selçuk Üniversitesi, bitirme/dönem projesi). Ayrıntılı gereksinimler, senaryolar ve veritabanı taslağı için kaynak belge: `Ogrenci_Danismanlik_Otomasyonu_Proje_Raporu.md`. Bir özellik geliştirmeden önce raporun ilgili bölümünü oku (F1–F14 gereksinimleri Bölüm 6, senaryolar Bölüm 7).
+
+## Çalışma kuralları (Claude için)
+
+- **Dil:** Bana tüm açıklamaları Türkçe yaz. Kod içi isimler (sınıf, değişken, tablo, endpoint) İngilizce; kod yorumları ve kullanıcıya görünen arayüz metinleri Türkçe.
+- **Öğretici ol:** Bu bir öğrenci projesi. Yaptığın değişikliği adım adım ve kısaca açıkla: ne yaptın, neden böyle yaptın, hangi dosyalara dokundun.
+- **Test etmeden "tamamlandı" deme:** Yaptığın değişiklikleri mümkün olduğunca test et (build, ilgili testler, gerekiyorsa uygulamayı çalıştırma). Test edemediysen bunu ve nedenini açıkça belirt.
+- **Önemli değişikliklerde önce onay al:** Veritabanı şemasını değiştirmeden, migration eklemeden/silmeden, yeni paket eklemeden veya mimariyi önemli ölçüde değiştirmeden önce ne yapacağını anlat ve onayımı bekle.
+- **Git:** Commit'i ben yaparım. Kendiliğinden `git commit` / `git push` yapma; istersem commit mesajını Türkçe öner.
+
+## Temel tasarım ilkeleri (bozulmamalı)
+
+1. **OBİS salt okunurdur.** Resmi öğrenci verisinin sahibi OBİS'tir. Sistem OBİS'e hiçbir zaman veri yazmaz. OBİS kaynaklı tablolar (Students, Advisors, Courses, StudentCourseEnrollments, devamsızlık) uygulama tarafından düzenlenmez; yalnızca senkronizasyon servisi günceller.
+2. **Veri kaynağı soyutlanmıştır.** OBİS erişimi `IObisDataSource` arayüzü (Application) arkasındadır; implementasyonlar Infrastructure'da. Şu an `FakeObisDataSource` kullanılır; Bilgi İşlem erişimi gelince yalnızca yeni bir implementasyon yazılır. OBİS verisi veritabanına yalnızca `ObisSyncService` üzerinden girer.
+3. **Yetki kontrolü sunucuda yapılır.** "Danışman yalnızca kendisine aktif olarak atanmış öğrencileri görür" gibi kurallar backend'de (Application katmanı / policy) uygulanır; web ve mobil sadece arayüzü gizler, güvenliğe güvenmez.
+4. **En az yetki & KVKK.** TC kimlik no, adres, telefon, sağlık bilgisi gibi alanlar modele eklenmez. Kritik işlemler (giriş, öğrenci kaydı görüntüleme, kayıt değişikliği) `AuditLogs` tablosuna yazılır.
+5. **Gerçek öğrenci verisi kullanılmaz.** Seed ve test verisi her zaman sahte üretilir (`FakeObisDataSource`).
+6. **Yönetim ekranları sadece web'de.** Mobil uygulama öğrenci ve danışmanın günlük işlerine (randevu, belge, bildirim, öğrenci detayı) odaklanır.
+7. **Normalize şema.** Veri kopyalanmaz; tek bilinçli istisna OBİS verisinin yerel kopyasıdır (gece senkronizasyonu ile güncellenir).
+8. **Dosyalar diskte.** Yüklenen belgeler (PDF/JPG/PNG, boyut sınırlı) sunucu dosya sisteminde tutulur; veritabanında yalnızca meta bilgi saklanır.
+
+## Roller
+
+`Student`, `Advisor`, `DepartmentAdmin` (bölüm yetkilisi), `SystemAdmin`. Yetki tablosu raporun Bölüm 4'ündedir.
+
+Öğrenci verisine erişim (`IStudentAccessPolicy`; öğrenci verisi sunan her servis bunu kullanır): öğrenci yalnızca kendisi; danışman yalnızca **aktif** atanmış öğrencileri; bölüm yetkilisi kendi bölümünün yalnızca temel listesi (ad, no, sınıf, danışman; detay/not yok); sistem yöneticisi öğrenci verisi görmez.
+
+## Teknoloji ve klasör yapısı
+
+Tek repo (monorepo):
+
+```
+backend/   ASP.NET Core 10 (LTS) Web API, katmanlı mimari; projeler OgrenciDanismanlik.* önekli
+  src/*.Api              Controller'lar, auth yapılandırması, middleware
+  src/*.Application      İş kuralları, servisler, DTO'lar, yetki kuralları
+  src/*.Domain           Entity'ler ve enum'lar (bağımlılıksız)
+  src/*.Infrastructure   EF Core DbContext, migration'lar, IObisDataSource implementasyonları, dosya depolama, senkronizasyon job'ı
+  tests/*.UnitTests      xUnit, Application iş kuralları
+  tests/*.IntegrationTests  xUnit + WebApplicationFactory, API ve yetki testleri
+web/       Vite + React + TypeScript
+mobile/    Expo (React Native) + TypeScript
+```
+
+- **Katman bağımlılığı:** Api → Application → Domain; Infrastructure → Application/Domain. Domain hiçbir katmana bağımlı değildir.
+- **Servisler** Application'da yazılır, veritabanına `IApplicationDbContext`, kullanıcıya `ICurrentUser` ile erişir. Projenin kendi entity'leri `IAuditedEntity` ile işaretlenir (değişiklikler otomatik loglanır). Endpoint'ler varsayılan olarak giriş ister.
+- **Veritabanı:** MSSQL, EF Core Code-First. Geliştirmede Docker ile SQL Server (`docker-compose.yml`). Connection string `appsettings.Development.json` / user-secrets'ta; gizli bilgi repoya girmez.
+- **Kimlik doğrulama:** ASP.NET Core Identity (şifre hash) + JWT access token ve refresh token. Web ve mobil aynı token akışını kullanır. İleride kurumsal giriş (SSO) eklenebilecek şekilde tasarla.
+- **API:** REST, JSON. Listeleme endpoint'leri sayfalama (`page`, `pageSize`) destekler.
+
+## Komutlar
+
+> Proje iskeleti oluşturuldukça bu bölümü güncelle.
+
+```bash
+# Veritabanı (kök dizinde; şifre .env'de, şablonu .env.example)
+docker compose up -d                       # SQL Server'ı başlat
+
+# Backend (backend/ içinde)
+dotnet build
+dotnet test
+dotnet run --project src/OgrenciDanismanlik.Api      # API denemesi: http://localhost:5249/scalar (demo hesaplar README'de)
+dotnet ef migrations add <Ad> --project src/OgrenciDanismanlik.Infrastructure --startup-project src/OgrenciDanismanlik.Api
+dotnet ef database update --project src/OgrenciDanismanlik.Infrastructure --startup-project src/OgrenciDanismanlik.Api
+
+# Web (web/ içinde)
+npm install
+npm run dev
+npm test                                   # Vitest + Testing Library
+
+# Mobil (mobile/ içinde)
+npm install
+npx expo start
+npm test                                   # Jest
+```
+
+## Test beklentileri
+
+- **İş kuralları için birim testi (xUnit):** danışman atama (aynı anda tek aktif atama), uyarı kuralları (GANO eşiği, devamsızlık sınırına 1 hafta kala, ikinci ders tekrarı), eksik ders hesabı, randevu çakışması.
+- **Yetki testleri (WebApplicationFactory):** her rol yalnızca izinli veriye erişir; ör. bir danışman başka danışmanın öğrencisini göremez, öğrenci paylaşılmamış görüşme notunu göremez.
+- Yeni bir iş kuralı veya endpoint eklerken ilgili testi de ekle.
+
+## Geliştirme sırası (rapor Bölüm 14)
+
+1. İskelet, veritabanı, giriş ve rol/yetki altyapısı, sahte veri; öğrenci listesi ve detay ekranları
+2. Görüşme notları, danışman atama, uyarı kuralları, eksik ders takibi, danışman paneli
+3. Randevu sistemi, belge yükleme, sistem içi bildirimler; mobil uygulama ekranları
+4. Testler ve düzeltmeler, OBİS veri kaynağının bağlanması (erişim alındıysa), dokümantasyon
+
+## Arayüz kuralları
+
+Referans tasarımlar `Danışmanlık Otomasyonu Ekranları-png/` klasöründe (PNG'ler + ayrıntılı HTML). Bir ekranı yapmadan önce ilgili PNG'ye bak; renk ve ölçüleri oradan al. Tasarımlar referanstır, ileride değişebilir.
+
+- OBİS'ten gelen salt okunur veriler gri zeminde, kilit ikonlu "OBS" etiketiyle gösterilir; danışmanlık verileri beyaz kartlarda. Tablolarda OBS ve danışmanlık sütunları ayrı gruplanır.
+- Renk ve fontlar koda gömülmez; web'de CSS değişkenleri, mobilde ortak `theme.ts` kullanılır. Font: IBM Plex Sans.
+- Turuncu = dikkat/risk (kırmızı kullanılmaz), yeşil = olumlu durum. Renk tek başına anlam taşımaz, rozet metni de olur.
+- Arayüz metinleri Türkçe, cümle düzeninde; tarihler `14 Eki 2026` biçiminde.

@@ -1,0 +1,244 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using OgrenciDanismanlik.Application.Auditing;
+using OgrenciDanismanlik.Application.Common;
+using OgrenciDanismanlik.Domain;
+using OgrenciDanismanlik.Domain.Entities;
+
+namespace OgrenciDanismanlik.Application.Students;
+
+public interface IStudentQueryService
+{
+    Task<ServiceResult<PagedResult<StudentListItem>>> ListAsync(StudentListQuery query, CancellationToken cancellationToken = default);
+    Task<ServiceResult<StudentDetail>> GetDetailAsync(int studentId, CancellationToken cancellationToken = default);
+    Task<ServiceResult<Transcript>> GetTranscriptAsync(int studentId, CancellationToken cancellationToken = default);
+}
+
+/// <summary>Öğrenci listesi, detay (OBS bilgileri) ve transkript. Tüm erişimler IStudentAccessPolicy'den geçer.</summary>
+public class StudentQueryService(
+    IApplicationDbContext db,
+    IStudentAccessPolicy accessPolicy,
+    ICurrentUser currentUser,
+    IAuditLogger audit,
+    TimeProvider time,
+    IOptions<AcademicOptions> academicOptions) : IStudentQueryService
+{
+    /// <summary>Türkçe harfler için (ı/I, i/İ eşleşmesi; Ç, Ş, Ü sıralaması) sorguda kullanılan karşılaştırma kuralı.</summary>
+    private const string TurkishCollation = "Turkish_CI_AS";
+    private const int MaxPageSize = 100;
+
+    public async Task<ServiceResult<PagedResult<StudentListItem>>> ListAsync(
+        StudentListQuery query, CancellationToken cancellationToken = default)
+    {
+        // Bölüm yetkilisi akademik bilgiyi göremez; GANO ile filtreleme/sıralama dolaylı yoldan ortalamayı açığa çıkarırdı
+        var includeAcademic = !currentUser.IsInRole(Roles.DepartmentAdmin);
+        var usesGpa = query.GpaMin is not null || query.GpaMax is not null || query.Sort == "gpa";
+        if (!includeAcademic && usesGpa)
+        {
+            return Fail<PagedResult<StudentListItem>>(ServiceError.Forbidden, "GANO bilgisine göre filtreleme yetkiniz yok.");
+        }
+        if (query.GpaMin > query.GpaMax)
+        {
+            return Fail<PagedResult<StudentListItem>>(ServiceError.Validation, "GANO alt sınırı üst sınırdan büyük olamaz.");
+        }
+
+        var students = accessPolicy.VisibleStudents().AsNoTracking();
+
+        if (!query.IncludeInactive)
+        {
+            students = students.Where(s => s.IsActive);
+        }
+        if (!string.IsNullOrWhiteSpace(query.Search))
+        {
+            var term = query.Search.Trim();
+            students = students.Where(s =>
+                s.StudentNumber.Contains(term) ||
+                EF.Functions.Collate(s.FirstName + " " + s.LastName, TurkishCollation).Contains(term));
+        }
+        if (query.ClassYear is { } classYear)
+        {
+            students = students.Where(s => s.ClassYear == classYear);
+        }
+        if (query.GpaMin is { } gpaMin)
+        {
+            students = students.Where(s => s.Gpa >= gpaMin);
+        }
+        if (query.GpaMax is { } gpaMax)
+        {
+            students = students.Where(s => s.Gpa <= gpaMax);
+        }
+
+        IOrderedQueryable<Student>? ordered = query.Sort?.ToLowerInvariant() switch
+        {
+            null or "" or "name" => OrderByName(students),
+            "number" => students.OrderBy(s => s.StudentNumber),
+            "gpa" => students.OrderBy(s => s.Gpa).ThenBy(s => s.StudentNumber),
+            "classyear" => students.OrderBy(s => s.ClassYear).ThenBy(s => s.StudentNumber),
+            _ => null
+        };
+        if (ordered is null)
+        {
+            return Fail<PagedResult<StudentListItem>>(ServiceError.Validation,
+                $"Geçersiz sıralama: '{query.Sort}'. Kullanılabilir değerler: name, number, gpa, classYear.");
+        }
+
+        var page = Math.Max(1, query.Page);
+        var pageSize = Math.Clamp(query.PageSize, 1, MaxPageSize);
+        var totalCount = await students.CountAsync(cancellationToken);
+
+        var items = await ordered
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(s => new StudentListItem(
+                s.Id,
+                s.StudentNumber,
+                s.FirstName,
+                s.LastName,
+                s.ClassYear,
+                s.Status,
+                s.IsActive,
+                includeAcademic ? s.Gpa : null,
+                includeAcademic ? s.TotalEcts : null,
+                s.AdvisorAssignments
+                    .Where(a => a.EndDate == null)
+                    .Select(a => a.Advisor.Title + " " + a.Advisor.FirstName + " " + a.Advisor.LastName)
+                    .FirstOrDefault()))
+            .ToListAsync(cancellationToken);
+
+        return ServiceResult<PagedResult<StudentListItem>>.Ok(new PagedResult<StudentListItem>(items, totalCount, page, pageSize));
+    }
+
+    public async Task<ServiceResult<StudentDetail>> GetDetailAsync(int studentId, CancellationToken cancellationToken = default)
+    {
+        var denied = await CheckAccessAsync<StudentDetail>(studentId, cancellationToken);
+        if (denied is not null)
+        {
+            return denied;
+        }
+
+        var student = await db.Students.AsNoTracking().Include(s => s.Department)
+            .SingleAsync(s => s.Id == studentId, cancellationToken);
+
+        var advisor = await db.AdvisorAssignments.AsNoTracking()
+            .Where(a => a.StudentId == studentId && a.EndDate == null)
+            .Select(a => new AdvisorSummary(a.Advisor.Id, a.Advisor.Title, a.Advisor.FirstName, a.Advisor.LastName, a.Advisor.Email))
+            .SingleOrDefaultAsync(cancellationToken);
+
+        var termResults = (await db.StudentTermResults.AsNoTracking()
+                .Where(r => r.StudentId == studentId)
+                .OrderBy(r => r.Term.StartDate)
+                .Select(r => new { r.Term.AcademicYear, r.Term.Season, r.TermGpa, r.EctsEarned })
+                .ToListAsync(cancellationToken))
+            .Select(r => new TermResultItem(r.AcademicYear, r.Season, TermLabels.Format(r.AcademicYear, r.Season), r.TermGpa, r.EctsEarned))
+            .ToList();
+
+        var currentTerm = await GetCurrentTermAsync(cancellationToken);
+        var currentCourses = currentTerm is null
+            ? []
+            : await db.StudentCourseEnrollments.AsNoTracking()
+                .Where(e => e.StudentId == studentId && e.TermId == currentTerm.Id)
+                .OrderBy(e => e.Course.Code)
+                .Select(e => new CurrentCourseItem(e.Course.Code, e.Course.Name, e.Course.Ects, e.AttemptNumber,
+                    e.AttemptNumber > 1, e.AbsenceCount, e.AbsenceLimit, e.LetterGrade))
+                .ToListAsync(cancellationToken);
+
+        var lastSync = await db.SyncRuns.AsNoTracking()
+            .Where(r => r.Succeeded)
+            .OrderByDescending(r => r.FinishedAt)
+            .Select(r => (DateTime?)r.FinishedAt)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        await audit.LogAsync(AuditActions.StudentViewed, currentUser.UserId, nameof(Student), studentId.ToString(),
+            cancellationToken: cancellationToken);
+
+        return ServiceResult<StudentDetail>.Ok(new StudentDetail(
+            student.Id,
+            student.StudentNumber,
+            student.FirstName,
+            student.LastName,
+            student.Department.Name,
+            student.Department.FacultyName,
+            student.ClassYear,
+            student.Status,
+            student.IsActive,
+            student.Email,
+            student.EnrolledOn,
+            student.Gpa,
+            termResults.LastOrDefault()?.TermGpa,
+            student.TotalEcts,
+            academicOptions.Value.GraduationEcts,
+            currentCourses.Sum(c => c.Ects),
+            currentTerm is null ? null : TermLabels.Format(currentTerm.AcademicYear, currentTerm.Season),
+            termResults,
+            currentCourses,
+            advisor,
+            lastSync));
+    }
+
+    public async Task<ServiceResult<Transcript>> GetTranscriptAsync(int studentId, CancellationToken cancellationToken = default)
+    {
+        var denied = await CheckAccessAsync<Transcript>(studentId, cancellationToken);
+        if (denied is not null)
+        {
+            return denied;
+        }
+
+        var student = await db.Students.AsNoTracking().SingleAsync(s => s.Id == studentId, cancellationToken);
+        var termGpas = await db.StudentTermResults.AsNoTracking()
+            .Where(r => r.StudentId == studentId)
+            .ToDictionaryAsync(r => r.TermId, r => r.TermGpa, cancellationToken);
+
+        var enrollments = await db.StudentCourseEnrollments.AsNoTracking()
+            .Where(e => e.StudentId == studentId)
+            .Select(e => new
+            {
+                e.TermId, e.Term.AcademicYear, e.Term.Season, e.Term.StartDate,
+                Course = new TranscriptCourse(e.Course.Code, e.Course.Name, e.Course.Credit, e.Course.Ects,
+                    e.LetterGrade, e.Status, e.AttemptNumber)
+            })
+            .ToListAsync(cancellationToken);
+
+        var terms = enrollments
+            .GroupBy(e => new { e.TermId, e.AcademicYear, e.Season, e.StartDate })
+            .OrderBy(g => g.Key.StartDate)
+            .Select(g => new TranscriptTerm(
+                g.Key.AcademicYear,
+                g.Key.Season,
+                TermLabels.Format(g.Key.AcademicYear, g.Key.Season),
+                termGpas.TryGetValue(g.Key.TermId, out var gpa) ? gpa : null,
+                g.Select(e => e.Course).OrderBy(c => c.Code).ToList()))
+            .ToList();
+
+        await audit.LogAsync(AuditActions.StudentViewed, currentUser.UserId, nameof(Student), studentId.ToString(),
+            details: "Transkript", cancellationToken: cancellationToken);
+
+        return ServiceResult<Transcript>.Ok(new Transcript(
+            student.Id, student.StudentNumber, $"{student.FirstName} {student.LastName}", student.Gpa, terms));
+    }
+
+    /// <summary>Bugünü içeren dönem; dönem arasındaysak en son başlamış dönem.</summary>
+    private Task<Term?> GetCurrentTermAsync(CancellationToken cancellationToken)
+    {
+        var today = DateOnly.FromDateTime(time.GetLocalNow().DateTime);
+        return db.Terms.AsNoTracking()
+            .Where(t => t.StartDate <= today)
+            .OrderByDescending(t => t.StartDate)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
+    private async Task<ServiceResult<T>?> CheckAccessAsync<T>(int studentId, CancellationToken cancellationToken) =>
+        await accessPolicy.CheckDetailAccessAsync(studentId, cancellationToken) switch
+        {
+            StudentAccessResult.NotFound => Fail<T>(ServiceError.NotFound, "Öğrenci bulunamadı."),
+            StudentAccessResult.Forbidden => Fail<T>(ServiceError.Forbidden, "Bu öğrencinin bilgilerini görme yetkiniz yok."),
+            _ => null
+        };
+
+    private static IOrderedQueryable<Student> OrderByName(IQueryable<Student> students) =>
+        students
+            .OrderBy(s => EF.Functions.Collate(s.LastName, TurkishCollation))
+            .ThenBy(s => EF.Functions.Collate(s.FirstName, TurkishCollation))
+            .ThenBy(s => s.StudentNumber);
+
+    private static ServiceResult<T> Fail<T>(ServiceError error, string message) => ServiceResult<T>.Fail(error, message);
+}

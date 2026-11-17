@@ -1,0 +1,253 @@
+using System.Text;
+using OgrenciDanismanlik.Application.Obis;
+using OgrenciDanismanlik.Domain.Enums;
+using static OgrenciDanismanlik.Infrastructure.Obis.Fake.FakeCurriculum;
+
+namespace OgrenciDanismanlik.Infrastructure.Obis.Fake;
+
+/// <summary>
+/// Bilgi İşlem erişimi gelene kadar gerçekçi SAHTE OBİS verisi üretir (gerçek kişi verisi içermez).
+/// Sabit tohum değeri sayesinde aynı gün için her çalıştırmada aynı veri üretilir.
+/// Uyarı ekranlarında gösterilecek veri olsun diye düşük ortalamalı, devamsızlık sınırına yakın
+/// ve ders tekrarı yapan öğrenciler bilerek eklenir.
+/// </summary>
+public sealed class FakeObisDataSource(TimeProvider time) : IObisDataSource
+{
+    public const string DepartmentCode = "BM";
+    public const string FixedAdvisorStaffCode = "P1001";      // Dr. Öğr. Üyesi Ayşe Kaya (tasarımlardaki danışman)
+    public const string FixedStudentNumber = "220201034";     // Mehmet Yılmaz (tasarımlardaki öğrenci)
+
+    private const int Seed = 20261117;
+    private const int StudentsPerClass = 42;
+    private const int AbsenceLimit = 4;
+
+    private static readonly (string Letter, decimal Points, double MinScore)[] GradeScale =
+    [
+        ("AA", 4.0m, 0.88), ("BA", 3.5m, 0.78), ("BB", 3.0m, 0.68), ("CB", 2.5m, 0.58), ("CC", 2.0m, 0.48),
+        ("DC", 1.5m, 0.40), ("DD", 1.0m, 0.33), ("FD", 0.5m, 0.26), ("FF", 0.0m, double.MinValue)
+    ];
+
+    public Task<ObisSnapshot> GetSnapshotAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult(Generate(DateOnly.FromDateTime(time.GetLocalNow().DateTime)));
+
+    public static ObisSnapshot Generate(DateOnly today)
+    {
+        var random = new FakeRandom(Seed);
+        var currentStartYear = today.Month >= 9 ? today.Year : today.Year - 1;
+
+        var terms = BuildTerms(currentStartYear, today);
+        var courses = Courses.Select(c => new ObisCourse(c.Code, c.Name, c.Credit, c.Ects)).ToList();
+        var advisors = BuildAdvisors(random);
+
+        var students = new List<ObisStudent>();
+        var termResults = new List<ObisTermResult>();
+        var enrollments = new List<ObisEnrollment>();
+        var assignments = new List<ObisAdvisorAssignment>();
+
+        foreach (var profile in BuildStudentProfiles(random, currentStartYear))
+        {
+            var history = SimulateHistory(profile, terms, today, random);
+            students.Add(history.Student);
+            termResults.AddRange(history.TermResults);
+            enrollments.AddRange(history.Enrollments);
+
+            var advisor = profile.Number == FixedStudentNumber
+                ? advisors[0]
+                : advisors[(profile.Sequence + profile.EntryYear) % advisors.Count];
+            assignments.Add(new ObisAdvisorAssignment(profile.Number, advisor.StaffCode, history.Student.EnrolledOn));
+        }
+
+        return new ObisSnapshot(
+            [new ObisDepartment(DepartmentCode, "Bilgisayar Mühendisliği", "Mühendislik Fakültesi")],
+            advisors, students, terms.Select(t => t.Term).ToList(), courses, termResults, enrollments, assignments);
+    }
+
+    private sealed record TermInfo(ObisTerm Term, int StartYear, int Order);
+
+    private sealed record StudentProfile(
+        string Number, string FirstName, string LastName, int EntryYear, int Sequence,
+        double Ability, bool AbsenceRisk, bool Frozen);
+
+    private sealed record StudentHistory(
+        ObisStudent Student, List<ObisTermResult> TermResults, List<ObisEnrollment> Enrollments);
+
+    /// <summary>Son 7 akademik yılın Güz/Bahar dönemleri (yalnızca başlamış olanlar).</summary>
+    private static List<TermInfo> BuildTerms(int currentStartYear, DateOnly today)
+    {
+        var terms = new List<TermInfo>();
+        for (var year = currentStartYear - 6; year <= currentStartYear; year++)
+        {
+            var academicYear = $"{year}-{year + 1}";
+            var fall = new ObisTerm(academicYear, TermSeason.Fall, new DateOnly(year, 9, 15), new DateOnly(year + 1, 1, 20));
+            var spring = new ObisTerm(academicYear, TermSeason.Spring, new DateOnly(year + 1, 2, 16), new DateOnly(year + 1, 6, 12));
+            foreach (var term in new[] { fall, spring }.Where(t => t.StartDate <= today))
+            {
+                terms.Add(new TermInfo(term, year, terms.Count));
+            }
+        }
+        return terms;
+    }
+
+    private static List<ObisAdvisor> BuildAdvisors(FakeRandom random)
+    {
+        string[] titles = ["Prof. Dr.", "Doç. Dr.", "Dr. Öğr. Üyesi", "Dr. Öğr. Üyesi", "Doç. Dr."];
+        var advisors = new List<ObisAdvisor>
+        {
+            new(FixedAdvisorStaffCode, "Dr. Öğr. Üyesi", "Ayşe", "Kaya", DepartmentCode, "ayse.kaya@ornek.edu.tr")
+        };
+        for (var i = 0; i < titles.Length; i++)
+        {
+            var firstName = random.Pick(FakeNames.FirstNames);
+            var lastName = random.Pick(FakeNames.LastNames);
+            var email = $"{ToAscii(firstName)}.{ToAscii(lastName)}{i + 2}@ornek.edu.tr";
+            advisors.Add(new ObisAdvisor($"P{1002 + i}", titles[i], firstName, lastName, DepartmentCode, email));
+        }
+        return advisors;
+    }
+
+    private static List<StudentProfile> BuildStudentProfiles(FakeRandom random, int currentStartYear)
+    {
+        var profiles = new List<StudentProfile>
+        {
+            // Tasarımdaki örnek: ortalaması düşük, ders tekrarı ve devamsızlık riski olan öğrenci
+            new(FixedStudentNumber, "Mehmet", "Yılmaz", 2022, 34, Ability: 0.36, AbsenceRisk: true, Frozen: false)
+        };
+
+        // 1–4. sınıflar + birkaç uzatmalı (5. ve 6. yılında) öğrenci
+        var cohorts = Enumerable.Range(0, 4).Select(k => (EntryYear: currentStartYear - k, Count: StudentsPerClass))
+            .Append((EntryYear: currentStartYear - 4, Count: 6))
+            .Append((EntryYear: currentStartYear - 5, Count: 3));
+
+        foreach (var (entryYear, count) in cohorts)
+        {
+            for (var sequence = 1; sequence <= count; sequence++)
+            {
+                var number = $"{entryYear % 100:00}0201{sequence:000}";
+                if (number == FixedStudentNumber)
+                {
+                    continue;
+                }
+
+                var roll = random.Double();
+                var ability = roll switch
+                {
+                    < 0.10 => random.Double(0.30, 0.42),   // akademik risk (GANO < 2.00 olasılığı yüksek)
+                    < 0.30 => random.Double(0.50, 0.62),
+                    _ => random.Double(0.62, 0.95)
+                };
+                profiles.Add(new StudentProfile(
+                    number, random.Pick(FakeNames.FirstNames), random.Pick(FakeNames.LastNames), entryYear, sequence, ability,
+                    AbsenceRisk: random.Double() < 0.08,
+                    Frozen: random.Double() < 0.02));
+            }
+        }
+        return profiles;
+    }
+
+    /// <summary>Öğrencinin girişinden bugüne her dönem aldığı dersleri, notlarını ve ortalamalarını üretir.</summary>
+    private static StudentHistory SimulateHistory(StudentProfile p, List<TermInfo> terms, DateOnly today, FakeRandom random)
+    {
+        var termResults = new List<ObisTermResult>();
+        var enrollments = new List<ObisEnrollment>();
+        var attempts = new Dictionary<string, int>();                 // ders kodu -> kaç kez alındı
+        var latestGrade = new Dictionary<string, (decimal Points, bool Passed)>();
+
+        foreach (var info in terms.Where(t => t.StartYear >= p.EntryYear))
+        {
+            var term = info.Term;
+            var isCurrent = term.EndDate >= today;
+            if (isCurrent && p.Frozen)
+            {
+                continue;                                              // kaydını donduran öğrenci bu dönem ders almaz
+            }
+
+            var yearIndex = info.StartYear - p.EntryYear;
+            var semester = yearIndex * 2 + (term.Season == TermSeason.Fall ? 1 : 2);
+            var seasonParity = term.Season == TermSeason.Fall ? 1 : 0;
+
+            // O yarıyılın dersleri + aynı dönemde açılan, daha önce kalınmış dersler (tekrar)
+            var taken = Courses
+                .Where(c => c.Semester == semester ||
+                            (c.Semester < semester && c.Semester % 2 == seasonParity &&
+                             latestGrade.TryGetValue(c.Code, out var g) && !g.Passed))
+                .ToList();
+
+            var weighted = 0m;
+            var gradedEcts = 0;
+            var earnedEcts = 0;
+            var absenceRiskCourse = isCurrent && p.AbsenceRisk && taken.Count > 0 ? random.Pick(taken).Code : null;
+
+            foreach (var course in taken)
+            {
+                var attempt = attempts.GetValueOrDefault(course.Code) + 1;
+                attempts[course.Code] = attempt;
+
+                var absence = course.Code == absenceRiskCourse ? AbsenceLimit - 1 : random.Number(0, 2);
+                if (isCurrent)
+                {
+                    enrollments.Add(new ObisEnrollment(p.Number, course.Code, term.AcademicYear, term.Season,
+                        null, EnrollmentStatus.Enrolled, attempt, absence, AbsenceLimit));
+                    continue;
+                }
+
+                // Tekrar alınan derste biraz daha başarılı olunur
+                var score = p.Ability + (attempt - 1) * 0.08 + random.Double(-0.30, 0.30);
+                var (letter, points, _) = GradeScale.First(g => score >= g.MinScore);
+                var passed = points >= 1.0m;
+
+                latestGrade[course.Code] = (points, passed);
+                weighted += points * course.Ects;
+                gradedEcts += course.Ects;
+                if (passed)
+                {
+                    earnedEcts += course.Ects;
+                }
+
+                enrollments.Add(new ObisEnrollment(p.Number, course.Code, term.AcademicYear, term.Season,
+                    letter, passed ? EnrollmentStatus.Passed : EnrollmentStatus.Failed, attempt, absence, AbsenceLimit));
+            }
+
+            if (!isCurrent && gradedEcts > 0)
+            {
+                termResults.Add(new ObisTermResult(p.Number, term.AcademicYear, term.Season,
+                    Math.Round(weighted / gradedEcts, 2), earnedEcts));
+            }
+        }
+
+        // GANO: her dersin en son notu, AKTS ağırlıklı
+        var ectsByCode = Courses.ToDictionary(c => c.Code, c => c.Ects);
+        var totalEcts = latestGrade.Sum(g => ectsByCode[g.Key]);
+        decimal? gpa = totalEcts == 0
+            ? null
+            : Math.Round(latestGrade.Sum(g => g.Value.Points * ectsByCode[g.Key]) / totalEcts, 2);
+        var passedEcts = latestGrade.Where(g => g.Value.Passed).Sum(g => ectsByCode[g.Key]);
+
+        var currentStartYear = terms.Max(t => t.StartYear);
+        var student = new ObisStudent(
+            p.Number, p.FirstName, p.LastName, DepartmentCode,
+            ClassYear: Math.Min(4, currentStartYear - p.EntryYear + 1),
+            Status: p.Frozen ? StudentStatus.Frozen : StudentStatus.Active,
+            Email: $"{p.Number}@ogr.ornek.edu.tr",
+            EnrolledOn: new DateOnly(p.EntryYear, 9, 1),
+            Gpa: gpa,
+            TotalEcts: passedEcts);
+
+        return new StudentHistory(student, termResults, enrollments);
+    }
+
+    /// <summary>E-posta adresleri için Türkçe karakterleri ASCII'ye çevirir.</summary>
+    private static string ToAscii(string value)
+    {
+        var map = new Dictionary<char, char>
+        {
+            ['ç'] = 'c', ['ğ'] = 'g', ['ı'] = 'i', ['ö'] = 'o', ['ş'] = 's', ['ü'] = 'u',
+            ['Ç'] = 'c', ['Ğ'] = 'g', ['İ'] = 'i', ['I'] = 'i', ['Ö'] = 'o', ['Ş'] = 's', ['Ü'] = 'u'
+        };
+        var sb = new StringBuilder();
+        foreach (var ch in value.Where(c => !char.IsWhiteSpace(c)))
+        {
+            sb.Append(map.TryGetValue(ch, out var mapped) ? mapped : char.ToLowerInvariant(ch));
+        }
+        return sb.ToString();
+    }
+}

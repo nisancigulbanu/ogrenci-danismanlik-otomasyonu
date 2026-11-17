@@ -1,0 +1,373 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using OgrenciDanismanlik.Application.Obis;
+using OgrenciDanismanlik.Domain.Entities;
+using OgrenciDanismanlik.Domain.Enums;
+using OgrenciDanismanlik.Infrastructure.Persistence;
+
+namespace OgrenciDanismanlik.Infrastructure.Obis;
+
+/// <summary>
+/// OBİS verisini yerel veritabanına aktarır (rapor 8.6):
+/// yeni kayıtları ekler, değişenleri günceller, OBİS'ten artık gelmeyen öğrenci/danışmanları pasife alır.
+/// Tüm işlem tek transaction'dır; hata olursa hiçbir değişiklik kalmaz ve mevcut veri korunur.
+/// </summary>
+public class ObisSyncService(
+    AppDbContext db,
+    IObisDataSource source,
+    TimeProvider time,
+    IOptions<ObisOptions> options,
+    ILogger<ObisSyncService> logger) : IObisSyncService
+{
+    public async Task<ObisSyncResult> RunAsync(CancellationToken cancellationToken = default)
+    {
+        var startedAt = time.GetUtcNow().UtcDateTime;
+        var counter = new SyncCounter();
+
+        // Toplu sistem işlemi: binlerce kaydı tek tek audit log'a yazmak yerine SyncRuns'a özet yazılır
+        db.SuppressEntityAudit = true;
+        try
+        {
+            var snapshot = await source.GetSnapshotAsync(cancellationToken);
+
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+
+            var departments = await SyncDepartmentsAsync(snapshot, counter, cancellationToken);
+            var advisors = await SyncAdvisorsAsync(snapshot, departments, startedAt, counter, cancellationToken);
+            var students = await SyncStudentsAsync(snapshot, departments, startedAt, counter, cancellationToken);
+            var terms = await SyncTermsAsync(snapshot, counter, cancellationToken);
+            var courses = await SyncCoursesAsync(snapshot, counter, cancellationToken);
+            await SyncTermResultsAsync(snapshot, students, terms, counter, cancellationToken);
+            await SyncEnrollmentsAsync(snapshot, students, courses, terms, counter, cancellationToken);
+            await SyncAssignmentsAsync(snapshot, students, advisors, DateOnly.FromDateTime(startedAt), counter, cancellationToken);
+
+            db.SyncRuns.Add(NewRun(startedAt, counter, succeeded: true, error: null));
+            await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+
+            logger.LogInformation("OBİS senkronizasyonu tamamlandı: {Inserted} eklendi, {Updated} güncellendi, {Deactivated} pasife alındı.",
+                counter.Inserted, counter.Updated, counter.Deactivated);
+            return new ObisSyncResult(true, counter.Inserted, counter.Updated, counter.Deactivated, null);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Transaction commit edilmediği için geri alındı; izlenen (yarım kalmış) değişiklikleri de bırak
+            db.ChangeTracker.Clear();
+            logger.LogError(ex, "OBİS senkronizasyonu başarısız oldu; mevcut veri korundu.");
+
+            db.SyncRuns.Add(NewRun(startedAt, new SyncCounter(), succeeded: false, error: Truncate(ex.Message, 2000)));
+            await db.SaveChangesAsync(cancellationToken);
+            return new ObisSyncResult(false, 0, 0, 0, ex.Message);
+        }
+        finally
+        {
+            db.SuppressEntityAudit = false;
+        }
+    }
+
+    private async Task<Dictionary<string, Department>> SyncDepartmentsAsync(
+        ObisSnapshot snapshot, SyncCounter counter, CancellationToken ct)
+    {
+        var existing = await db.Departments.ToDictionaryAsync(d => d.Code, ct);
+        foreach (var item in snapshot.Departments)
+        {
+            if (!existing.TryGetValue(item.Code, out var department))
+            {
+                department = new Department { Code = item.Code, Name = item.Name, FacultyName = item.FacultyName };
+                db.Departments.Add(department);
+                existing[item.Code] = department;
+            }
+            department.Name = item.Name;
+            department.FacultyName = item.FacultyName;
+        }
+        await SaveAsync(counter, ct);
+        return existing;
+    }
+
+    private async Task<Dictionary<string, Advisor>> SyncAdvisorsAsync(
+        ObisSnapshot snapshot, Dictionary<string, Department> departments, DateTime now, SyncCounter counter, CancellationToken ct)
+    {
+        var existing = await db.Advisors.ToDictionaryAsync(a => a.StaffCode, ct);
+        foreach (var item in snapshot.Advisors)
+        {
+            var departmentId = Lookup(departments, item.DepartmentCode, "bölüm").Id;
+            if (!existing.TryGetValue(item.StaffCode, out var advisor))
+            {
+                advisor = new Advisor
+                {
+                    StaffCode = item.StaffCode, Title = item.Title, FirstName = item.FirstName,
+                    LastName = item.LastName, Email = item.Email
+                };
+                db.Advisors.Add(advisor);
+                existing[item.StaffCode] = advisor;
+            }
+            advisor.Title = item.Title;
+            advisor.FirstName = item.FirstName;
+            advisor.LastName = item.LastName;
+            advisor.Email = item.Email;
+            advisor.DepartmentId = departmentId;
+            advisor.IsActive = true;
+            advisor.LastSyncedAt = now;
+        }
+
+        var incoming = snapshot.Advisors.Select(a => a.StaffCode).ToHashSet();
+        foreach (var advisor in existing.Values.Where(a => a.IsActive && !incoming.Contains(a.StaffCode)))
+        {
+            advisor.IsActive = false;
+            counter.Deactivated++;
+        }
+
+        await SaveAsync(counter, ct);
+        return existing;
+    }
+
+    private async Task<Dictionary<string, Student>> SyncStudentsAsync(
+        ObisSnapshot snapshot, Dictionary<string, Department> departments, DateTime now, SyncCounter counter, CancellationToken ct)
+    {
+        var existing = await db.Students.ToDictionaryAsync(s => s.StudentNumber, ct);
+        foreach (var item in snapshot.Students)
+        {
+            var departmentId = Lookup(departments, item.DepartmentCode, "bölüm").Id;
+            if (!existing.TryGetValue(item.StudentNumber, out var student))
+            {
+                student = new Student
+                {
+                    StudentNumber = item.StudentNumber, FirstName = item.FirstName, LastName = item.LastName, Email = item.Email
+                };
+                db.Students.Add(student);
+                existing[item.StudentNumber] = student;
+            }
+            student.FirstName = item.FirstName;
+            student.LastName = item.LastName;
+            student.DepartmentId = departmentId;
+            student.ClassYear = item.ClassYear;
+            student.Status = item.Status;
+            student.Email = item.Email;
+            student.EnrolledOn = item.EnrolledOn;
+            student.Gpa = item.Gpa;
+            student.TotalEcts = item.TotalEcts;
+            student.IsActive = true;
+            student.LastSyncedAt = now;
+        }
+
+        var incoming = snapshot.Students.Select(s => s.StudentNumber).ToHashSet();
+        foreach (var student in existing.Values.Where(s => s.IsActive && !incoming.Contains(s.StudentNumber)))
+        {
+            student.IsActive = false;
+            counter.Deactivated++;
+        }
+
+        await SaveAsync(counter, ct);
+        return existing;
+    }
+
+    /// <summary>Eksik dönemleri ekler; mevcut dönemlerin tarihleri yönetici tarafından düzenlenebildiği için değiştirilmez.</summary>
+    private async Task<Dictionary<(string, TermSeason), Term>> SyncTermsAsync(
+        ObisSnapshot snapshot, SyncCounter counter, CancellationToken ct)
+    {
+        var existing = await db.Terms.ToDictionaryAsync(t => (t.AcademicYear, t.Season), ct);
+        foreach (var item in snapshot.Terms)
+        {
+            if (existing.ContainsKey((item.AcademicYear, item.Season)))
+            {
+                continue;
+            }
+            var term = new Term
+            {
+                AcademicYear = item.AcademicYear, Season = item.Season, StartDate = item.StartDate, EndDate = item.EndDate
+            };
+            db.Terms.Add(term);
+            existing[(item.AcademicYear, item.Season)] = term;
+        }
+        await SaveAsync(counter, ct);
+        return existing;
+    }
+
+    private async Task<Dictionary<string, Course>> SyncCoursesAsync(
+        ObisSnapshot snapshot, SyncCounter counter, CancellationToken ct)
+    {
+        var existing = await db.Courses.ToDictionaryAsync(c => c.Code, ct);
+        foreach (var item in snapshot.Courses)
+        {
+            if (!existing.TryGetValue(item.Code, out var course))
+            {
+                course = new Course { Code = item.Code, Name = item.Name };
+                db.Courses.Add(course);
+                existing[item.Code] = course;
+            }
+            course.Name = item.Name;
+            course.Credit = item.Credit;
+            course.Ects = item.Ects;
+        }
+        await SaveAsync(counter, ct);
+        return existing;
+    }
+
+    private async Task SyncTermResultsAsync(
+        ObisSnapshot snapshot, Dictionary<string, Student> students, Dictionary<(string, TermSeason), Term> terms,
+        SyncCounter counter, CancellationToken ct)
+    {
+        var existing = await db.StudentTermResults.ToDictionaryAsync(r => (r.StudentId, r.TermId), ct);
+        var incomingKeys = new HashSet<(int, int)>();
+
+        foreach (var item in snapshot.TermResults)
+        {
+            var studentId = Lookup(students, item.StudentNumber, "öğrenci").Id;
+            var termId = Lookup(terms, (item.AcademicYear, item.Season), "dönem").Id;
+            incomingKeys.Add((studentId, termId));
+
+            if (!existing.TryGetValue((studentId, termId), out var result))
+            {
+                result = new StudentTermResult { StudentId = studentId, TermId = termId };
+                db.StudentTermResults.Add(result);
+            }
+            result.TermGpa = item.TermGpa;
+            result.EctsEarned = item.EctsEarned;
+        }
+
+        RemoveMissingForSyncedStudents(existing, incomingKeys, snapshot, students);
+        await SaveAsync(counter, ct);
+    }
+
+    private async Task SyncEnrollmentsAsync(
+        ObisSnapshot snapshot, Dictionary<string, Student> students, Dictionary<string, Course> courses,
+        Dictionary<(string, TermSeason), Term> terms, SyncCounter counter, CancellationToken ct)
+    {
+        var existing = await db.StudentCourseEnrollments.ToDictionaryAsync(e => (e.StudentId, e.CourseId, e.TermId), ct);
+        var incomingKeys = new HashSet<(int, int, int)>();
+
+        foreach (var item in snapshot.Enrollments)
+        {
+            var studentId = Lookup(students, item.StudentNumber, "öğrenci").Id;
+            var courseId = Lookup(courses, item.CourseCode, "ders").Id;
+            var termId = Lookup(terms, (item.AcademicYear, item.Season), "dönem").Id;
+            incomingKeys.Add((studentId, courseId, termId));
+
+            if (!existing.TryGetValue((studentId, courseId, termId), out var enrollment))
+            {
+                enrollment = new StudentCourseEnrollment { StudentId = studentId, CourseId = courseId, TermId = termId };
+                db.StudentCourseEnrollments.Add(enrollment);
+            }
+            enrollment.LetterGrade = item.LetterGrade;
+            enrollment.Status = item.Status;
+            enrollment.AttemptNumber = item.AttemptNumber;
+            enrollment.AbsenceCount = item.AbsenceCount;
+            enrollment.AbsenceLimit = item.AbsenceLimit;
+        }
+
+        // Ders bırakma vb. nedenle OBİS'ten kalkan ders kayıtları silinir (OBİS'e ait veri, projeye ait bağlı kayıt yok)
+        RemoveMissingForSyncedStudents(existing, incomingKeys, snapshot, students);
+        await SaveAsync(counter, ct);
+    }
+
+    /// <summary>
+    /// OBİS'teki güncel danışman yereldeki aktif atamadan farklıysa eski atama kapatılır, yenisi açılır (geçmiş korunur).
+    /// OBİS'ten kalkan öğrencinin aktif ataması kapatılır.
+    /// </summary>
+    private async Task SyncAssignmentsAsync(
+        ObisSnapshot snapshot, Dictionary<string, Student> students, Dictionary<string, Advisor> advisors,
+        DateOnly today, SyncCounter counter, CancellationToken ct)
+    {
+        var active = await db.AdvisorAssignments.Where(a => a.EndDate == null).ToDictionaryAsync(a => a.StudentId, ct);
+        var toCreate = new List<AdvisorAssignment>();
+
+        foreach (var item in snapshot.AdvisorAssignments)
+        {
+            var student = Lookup(students, item.StudentNumber, "öğrenci");
+            var advisor = Lookup(advisors, item.StaffCode, "danışman");
+
+            if (active.TryGetValue(student.Id, out var current))
+            {
+                if (current.AdvisorId == advisor.Id)
+                {
+                    continue;
+                }
+                current.EndDate = Max(current.StartDate, item.StartDate);
+            }
+            toCreate.Add(new AdvisorAssignment
+            {
+                StudentId = student.Id, AdvisorId = advisor.Id, StartDate = item.StartDate, Source = AssignmentSource.Obis
+            });
+        }
+
+        foreach (var student in students.Values.Where(s => !s.IsActive))
+        {
+            if (active.TryGetValue(student.Id, out var current) && current.EndDate is null)
+            {
+                current.EndDate = Max(current.StartDate, today);
+            }
+        }
+
+        // Önce eski atamalar kapatılır, sonra yenileri eklenir; aksi halde "tek aktif atama" index'i ihlal edilir
+        await SaveAsync(counter, ct);
+        db.AdvisorAssignments.AddRange(toCreate);
+        await SaveAsync(counter, ct);
+    }
+
+    private void RemoveMissingForSyncedStudents<TKey, TEntity>(
+        Dictionary<TKey, TEntity> existing, HashSet<TKey> incomingKeys, ObisSnapshot snapshot, Dictionary<string, Student> students)
+        where TKey : notnull
+        where TEntity : class
+    {
+        var syncedStudentIds = snapshot.Students.Select(s => students[s.StudentNumber].Id).ToHashSet();
+        foreach (var (key, entity) in existing)
+        {
+            var studentId = (int)db.Entry(entity).Property("StudentId").CurrentValue!;
+            if (syncedStudentIds.Contains(studentId) && !incomingKeys.Contains(key))
+            {
+                db.Remove(entity);
+            }
+        }
+    }
+
+    /// <summary>Değişiklikleri kaydeder ve sayar. Yalnızca LastSyncedAt'i değişen kayıtlar "güncellendi" sayılmaz.</summary>
+    private async Task SaveAsync(SyncCounter counter, CancellationToken ct)
+    {
+        db.ChangeTracker.DetectChanges();
+        foreach (var entry in db.ChangeTracker.Entries())
+        {
+            switch (entry.State)
+            {
+                case EntityState.Added:
+                    counter.Inserted++;
+                    break;
+                case EntityState.Deleted:
+                    counter.Updated++;
+                    break;
+                case EntityState.Modified when entry.Properties.Any(p => p.IsModified && p.Metadata.Name != "LastSyncedAt"):
+                    counter.Updated++;
+                    break;
+            }
+        }
+        await db.SaveChangesAsync(ct);
+    }
+
+    private static TValue Lookup<TKey, TValue>(Dictionary<TKey, TValue> map, TKey key, string kind) where TKey : notnull =>
+        map.TryGetValue(key, out var value)
+            ? value
+            : throw new InvalidOperationException($"OBİS verisi tutarsız: '{key}' {kind} kaydı bulunamadı.");
+
+    private static DateOnly Max(DateOnly a, DateOnly b) => a > b ? a : b;
+
+    private static string Truncate(string value, int length) => value.Length <= length ? value : value[..length];
+
+    private SyncRun NewRun(DateTime startedAt, SyncCounter counter, bool succeeded, string? error) => new()
+    {
+        Source = options.Value.Source,
+        StartedAt = startedAt,
+        FinishedAt = time.GetUtcNow().UtcDateTime,
+        Succeeded = succeeded,
+        Inserted = counter.Inserted,
+        Updated = counter.Updated,
+        Deactivated = counter.Deactivated,
+        ErrorMessage = error
+    };
+
+    private sealed class SyncCounter
+    {
+        public int Inserted { get; set; }
+        public int Updated { get; set; }
+        public int Deactivated { get; set; }
+    }
+}
