@@ -322,6 +322,141 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/students/{studentId}/meeting-notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    page?: number;
+                    pageSize?: number;
+                };
+                header?: never;
+                path: {
+                    studentId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["MeetingNoteList"];
+                        "application/json": components["schemas"]["MeetingNoteList"];
+                        "text/json": components["schemas"]["MeetingNoteList"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    studentId: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["MeetingNoteRequest"];
+                    "text/json": components["schemas"]["MeetingNoteRequest"];
+                    "application/*+json": components["schemas"]["MeetingNoteRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["MeetingNoteItem"];
+                        "application/json": components["schemas"]["MeetingNoteItem"];
+                        "text/json": components["schemas"]["MeetingNoteItem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/meeting-notes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["MeetingNoteRequest"];
+                    "text/json": components["schemas"]["MeetingNoteRequest"];
+                    "application/*+json": components["schemas"]["MeetingNoteRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["MeetingNoteItem"];
+                        "application/json": components["schemas"]["MeetingNoteItem"];
+                        "text/json": components["schemas"]["MeetingNoteItem"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/students": {
         parameters: {
             query?: never;
@@ -551,6 +686,58 @@ export interface components {
             /** @default false */
             rememberMe: boolean;
         };
+        MeetingNoteItem: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            studentId: number;
+            /** Format: date */
+            meetingDate: string;
+            meetingType: components["schemas"]["MeetingType"];
+            topic: components["schemas"]["MeetingTopic"];
+            summary: string;
+            decision: null | string;
+            nextStep: null | string;
+            isSharedWithStudent: boolean;
+            requiresFollowUp: boolean;
+            /** Format: date */
+            nextMeetingDate: null | string;
+            advisorName: string;
+            isByFormerAdvisor: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: null | string;
+            canEdit: boolean;
+            canDelete: boolean;
+        };
+        MeetingNoteList: {
+            items: components["schemas"]["MeetingNoteItem"][];
+            /** Format: int32 */
+            totalCount: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            canCreate: boolean;
+        };
+        MeetingNoteRequest: {
+            /** Format: date */
+            meetingDate: string;
+            meetingType: components["schemas"]["MeetingType"];
+            topic: components["schemas"]["MeetingTopic"];
+            summary: string;
+            decision: null | string;
+            nextStep: null | string;
+            isSharedWithStudent: boolean;
+            requiresFollowUp: boolean;
+            /** Format: date */
+            nextMeetingDate: null | string;
+        };
+        /** @enum {unknown} */
+        MeetingTopic: "AcademicStatus" | "CourseSelection" | "Internship" | "Career" | "Personal" | "Other";
+        /** @enum {unknown} */
+        MeetingType: "InPerson" | "Online" | "Phone";
         PagedResultOfStudentListItem: {
             items: components["schemas"]["StudentListItem"][];
             /** Format: int32 */
@@ -614,6 +801,8 @@ export interface components {
             /** Format: int32 */
             totalEcts: null | number;
             advisorName: null | string;
+            /** Format: date */
+            lastMeetingDate: null | string;
         };
         /** @enum {unknown} */
         StudentStatus: "Active" | "Frozen" | "Graduated" | "Withdrawn";

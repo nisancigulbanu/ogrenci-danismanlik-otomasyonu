@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -109,17 +110,35 @@ public class AuditSaveChangesInterceptor(ICurrentUser currentUser, IHttpContextA
             .Select(p => entry.Property(p.Name).CurrentValue?.ToString())
             .FirstOrDefault();
 
-    /// <summary>Eklemede tüm alanlar, güncellemede yalnızca değişen alanlar (eski → yeni) JSON olarak yazılır.</summary>
+    /// <summary>Log detayında enum'lar API'deki gibi metin olarak yazılır ("Online", 1 değil).</summary>
+    private static readonly JsonSerializerOptions DetailsJson = new() { Converters = { new JsonStringEnumConverter() } };
+
+    /// <summary>Maskeli alanların değeri yerine yazılan metin.</summary>
+    public const string MaskedValue = "(gizli)";
+
+    /// <summary>
+    /// Eklemede tüm alanlar, güncellemede yalnızca değişen alanlar (eski → yeni), silmede kaydın bağlı olduğu
+    /// kayıtlar (yabancı anahtarlar, ör. StudentId) JSON olarak yazılır.
+    /// [AuditMasked] alanların değeri hiçbir zaman yazılmaz: eklemede "(gizli)", güncellemede yalnızca { Changed: true }.
+    /// </summary>
     private static string? Describe(EntityEntry entry)
     {
         var properties = entry.Properties.Where(p => !p.Metadata.IsPrimaryKey());
         object? details = entry.State switch
         {
-            EntityState.Added => properties.ToDictionary(p => p.Metadata.Name, p => p.CurrentValue),
-            EntityState.Modified => properties.Where(p => p.IsModified)
-                .ToDictionary(p => p.Metadata.Name, p => new { Old = p.OriginalValue, New = p.CurrentValue }),
+            EntityState.Added => properties.ToDictionary<PropertyEntry, string, object?>(
+                p => p.Metadata.Name,
+                p => IsMasked(p) ? (p.CurrentValue is null ? null : MaskedValue) : p.CurrentValue),
+            EntityState.Modified => properties.Where(p => p.IsModified && !Equals(p.OriginalValue, p.CurrentValue)).ToDictionary<PropertyEntry, string, object?>(
+                p => p.Metadata.Name,
+                p => IsMasked(p) ? new { Changed = true } : new { Old = p.OriginalValue, New = p.CurrentValue }),
+            EntityState.Deleted => properties.Where(p => p.Metadata.IsForeignKey())
+                .ToDictionary<PropertyEntry, string, object?>(p => p.Metadata.Name, p => p.OriginalValue),
             _ => null
         };
-        return details is null ? null : JsonSerializer.Serialize(details);
+        return details is null ? null : JsonSerializer.Serialize(details, DetailsJson);
     }
+
+    private static bool IsMasked(PropertyEntry property) =>
+        property.Metadata.PropertyInfo?.IsDefined(typeof(AuditMaskedAttribute), inherit: true) == true;
 }

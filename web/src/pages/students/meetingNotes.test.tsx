@@ -1,0 +1,276 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it } from 'vitest'
+import type { MeetingNote, MeetingNoteList, StudentDetail } from '../../api/types'
+import { todayIsoDate } from '../../lib/format'
+import { mockFetch, renderApp, session } from '../../test/utils'
+
+const advisorSession = { 'POST /api/auth/refresh': () => ({ status: 200, body: session() }) }
+
+const detail: StudentDetail = {
+  id: 1,
+  studentNumber: '220201034',
+  firstName: 'Mehmet',
+  lastName: 'Yılmaz',
+  departmentName: 'Bilgisayar Mühendisliği',
+  facultyName: 'Mühendislik Fakültesi',
+  classYear: 3,
+  status: 'Active',
+  isActive: true,
+  email: '220201034@ogr.ornek.edu.tr',
+  enrolledOn: '2022-09-01',
+  gpa: 1.84,
+  lastTermGpa: 1.62,
+  totalEcts: 128,
+  graduationEcts: 240,
+  currentTermEcts: 0,
+  currentTermLabel: null,
+  termResults: [],
+  currentCourses: [],
+  advisor: null,
+  obisLastSyncedAt: null,
+}
+
+function note(overrides: Partial<MeetingNote> = {}): MeetingNote {
+  return {
+    id: 1,
+    studentId: 1,
+    meetingDate: '2026-10-14',
+    meetingType: 'InPerson',
+    topic: 'AcademicStatus',
+    summary: "GANO'nun 2.00 altına düştüğü konuşuldu.",
+    decision: null,
+    nextStep: null,
+    isSharedWithStudent: false,
+    requiresFollowUp: false,
+    nextMeetingDate: null,
+    advisorName: 'Dr. Öğr. Üyesi Ayşe Kaya',
+    isByFormerAdvisor: false,
+    createdAt: '2026-10-14T09:00:00Z',
+    updatedAt: null,
+    canEdit: true,
+    canDelete: true,
+    ...overrides,
+  }
+}
+
+function list(items: MeetingNote[], overrides: Partial<MeetingNoteList> = {}): MeetingNoteList {
+  return { items, totalCount: items.length, page: 1, pageSize: 10, canCreate: true, ...overrides }
+}
+
+function renderDetail(notes: MeetingNoteList, extra: Parameters<typeof mockFetch>[0] = {}) {
+  const calls = mockFetch({
+    ...advisorSession,
+    'GET /api/students/1': () => ({ status: 200, body: detail }),
+    'GET /api/students/1/meeting-notes': () => ({ status: 200, body: notes }),
+    ...extra,
+  })
+  renderApp('/ogrencilerim/1')
+  return calls
+}
+
+const timeline = async () => (await screen.findAllByRole('listitem')).filter((li) => li.closest('ol'))
+
+describe('Görüşme notları zaman çizelgesi', () => {
+  it('shows notes like the design with badges and text for colour meaning', async () => {
+    renderDetail(
+      list([
+        note({
+          decision: 'Haftalık çalışma planı hazırlanacak.',
+          nextStep: 'Planı getirecek.',
+          isSharedWithStudent: true,
+          requiresFollowUp: true,
+          nextMeetingDate: '2026-10-28',
+        }),
+        note({ id: 2, meetingDate: '2026-09-23', meetingType: 'Online', topic: 'CourseSelection', canDelete: false }),
+        note({ id: 3, meetingDate: '2026-03-12', topic: 'Internship', isByFormerAdvisor: true, advisorName: 'Dr. Ali Veli', canEdit: false, canDelete: false }),
+      ]),
+    )
+
+    expect(await screen.findByText('Görüşme notları (3)')).toBeInTheDocument()
+    const [first, second, third] = await timeline()
+
+    expect(first).toHaveTextContent('14 Eki 2026')
+    expect(within(first).getByText('Yüz yüze')).toBeInTheDocument()
+    expect(within(first).getByText('Akademik durum')).toBeInTheDocument()
+    expect(within(first).getByText('Öğrenciyle paylaşıldı')).toBeInTheDocument()
+    expect(within(first).getByText('Takip · 28 Eki 2026')).toBeInTheDocument()
+    expect(first).toHaveTextContent('Alınan karar: Haftalık çalışma planı hazırlanacak.')
+    expect(first).toHaveTextContent('Sonraki adım: Planı getirecek.')
+
+    // Butonlar sunucunun verdiği yetkiye göre
+    expect(within(first).getByRole('button', { name: /Düzenle/ })).toBeInTheDocument()
+    expect(within(first).getByRole('button', { name: /Sil/ })).toBeInTheDocument()
+    expect(within(second).getByText('Online')).toBeInTheDocument()
+    expect(within(second).getByRole('button', { name: /Düzenle/ })).toBeInTheDocument()
+    expect(within(second).queryByRole('button', { name: /Sil/ })).not.toBeInTheDocument()
+    expect(within(third).getByText('Önceki danışman: Dr. Ali Veli')).toBeInTheDocument()
+    expect(within(third).queryByRole('button')).not.toBeInTheDocument()
+
+    expect(screen.getByRole('button', { name: 'Not ekle' })).toBeInTheDocument()
+  })
+
+  it('hides "Not ekle" when the server does not allow creating and shows empty state', async () => {
+    renderDetail(list([], { canCreate: false }))
+
+    expect(await screen.findByText('Henüz görüşme notu yok.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Not ekle' })).not.toBeInTheDocument()
+  })
+
+  it('validates and adds a note, then refreshes the timeline', async () => {
+    let notes = list([])
+    const posted: unknown[] = []
+    const calls = renderDetail(notes, {
+      'GET /api/students/1/meeting-notes': () => ({ status: 200, body: notes }),
+      'POST /api/students/1/meeting-notes': ({ body }) => {
+        posted.push(body)
+        notes = list([note({ summary: 'Ders seçimi konuşuldu.' })])
+        return { status: 201, body: notes.items[0] }
+      },
+    })
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Not ekle' }))
+    const dialog = screen.getByRole('dialog', { name: 'Görüşme notu ekle' })
+    expect(within(dialog).getByLabelText('Görüşme tarihi')).toHaveValue(todayIsoDate())
+
+    // Boş özetle gönderilmez
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Notu kaydet' }))
+    expect(within(dialog).getByText('Görüşme özetini yazın.')).toBeInTheDocument()
+    expect(posted).toHaveLength(0)
+
+    await userEvent.selectOptions(within(dialog).getByLabelText('Görüşme türü'), 'Online')
+    await userEvent.selectOptions(within(dialog).getByLabelText('Konu'), 'CourseSelection')
+    await userEvent.type(within(dialog).getByLabelText('Görüşme özeti'), '  Ders seçimi konuşuldu.  ')
+    await userEvent.type(within(dialog).getByLabelText('Alınan karar (isteğe bağlı)'), 'BM305 alınacak.')
+    await userEvent.click(within(dialog).getByLabelText('Öğrenciyle paylaş'))
+
+    // Takip kutusu tarih alanını açar
+    expect(within(dialog).queryByLabelText('Sonraki görüşme tarihi (isteğe bağlı)')).not.toBeInTheDocument()
+    await userEvent.click(within(dialog).getByLabelText('Takip gerekiyor'))
+    await userEvent.type(within(dialog).getByLabelText('Sonraki görüşme tarihi (isteğe bağlı)'), '2099-01-10')
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Notu kaydet' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(posted[0]).toEqual({
+      meetingDate: todayIsoDate(),
+      meetingType: 'Online',
+      topic: 'CourseSelection',
+      summary: 'Ders seçimi konuşuldu.',
+      decision: 'BM305 alınacak.',
+      nextStep: null,
+      isSharedWithStudent: true,
+      requiresFollowUp: true,
+      nextMeetingDate: '2099-01-10',
+    })
+    expect(await screen.findByText('Görüşme notları (1)')).toBeInTheDocument()
+    expect(calls.filter((c) => c.key === 'GET /api/students/1/meeting-notes')).toHaveLength(2)
+  })
+
+  it('shows the server message when saving fails', async () => {
+    renderDetail(list([]), {
+      'POST /api/students/1/meeting-notes': () => ({ status: 403, body: { title: 'Bu öğrencinin görüşme notlarına erişim yetkiniz yok.' } }),
+    })
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Not ekle' }))
+    const dialog = screen.getByRole('dialog')
+    await userEvent.type(within(dialog).getByLabelText('Görüşme özeti'), 'Özet')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Notu kaydet' }))
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Bu öğrencinin görüşme notlarına erişim yetkiniz yok.')
+  })
+
+  it('edits a note with the form pre-filled', async () => {
+    const sent: unknown[] = []
+    renderDetail(list([note({ requiresFollowUp: true, nextMeetingDate: '2026-10-28', decision: 'Eski karar' })]), {
+      'PUT /api/meeting-notes/1': ({ body }) => {
+        sent.push(body)
+        return { status: 200, body: note() }
+      },
+    })
+
+    const [entry] = await timeline()
+    await userEvent.click(within(entry).getByRole('button', { name: /Düzenle/ }))
+    const dialog = screen.getByRole('dialog', { name: 'Görüşme notunu düzenle' })
+    expect(within(dialog).getByLabelText('Görüşme tarihi')).toHaveValue('2026-10-14')
+    expect(within(dialog).getByLabelText('Takip gerekiyor')).toBeChecked()
+    expect(within(dialog).getByLabelText('Sonraki görüşme tarihi (isteğe bağlı)')).toHaveValue('2026-10-28')
+
+    // Takip kaldırılınca sonraki görüşme tarihi gönderilmez
+    await userEvent.click(within(dialog).getByLabelText('Takip gerekiyor'))
+    await userEvent.clear(within(dialog).getByLabelText('Alınan karar (isteğe bağlı)'))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Değişiklikleri kaydet' }))
+
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0]).toMatchObject({ meetingDate: '2026-10-14', requiresFollowUp: false, nextMeetingDate: null, decision: null })
+  })
+
+  it('asks for confirmation before deleting and shows server refusal', async () => {
+    let deleteCalls = 0
+    renderDetail(list([note()]), {
+      'DELETE /api/meeting-notes/1': () => {
+        deleteCalls++
+        return { status: 403, body: { title: 'Not yalnızca oluşturulduktan sonraki 24 saat içinde silinebilir; bu notu düzenleyebilirsiniz.' } }
+      },
+    })
+
+    const [entry] = await timeline()
+    await userEvent.click(within(entry).getByRole('button', { name: /Sil/ }))
+    const dialog = screen.getByRole('dialog', { name: 'Görüşme notunu sil' })
+    expect(dialog).toHaveTextContent('14 Eki 2026 tarihli görüşme notu kalıcı olarak silinecek.')
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Vazgeç' }))
+    expect(deleteCalls).toBe(0)
+
+    await userEvent.click(within(entry).getByRole('button', { name: /Sil/ }))
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Notu sil' }))
+    expect(await within(screen.getByRole('dialog')).findByRole('alert')).toHaveTextContent('24 saat')
+    expect(deleteCalls).toBe(1)
+  })
+
+  it('deletes a note after confirmation', async () => {
+    let notes = list([note()])
+    renderDetail(notes, {
+      'GET /api/students/1/meeting-notes': () => ({ status: 200, body: notes }),
+      'DELETE /api/meeting-notes/1': () => {
+        notes = list([])
+        return { status: 204 }
+      },
+    })
+
+    const [entry] = await timeline()
+    await userEvent.click(within(entry).getByRole('button', { name: /Sil/ }))
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Notu sil' }))
+
+    expect(await screen.findByText('Henüz görüşme notu yok.', { exact: false })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+})
+
+describe('Öğrenci listesi son görüşme sütunu', () => {
+  it('shows the last meeting date or "Görüşme yok"', async () => {
+    const base = {
+      studentNumber: '220201034', firstName: 'Mehmet', lastName: 'Yılmaz', classYear: 3, status: 'Active' as const,
+      isActive: true, gpa: 2.5, totalEcts: 128, advisorName: 'Dr. Öğr. Üyesi Ayşe Kaya',
+    }
+    mockFetch({
+      ...advisorSession,
+      'GET /api/students': () => ({
+        status: 200,
+        body: {
+          items: [
+            { ...base, id: 1, lastMeetingDate: '2026-10-14' },
+            { ...base, id: 2, firstName: 'Elif', lastName: 'Işık', lastMeetingDate: null },
+          ],
+          totalCount: 2, page: 1, pageSize: 20,
+        },
+      }),
+    })
+
+    renderApp('/ogrencilerim')
+
+    expect(await screen.findByRole('columnheader', { name: 'Son görüşme' })).toBeInTheDocument()
+    expect(screen.getByText('14 Eki 2026').closest('tr')).toHaveTextContent('Mehmet Yılmaz')
+    expect(screen.getByText('Görüşme yok').closest('tr')).toHaveTextContent('Elif Işık')
+  })
+})

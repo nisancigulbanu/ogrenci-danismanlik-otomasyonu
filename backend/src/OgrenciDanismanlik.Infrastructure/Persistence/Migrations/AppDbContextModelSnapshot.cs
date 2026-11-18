@@ -389,6 +389,74 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                     b.ToTable("Departments");
                 });
 
+            modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.MeetingNote", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AdvisorId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Decision")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<bool>("IsSharedWithStudent")
+                        .HasColumnType("bit");
+
+                    b.Property<DateOnly>("MeetingDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("MeetingType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateOnly?>("NextMeetingDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("NextStep")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<bool>("RequiresFollowUp")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Summary")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<string>("Topic")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AdvisorId", "RequiresFollowUp");
+
+                    b.HasIndex("StudentId", "MeetingDate")
+                        .IsDescending(false, true);
+
+                    b.ToTable("MeetingNotes", t =>
+                        {
+                            t.HasCheckConstraint("CK_MeetingNotes_NextMeetingDate", "[NextMeetingDate] IS NULL OR ([RequiresFollowUp] = 1 AND [NextMeetingDate] > [MeetingDate])");
+                        });
+                });
+
             modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.Student", b =>
                 {
                     b.Property<int>("Id")
@@ -832,6 +900,25 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
 
                     b.HasOne("OgrenciDanismanlik.Domain.Entities.Student", "Student")
                         .WithMany("AdvisorAssignments")
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Advisor");
+
+                    b.Navigation("Student");
+                });
+
+            modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.MeetingNote", b =>
+                {
+                    b.HasOne("OgrenciDanismanlik.Domain.Entities.Advisor", "Advisor")
+                        .WithMany()
+                        .HasForeignKey("AdvisorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("OgrenciDanismanlik.Domain.Entities.Student", "Student")
+                        .WithMany()
                         .HasForeignKey("StudentId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();

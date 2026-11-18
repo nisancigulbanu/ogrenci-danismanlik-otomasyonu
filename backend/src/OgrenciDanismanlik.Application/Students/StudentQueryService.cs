@@ -43,6 +43,8 @@ public class StudentQueryService(
             return Fail<PagedResult<StudentListItem>>(ServiceError.Validation, "GANO alt sınırı üst sınırdan büyük olamaz.");
         }
 
+        // Öğrenci kendi listesinde yalnızca kendisiyle paylaşılan görüşmeleri "son görüşme" olarak görür
+        var sharedNotesOnly = currentUser.IsInRole(Roles.Student);
         var students = accessPolicy.VisibleStudents().AsNoTracking();
 
         if (!query.IncludeInactive)
@@ -103,7 +105,12 @@ public class StudentQueryService(
                 s.AdvisorAssignments
                     .Where(a => a.EndDate == null)
                     .Select(a => a.Advisor.Title + " " + a.Advisor.FirstName + " " + a.Advisor.LastName)
-                    .FirstOrDefault()))
+                    .FirstOrDefault(),
+                includeAcademic
+                    ? db.MeetingNotes
+                        .Where(n => n.StudentId == s.Id && (!sharedNotesOnly || n.IsSharedWithStudent))
+                        .Max(n => (DateOnly?)n.MeetingDate)
+                    : null))
             .ToListAsync(cancellationToken);
 
         return ServiceResult<PagedResult<StudentListItem>>.Ok(new PagedResult<StudentListItem>(items, totalCount, page, pageSize));

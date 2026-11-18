@@ -13,7 +13,7 @@ import { SearchInput } from '../../components/SearchInput'
 import { Select } from '../../components/Select'
 import { Spinner } from '../../components/Spinner'
 import tableStyles from '../../components/Table.module.css'
-import { DEFAULT_GRADUATION_ECTS, formatGpa, GPA_RISK_THRESHOLD, isGpaAtRisk, studentStatusLabels } from '../../lib/format'
+import { DEFAULT_GRADUATION_ECTS, formatDate, formatGpa, GPA_RISK_THRESHOLD, isGpaAtRisk, studentStatusLabels } from '../../lib/format'
 import { useDebouncedValue } from '../../lib/useDebouncedValue'
 import styles from './StudentListPage.module.css'
 
@@ -158,8 +158,8 @@ function AdvisorTable({ rows }: { rows: StudentListItem[] }) {
               <Lock size={13} aria-hidden="true" /> OBS'den gelen bilgiler
             </span>
           </th>
-          {/* Durum (2.3) ve Son görüşme (2.1) sütunları o adımlarda eklenecek */}
-          <th colSpan={1} className={`${tableStyles.groupAdvising} ${tableStyles.divider}`} scope="colgroup">
+          {/* Durum sütunu 2.3'te (uyarı kuralları) eklenecek */}
+          <th colSpan={2} className={`${tableStyles.groupAdvising} ${tableStyles.divider}`} scope="colgroup">
             Danışmanlık kayıtları
           </th>
         </tr>
@@ -170,6 +170,9 @@ function AdvisorTable({ rows }: { rows: StudentListItem[] }) {
           <th scope="col">GANO</th>
           <th scope="col">AKTS</th>
           <th scope="col" className={tableStyles.divider}>
+            Son görüşme
+          </th>
+          <th scope="col">
             <span className="visually-hidden">İşlem</span>
           </th>
         </tr>
@@ -198,6 +201,9 @@ function AdvisorTable({ rows }: { rows: StudentListItem[] }) {
                 {student.totalEcts ?? '—'} / {DEFAULT_GRADUATION_ECTS}
               </td>
               <td className={tableStyles.divider}>
+                {student.lastMeetingDate ? formatDate(student.lastMeetingDate) : <span className={styles.muted}>Görüşme yok</span>}
+              </td>
+              <td>
                 {/* Liste filtreleri detay sayfasından "Öğrencilerim"e dönüşte korunur */}
                 <Link to={`/ogrencilerim/${student.id}`} state={{ listSearch: searchParams.toString() }}>
                   Detay<span className="visually-hidden">: {student.firstName} {student.lastName}</span>

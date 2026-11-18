@@ -1,0 +1,187 @@
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { Pencil, Plus, Trash2 } from 'lucide-react'
+import { useState } from 'react'
+import { ApiError } from '../../api/client'
+import { meetingNotesApi } from '../../api/meetingNotes'
+import type { MeetingNote } from '../../api/types'
+import { Alert } from '../../components/Alert'
+import { Badge } from '../../components/Badge'
+import { Button } from '../../components/Button'
+import { Card } from '../../components/Card'
+import { Dialog } from '../../components/Dialog'
+import { Spinner } from '../../components/Spinner'
+import { formatDate, meetingTopicLabels, meetingTypeLabels } from '../../lib/format'
+import { MeetingNoteDialog } from './MeetingNoteDialog'
+import styles from './MeetingNotesTimeline.module.css'
+
+const PAGE_SIZE = 10
+
+/**
+ * Öğrenci detayındaki "Danışmanlık kayıtları" kartı: görüşme notları zaman çizelgesi (en yeni üstte).
+ * Hangi butonların görüneceğine sunucu karar verir (canCreate / canEdit / canDelete); arayüz yalnızca gizler.
+ * Randevular (3.1) ve belgeler (3.2) bu karta sekme olarak eklenecek.
+ */
+export function MeetingNotesCard({ studentId }: { studentId: number }) {
+  const [editing, setEditing] = useState<MeetingNote | 'new' | null>(null)
+  const [deleting, setDeleting] = useState<MeetingNote | null>(null)
+
+  const query = useInfiniteQuery({
+    queryKey: ['meeting-notes', studentId],
+    queryFn: ({ pageParam }) => meetingNotesApi.list(studentId, pageParam, PAGE_SIZE),
+    initialPageParam: 1,
+    getNextPageParam: (last) => (last.page * last.pageSize < last.totalCount ? last.page + 1 : undefined),
+  })
+
+  const firstPage = query.data?.pages[0]
+  const notes = query.data?.pages.flatMap((p) => p.items) ?? []
+
+  return (
+    <Card
+      title="Danışmanlık kayıtları"
+      actions={
+        firstPage?.canCreate ? (
+          <Button onClick={() => setEditing('new')}>
+            <Plus size={18} aria-hidden="true" /> Not ekle
+          </Button>
+        ) : null
+      }
+    >
+      <div className={styles.tabs}>
+        <span className={styles.activeTab}>Görüşme notları{firstPage ? ` (${firstPage.totalCount})` : ''}</span>
+      </div>
+
+      {query.isError ? (
+        <Alert>{query.error instanceof ApiError ? query.error.message : 'Görüşme notları yüklenemedi.'}</Alert>
+      ) : query.isPending ? (
+        <Spinner label="Görüşme notları yükleniyor" />
+      ) : notes.length === 0 ? (
+        <p className={styles.empty}>
+          Henüz görüşme notu yok.{firstPage?.canCreate ? ' Görüşmeden sonra "Not ekle" ile kaydedebilirsiniz.' : ''}
+        </p>
+      ) : (
+        <>
+          <ol className={styles.timeline}>
+            {notes.map((note, index) => (
+              <MeetingNoteEntry
+                key={note.id}
+                note={note}
+                latest={index === 0}
+                onEdit={() => setEditing(note)}
+                onDelete={() => setDeleting(note)}
+              />
+            ))}
+          </ol>
+          {query.hasNextPage ? (
+            <Button className={styles.more} variant="secondary" onClick={() => query.fetchNextPage()} loading={query.isFetchingNextPage}>
+              Daha fazla göster
+            </Button>
+          ) : null}
+        </>
+      )}
+
+      {editing ? (
+        <MeetingNoteDialog studentId={studentId} note={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />
+      ) : null}
+      {deleting ? <DeleteNoteDialog studentId={studentId} note={deleting} onClose={() => setDeleting(null)} /> : null}
+    </Card>
+  )
+}
+
+function MeetingNoteEntry({
+  note,
+  latest,
+  onEdit,
+  onDelete,
+}: {
+  note: MeetingNote
+  latest: boolean
+  onEdit: () => void
+  onDelete: () => void
+}) {
+  const date = formatDate(note.meetingDate)
+  return (
+    <li className={styles.entry}>
+      <span className={`${styles.dot} ${latest ? styles.dotLatest : ''}`} aria-hidden="true" />
+      <div className={styles.content}>
+        <div className={styles.header}>
+          <p className={styles.meta}>
+            <time className={styles.date} dateTime={note.meetingDate}>
+              {date}
+            </time>
+            <span aria-hidden="true">·</span>
+            <span>{meetingTypeLabels[note.meetingType]}</span>
+            <Badge tone="info">{meetingTopicLabels[note.topic]}</Badge>
+            {note.isSharedWithStudent ? <Badge>Öğrenciyle paylaşıldı</Badge> : null}
+            {note.requiresFollowUp ? (
+              <Badge tone="warning">Takip{note.nextMeetingDate ? ` · ${formatDate(note.nextMeetingDate)}` : ' gerekiyor'}</Badge>
+            ) : null}
+          </p>
+          {note.canEdit || note.canDelete ? (
+            <span className={styles.actions}>
+              {note.canEdit ? (
+                <button type="button" className={styles.action} onClick={onEdit}>
+                  <Pencil size={15} aria-hidden="true" /> Düzenle<span className="visually-hidden"> ({date} tarihli not)</span>
+                </button>
+              ) : null}
+              {note.canDelete ? (
+                <button type="button" className={styles.action} onClick={onDelete}>
+                  <Trash2 size={15} aria-hidden="true" /> Sil<span className="visually-hidden"> ({date} tarihli not)</span>
+                </button>
+              ) : null}
+            </span>
+          ) : null}
+        </div>
+
+        <p className={styles.summary}>{note.summary}</p>
+        {note.decision ? (
+          <p className={styles.detail}>
+            <span className={styles.detailLabel}>Alınan karar:</span> {note.decision}
+          </p>
+        ) : null}
+        {note.nextStep ? (
+          <p className={styles.detail}>
+            <span className={styles.detailLabel}>Sonraki adım:</span> {note.nextStep}
+          </p>
+        ) : null}
+
+        {note.isByFormerAdvisor ? <p className={styles.author}>Önceki danışman: {note.advisorName}</p> : null}
+      </div>
+    </li>
+  )
+}
+
+/** Silme onayı. Not yalnızca oluşturulduktan sonraki 24 saat içinde silinebilir (sunucu da denetler). */
+function DeleteNoteDialog({ studentId, note, onClose }: { studentId: number; note: MeetingNote; onClose: () => void }) {
+  const queryClient = useQueryClient()
+  const mutation = useMutation({
+    mutationFn: () => meetingNotesApi.remove(note.id),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['meeting-notes', studentId] }),
+        queryClient.invalidateQueries({ queryKey: ['students'] }),
+      ])
+      onClose()
+    },
+  })
+
+  return (
+    <Dialog title="Görüşme notunu sil" onClose={onClose} size="small">
+      <div className={styles.confirm}>
+        {mutation.isError ? (
+          <Alert>{mutation.error instanceof ApiError ? mutation.error.message : 'Not silinemedi.'}</Alert>
+        ) : null}
+        <p>
+          {formatDate(note.meetingDate)} tarihli görüşme notu kalıcı olarak silinecek. Bu işlem geri alınamaz.
+        </p>
+        <div className={styles.confirmActions}>
+          <Button variant="secondary" onClick={onClose}>
+            Vazgeç
+          </Button>
+          <Button onClick={() => mutation.mutate()} loading={mutation.isPending}>
+            Notu sil
+          </Button>
+        </div>
+      </div>
+    </Dialog>
+  )
+}

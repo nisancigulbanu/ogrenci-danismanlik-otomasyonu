@@ -17,6 +17,7 @@ public interface IApplicationDbContext
     DbSet<StudentCourseEnrollment> StudentCourseEnrollments { get; }
     DbSet<Term> Terms { get; }
     DbSet<AdvisorAssignment> AdvisorAssignments { get; }
+    DbSet<MeetingNote> MeetingNotes { get; }
     DbSet<SyncRun> SyncRuns { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);

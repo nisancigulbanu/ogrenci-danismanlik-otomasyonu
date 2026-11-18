@@ -55,13 +55,19 @@ public abstract class ApiControllerBase : ControllerBase
     }
 
     /// <summary>Servis sonucunu HTTP yanıtına çevirir: 400 / 403 / 404 + Türkçe mesaj.</summary>
-    protected ActionResult<T> FromResult<T>(ServiceResult<T> result)
-    {
-        if (result.Succeeded)
-        {
-            return Ok(result.Value);
-        }
+    protected ActionResult<T> FromResult<T>(ServiceResult<T> result) =>
+        result.Succeeded ? Ok(result.Value) : ServiceProblem(result);
 
+    /// <summary>Kayıt oluşturan işlemler: başarılıysa 201 Created + oluşan kaydın adresi.</summary>
+    protected ActionResult<T> FromCreatedResult<T>(ServiceResult<T> result, Func<T, string> location) =>
+        result.Succeeded ? Created(location(result.Value!), result.Value) : ServiceProblem(result);
+
+    /// <summary>Gövde döndürmeyen işlemler (ör. silme): başarılıysa 204 No Content.</summary>
+    protected ActionResult FromNoContentResult<T>(ServiceResult<T> result) =>
+        result.Succeeded ? NoContent() : ServiceProblem(result);
+
+    private static ObjectResult ServiceProblem<T>(ServiceResult<T> result)
+    {
         var status = result.Error switch
         {
             ServiceError.Forbidden => StatusCodes.Status403Forbidden,

@@ -106,5 +106,11 @@ public static class DemoUserSeeder
             await db.SaveChangesAsync();
             logger.LogInformation("{Count} demo hesap oluşturuldu/güncellendi (ortak geliştirme şifresiyle).", created);
         }
+
+        var notes = await DemoMeetingNoteSeeder.SeedAsync(db, scope.ServiceProvider.GetRequiredService<TimeProvider>());
+        if (notes > 0)
+        {
+            logger.LogInformation("{Count} demo görüşme notu eklendi.", notes);
+        }
     }
 }

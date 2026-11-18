@@ -1,0 +1,57 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.options {
+  border: none;
+  margin: 0;
+  padding: 16px;
+  background: var(--surface-muted);
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-md);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.help {
+  margin-top: 4px;
+  margin-left: 28px;
+  font-size: var(--font-size-sm);
+  color: var(--text-muted);
+}
+
+.followUpDate {
+  margin-top: 12px;
+  margin-left: 28px;
+  max-width: 260px;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+@media (max-width: 700px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .actions {
+    flex-direction: column-reverse;
+  }
+
+  .followUpDate {
+    margin-left: 0;
+    max-width: none;
+  }
+}

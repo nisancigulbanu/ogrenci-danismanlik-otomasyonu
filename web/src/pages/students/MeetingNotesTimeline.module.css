@@ -1,0 +1,156 @@
+/* Sekme başlığı (tasarım: "Görüşme notları (3)"; diğer sekmeler 3.1 ve 3.2'de eklenecek) */
+.tabs {
+  display: flex;
+  gap: 24px;
+  margin: 0 -24px 8px;
+  padding: 0 24px;
+  border-bottom: 1px solid var(--border);
+}
+
+.activeTab {
+  padding: 10px 2px 12px;
+  margin-bottom: -1px;
+  border-bottom: 2px solid var(--primary);
+  color: var(--primary);
+  font-size: var(--font-size-lg);
+  font-weight: 600;
+}
+
+.empty {
+  padding: 16px 0 4px;
+  color: var(--text-muted);
+}
+
+.timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.entry {
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr);
+  gap: 20px;
+  padding: 20px 0;
+  border-bottom: 1px solid var(--divider);
+}
+
+.entry:last-child {
+  border-bottom: none;
+}
+
+.dot {
+  width: 12px;
+  height: 12px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  opacity: 0.55;
+}
+
+.dotLatest {
+  background: var(--primary);
+  opacity: 1;
+}
+
+.content {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.meta {
+  flex: 1 1 320px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: var(--font-size-md);
+}
+
+.date {
+  color: var(--text);
+  font-weight: 600;
+  font-size: var(--font-size-lg);
+}
+
+.summary {
+  color: var(--text-secondary);
+  line-height: 1.6;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.detail {
+  color: var(--text-secondary);
+  line-height: 1.5;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.detailLabel {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 4px 12px;
+}
+
+.more {
+  margin-top: 16px;
+}
+
+.author {
+  font-size: var(--font-size-sm);
+  color: var(--text-muted);
+}
+
+.actions {
+  display: inline-flex;
+  gap: 4px;
+  margin-left: auto;
+  margin-top: -4px;
+}
+
+.action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 10px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--primary);
+  font-size: var(--font-size-md);
+  cursor: pointer;
+}
+
+.action:hover {
+  background: var(--primary-soft);
+}
+
+.confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  color: var(--text-secondary);
+}
+
+.confirmActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+@media (max-width: 600px) {
+  .entry {
+    gap: 12px;
+  }
+}

@@ -1,0 +1,395 @@
+using System.Net;
+using System.Net.Http.Json;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using OgrenciDanismanlik.Application.Auditing;
+using OgrenciDanismanlik.Application.Common;
+using OgrenciDanismanlik.Application.MeetingNotes;
+using OgrenciDanismanlik.Application.Students;
+using OgrenciDanismanlik.Domain;
+using OgrenciDanismanlik.Domain.Entities;
+using OgrenciDanismanlik.Domain.Enums;
+using OgrenciDanismanlik.Infrastructure.Auditing;
+
+namespace OgrenciDanismanlik.IntegrationTests;
+
+/// <summary>Görüşme notları API'si ve yetki kuralları (rapor F6, Senaryo 2).</summary>
+[Collection(DatabaseCollection.Name)]
+public class MeetingNotesApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
+{
+    private const string AdvisorA1 = "ayse.kaya";
+    private const string AdvisorA2 = "veli.demir";
+    private const string StudentUser = "220201034";
+    private const string SecretText = "GİZLİ-ÖZET-METNİ";
+
+    private static readonly DateOnly Today = DateOnly.FromDateTime(DateTime.Now);
+    private Seed _seed = null!;
+
+    public async Task InitializeAsync()
+    {
+        await fixture.ResetAsync();
+        _seed = await SeedAsync();
+    }
+
+    public Task DisposeAsync() => Task.CompletedTask;
+
+    [Fact]
+    public async Task Advisor_creates_note_and_gets_201_with_permissions()
+    {
+        var client = await TestUsers.ClientForAsync(fixture.Factory, AdvisorA1);
+
+        var response = await client.PostAsJsonAsync(NotesUrl(_seed.Mehmet), Request() with
+        {
+            Decision = "  Çalışma planı hazırlanacak  ", NextStep = "   ", RequiresFollowUp = true, NextMeetingDate = Today.AddDays(7)
+        }, TestUsers.Json);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var note = (await response.Content.ReadFromJsonAsync<MeetingNoteItem>(TestUsers.Json))!;
+        Assert.Equal($"/api/meeting-notes/{note.Id}", response.Headers.Location!.OriginalString);
+        Assert.Equal("Çalışma planı hazırlanacak", note.Decision);     // kırpıldı
+        Assert.Null(note.NextStep);                                     // boşluk → null
+        Assert.Equal(Today.AddDays(7), note.NextMeetingDate);
+        Assert.Equal("Dr. Öğr. Üyesi Test A1", note.AdvisorName);
+        Assert.False(note.IsByFormerAdvisor);
+        Assert.True(note.CanEdit);
+        Assert.True(note.CanDelete);
+        Assert.Equal(DateTimeKind.Utc, note.CreatedAt.Kind);
+    }
+
+    [Fact]
+    public async Task Created_note_is_audited_without_its_text()
+    {
+        var client = await TestUsers.ClientForAsync(fixture.Factory, AdvisorA1);
+
+        var note = await CreateAsync(client, Request() with { Decision = SecretText });
+
+        await using var db = fixture.CreateContext();
+        var log = await db.AuditLogs.SingleAsync(l => l.EntityType == nameof(MeetingNote) && l.Action == AuditActions.Created);
+        Assert.Equal(note.Id.ToString(), log.EntityId);
+        Assert.Equal(_seed.A1UserId, log.UserId);
+        Assert.Contains($"\"StudentId\":{_seed.Mehmet.Id}", log.Details);
+        Assert.Contains($"\"Summary\":\"{AuditSaveChangesInterceptor.MaskedValue}\"", log.Details);
+        Assert.Contains("\"NextStep\":null", log.Details);              // boş alan "(gizli)" yazılmaz
+        Assert.Contains("\"MeetingType\":\"InPerson\"", log.Details);   // enum'lar metin olarak
+        Assert.False(await db.AuditLogs.AnyAsync(l => l.Details!.Contains(SecretText)));
+    }
+
+    [Fact]
+    public async Task Advisor_sees_all_notes_newest_first()
+    {
+        await AddNoteAsync(_seed.Mehmet, _seed.A1, Today.AddDays(-30), shared: true);
+        await AddNoteAsync(_seed.Mehmet, _seed.A1, Today.AddDays(-2), shared: false, followUp: Today.AddDays(5));
+        await AddNoteAsync(_seed.Mehmet, _seed.A1, Today.AddDays(-10), shared: true);
+        var client = await TestUsers.ClientForAsync(fixture.Factory, AdvisorA1);
+
+        var list = await GetListAsync(client, NotesUrl(_seed.Mehmet));
+
+        Assert.True(list.CanCreate);
+        Assert.Equal(3, list.TotalCount);
+        Assert.Equal([Today.AddDays(-2), Today.AddDays(-10), Today.AddDays(-30)], list.Items.Select(n => n.MeetingDate));
+        Assert.True(list.Items[0].RequiresFollowUp);
+        Assert.Equal(Today.AddDays(5), list.Items[0].NextMeetingDate);
+
+        await using var db = fixture.CreateContext();
+        Assert.True(await db.AuditLogs.AnyAsync(l =>
+            l.Action == AuditActions.StudentViewed && l.Details == "Görüşme notları" && l.EntityId == _seed.Mehmet.Id.ToString()));
+    }
+
+    [Fact]
+    public async Task Paging_returns_requested_page()
+    {
+        for (var i = 1; i <= 3; i++)
+        {
+            await AddNoteAsync(_seed.Mehmet, _seed.A1, Today.AddDays(-i));
+        }
+        var client = await TestUsers.ClientForAsync(fixture.Factory, AdvisorA1);
+
+        var page = await GetListAsync(client, NotesUrl(_seed.Mehmet) + "?page=2&pageSize=2");
+
+        Assert.Equal(3, page.TotalCount);
+        Assert.Equal([Today.AddDays(-3)], page.Items.Select(n => n.MeetingDate));
+    }
+
+    [Fact]
+    public async Task Student_sees_only_shared_notes_without_follow_up_details()
+    {
+        await AddNoteAsync(_seed.Mehmet, _seed.A1, Today.AddDays(-3), shared: true, followUp: Today.AddDays(5));
+        await AddNoteAsync(_seed.Mehmet, _seed.A1, Today.AddDays(-1), shared: false);
+        var client = await TestUsers.ClientForAsync(fixture.Factory, StudentUser);
+
+        var list = await GetListAsync(client, NotesUrl(_seed.Mehmet));
+
+        var note = Assert.Single(list.Items);
+        Assert.Equal(1, list.TotalCount);
+        Assert.True(note.IsSharedWithStudent);
+        Assert.False(note.RequiresFollowUp);                            // danışmanın iç bilgisi gizli
+        Assert.Null(note.NextMeetingDate);
+        Assert.False(list.CanCreate);
+        Assert.False(note.CanEdit);
+        Assert.False(note.CanDelete);
+    }
+
+    [Fact]
+    public async Task Student_cannot_write_or_read_other_students_notes()
+    {
+        var noteId = await AddNoteAsync(_seed.Mehmet, _seed.A1, Today, shared: true);
+        var client = await TestUsers.ClientForAsync(fixture.Factory, StudentUser);
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync(NotesUrl(_seed.Mehmet), Request(), TestUsers.Json)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PutAsJsonAsync($"/api/meeting-notes/{noteId}", Request(), TestUsers.Json)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.DeleteAsync($"/api/meeting-notes/{noteId}")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(NotesUrl(_seed.Zeynep))).StatusCode);
+    }
+
+    [Fact]
+    public async Task Other_advisor_cannot_read_write_or_change_notes_and_denial_is_audited()
+    {
+        var noteId = await AddNoteAsync(_seed.Mehmet, _seed.A1, Today);
+        var client = await TestUsers.ClientForAsync(fixture.Factory, AdvisorA2);
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(NotesUrl(_seed.Mehmet))).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync(NotesUrl(_seed.Mehmet), Request(), TestUsers.Json)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PutAsJsonAsync($"/api/meeting-notes/{noteId}", Request(), TestUsers.Json)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.DeleteAsync($"/api/meeting-notes/{noteId}")).StatusCode);
+
+        await using var db = fixture.CreateContext();
+        Assert.True(await db.AuditLogs.AnyAsync(l => l.Action == AuditActions.StudentAccessDenied && l.UserId == _seed.A2UserId));
+        Assert.Equal(1, await db.MeetingNotes.CountAsync());
+    }
+
+    [Theory]
+    [InlineData("bolum.admin")]
+    [InlineData("sistem.admin")]
+    public async Task Admins_cannot_access_meeting_notes(string userName)
+    {
+        var noteId = await AddNoteAsync(_seed.Mehmet, _seed.A1, Today, shared: true);
+        var client = await TestUsers.ClientForAsync(fixture.Factory, userName);
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(NotesUrl(_seed.Mehmet))).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync(NotesUrl(_seed.Mehmet), Request(), TestUsers.Json)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PutAsJsonAsync($"/api/meeting-notes/{noteId}", Request(), TestUsers.Json)).StatusCode);
+    }
+
+    [Fact]
+    public async Task After_reassignment_new_advisor_sees_history_but_only_author_rules_apply()
+    {
+        var a1Client = await TestUsers.ClientForAsync(fixture.Factory, AdvisorA1);
+        var note = await CreateAsync(a1Client, Request());
+        await ReassignAsync(_seed.Mehmet, from: _seed.A1, to: _seed.A2);
+        var a2Client = await TestUsers.ClientForAsync(fixture.Factory, AdvisorA2);
+
+        // Yeni danışman geçmişi görür ama eski danışmanın notunu değiştiremez
+        var list = await GetListAsync(a2Client, NotesUrl(_seed.Mehmet));
+        var seen = Assert.Single(list.Items);
+        Assert.True(seen.IsByFormerAdvisor);
+        Assert.False(seen.CanEdit);
+        Assert.False(seen.CanDelete);
+        Assert.True(list.CanCreate);
+        Assert.Equal(HttpStatusCode.Forbidden, (await a2Client.PutAsJsonAsync($"/api/meeting-notes/{note.Id}", Request(), TestUsers.Json)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await a2Client.DeleteAsync($"/api/meeting-notes/{note.Id}")).StatusCode);
+
+        // Eski danışman öğrenciye erişimini kaybeder; kendi notunu da değiştiremez
+        Assert.Equal(HttpStatusCode.Forbidden, (await a1Client.GetAsync(NotesUrl(_seed.Mehmet))).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await a1Client.PutAsJsonAsync($"/api/meeting-notes/{note.Id}", Request(), TestUsers.Json)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await a1Client.DeleteAsync($"/api/meeting-notes/{note.Id}")).StatusCode);
+
+        // Yeni danışman kendi notunu ekleyebilir
+        Assert.Equal(HttpStatusCode.Created, (await a2Client.PostAsJsonAsync(NotesUrl(_seed.Mehmet), Request(), TestUsers.Json)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Author_updates_note_and_change_is_audited_without_text()
+    {
+        var client = await TestUsers.ClientForAsync(fixture.Factory, AdvisorA1);
+        var note = await CreateAsync(client, Request());
+
+        var response = await client.PutAsJsonAsync($"/api/meeting-notes/{note.Id}",
+            Request() with { Summary = SecretText, IsSharedWithStudent = true, Topic = MeetingTopic.Career }, TestUsers.Json);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var updated = (await response.Content.ReadFromJsonAsync<MeetingNoteItem>(TestUsers.Json))!;
+        Assert.Equal(SecretText, updated.Summary);
+        Assert.Equal(MeetingTopic.Career, updated.Topic);
+        Assert.NotNull(updated.UpdatedAt);
+
+        await using var db = fixture.CreateContext();
+        var log = await db.AuditLogs.SingleAsync(l => l.EntityType == nameof(MeetingNote) && l.Action == AuditActions.Updated);
+        Assert.Contains("\"Summary\":{\"Changed\":true}", log.Details);
+        Assert.Contains("\"IsSharedWithStudent\":{\"Old\":false,\"New\":true}", log.Details);
+        Assert.DoesNotContain("MeetingDate", log.Details);               // değişmeyen alan yazılmaz
+        Assert.False(await db.AuditLogs.AnyAsync(l => l.Details!.Contains(SecretText)));
+    }
+
+    [Fact]
+    public async Task Author_deletes_within_24_hours_and_deletion_is_audited_with_ids_only()
+    {
+        var client = await TestUsers.ClientForAsync(fixture.Factory, AdvisorA1);
+        var note = await CreateAsync(client, Request() with { Summary = SecretText });
+
+        var response = await client.DeleteAsync($"/api/meeting-notes/{note.Id}");
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        await using var db = fixture.CreateContext();
+        Assert.False(await db.MeetingNotes.AnyAsync());
+        var log = await db.AuditLogs.SingleAsync(l => l.EntityType == nameof(MeetingNote) && l.Action == AuditActions.Deleted);
+        Assert.Equal(note.Id.ToString(), log.EntityId);
+        Assert.Equal(_seed.A1UserId, log.UserId);
+        Assert.Equal($"{{\"AdvisorId\":{_seed.A1.Id},\"StudentId\":{_seed.Mehmet.Id}}}", log.Details);
+        Assert.False(await db.AuditLogs.AnyAsync(l => l.Details!.Contains(SecretText)));
+    }
+
+    [Fact]
+    public async Task After_24_hours_note_can_be_edited_but_not_deleted()
+    {
+        var client = await TestUsers.ClientForAsync(fixture.Factory, AdvisorA1);
+        var note = await CreateAsync(client, Request());
+        await using (var db = fixture.CreateContext())
+        {
+            await db.MeetingNotes.Where(n => n.Id == note.Id)
+                .ExecuteUpdateAsync(s => s.SetProperty(n => n.CreatedAt, DateTime.UtcNow.AddHours(-25)));
+        }
+
+        var listed = Assert.Single((await GetListAsync(client, NotesUrl(_seed.Mehmet))).Items);
+        Assert.True(listed.CanEdit);
+        Assert.False(listed.CanDelete);
+
+        var delete = await client.DeleteAsync($"/api/meeting-notes/{note.Id}");
+        Assert.Equal(HttpStatusCode.Forbidden, delete.StatusCode);
+        Assert.Contains("24 saat", (await delete.Content.ReadFromJsonAsync<ProblemDetails>())!.Title);
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync($"/api/meeting-notes/{note.Id}", Request(), TestUsers.Json)).StatusCode);
+
+        await using var check = fixture.CreateContext();
+        Assert.True(await check.MeetingNotes.AnyAsync(n => n.Id == note.Id));
+    }
+
+    [Fact]
+    public async Task Invalid_requests_return_400_with_turkish_message()
+    {
+        var client = await TestUsers.ClientForAsync(fixture.Factory, AdvisorA1);
+
+        async Task<string?> PostInvalid(object body)
+        {
+            var response = await client.PostAsJsonAsync(NotesUrl(_seed.Mehmet), body, TestUsers.Json);
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            return (await response.Content.ReadFromJsonAsync<ProblemDetails>())!.Title;
+        }
+
+        Assert.Equal("Görüşme tarihi ileri bir tarih olamaz.", await PostInvalid(Request() with { MeetingDate = Today.AddDays(1) }));
+        Assert.Equal("Görüşme özeti boş olamaz.", await PostInvalid(Request() with { Summary = "  " }));
+        Assert.Equal("Sonraki görüşme tarihi yalnızca takip işareti konulduğunda girilebilir.",
+            await PostInvalid(Request() with { NextMeetingDate = Today.AddDays(3) }));
+
+        // Tanımsız enum metni JSON aşamasında reddedilir
+        await PostInvalid(new { meetingDate = Today, meetingType = "Bilinmeyen", topic = "Other", summary = "x" });
+
+        await using var db = fixture.CreateContext();
+        Assert.False(await db.MeetingNotes.AnyAsync());
+    }
+
+    [Fact]
+    public async Task Unknown_student_or_note_returns_404()
+    {
+        var client = await TestUsers.ClientForAsync(fixture.Factory, AdvisorA1);
+
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/api/students/999999/meeting-notes")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PutAsJsonAsync("/api/meeting-notes/999999", Request(), TestUsers.Json)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.DeleteAsync("/api/meeting-notes/999999")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Student_list_shows_last_meeting_date_by_role()
+    {
+        await AddNoteAsync(_seed.Mehmet, _seed.A1, Today.AddDays(-20), shared: true);
+        await AddNoteAsync(_seed.Mehmet, _seed.A1, Today.AddDays(-5), shared: false);
+
+        async Task<IReadOnlyList<StudentListItem>> ListFor(string userName)
+        {
+            var client = await TestUsers.ClientForAsync(fixture.Factory, userName);
+            return (await client.GetFromJsonAsync<PagedResult<StudentListItem>>("/api/students", TestUsers.Json))!.Items;
+        }
+
+        var advisorView = await ListFor(AdvisorA1);
+        Assert.Equal(Today.AddDays(-5), advisorView.Single(s => s.Id == _seed.Mehmet.Id).LastMeetingDate);
+        Assert.Null(advisorView.Single(s => s.Id == _seed.Elif.Id).LastMeetingDate);          // görüşme yok
+
+        Assert.Equal(Today.AddDays(-20), Assert.Single(await ListFor(StudentUser)).LastMeetingDate);   // yalnızca paylaşılan
+        Assert.All(await ListFor("bolum.admin"), s => Assert.Null(s.LastMeetingDate));         // temel liste
+    }
+
+    // ---- yardımcılar ----
+
+    private static string NotesUrl(Student student) => $"/api/students/{student.Id}/meeting-notes";
+
+    private static MeetingNoteRequest Request() => new(
+        Today.AddDays(-1), MeetingType.InPerson, MeetingTopic.AcademicStatus, "Akademik durum konuşuldu.",
+        null, null, IsSharedWithStudent: false, RequiresFollowUp: false, NextMeetingDate: null);
+
+    /// <summary>API üzerinden Mehmet'e not ekler.</summary>
+    private async Task<MeetingNoteItem> CreateAsync(HttpClient client, MeetingNoteRequest request)
+    {
+        var response = await client.PostAsJsonAsync(NotesUrl(_seed.Mehmet), request, TestUsers.Json);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<MeetingNoteItem>(TestUsers.Json))!;
+    }
+
+    private static async Task<MeetingNoteList> GetListAsync(HttpClient client, string url)
+    {
+        var response = await client.GetAsync(url);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<MeetingNoteList>(TestUsers.Json))!;
+    }
+
+    /// <summary>API'yi atlayarak doğrudan veritabanına not ekler (audit'siz; listeleme testleri için).</summary>
+    private async Task<int> AddNoteAsync(Student student, Advisor advisor, DateOnly date, bool shared = false, DateOnly? followUp = null)
+    {
+        await using var db = fixture.CreateContext();
+        var note = new MeetingNote
+        {
+            StudentId = student.Id, AdvisorId = advisor.Id, MeetingDate = date, MeetingType = MeetingType.Online,
+            Topic = MeetingTopic.Other, Summary = $"Not {date}", IsSharedWithStudent = shared,
+            RequiresFollowUp = followUp is not null, NextMeetingDate = followUp, CreatedAt = DateTime.UtcNow
+        };
+        db.MeetingNotes.Add(note);
+        await db.SaveChangesAsync();
+        return note.Id;
+    }
+
+    /// <summary>Danışman değişikliği (atama ekranı 2.2'de gelecek; burada doğrudan veritabanında yapılır).</summary>
+    private async Task ReassignAsync(Student student, Advisor from, Advisor to)
+    {
+        await using var db = fixture.CreateContext();
+        var active = await db.AdvisorAssignments.SingleAsync(a => a.StudentId == student.Id && a.AdvisorId == from.Id && a.EndDate == null);
+        active.EndDate = Today;
+        await db.SaveChangesAsync();
+        db.AdvisorAssignments.Add(new AdvisorAssignment
+        {
+            StudentId = student.Id, AdvisorId = to.Id, StartDate = Today, Source = AssignmentSource.Manual
+        });
+        await db.SaveChangesAsync();
+    }
+
+    private sealed record Seed(Student Mehmet, Student Elif, Student Zeynep, Advisor A1, Advisor A2, string A1UserId, string A2UserId);
+
+    /// <summary>BM bölümü: A1'in öğrencileri Mehmet ve Elif, A2'nin öğrencisi Zeynep.</summary>
+    private async Task<Seed> SeedAsync()
+    {
+        await using var db = fixture.CreateContext();
+        var bm = new Department { Code = "BM", Name = "Bilgisayar Mühendisliği", FacultyName = "Mühendislik Fakültesi" };
+        var a1 = TestData.Advisor("A1", bm);
+        var a2 = TestData.Advisor("A2", bm);
+        var mehmet = TestData.Student("220201034", bm);
+        var elif = TestData.Student("230201012", bm);
+        var zeynep = TestData.Student("220201112", bm);
+        db.AddRange(a1, a2, mehmet, elif, zeynep);
+        db.AdvisorAssignments.AddRange(TestData.Assignment(mehmet, a1), TestData.Assignment(elif, a1), TestData.Assignment(zeynep, a2));
+        await db.SaveChangesAsync();
+
+        var a1User = await TestUsers.CreateAsync(fixture.Factory, AdvisorA1, Roles.Advisor, advisorId: a1.Id);
+        var a2User = await TestUsers.CreateAsync(fixture.Factory, AdvisorA2, Roles.Advisor, advisorId: a2.Id);
+        await TestUsers.CreateAsync(fixture.Factory, StudentUser, Roles.Student, studentId: mehmet.Id);
+        await TestUsers.CreateAsync(fixture.Factory, "bolum.admin", Roles.DepartmentAdmin, departmentId: bm.Id);
+        await TestUsers.CreateAsync(fixture.Factory, "sistem.admin", Roles.SystemAdmin);
+
+        return new Seed(mehmet, elif, zeynep, a1, a2, a1User.Id, a2User.Id);
+    }
+}

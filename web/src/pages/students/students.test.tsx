@@ -5,6 +5,9 @@ import type { StudentDetail, StudentListItem, StudentPage } from '../../api/type
 import { mockFetch, renderApp, session, user } from '../../test/utils'
 
 const advisorSession = { 'POST /api/auth/refresh': () => ({ status: 200, body: session() }) }
+const noNotes = {
+  'GET /api/students/1/meeting-notes': () => ({ status: 200, body: { items: [], totalCount: 0, page: 1, pageSize: 10, canCreate: true } }),
+}
 
 function item(overrides: Partial<StudentListItem> = {}): StudentListItem {
   return {
@@ -18,6 +21,7 @@ function item(overrides: Partial<StudentListItem> = {}): StudentListItem {
     gpa: 1.84,
     totalEcts: 128,
     advisorName: 'Dr. Öğr. Üyesi Ayşe Kaya',
+    lastMeetingDate: null,
     ...overrides,
   }
 }
@@ -141,7 +145,7 @@ describe('Bölüm yetkilisi listesi', () => {
 
 describe('Öğrenci detay', () => {
   it('shows OBS information like the design', async () => {
-    mockFetch({ ...advisorSession, 'GET /api/students/1': () => ({ status: 200, body: detail }) })
+    mockFetch({ ...advisorSession, 'GET /api/students/1': () => ({ status: 200, body: detail }), ...noNotes })
 
     renderApp('/ogrencilerim/1')
 
@@ -163,6 +167,7 @@ describe('Öğrenci detay', () => {
     mockFetch({
       ...advisorSession,
       'GET /api/students/1': () => ({ status: 200, body: detail }),
+      ...noNotes,
       'GET /api/students/1/transcript': () => ({
         status: 200,
         body: {

@@ -20,7 +20,10 @@ public class StudentListQuery
     public int PageSize { get; set; } = 20;
 }
 
-/// <summary>Liste satırı. Bölüm yetkilisi için Gpa ve TotalEcts boş döner (yalnızca temel bilgi).</summary>
+/// <summary>
+/// Liste satırı. Bölüm yetkilisi için Gpa, TotalEcts ve LastMeetingDate boş döner (yalnızca temel bilgi).
+/// LastMeetingDate: en son görüşme notunun tarihi (öğrenci için yalnızca paylaşılan notlardan); sorguda hesaplanır, saklanmaz.
+/// </summary>
 public sealed record StudentListItem(
     int Id,
     string StudentNumber,
@@ -31,7 +34,8 @@ public sealed record StudentListItem(
     bool IsActive,
     decimal? Gpa,
     int? TotalEcts,
-    string? AdvisorName);
+    string? AdvisorName,
+    DateOnly? LastMeetingDate);
 
 public sealed record AdvisorSummary(int Id, string Title, string FirstName, string LastName, string Email);
 

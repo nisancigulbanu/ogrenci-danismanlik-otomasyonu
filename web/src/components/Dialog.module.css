@@ -20,6 +20,10 @@
   box-shadow: 0 8px 32px rgba(19, 49, 77, 0.2);
 }
 
+.small {
+  max-width: 480px;
+}
+
 .header {
   display: flex;
   align-items: center;

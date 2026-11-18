@@ -15,11 +15,12 @@ import tableStyles from '../../components/Table.module.css'
 import { TermGpaChart } from '../../components/TermGpaChart'
 import { formatGpa, formatMonthYear, GPA_RISK_THRESHOLD, isGpaAtRisk, studentStatusLabels } from '../../lib/format'
 import styles from './StudentDetailPage.module.css'
+import { MeetingNotesCard } from './MeetingNotesTimeline'
 import { TranscriptDialog } from './TranscriptDialog'
 
 /**
  * Öğrenci detay (tasarım: "6 · Öğrenci detay.png").
- * Üstte OBS'den gelen salt okunur bilgiler (gri çerçeve), altta danışmanlık kayıtları (2. aşamada dolacak).
+ * Üstte OBS'den gelen salt okunur bilgiler (gri çerçeve), altta danışmanlık kayıtları (görüşme notları) ve uyarılar.
  */
 export function StudentDetailPage() {
   const id = Number(useParams().id)
@@ -107,11 +108,7 @@ function StudentDetailView({ student }: { student: StudentDetail }) {
 
       {/* Danışmanlık verileri: beyaz kartlar, OBS çerçevesinin dışında */}
       <div className={styles.advisingGrid}>
-        <Card title="Danışmanlık kayıtları">
-          <p className={styles.placeholder}>
-            Görüşme notları 2.1'de, randevular 3.1'de ve belgeler 3.2'de bu bölüme eklenecek.
-          </p>
-        </Card>
+        <MeetingNotesCard studentId={student.id} />
         <Card title="Uyarılar">
           <p className={styles.placeholder}>Akademik risk uyarıları 2.3'te eklenecek.</p>
           <p className={styles.note}>Uyarılar OBS verisinden sistem kurallarıyla üretilir.</p>

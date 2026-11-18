@@ -19,4 +19,10 @@ export type CurrentCourse = Schemas['CurrentCourseItem']
 export type TermResult = Schemas['TermResultItem']
 export type Transcript = Schemas['Transcript']
 
+export type MeetingNote = Schemas['MeetingNoteItem']
+export type MeetingNoteList = Schemas['MeetingNoteList']
+export type MeetingNoteRequest = Schemas['MeetingNoteRequest']
+export type MeetingType = Schemas['MeetingType']
+export type MeetingTopic = Schemas['MeetingTopic']
+
 export type Role = 'Student' | 'Advisor' | 'DepartmentAdmin' | 'SystemAdmin'

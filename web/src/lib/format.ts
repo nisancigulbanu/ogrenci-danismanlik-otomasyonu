@@ -1,4 +1,4 @@
-import type { StudentStatus } from '../api/types'
+import type { MeetingTopic, MeetingType, StudentStatus } from '../api/types'
 
 /**
  * Akademik risk eşiği. Şimdilik sabit; 2.3'te uyarı eşikleri yönetici ayarlarından gelecek.
@@ -41,4 +41,25 @@ export const studentStatusLabels: Record<StudentStatus, string> = {
   Frozen: 'Kayıt donduruldu',
   Graduated: 'Mezun',
   Withdrawn: 'İlişiği kesildi',
+}
+
+export const meetingTypeLabels: Record<MeetingType, string> = {
+  InPerson: 'Yüz yüze',
+  Online: 'Online',
+  Phone: 'Telefon',
+}
+
+export const meetingTopicLabels: Record<MeetingTopic, string> = {
+  AcademicStatus: 'Akademik durum',
+  CourseSelection: 'Ders seçimi',
+  Internship: 'Staj',
+  Career: 'Kariyer',
+  Personal: 'Kişisel / motivasyon',
+  Other: 'Diğer',
+}
+
+/** Kullanıcının yerel saatine göre bugünün tarihi: "2026-11-18" (tarih alanlarının varsayılanı ve üst sınırı). */
+export function todayIsoDate(now: Date = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
 }
