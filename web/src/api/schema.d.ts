@@ -43,6 +43,186 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/advisor-assignments/students": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    Search?: string;
+                    ClassYear?: number;
+                    AdvisorId?: number;
+                    State?: components["schemas"]["AssignmentState"];
+                    IncludeInactive?: boolean;
+                    Page?: number;
+                    PageSize?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["AssignmentStudentList"];
+                        "application/json": components["schemas"]["AssignmentStudentList"];
+                        "text/json": components["schemas"]["AssignmentStudentList"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/advisor-assignments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AssignAdvisorRequest"];
+                    "text/json": components["schemas"]["AssignAdvisorRequest"];
+                    "application/*+json": components["schemas"]["AssignAdvisorRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["AssignAdvisorResult"];
+                        "application/json": components["schemas"]["AssignAdvisorResult"];
+                        "text/json": components["schemas"]["AssignAdvisorResult"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/students/{studentId}/advisor-assignments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    studentId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["AssignmentHistory"];
+                        "application/json": components["schemas"]["AssignmentHistory"];
+                        "text/json": components["schemas"]["AssignmentHistory"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/advisors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    Search?: string;
+                    IncludeInactive?: boolean;
+                    Page?: number;
+                    PageSize?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["PagedResultOfAdvisorListItem"];
+                        "application/json": components["schemas"]["PagedResultOfAdvisorListItem"];
+                        "text/json": components["schemas"]["PagedResultOfAdvisorListItem"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/login": {
         parameters: {
             query?: never;
@@ -629,6 +809,18 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AdvisorListItem: {
+            /** Format: int32 */
+            id: number;
+            staffCode: string;
+            title: string;
+            firstName: string;
+            lastName: string;
+            email: string;
+            isActive: boolean;
+            /** Format: int32 */
+            activeStudentCount: number;
+        };
         AdvisorSummary: {
             /** Format: int32 */
             id: number;
@@ -636,6 +828,77 @@ export interface components {
             firstName: string;
             lastName: string;
             email: string;
+        };
+        AssignAdvisorRequest: {
+            studentIds: number[];
+            /** Format: int32 */
+            advisorId: number;
+            note: null | string;
+        };
+        AssignAdvisorResult: {
+            /** Format: int32 */
+            assigned: number;
+            /** Format: int32 */
+            unchanged: number;
+        };
+        AssignmentHistory: {
+            /** Format: int32 */
+            studentId: number;
+            studentNumber: string;
+            fullName: string;
+            items: components["schemas"]["AssignmentHistoryItem"][];
+        };
+        AssignmentHistoryItem: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            advisorId: number;
+            advisorName: string;
+            /** Format: date */
+            startDate: string;
+            /** Format: date */
+            endDate: null | string;
+            source: components["schemas"]["AssignmentSource"];
+            note: null | string;
+            isActive: boolean;
+        };
+        /** @enum {unknown} */
+        AssignmentSource: "Obis" | "Manual";
+        /** @enum {unknown} */
+        AssignmentState: "All" | "Unassigned" | "InactiveAdvisor" | "ObisMismatch";
+        AssignmentStudentItem: {
+            /** Format: int32 */
+            id: number;
+            studentNumber: string;
+            firstName: string;
+            lastName: string;
+            /** Format: int32 */
+            classYear: number;
+            status: components["schemas"]["StudentStatus"];
+            isActive: boolean;
+            assignment: null | components["schemas"]["CurrentAssignment"];
+            obisAdvisorName: null | string;
+            canAssign: boolean;
+        };
+        AssignmentStudentList: {
+            items: components["schemas"]["AssignmentStudentItem"][];
+            /** Format: int32 */
+            totalCount: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            summary: components["schemas"]["AssignmentSummary"];
+        };
+        AssignmentSummary: {
+            /** Format: int32 */
+            totalStudents: number;
+            /** Format: int32 */
+            unassigned: number;
+            /** Format: int32 */
+            inactiveAdvisor: number;
+            /** Format: int32 */
+            obisMismatch: number;
         };
         AuthResponse: {
             accessToken: string;
@@ -649,6 +912,17 @@ export interface components {
         ChangePasswordRequest: {
             currentPassword: string;
             newPassword: string;
+        };
+        CurrentAssignment: {
+            /** Format: int32 */
+            assignmentId: number;
+            /** Format: int32 */
+            advisorId: number;
+            advisorName: string;
+            advisorIsActive: boolean;
+            /** Format: date */
+            startDate: string;
+            source: components["schemas"]["AssignmentSource"];
         };
         CurrentCourseItem: {
             code: string;
@@ -738,6 +1012,15 @@ export interface components {
         MeetingTopic: "AcademicStatus" | "CourseSelection" | "Internship" | "Career" | "Personal" | "Other";
         /** @enum {unknown} */
         MeetingType: "InPerson" | "Online" | "Phone";
+        PagedResultOfAdvisorListItem: {
+            items: components["schemas"]["AdvisorListItem"][];
+            /** Format: int32 */
+            totalCount: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+        };
         PagedResultOfStudentListItem: {
             items: components["schemas"]["StudentListItem"][];
             /** Format: int32 */
@@ -750,6 +1033,14 @@ export interface components {
         PasswordResetResponse: {
             userName: string;
             temporaryPassword: string;
+        };
+        ProblemDetails: {
+            type?: null | string;
+            title?: null | string;
+            /** Format: int32 */
+            status?: null | number;
+            detail?: null | string;
+            instance?: null | string;
         };
         RefreshRequest: {
             refreshToken: null | string;

@@ -4,7 +4,10 @@ public enum ServiceError
 {
     Validation,
     Forbidden,
-    NotFound
+    NotFound,
+
+    /// <summary>Kayıt bu sırada başka biri tarafından değiştirildi (eşzamanlılık çakışması).</summary>
+    Conflict
 }
 
 /// <summary>Servis sonucu: başarılıysa değer, değilse hata türü ve kullanıcıya gösterilecek Türkçe mesaj.</summary>

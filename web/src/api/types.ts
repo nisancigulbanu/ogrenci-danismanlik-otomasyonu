@@ -25,4 +25,15 @@ export type MeetingNoteRequest = Schemas['MeetingNoteRequest']
 export type MeetingType = Schemas['MeetingType']
 export type MeetingTopic = Schemas['MeetingTopic']
 
+export type AssignmentStudent = Schemas['AssignmentStudentItem']
+export type AssignmentStudentList = Schemas['AssignmentStudentList']
+export type AssignmentSummary = Schemas['AssignmentSummary']
+export type AssignmentState = Schemas['AssignmentState']
+export type AssignmentSource = Schemas['AssignmentSource']
+export type AssignAdvisorRequest = Schemas['AssignAdvisorRequest']
+export type AssignAdvisorResult = Schemas['AssignAdvisorResult']
+export type AssignmentHistory = Schemas['AssignmentHistory']
+export type AdvisorListItem = Schemas['AdvisorListItem']
+export type AdvisorPage = Schemas['PagedResultOfAdvisorListItem']
+
 export type Role = 'Student' | 'Advisor' | 'DepartmentAdmin' | 'SystemAdmin'

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using OgrenciDanismanlik.Domain.Entities;
 
 namespace OgrenciDanismanlik.Application.Common;
@@ -19,6 +20,9 @@ public interface IApplicationDbContext
     DbSet<AdvisorAssignment> AdvisorAssignments { get; }
     DbSet<MeetingNote> MeetingNotes { get; }
     DbSet<SyncRun> SyncRuns { get; }
+
+    /// <summary>Birden fazla SaveChanges'ı tek transaction'da toplamak için (ör. eski atamayı kapat + yenisini aç).</summary>
+    DatabaseFacade Database { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

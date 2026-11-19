@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using OgrenciDanismanlik.Application.AdvisorAssignments;
 using OgrenciDanismanlik.Application.Auditing;
 using OgrenciDanismanlik.Application.Common;
 using OgrenciDanismanlik.Application.MeetingNotes;
@@ -175,7 +176,7 @@ public class MeetingNotesApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
     {
         var a1Client = await TestUsers.ClientForAsync(fixture.Factory, AdvisorA1);
         var note = await CreateAsync(a1Client, Request());
-        await ReassignAsync(_seed.Mehmet, from: _seed.A1, to: _seed.A2);
+        await ReassignAsync(_seed.Mehmet, to: _seed.A2);
         var a2Client = await TestUsers.ClientForAsync(fixture.Factory, AdvisorA2);
 
         // Yeni danışman geçmişi görür ama eski danışmanın notunu değiştiremez
@@ -354,18 +355,13 @@ public class MeetingNotesApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
         return note.Id;
     }
 
-    /// <summary>Danışman değişikliği (atama ekranı 2.2'de gelecek; burada doğrudan veritabanında yapılır).</summary>
-    private async Task ReassignAsync(Student student, Advisor from, Advisor to)
+    /// <summary>Danışman değişikliği: bölüm yetkilisi atama API'siyle yapar (Senaryo 5, adım 4).</summary>
+    private async Task ReassignAsync(Student student, Advisor to)
     {
-        await using var db = fixture.CreateContext();
-        var active = await db.AdvisorAssignments.SingleAsync(a => a.StudentId == student.Id && a.AdvisorId == from.Id && a.EndDate == null);
-        active.EndDate = Today;
-        await db.SaveChangesAsync();
-        db.AdvisorAssignments.Add(new AdvisorAssignment
-        {
-            StudentId = student.Id, AdvisorId = to.Id, StartDate = Today, Source = AssignmentSource.Manual
-        });
-        await db.SaveChangesAsync();
+        var admin = await TestUsers.ClientForAsync(fixture.Factory, "bolum.admin");
+        var response = await admin.PostAsJsonAsync("/api/advisor-assignments",
+            new AssignAdvisorRequest([student.Id], to.Id, null), TestUsers.Json);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
     private sealed record Seed(Student Mehmet, Student Elif, Student Zeynep, Advisor A1, Advisor A2, string A1UserId, string A2UserId);

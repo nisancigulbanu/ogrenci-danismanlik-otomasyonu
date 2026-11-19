@@ -21,6 +21,9 @@ public sealed class FakeObisDataSource(TimeProvider time) : IObisDataSource
     private const int StudentsPerClass = 42;
     private const int AbsenceLimit = 4;
 
+    /// <summary>1. sınıfın son bu kadar öğrencisine OBİS'te danışman atanmamıştır (Senaryo 5: yeni kayıtlar).</summary>
+    public const int UnassignedNewStudents = 6;
+
     private static readonly (string Letter, decimal Points, double MinScore)[] GradeScale =
     [
         ("AA", 4.0m, 0.88), ("BA", 3.5m, 0.78), ("BB", 3.0m, 0.68), ("CB", 2.5m, 0.58), ("CC", 2.0m, 0.48),
@@ -52,7 +55,7 @@ public sealed class FakeObisDataSource(TimeProvider time) : IObisDataSource
             enrollments.AddRange(history.Enrollments);
 
             // Mezunların aktif danışmanı olmaz (danışman listelerinde görünmezler)
-            if (history.Student.Status == StudentStatus.Graduated)
+            if (history.Student.Status == StudentStatus.Graduated || IsUnassignedNewStudent(profile, currentStartYear))
             {
                 continue;
             }
@@ -68,6 +71,10 @@ public sealed class FakeObisDataSource(TimeProvider time) : IObisDataSource
     }
 
     private sealed record TermInfo(ObisTerm Term, int StartYear, int Order);
+
+    /// <summary>Yeni kayıt olup henüz danışmanı atanmamış öğrenci (bölüm yetkilisi atama ekranından atar).</summary>
+    private static bool IsUnassignedNewStudent(StudentProfile profile, int currentStartYear) =>
+        profile.EntryYear == currentStartYear && profile.Sequence > StudentsPerClass - UnassignedNewStudents;
 
     private sealed record StudentProfile(
         string Number, string FirstName, string LastName, int EntryYear, int Sequence,

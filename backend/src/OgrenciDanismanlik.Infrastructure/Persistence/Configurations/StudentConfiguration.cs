@@ -22,6 +22,12 @@ public class StudentConfiguration : IEntityTypeConfiguration<Student>
             .HasForeignKey(s => s.DepartmentId)
             .OnDelete(DeleteBehavior.Restrict);
 
+        // OBİS'teki danışman (senkronizasyon yazar); danışmanın kendi Assignments listesiyle karışmasın diye ters yön yok
+        builder.HasOne(s => s.ObisAdvisor)
+            .WithMany()
+            .HasForeignKey(s => s.ObisAdvisorId)
+            .OnDelete(DeleteBehavior.Restrict);
+
         builder.ToTable(t =>
         {
             t.HasCheckConstraint("CK_Students_Gpa", "[Gpa] IS NULL OR ([Gpa] >= 0 AND [Gpa] <= 4)");

@@ -15,6 +15,9 @@ public class AdvisorAssignment : IAuditedEntity
     public DateOnly StartDate { get; set; }
     public DateOnly? EndDate { get; set; }
     public AssignmentSource Source { get; set; }
+
+    /// <summary>Yöneticinin atama notu. Serbest metin kişisel bilgi içerebilir; audit log'a içeriği yazılmaz.</summary>
+    [AuditMasked]
     public string? Note { get; set; }
 
     public bool IsActive => EndDate is null;

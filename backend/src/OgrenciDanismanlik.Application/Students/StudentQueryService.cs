@@ -25,7 +25,7 @@ public class StudentQueryService(
     IOptions<AcademicOptions> academicOptions) : IStudentQueryService
 {
     /// <summary>Türkçe harfler için (ı/I, i/İ eşleşmesi; Ç, Ş, Ü sıralaması) sorguda kullanılan karşılaştırma kuralı.</summary>
-    private const string TurkishCollation = "Turkish_CI_AS";
+    internal const string TurkishCollation = "Turkish_CI_AS";
     private const int MaxPageSize = 100;
 
     public async Task<ServiceResult<PagedResult<StudentListItem>>> ListAsync(

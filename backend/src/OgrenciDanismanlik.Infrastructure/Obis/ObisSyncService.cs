@@ -35,7 +35,7 @@ public class ObisSyncService(
 
             var departments = await SyncDepartmentsAsync(snapshot, counter, cancellationToken);
             var advisors = await SyncAdvisorsAsync(snapshot, departments, startedAt, counter, cancellationToken);
-            var students = await SyncStudentsAsync(snapshot, departments, startedAt, counter, cancellationToken);
+            var students = await SyncStudentsAsync(snapshot, departments, advisors, startedAt, counter, cancellationToken);
             var terms = await SyncTermsAsync(snapshot, counter, cancellationToken);
             var courses = await SyncCoursesAsync(snapshot, counter, cancellationToken);
             await SyncTermResultsAsync(snapshot, students, terms, counter, cancellationToken);
@@ -46,8 +46,9 @@ public class ObisSyncService(
             await db.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
 
-            logger.LogInformation("OBİS senkronizasyonu tamamlandı: {Inserted} eklendi, {Updated} güncellendi, {Deactivated} pasife alındı.",
-                counter.Inserted, counter.Updated, counter.Deactivated);
+            logger.LogInformation(
+                "OBİS senkronizasyonu tamamlandı: {Inserted} eklendi, {Updated} güncellendi, {Deactivated} pasife alındı, {ManualConflicts} elle atama korundu.",
+                counter.Inserted, counter.Updated, counter.Deactivated, counter.ManualConflicts);
             return new ObisSyncResult(true, counter.Inserted, counter.Updated, counter.Deactivated, null);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -123,8 +124,14 @@ public class ObisSyncService(
     }
 
     private async Task<Dictionary<string, Student>> SyncStudentsAsync(
-        ObisSnapshot snapshot, Dictionary<string, Department> departments, DateTime now, SyncCounter counter, CancellationToken ct)
+        ObisSnapshot snapshot, Dictionary<string, Department> departments, Dictionary<string, Advisor> advisors,
+        DateTime now, SyncCounter counter, CancellationToken ct)
     {
+        // OBİS'teki danışman öğrenci kaydına yazılır (OBİS'te danışmanı yoksa boş). Danışmanlar bu adımdan önce
+        // kaydedildiği için Id'leri hazırdır. Elle atama OBİS'ten farklıysa "uyuşmayan atamalar" bu alandan hesaplanır.
+        var obisAdvisorIds = snapshot.AdvisorAssignments.ToDictionary(
+            a => a.StudentNumber, a => Lookup(advisors, a.StaffCode, "danışman").Id);
+
         var existing = await db.Students.ToDictionaryAsync(s => s.StudentNumber, ct);
         foreach (var item in snapshot.Students)
         {
@@ -147,6 +154,7 @@ public class ObisSyncService(
             student.EnrolledOn = item.EnrolledOn;
             student.Gpa = item.Gpa;
             student.TotalEcts = item.TotalEcts;
+            student.ObisAdvisorId = obisAdvisorIds.TryGetValue(item.StudentNumber, out var obisAdvisorId) ? obisAdvisorId : null;
             student.IsActive = true;
             student.LastSyncedAt = now;
         }
@@ -263,6 +271,8 @@ public class ObisSyncService(
 
     /// <summary>
     /// OBİS'teki güncel danışman yereldeki aktif atamadan farklıysa eski atama kapatılır, yenisi açılır (geçmiş korunur).
+    /// İstisna: aktif atama bölüm yetkilisince elle (Manual) yapılmışsa ona dokunulmaz; elle atama kazanır.
+    /// Atlanan kayıt loglanır ve öğrencinin ObisAdvisorId alanı sayesinde "OBİS ile uyuşmayan atamalar" listesinde görünür.
     /// OBİS'ten kalkan öğrencinin aktif ataması kapatılır.
     /// </summary>
     private async Task SyncAssignmentsAsync(
@@ -281,6 +291,14 @@ public class ObisSyncService(
             {
                 if (current.AdvisorId == advisor.Id)
                 {
+                    continue;
+                }
+                if (current.Source == AssignmentSource.Manual)
+                {
+                    counter.ManualConflicts++;
+                    logger.LogWarning(
+                        "Elle yapılan atama korundu, OBİS ile uyuşmuyor: öğrenci {StudentId}, sistemdeki danışman {LocalAdvisorId}, OBİS'teki danışman {ObisAdvisorId}.",
+                        student.Id, current.AdvisorId, advisor.Id);
                     continue;
                 }
                 current.EndDate = Max(current.StartDate, item.StartDate);
@@ -369,5 +387,8 @@ public class ObisSyncService(
         public int Inserted { get; set; }
         public int Updated { get; set; }
         public int Deactivated { get; set; }
+
+        /// <summary>OBİS'ten farklı olduğu hâlde korunan elle atamalar (yalnızca loglanır).</summary>
+        public int ManualConflicts { get; set; }
     }
 }

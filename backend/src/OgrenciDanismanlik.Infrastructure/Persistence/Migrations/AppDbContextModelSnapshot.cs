@@ -499,6 +499,9 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("LastSyncedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<int?>("ObisAdvisorId")
+                        .HasColumnType("int");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -515,6 +518,8 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("DepartmentId");
+
+                    b.HasIndex("ObisAdvisorId");
 
                     b.HasIndex("StudentNumber")
                         .IsUnique();
@@ -936,7 +941,14 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("OgrenciDanismanlik.Domain.Entities.Advisor", "ObisAdvisor")
+                        .WithMany()
+                        .HasForeignKey("ObisAdvisorId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("Department");
+
+                    b.Navigation("ObisAdvisor");
                 });
 
             modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.StudentCourseEnrollment", b =>

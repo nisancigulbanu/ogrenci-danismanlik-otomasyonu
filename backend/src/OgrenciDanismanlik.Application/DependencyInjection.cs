@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using OgrenciDanismanlik.Application.AdvisorAssignments;
 using OgrenciDanismanlik.Application.MeetingNotes;
 using OgrenciDanismanlik.Application.Students;
 using OgrenciDanismanlik.Application.Terms;
@@ -16,6 +17,7 @@ public static class DependencyInjection
         services.AddScoped<IStudentQueryService, StudentQueryService>();
         services.AddScoped<ITermCalendar, TermCalendar>();
         services.AddScoped<IMeetingNoteService, MeetingNoteService>();
+        services.AddScoped<IAdvisorAssignmentService, AdvisorAssignmentService>();
         return services;
     }
 }

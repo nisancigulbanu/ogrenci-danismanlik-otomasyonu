@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using OgrenciDanismanlik.Application.Obis;
+using OgrenciDanismanlik.Domain.Entities;
 using OgrenciDanismanlik.Domain.Enums;
 using OgrenciDanismanlik.Infrastructure.Obis;
 using OgrenciDanismanlik.Infrastructure.Persistence;
@@ -23,6 +24,7 @@ public class ObisSyncServiceTests(TestDatabaseFixture fixture) : IAsyncLifetime
         var result = await RunSyncAsync(BaseSnapshot());
 
         Assert.True(result.Succeeded);
+        Assert.Equal(0, result.Updated);                                  // yeni kayıtlar ayrıca "güncellendi" sayılmaz
         await using var db = fixture.CreateContext();
         Assert.Equal(2, await db.Students.CountAsync());
         Assert.Equal(2, await db.Advisors.CountAsync());
@@ -97,6 +99,60 @@ public class ObisSyncServiceTests(TestDatabaseFixture fixture) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Obis_advisor_is_stored_on_student()
+    {
+        var snapshot = BaseSnapshot();
+        snapshot = snapshot with { AdvisorAssignments = snapshot.AdvisorAssignments.Where(a => a.StudentNumber != "S2").ToList() };
+
+        await RunSyncAsync(snapshot);
+
+        await using var db = fixture.CreateContext();
+        var students = await db.Students.Include(s => s.ObisAdvisor).OrderBy(s => s.StudentNumber).ToListAsync();
+        Assert.Equal("A1", students[0].ObisAdvisor!.StaffCode);
+        Assert.Null(students[1].ObisAdvisorId);                           // OBİS'te danışmanı yok
+    }
+
+    [Fact]
+    public async Task Manual_assignment_is_kept_when_obis_differs()
+    {
+        await RunSyncAsync(BaseSnapshot());
+        await ManuallyReassignAsync("S1", "A2");
+
+        // OBİS hâlâ A1 diyor: elle atama kazanır, yalnızca OBİS'teki danışman kaydedilir
+        var result = await RunSyncAsync(BaseSnapshot());
+
+        Assert.True(result.Succeeded);
+        await using var db = fixture.CreateContext();
+        var active = await db.AdvisorAssignments.Include(a => a.Advisor).SingleAsync(a => a.Student.StudentNumber == "S1" && a.EndDate == null);
+        Assert.Equal("A2", active.Advisor.StaffCode);
+        Assert.Equal(AssignmentSource.Manual, active.Source);
+        Assert.Equal(2, await db.AdvisorAssignments.CountAsync(a => a.Student.StudentNumber == "S1"));
+        var s1 = await db.Students.Include(s => s.ObisAdvisor).SingleAsync(s => s.StudentNumber == "S1");
+        Assert.Equal("A1", s1.ObisAdvisor!.StaffCode);                   // uyuşmazlık listesi buradan hesaplanır
+    }
+
+    [Fact]
+    public async Task Obis_sourced_assignment_still_follows_obis_next_to_manual_one()
+    {
+        await RunSyncAsync(BaseSnapshot());
+        await ManuallyReassignAsync("S1", "A2");
+        var snapshot = BaseSnapshot();
+        snapshot = snapshot with
+        {
+            AdvisorAssignments = snapshot.AdvisorAssignments.Select(a => a with { StaffCode = "A2", StartDate = new DateOnly(2026, 11, 1) }).ToList()
+        };
+
+        await RunSyncAsync(snapshot);
+
+        await using var db = fixture.CreateContext();
+        var s2Active = await db.AdvisorAssignments.Include(a => a.Advisor).SingleAsync(a => a.Student.StudentNumber == "S2" && a.EndDate == null);
+        Assert.Equal("A2", s2Active.Advisor.StaffCode);                   // OBİS kaynaklı atama güncellendi
+        Assert.Equal(AssignmentSource.Obis, s2Active.Source);
+        var s1Active = await db.AdvisorAssignments.SingleAsync(a => a.Student.StudentNumber == "S1" && a.EndDate == null);
+        Assert.Equal(AssignmentSource.Manual, s1Active.Source);           // elle atama aynen kaldı (OBİS ile artık aynı)
+    }
+
+    [Fact]
     public async Task Failed_sync_keeps_existing_data_and_records_failure()
     {
         await RunSyncAsync(BaseSnapshot());
@@ -131,6 +187,22 @@ public class ObisSyncServiceTests(TestDatabaseFixture fixture) : IAsyncLifetime
         await using var db = fixture.CreateContext();
         Assert.False(await db.StudentCourseEnrollments.AnyAsync(e => e.Student.StudentNumber == "S1"));
         Assert.True(await db.StudentCourseEnrollments.AnyAsync(e => e.Student.StudentNumber == "S2"));
+    }
+
+    /// <summary>Bölüm yetkilisinin elle yaptığı atamayı taklit eder (eski atamayı kapat, Manual atama aç).</summary>
+    private async Task ManuallyReassignAsync(string studentNumber, string staffCode)
+    {
+        await using var db = fixture.CreateContext();
+        var student = await db.Students.SingleAsync(s => s.StudentNumber == studentNumber);
+        var advisor = await db.Advisors.SingleAsync(a => a.StaffCode == staffCode);
+        var active = await db.AdvisorAssignments.SingleAsync(a => a.StudentId == student.Id && a.EndDate == null);
+        active.EndDate = new DateOnly(2026, 11, 10);
+        await db.SaveChangesAsync();
+        db.AdvisorAssignments.Add(new AdvisorAssignment
+        {
+            StudentId = student.Id, AdvisorId = advisor.Id, StartDate = new DateOnly(2026, 11, 10), Source = AssignmentSource.Manual
+        });
+        await db.SaveChangesAsync();
     }
 
     private async Task<ObisSyncResult> RunSyncAsync(ObisSnapshot snapshot)

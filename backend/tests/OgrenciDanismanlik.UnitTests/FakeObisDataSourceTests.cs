@@ -63,11 +63,23 @@ public class FakeObisDataSourceTests
         });
         Assert.All(snapshot.Students, s =>
         {
-            // Mezunların aktif danışmanı olmaz; diğer herkesin tam bir danışmanı vardır
+            // Mezunların aktif danışmanı olmaz; diğerlerinin en fazla bir danışmanı vardır
             var assignmentCount = snapshot.AdvisorAssignments.Count(a => a.StudentNumber == s.StudentNumber);
-            Assert.Equal(s.Status == StudentStatus.Graduated ? 0 : 1, assignmentCount);
+            Assert.InRange(assignmentCount, 0, s.Status == StudentStatus.Graduated ? 0 : 1);
             Assert.InRange(s.Gpa ?? 0m, 0m, 4m);
             Assert.EndsWith("@ogr.ornek.edu.tr", s.Email);
         });
+    }
+
+    [Fact]
+    public void Some_new_first_year_students_have_no_advisor_yet()
+    {
+        var snapshot = FakeObisDataSource.Generate(Today);
+        var assigned = snapshot.AdvisorAssignments.Select(a => a.StudentNumber).ToHashSet();
+
+        // Senaryo 5: danışmanı atanmamış yeni kayıtlar atama ekranında listelenir
+        var unassigned = snapshot.Students.Where(s => s.Status != StudentStatus.Graduated && !assigned.Contains(s.StudentNumber)).ToList();
+        Assert.Equal(FakeObisDataSource.UnassignedNewStudents, unassigned.Count);
+        Assert.All(unassigned, s => Assert.Equal(1, s.ClassYear));
     }
 }

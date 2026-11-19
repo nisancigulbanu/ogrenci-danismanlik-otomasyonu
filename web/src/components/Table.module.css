@@ -1,6 +1,9 @@
 /* Ortak tablo stili. Dar ekranda tablo kendi içinde yatay kaydırılır, sayfa taşmaz. */
 .scroll {
   overflow-x: auto;
+  /* Hücrelerdeki ekran okuyucu metinleri (.visually-hidden, position: absolute) bu kabın içinde kalsın;
+     aksi halde geniş tablolarda kırpılmadan sayfayı yatayda genişletirler (mobilde sayfa uzaklaşır) */
+  position: relative;
 }
 
 .table {

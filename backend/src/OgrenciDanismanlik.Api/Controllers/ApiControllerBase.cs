@@ -54,7 +54,7 @@ public abstract class ApiControllerBase : ControllerBase
         return FromResult(result);
     }
 
-    /// <summary>Servis sonucunu HTTP yanıtına çevirir: 400 / 403 / 404 + Türkçe mesaj.</summary>
+    /// <summary>Servis sonucunu HTTP yanıtına çevirir: 400 / 403 / 404 / 409 + Türkçe mesaj.</summary>
     protected ActionResult<T> FromResult<T>(ServiceResult<T> result) =>
         result.Succeeded ? Ok(result.Value) : ServiceProblem(result);
 
@@ -72,6 +72,7 @@ public abstract class ApiControllerBase : ControllerBase
         {
             ServiceError.Forbidden => StatusCodes.Status403Forbidden,
             ServiceError.NotFound => StatusCodes.Status404NotFound,
+            ServiceError.Conflict => StatusCodes.Status409Conflict,
             _ => StatusCodes.Status400BadRequest
         };
         var problem = new ProblemDetails

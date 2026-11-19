@@ -7,13 +7,14 @@ import { AppShell } from './layout/AppShell'
 import { navigationByRole } from './layout/navigation'
 import { ChangePasswordPage } from './pages/ChangePasswordPage'
 import { KvkkConsentPage } from './pages/KvkkConsentPage'
+import { AdvisorAssignmentPage } from './pages/assignments/AdvisorAssignmentPage'
 import { LoginPage } from './pages/LoginPage'
 import { PlaceholderPage } from './pages/PlaceholderPage'
 import { StudentDetailPage } from './pages/students/StudentDetailPage'
 import { StudentListPage } from './pages/students/StudentListPage'
 
 /** Gerçek ekranı olan sayfalar; diğer menü sayfaları yol haritasına göre eklenene kadar yer tutucudur. */
-const implementedPaths = new Set(['/ogrencilerim', '/ogrenciler'])
+const implementedPaths = new Set(['/ogrencilerim', '/ogrenciler', '/danisman-atama'])
 const placeholderPaths = [...new Set(Object.values(navigationByRole).flatMap((items) => items.map((i) => i.path)))].filter(
   (path) => !implementedPaths.has(path),
 )
@@ -76,6 +77,14 @@ export function App() {
           element={
             <RequireRole roles={['DepartmentAdmin']}>
               <StudentListPage mode="department" />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/danisman-atama"
+          element={
+            <RequireRole roles={['DepartmentAdmin']}>
+              <AdvisorAssignmentPage />
             </RequireRole>
           }
         />

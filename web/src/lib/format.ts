@@ -1,4 +1,4 @@
-import type { MeetingTopic, MeetingType, StudentStatus } from '../api/types'
+import type { AssignmentSource, MeetingTopic, MeetingType, StudentStatus } from '../api/types'
 
 /**
  * Akademik risk eşiği. Şimdilik sabit; 2.3'te uyarı eşikleri yönetici ayarlarından gelecek.
@@ -56,6 +56,17 @@ export const meetingTopicLabels: Record<MeetingTopic, string> = {
   Career: 'Kariyer',
   Personal: 'Kişisel / motivasyon',
   Other: 'Diğer',
+}
+
+/** Atamanın kaynağı: OBİS senkronizasyonu veya bölüm yetkilisinin elle ataması. */
+export const assignmentSourceLabels: Record<AssignmentSource, string> = {
+  Obis: 'OBS',
+  Manual: 'Elle',
+}
+
+/** "Doç. Dr. Ali Demir" */
+export function advisorFullName(advisor: { title: string; firstName: string; lastName: string }): string {
+  return `${advisor.title} ${advisor.firstName} ${advisor.lastName}`
 }
 
 /** Kullanıcının yerel saatine göre bugünün tarihi: "2026-11-18" (tarih alanlarının varsayılanı ve üst sınırı). */
