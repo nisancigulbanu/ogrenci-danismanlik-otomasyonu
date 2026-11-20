@@ -28,6 +28,7 @@ public class StudentListQuery
 /// LastMeetingDate: en son görüşme notunun tarihi (öğrenci için yalnızca paylaşılan notlardan); sorguda hesaplanır, saklanmaz.
 /// RequiresAttention ("Dikkat"): kapanmamış uyarı veya en son notta takip işareti var. GpaAtRisk: GANO bölüm eşiğinin altında.
 /// Bu ikisi yalnızca danışmana döner; öğrenci ve bölüm yetkilisi için boştur.
+/// GraduationEcts: öğrencinin müfredatına göre mezuniyet AKTS'si ("x / 240").
 /// </summary>
 public sealed record StudentListItem(
     int Id,
@@ -42,7 +43,8 @@ public sealed record StudentListItem(
     string? AdvisorName,
     DateOnly? LastMeetingDate,
     bool? RequiresAttention,
-    bool? GpaAtRisk);
+    bool? GpaAtRisk,
+    int GraduationEcts);
 
 public sealed record AdvisorSummary(int Id, string Title, string FirstName, string LastName, string Email);
 

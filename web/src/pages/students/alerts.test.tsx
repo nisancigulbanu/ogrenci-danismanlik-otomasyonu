@@ -50,6 +50,7 @@ function alert(overrides: Partial<StudentAlert>): StudentAlert {
     createdAt: '2026-11-17T00:00:00Z',
     discussedAt: null,
     discussedMeetingDate: null,
+    missingCourseCodes: null,
     ...overrides,
   }
 }
@@ -79,6 +80,7 @@ function renderDetail(extra: Parameters<typeof mockFetch>[0] = {}) {
     'GET /api/students/1': () => ({ status: 200, body: detail }),
     'GET /api/students/1/meeting-notes': () => ({ status: 200, body: { items: [], totalCount: 0, page: 1, pageSize: 10, canCreate: true } }),
     'GET /api/students/1/alerts': () => ({ status: 200, body: alerts }),
+    'GET /api/students/1/curriculum-progress': () => ({ status: 200, body: { hasCurriculum: false, curriculumName: null, graduationEcts: 240, totalEcts: 0, mandatoryCount: 0, mandatoryPassed: 0, currentSemester: 5, missing: [] } }),
     ...extra,
   })
   renderApp('/ogrencilerim/1')
@@ -148,6 +150,7 @@ describe('Öğrencilerim listesi durum sütunu', () => {
       lastMeetingDate: null,
       requiresAttention: true,
       gpaAtRisk: true,
+      graduationEcts: 240,
       ...overrides,
     }
   }
@@ -171,19 +174,37 @@ describe('Öğrencilerim listesi durum sütunu', () => {
 })
 
 describe('Ayarlar: uyarı eşikleri', () => {
-  const defaults: AlertSettings = { gpaThreshold: 2, absenceMarginWeeks: 1, repeatAttemptThreshold: 3, isDefault: true, updatedAt: null }
+  const defaults: AlertSettings = {
+    gpaThreshold: 2,
+    absenceMarginWeeks: 1,
+    repeatAttemptThreshold: 3,
+    missingCourseThreshold: 1,
+    isDefault: true,
+    updatedAt: null,
+  }
+  const noCurriculum = {
+    'GET /api/curriculum': () => ({ status: 200, body: { exists: false, name: 'Bilgisayar Mühendisliği Lisans Programı', graduationEcts: 240, updatedAt: null, courses: [] } }),
+  }
 
   it('validates, saves and shows the re-evaluation result', async () => {
     let putBody: unknown
     mockFetch({
       ...adminSession,
       'GET /api/settings/alerts': () => ({ status: 200, body: defaults }),
+      ...noCurriculum,
       'PUT /api/settings/alerts': ({ body }) => {
         putBody = body
         return {
           status: 200,
           body: {
-            settings: { gpaThreshold: 2.5, absenceMarginWeeks: 1, repeatAttemptThreshold: 3, isDefault: false, updatedAt: '2026-11-20T09:00:00Z' },
+            settings: {
+              gpaThreshold: 2.5,
+              absenceMarginWeeks: 1,
+              repeatAttemptThreshold: 3,
+              missingCourseThreshold: 1,
+              isDefault: false,
+              updatedAt: '2026-11-20T09:00:00Z',
+            },
             evaluation: { created: 4, reopened: 1, resolved: 2 },
           },
         }
@@ -208,7 +229,7 @@ describe('Ayarlar: uyarı eşikleri', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Kaydet' }))
 
     expect(await screen.findByText('Eşikler kaydedildi. Uyarılar yeniden değerlendirildi: 5 yeni, 2 kapandı.')).toBeInTheDocument()
-    expect(putBody).toEqual({ gpaThreshold: 2.5, absenceMarginWeeks: 1, repeatAttemptThreshold: 3 })
+    expect(putBody).toEqual({ gpaThreshold: 2.5, absenceMarginWeeks: 1, repeatAttemptThreshold: 3, missingCourseThreshold: 1 })
   })
 
   it('is not available to advisors', async () => {

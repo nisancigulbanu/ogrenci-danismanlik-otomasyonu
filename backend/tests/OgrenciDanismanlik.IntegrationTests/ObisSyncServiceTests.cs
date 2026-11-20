@@ -224,7 +224,7 @@ public class ObisSyncServiceTests(TestDatabaseFixture fixture) : IAsyncLifetime
         await using var db = fixture.CreateContext();
         var clock = new FixedTimeProvider(Now);
         var service = new ObisSyncService(
-            db, new StubObisDataSource(snapshot), new AlertEvaluator(db, new TermCalendar(db, clock), clock), clock,
+            db, new StubObisDataSource(snapshot), TestAlertEvaluator.Create(db, clock), clock,
             Options.Create(new ObisOptions { Source = "Test" }), NullLogger<ObisSyncService>.Instance);
         return await service.RunAsync();
     }

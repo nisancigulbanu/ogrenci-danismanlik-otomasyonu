@@ -13,7 +13,7 @@ import { SearchInput } from '../../components/SearchInput'
 import { Select } from '../../components/Select'
 import { Spinner } from '../../components/Spinner'
 import tableStyles from '../../components/Table.module.css'
-import { DEFAULT_GRADUATION_ECTS, formatDate, formatGpa, studentStatusLabels } from '../../lib/format'
+import { formatDate, formatGpa, studentStatusLabels } from '../../lib/format'
 import { useDebouncedValue } from '../../lib/useDebouncedValue'
 import styles from './StudentListPage.module.css'
 
@@ -216,7 +216,7 @@ function AdvisorTable({ rows }: { rows: StudentListItem[] }) {
                 {atRisk ? <span className="visually-hidden"> (risk eşiğinin altında)</span> : null}
               </td>
               <td className={tableStyles.numeric}>
-                {student.totalEcts ?? '—'} / {DEFAULT_GRADUATION_ECTS}
+                {student.totalEcts ?? '—'} / {student.graduationEcts}
               </td>
               <td className={tableStyles.divider}>
                 {student.requiresAttention ? <Badge tone="warning">Dikkat</Badge> : <Badge tone="success">Normal</Badge>}

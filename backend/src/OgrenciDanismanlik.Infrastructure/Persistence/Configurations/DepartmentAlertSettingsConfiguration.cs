@@ -22,6 +22,8 @@ public class DepartmentAlertSettingsConfiguration : IEntityTypeConfiguration<Dep
                 $"[AbsenceMarginWeeks] BETWEEN 0 AND {AlertRules.MaxAbsenceMarginWeeks}");
             t.HasCheckConstraint("CK_DepartmentAlertSettings_Repeat",
                 $"[RepeatAttemptThreshold] BETWEEN {AlertRules.MinRepeatAttemptThreshold} AND {AlertRules.MaxRepeatAttemptThreshold}");
+            t.HasCheckConstraint("CK_DepartmentAlertSettings_MissingCourses",
+                $"[MissingCourseThreshold] BETWEEN 1 AND {AlertRules.MaxMissingCourseThreshold}");
         });
     }
 }

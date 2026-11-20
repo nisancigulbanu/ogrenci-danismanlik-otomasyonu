@@ -66,6 +66,7 @@ function renderDetail(notes: MeetingNoteList, extra: Parameters<typeof mockFetch
     'GET /api/students/1': () => ({ status: 200, body: detail }),
     'GET /api/students/1/meeting-notes': () => ({ status: 200, body: notes }),
     'GET /api/students/1/alerts': () => ({ status: 200, body: { items: [], followUp: null, gpaThreshold: 2 } }),
+    'GET /api/students/1/curriculum-progress': () => ({ status: 200, body: { hasCurriculum: false, curriculumName: null, graduationEcts: 240, totalEcts: 0, mandatoryCount: 0, mandatoryPassed: 0, currentSemester: 5, missing: [] } }),
     ...extra,
   })
   renderApp('/ogrencilerim/1')

@@ -43,4 +43,14 @@ export type AlertSettings = Schemas['AlertSettings']
 export type AlertSettingsRequest = Schemas['AlertSettingsRequest']
 export type AlertSettingsUpdateResult = Schemas['AlertSettingsUpdateResult']
 
+export type CurriculumDetail = Schemas['CurriculumDetail']
+export type CurriculumCourseItem = Schemas['CurriculumCourseItem']
+export type CurriculumRequest = Schemas['CurriculumRequest']
+export type CurriculumCourseRequest = Schemas['CurriculumCourseRequest']
+export type CurriculumCourseUpdateRequest = Schemas['CurriculumCourseUpdateRequest']
+export type CourseSearchItem = Schemas['CourseSearchItem']
+export type CurriculumProgress = Schemas['CurriculumProgress']
+export type MissingCourse = Schemas['MissingCourse']
+export type MissingCourseStatus = Schemas['MissingCourseStatus']
+
 export type Role = 'Student' | 'Advisor' | 'DepartmentAdmin' | 'SystemAdmin'

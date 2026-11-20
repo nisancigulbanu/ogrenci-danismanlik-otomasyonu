@@ -1,7 +1,4 @@
-import type { AssignmentSource, MeetingTopic, MeetingType, StudentStatus } from '../api/types'
-
-/** Mezuniyet AKTS'si (listede "x / 240"). Detay ekranı değeri sunucudan alır; 2.4'te müfredattan gelecek. */
-export const DEFAULT_GRADUATION_ECTS = 240
+import type { AssignmentSource, MeetingTopic, MeetingType, MissingCourseStatus, StudentStatus } from '../api/types'
 
 /** GANO bölümün risk eşiğinin altında mı? Eşik sunucudan gelir (bölüm ayarı); eşitlik risk değildir. */
 export function isGpaBelow(gpa: number | null | undefined, threshold: number): boolean {
@@ -62,6 +59,13 @@ export const meetingTopicLabels: Record<MeetingTopic, string> = {
 }
 
 /** Atamanın kaynağı: OBİS senkronizasyonu veya bölüm yetkilisinin elle ataması. */
+/** Eksik zorunlu dersin durumu (müfredat karşılaştırması). */
+export const missingCourseStatusLabels: Record<MissingCourseStatus, string> = {
+  NotTaken: 'Hiç almadı',
+  Failed: 'Geçemedi',
+  EnrolledNow: 'Bu dönem alıyor',
+}
+
 export const assignmentSourceLabels: Record<AssignmentSource, string> = {
   Obis: 'OBS',
   Manual: 'Elle',

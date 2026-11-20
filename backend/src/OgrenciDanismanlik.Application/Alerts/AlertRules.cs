@@ -1,3 +1,4 @@
+using OgrenciDanismanlik.Application.Curricula;
 using OgrenciDanismanlik.Domain.Entities;
 using OgrenciDanismanlik.Domain.Enums;
 
@@ -7,7 +8,7 @@ namespace OgrenciDanismanlik.Application.Alerts;
 public sealed record AlertKey(int StudentId, AlertType Type, int TermId, int? CourseId);
 
 /// <summary>Bölümün eşik değerleri.</summary>
-public sealed record AlertThresholds(decimal GpaThreshold, int AbsenceMarginWeeks, int RepeatAttemptThreshold);
+public sealed record AlertThresholds(decimal GpaThreshold, int AbsenceMarginWeeks, int RepeatAttemptThreshold, int MissingCourseThreshold);
 
 /// <summary>Değerlendirme sonucu: açılacak yeni uyarılar, yeniden açılacaklar ve kapanacaklar.</summary>
 public sealed record AlertReconciliation(IReadOnlyList<AlertKey> ToCreate, IReadOnlyList<Alert> ToReopen, IReadOnlyList<Alert> ToResolve);
@@ -21,9 +22,13 @@ public static class AlertRules
     public const int MaxAbsenceMarginWeeks = 10;
     public const int MinRepeatAttemptThreshold = 2;
     public const int MaxRepeatAttemptThreshold = 10;
+    public const int MaxMissingCourseThreshold = 20;
 
-    /// <summary>Bölüm ayar kaydı yoksa: GANO 2.00 altı, sınıra 1 hafta kala, dersin 3. alınışı ("ikinci tekrar").</summary>
-    public static readonly AlertThresholds Defaults = new(2.00m, 1, 3);
+    /// <summary>
+    /// Bölüm ayar kaydı yoksa: GANO 2.00 altı, sınıra 1 hafta kala, dersin 3. alınışı ("ikinci tekrar"),
+    /// geride kalmış ve bu dönem açık en az 1 zorunlu ders.
+    /// </summary>
+    public static readonly AlertThresholds Defaults = new(2.00m, 1, 3, 1);
 
     /// <summary>GANO eşiğin altında mı? Eşitlik uyarı değildir ("2.00 altı"). GANO'su olmayan (ilk dönem) öğrenci uyarı almaz.</summary>
     public static bool IsLowGpa(decimal? gpa, decimal threshold) => gpa is { } value && value < threshold;
@@ -56,6 +61,10 @@ public static class AlertRules
         if (thresholds.RepeatAttemptThreshold is < MinRepeatAttemptThreshold or > MaxRepeatAttemptThreshold)
         {
             return $"Ders tekrarı eşiği {MinRepeatAttemptThreshold} ile {MaxRepeatAttemptThreshold} arasında olmalıdır.";
+        }
+        if (thresholds.MissingCourseThreshold is < 1 or > MaxMissingCourseThreshold)
+        {
+            return $"Eksik ders eşiği 1 ile {MaxMissingCourseThreshold} arasında olmalıdır.";
         }
         return null;
     }
@@ -94,6 +103,15 @@ public static class AlertRules
             .Select(k => new Alert { StudentId = k.StudentId, Type = k.Type, TermId = k.TermId, CourseId = k.CourseId, CreatedAt = nowUtc })
             .ToList();
     }
+
+    /// <summary>
+    /// Bu dönem değerlendirilecek mevcut uyarılar. Yaz döneminde eksik ders uyarıları kapsam dışıdır: ne kapanır ne yeniden
+    /// açılır; güz başında yeniden değerlendirilir (CurriculumRules.EvaluatesMissingCourses).
+    /// </summary>
+    public static IEnumerable<Alert> ReconcilableAlerts(IEnumerable<Alert> existing, TermSeason currentSeason) =>
+        CurriculumRules.EvaluatesMissingCourses(currentSeason)
+            ? existing
+            : existing.Where(a => a.Type != AlertType.MissingMandatoryCourses);
 
     public static AlertKey Key(Alert alert) => new(alert.StudentId, alert.Type, alert.TermId, alert.CourseId);
 }

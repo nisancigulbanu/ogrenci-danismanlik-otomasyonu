@@ -1,0 +1,36 @@
+.summary {
+  font-weight: 500;
+  color: var(--text);
+}
+
+.group {
+  margin-top: 20px;
+}
+
+.groupTitle {
+  font-size: var(--font-size-lg);
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.muted {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.linkButton {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  font-weight: 400;
+  color: var(--primary);
+  text-decoration: underline;
+  cursor: pointer;
+}

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using OgrenciDanismanlik.Application.Common;
+using OgrenciDanismanlik.Application.Curricula;
 using OgrenciDanismanlik.Application.Terms;
 using OgrenciDanismanlik.Domain.Enums;
 
@@ -19,7 +20,8 @@ public interface IAlertEvaluator
 /// Yalnızca OBİS'te aktif ve öğrenimi süren (Active) öğrenciler için güncel dönem değerlendirilir; diğerlerinin açık
 /// uyarıları kapanır. Önceki dönemlerden kalan açık uyarılar da kapanır (her dönem kendi uyarısını üretir).
 /// </summary>
-public class AlertEvaluator(IApplicationDbContext db, ITermCalendar termCalendar, TimeProvider time) : IAlertEvaluator
+public class AlertEvaluator(
+    IApplicationDbContext db, ITermCalendar termCalendar, ICurriculumProgressCalculator curriculumProgress, TimeProvider time) : IAlertEvaluator
 {
     public async Task<AlertEvaluationResult> EvaluateAsync(int? departmentId = null, CancellationToken cancellationToken = default)
     {
@@ -30,7 +32,8 @@ public class AlertEvaluator(IApplicationDbContext db, ITermCalendar termCalendar
         }
 
         var thresholds = await db.DepartmentAlertSettings.AsNoTracking()
-            .ToDictionaryAsync(s => s.DepartmentId, s => new AlertThresholds(s.GpaThreshold, s.AbsenceMarginWeeks, s.RepeatAttemptThreshold),
+            .ToDictionaryAsync(s => s.DepartmentId,
+                s => new AlertThresholds(s.GpaThreshold, s.AbsenceMarginWeeks, s.RepeatAttemptThreshold, s.MissingCourseThreshold),
                 cancellationToken);
 
         var students = await db.Students.AsNoTracking()
@@ -70,13 +73,28 @@ public class AlertEvaluator(IApplicationDbContext db, ITermCalendar termCalendar
             }
         }
 
+        // Eksik zorunlu dersler (müfredata göre): yalnızca güz ve bahar dönemlerinde (yaz isteğe bağlı)
+        if (CurriculumRules.EvaluatesMissingCourses(term.Season) && students.Count > 0)
+        {
+            var progress = await curriculumProgress.CalculateAsync(students.Select(s => s.Id).ToList(), term, cancellationToken);
+            foreach (var student in students)
+            {
+                var p = progress[student.Id];
+                var t = thresholds.GetValueOrDefault(student.DepartmentId, AlertRules.Defaults);
+                if (p.HasCurriculum && CurriculumRules.CountForAlert(p.Missing) >= t.MissingCourseThreshold)
+                {
+                    triggered.Add(new AlertKey(student.Id, AlertType.MissingMandatoryCourses, term.Id, null));
+                }
+            }
+        }
+
         // Kapsamdaki tüm açık uyarılar (hangi dönemden olursa olsun) + bu dönemin kapanmış uyarıları (yeniden açılabilir)
         var existing = await db.Alerts
             .Where(a => departmentId == null || a.Student.DepartmentId == departmentId)
             .Where(a => a.ResolvedAt == null || a.TermId == term.Id)
             .ToListAsync(cancellationToken);
 
-        var plan = AlertRules.Reconcile(existing, triggered);
+        var plan = AlertRules.Reconcile(AlertRules.ReconcilableAlerts(existing, term.Season), triggered);
         db.Alerts.AddRange(AlertRules.Apply(plan, time.GetUtcNow().UtcDateTime));
         await db.SaveChangesAsync(cancellationToken);
 
@@ -91,7 +109,7 @@ public static class AlertThresholdQueries
         this IApplicationDbContext db, int departmentId, CancellationToken cancellationToken = default) =>
         await db.DepartmentAlertSettings.AsNoTracking()
             .Where(s => s.DepartmentId == departmentId)
-            .Select(s => new AlertThresholds(s.GpaThreshold, s.AbsenceMarginWeeks, s.RepeatAttemptThreshold))
+            .Select(s => new AlertThresholds(s.GpaThreshold, s.AbsenceMarginWeeks, s.RepeatAttemptThreshold, s.MissingCourseThreshold))
             .SingleOrDefaultAsync(cancellationToken)
         ?? AlertRules.Defaults;
 }

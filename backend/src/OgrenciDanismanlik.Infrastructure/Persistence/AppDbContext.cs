@@ -22,6 +22,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
 
     // Yönetici tarafından girilen / projenin kendi tabloları
     public DbSet<Term> Terms => Set<Term>();
+    public DbSet<Curriculum> Curricula => Set<Curriculum>();
+    public DbSet<CurriculumCourse> CurriculumCourses => Set<CurriculumCourse>();
     public DbSet<AdvisorAssignment> AdvisorAssignments => Set<AdvisorAssignment>();
     public DbSet<MeetingNote> MeetingNotes => Set<MeetingNote>();
     public DbSet<Alert> Alerts => Set<Alert>();

@@ -47,6 +47,14 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 | K-32 | "Görüşüldü" not penceresinden, nota bağlı | 2.3 | Raporda yoktu |
 | K-33 | Uyarılar kayıtlı, değerleri sorguda okunur; yaşam döngüsü | 2.3 | Rapordan |
 | K-34 | Uyarıları yalnızca danışman görür | 2.3 | Raporda yoktu |
+| K-35 | Müfredat ayrı tabloda; öğrencinin müfredatı tek noktada seçilir | 2.4 | Rapordan |
+| K-36 | Eksik ders karşılaştırması ders koduna göre, tek noktada | 2.4 | Raporda yoktu |
+| K-37 | "Bu dönem açılan ders" = dönemde kaydı olan ders | 2.4 | Raporda yoktu |
+| K-38 | Eksik ders uyarısı: geride kalmış, açık ve alınmayan zorunlu dersler | 2.4 | Raporda yoktu |
+| K-39 | Yaz döneminde eksik ders uyarısı değerlendirilmez | 2.4 | Raporda yoktu |
+| K-40 | Müfredat ekrandan, OBİS kataloğundan seçilerek girilir | 2.4 | Rapordan |
+| K-41 | Eksikleri danışman ve öğrenci görür; yalnızca zorunlu dersler | 2.4 | Rapordan |
+| K-42 | Sahte veride kaldığı dersi tekrar almayan öğrenci grubu | 2.4 | Raporda yoktu |
 
 ---
 
@@ -345,6 +353,88 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 
 ---
 
+## Aşama 2.4: Müfredat ve eksik dersler
+
+### K-35 · Müfredat ayrı tabloda; öğrencinin müfredatı tek noktada seçilir
+- **Durum:** Rapordan (Bölüm 11: MufredatDersleri; 8.2: yönetici girer). Kullanıcı yapıyı ileriye dönük belirledi.
+- **Değerlendirilen seçenekler:**
+  1. Bölüm başına tek müfredat. **(seçildi, esnek yapıyla)**
+  2. Giriş yılına göre müfredat sürümleri.
+- **Karar:**
+  - Müfredatlar ayrı bir tabloda (`Curricula`: bölüm, ad, mezuniyet AKTS'si), dersler buna bağlı (`CurriculumCourses`). `DepartmentId` üzerinde unique index yok.
+  - Şimdilik bölüm başına tek müfredat kullanılır; bu kuralı servis uygular.
+  - Öğrencinin hangi müfredata tabi olduğu **giriş yılı gibi sabit bir kuralla hesaplanmaz**. Seçim yalnızca `ICurriculumResolver`'da yapılır; şimdilik "öğrencinin bölümünün müfredatı".
+  - Öğrenciye/gruba müfredat ataması (kaynağı OBİS veya elle) ve eski-yeni ders eşdeğerlik tablosu şimdi yazılmadı; yapı bunlara engel olmuyor.
+- **Neden:** Okulda intibak kuralları her müfredat değişikliğinde bölüm kurulunca ayrıca belirleniyor. Şu an bölümde eski ve yeni müfredat birlikte geçerli. Sabit bir kural yanlış sonuç verirdi; bu bilgi ileride OBİS'ten de gelebilir.
+- **Nerede:** `Application/Curricula/CurriculumProgressCalculator.cs` (`DepartmentCurriculumResolver`)
+
+### K-36 · Eksik ders karşılaştırması ders koduna göre, tek noktada
+- **Durum:** Raporda yoktu (kullanıcının isteği).
+- **Karar:**
+  - Karşılaştırma yalnızca `CurriculumRules.FindMissingMandatory` içinde yapılır; büyük/küçük harf duyarsız, ders koduna göre.
+  - Bir dersin **herhangi bir** kaydında "geçti" varsa ders geçilmiş sayılır. Not yükseltmek için tekrar alınıp kalınsa bile.
+  - Eksik dersin durumu üçten biridir: bu dönem alıyor, geçemedi, hiç almadı.
+- **Neden:** Eşdeğer dersler eklendiğinde kod eşlemesi tek bir yere eklenir. Yalnızca son kayda bakmak, önceden geçilmiş bir dersi yanlışlıkla eksik gösterirdi.
+
+### K-37 · "Bu dönem açılan ders" = dönemde kaydı olan ders
+- **Durum:** Raporda yoktu (kullanıcının isteği).
+- **Karar:** Bir ders, güncel dönemde en az bir öğrenci kaydı varsa açılmış sayılır (OBİS ders kayıtları). Kontrol yalnızca `IOfferedCourses`'tadır; ileride OBİS'ten gelecek açılan dersler listesiyle değiştirilebilir.
+- **Neden:**
+  - Güz/bahar yarıyıl numarasından tahmin etmek yerine gerçek veri kullanılır.
+  - Dönem başında, kayıtlar yapılmadan önce hiçbir ders açık sayılmaz; böylece yanlış uyarı çıkmaz.
+
+### K-38 · Eksik ders uyarısı: geride kalmış, açık ve alınmayan zorunlu dersler
+- **Durum:** Raporda yoktu. Panel tasarımında "3 zorunlu ders eksik" rozeti var.
+- **Değerlendirilen seçenekler:**
+  1. Uyarı üretsin, varsayılan eşik 1. **(seçildi)**
+  2. Uyarı üretsin, varsayılan eşik 3.
+  3. Uyarı üretmesin, yalnızca detayda gösterilsin.
+- **Karar:**
+  - Bir zorunlu ders şu üç koşulu birlikte sağlarsa sayılır:
+    - Planlandığı yarıyıl öğrencinin bulunduğu yarıyıldan önce. Yarıyıl OBİS'teki sınıf ve dönem türünden hesaplanır: güz `2×sınıf−1`, bahar/yaz `2×sınıf`.
+    - Ders bu dönem açılmış (K-37).
+    - Öğrenci bu dönem dersi almıyor.
+  - Sayılan ders sayısı eşiğe ulaşınca uyarı çıkar. Eşik bölüm ayarının 4. alanıdır (varsayılan 1, aralık 1–20).
+  - Uyarıda hangi derslerin sayıldığı saklanmaz, her seferinde hesaplanır (K-33).
+  - Müfredat değişince bölümün uyarıları yeniden değerlendirilir.
+- **Neden:** Öğrencinin şu an alabileceği ama almadığı ders, danışmanın müdahale edebileceği bir risktir.
+
+### K-39 · Yaz döneminde eksik ders uyarısı değerlendirilmez
+- **Durum:** Raporda yoktu (plan onaylanırken kullanıcı ekledi).
+- **Karar:**
+  - Güncel dönem yaz ise eksik ders uyarısı ne açılır ne kapanır; bahardan kalan uyarılar olduğu gibi durur.
+  - Güz başında yeniden değerlendirilir: önceki dönemin uyarısı kapanır, koşul sürüyorsa yenisi açılır.
+  - Diğer uyarı türleri yazın da değerlendirilir. Eksik ders listesi yazın da görünür.
+- **Neden:** Yaz okulu isteğe bağlıdır. Yaz kayıtları, katılmayan öğrencilere uyarı üretmemeli.
+- **Nerede:** `CurriculumRules.EvaluatesMissingCourses`, `AlertRules.ReconcilableAlerts`
+
+### K-40 · Müfredat ekrandan, OBİS kataloğundan seçilerek girilir
+- **Durum:** Rapordan (8.2: "girilir veya içe aktarılır").
+- **Değerlendirilen seçenekler:**
+  1. Ekrandan tek tek. **(seçildi)**
+  2. Ekran + CSV içe aktarma.
+- **Karar:**
+  - Bölüm yetkilisi "Müfredat ve ayarlar" sayfasından ders ekler, düzenler (yarıyıl, zorunlu/seçmeli) ve kaldırır. Dersler OBİS kataloğundan aranıp seçilir; ders adı ve AKTS'si kopyalanmaz.
+  - Mezuniyet AKTS'si müfredattan gelir; müfredat yoksa ayardaki 240 geçerli. Web'deki sabit kaldırıldı.
+  - Geliştirmede demo müfredat otomatik yüklenir.
+- **Neden:** Yeni paket ve ayrı doğrulama ekranı gerektirmez. Ders bilgisi tek kaynaktan (OBİS) gelir.
+- **Sınırlama:** OBİS kataloğunda henüz olmayan bir ders müfredata eklenemez.
+
+### K-41 · Eksikleri danışman ve öğrenci görür; yalnızca zorunlu dersler
+- **Durum:** Rapordan (F8: "eksik kalan zorunlu dersler"; Bölüm 1: danışmanlar görebilecek).
+- **Karar:**
+  - Eksik dersleri aktif danışman ve öğrencinin kendisi görür; bölüm yetkilisi görmez (K-10).
+  - Uyarıyı yine yalnızca danışman görür (K-34).
+  - Seçmeli dersler müfredatta tutulur ama eksik hesabına girmez.
+- **Neden:** Eksik ders listesi bir risk etiketi değil, transkript bilgisidir; öğrencinin kendi planlaması için yararlıdır.
+
+### K-42 · Sahte veride kaldığı dersi tekrar almayan öğrenci grubu
+- **Durum:** Raporda yoktu (demo verisi).
+- **Karar:** Sıra numarası 7'nin katı olan öğrenciler, güncel dönemde kaldıkları dersleri tekrar almaz. Testler, demoda açılması gereken her dersin kaydı olduğunu ve eksik ders uyarısı alan öğrenciler bulunduğunu doğrular.
+- **Neden:** Önceden kalınan her ders mutlaka tekrar alınıyordu; bu yüzden eksik ders uyarısı demoda hiç görünmüyordu.
+
+---
+
 ## Sonraki adımlara bırakılanlar
 
 | Konu | Adım |
@@ -353,5 +443,6 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 | Randevu iptali, "tamamlandı / gelmedi" işaretlemesi | 3.1 |
 | Öğrencinin web ekranları (paylaşılan notların API'si hazır) | 3.4 |
 | Uyarı bildirimleri (F12) | 3.3 |
-| "Dikkat gerektiren öğrenciler" paneli (2.3'ün verisini kullanır) | 2.5 |
+| "Dikkat gerektiren öğrenciler" paneli ve "N zorunlu ders eksik" rozeti | 2.5 |
+| Öğrenciye/gruba müfredat ataması, ders eşdeğerlik (intibak) tablosu, CSV içe aktarma | ileride |
 | Gece senkronizasyon görevi, gerçek OBİS bağlantısı | 4.2 |

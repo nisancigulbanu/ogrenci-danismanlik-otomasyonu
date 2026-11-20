@@ -7,5 +7,6 @@ Her alt adımdan önce hazırlanıp onaylanan ayrıntılı planlar. Genel plan: 
 | 0 – 2.1 | Ayrı dosya olarak saklanmadı. Kapsamları yol haritasında, kararları K-1–K-21'de, yapılanlar commit mesajlarında. |
 | 2.2 Danışman atama | [2.2-danisman-atama.md](2.2-danisman-atama.md) |
 | 2.3 Uyarı kuralları | [2.3-uyari-kurallari.md](2.3-uyari-kurallari.md) |
+| 2.4 Müfredat ve eksik dersler | [2.4-mufredat.md](2.4-mufredat.md) |
 
 Yeni adımın planı onaylanınca buraya `<adım>-<kısa-ad>.md` adıyla eklenir.

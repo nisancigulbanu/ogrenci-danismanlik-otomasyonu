@@ -1,4 +1,5 @@
 using System.Text.Json;
+using OgrenciDanismanlik.Application.Curricula;
 using OgrenciDanismanlik.Domain.Enums;
 using OgrenciDanismanlik.Infrastructure.Obis.Fake;
 
@@ -81,5 +82,42 @@ public class FakeObisDataSourceTests
         var unassigned = snapshot.Students.Where(s => s.Status != StudentStatus.Graduated && !assigned.Contains(s.StudentNumber)).ToList();
         Assert.Equal(FakeObisDataSource.UnassignedNewStudents, unassigned.Count);
         Assert.All(unassigned, s => Assert.Equal(1, s.ClassYear));
+    }
+
+    [Fact]
+    public void Every_course_planned_for_the_current_season_has_enrollments_so_it_counts_as_offered()
+    {
+        var snapshot = FakeObisDataSource.Generate(Today);
+        var current = snapshot.Terms.OrderBy(t => t.StartDate).Last();
+        var parity = current.Season == TermSeason.Fall ? 1 : 0;
+        var enrolledCodes = snapshot.Enrollments
+            .Where(e => e.AcademicYear == current.AcademicYear && e.Season == current.Season)
+            .Select(e => e.CourseCode).ToHashSet();
+
+        // "Açılan ders" = güncel dönemde en az bir kaydı olan ders (IOfferedCourses); demo verisi bunu sağlamalı
+        Assert.All(FakeCurriculum.Courses.Where(c => c.Semester % 2 == parity), c => Assert.Contains(c.Code, enrolledCodes));
+    }
+
+    [Fact]
+    public void Some_students_have_overdue_offered_mandatory_courses_they_are_not_taking()
+    {
+        var snapshot = FakeObisDataSource.Generate(Today);
+        var current = snapshot.Terms.OrderBy(t => t.StartDate).Last();
+        var termIds = snapshot.Terms.Select((t, i) => (t, i)).ToDictionary(x => (x.t.AcademicYear, x.t.Season), x => x.i);
+        var currentId = termIds[(current.AcademicYear, current.Season)];
+        var offered = snapshot.Enrollments
+            .Where(e => termIds[(e.AcademicYear, e.Season)] == currentId)
+            .Select(e => e.CourseCode).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var curriculum = FakeCurriculum.Courses
+            .Select(c => new CurriculumCourseInfo(c.Code, c.Name, c.Ects, c.Semester, !c.Code.StartsWith("BMS"))).ToList();
+        var records = snapshot.Enrollments.ToLookup(e => e.StudentNumber,
+            e => new StudentCourseRecord(e.CourseCode, termIds[(e.AcademicYear, e.Season)], e.Status));
+
+        // Eksik ders uyarısı demoda görünsün: kaldığı dersi bu dönem tekrar almayan öğrenciler (tek karşılaştırma noktasıyla)
+        var withAlert = snapshot.Students
+            .Where(s => s.Status == StudentStatus.Active)
+            .Count(s => CurriculumRules.CountForAlert(CurriculumRules.FindMissingMandatory(curriculum, records[s.StudentNumber],
+                currentId, CurriculumRules.CurrentSemester(s.ClassYear, current.Season), offered)) > 0);
+        Assert.InRange(withAlert, 1, snapshot.Students.Count / 4);
     }
 }

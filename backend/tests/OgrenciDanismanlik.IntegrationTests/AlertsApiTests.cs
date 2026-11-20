@@ -95,7 +95,7 @@ public class AlertsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
         var settings = (await admin.GetFromJsonAsync<AlertSettings>(SettingsUrl, TestUsers.Json))!;
 
         Assert.True(settings.IsDefault);
-        Assert.Equal((2.00m, 1, 3), (settings.GpaThreshold, settings.AbsenceMarginWeeks, settings.RepeatAttemptThreshold));
+        Assert.Equal((2.00m, 1, 3, 1), (settings.GpaThreshold, settings.AbsenceMarginWeeks, settings.RepeatAttemptThreshold, settings.MissingCourseThreshold));
     }
 
     [Fact]
@@ -105,12 +105,12 @@ public class AlertsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
         var admin = await TestUsers.ClientForAsync(fixture.Factory, BmAdmin);
 
         // Eşik 1.50: Mehmet (1.84) ve Zeynep (tam 1.50) GANO uyarıları kapanır; EE bölümündeki öğrenci etkilenmez
-        var lowered = await PutSettingsAsync(admin, new AlertSettingsRequest(1.50m, 1, 3));
+        var lowered = await PutSettingsAsync(admin, new AlertSettingsRequest(1.50m, 1, 3, 1));
         Assert.Equal(new AlertEvaluationResult(0, 0, 2), lowered.Evaluation);
         Assert.False(lowered.Settings.IsDefault);
 
         // Eşik 2.10 ve tekrar eşiği 2: kapananlar yeniden açılır, Elif'e GANO ve tekrar uyarısı eklenir
-        var raised = await PutSettingsAsync(admin, new AlertSettingsRequest(2.10m, 1, 2));
+        var raised = await PutSettingsAsync(admin, new AlertSettingsRequest(2.10m, 1, 2, 1));
         Assert.Equal(new AlertEvaluationResult(Created: 2, Reopened: 2, Resolved: 0), raised.Evaluation);
 
         await using var db = fixture.CreateContext();
@@ -125,16 +125,16 @@ public class AlertsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
     {
         var admin = await TestUsers.ClientForAsync(fixture.Factory, BmAdmin);
         Assert.Equal(HttpStatusCode.BadRequest,
-            (await admin.PutAsJsonAsync(SettingsUrl, new AlertSettingsRequest(2.00m, 1, 1), TestUsers.Json)).StatusCode);
+            (await admin.PutAsJsonAsync(SettingsUrl, new AlertSettingsRequest(2.00m, 1, 1, 1), TestUsers.Json)).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest,
-            (await admin.PutAsJsonAsync(SettingsUrl, new AlertSettingsRequest(4.50m, 1, 3), TestUsers.Json)).StatusCode);
+            (await admin.PutAsJsonAsync(SettingsUrl, new AlertSettingsRequest(4.50m, 1, 3, 1), TestUsers.Json)).StatusCode);
 
         foreach (var user in new[] { AdvisorA1, StudentUser, "sistem.admin" })
         {
             var client = await TestUsers.ClientForAsync(fixture.Factory, user);
             Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(SettingsUrl)).StatusCode);
             Assert.Equal(HttpStatusCode.Forbidden,
-                (await client.PutAsJsonAsync(SettingsUrl, new AlertSettingsRequest(2.50m, 1, 3), TestUsers.Json)).StatusCode);
+                (await client.PutAsJsonAsync(SettingsUrl, new AlertSettingsRequest(2.50m, 1, 3, 1), TestUsers.Json)).StatusCode);
         }
         await using var db = fixture.CreateContext();
         Assert.False(await db.DepartmentAlertSettings.AnyAsync());
@@ -251,7 +251,8 @@ public class AlertsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
         {
             db.DepartmentAlertSettings.Add(new DepartmentAlertSettings
             {
-                DepartmentId = _seed.Bm.Id, GpaThreshold = 2.50m, AbsenceMarginWeeks = 0, RepeatAttemptThreshold = 3, UpdatedAt = DateTime.UtcNow
+                DepartmentId = _seed.Bm.Id, GpaThreshold = 2.50m, AbsenceMarginWeeks = 0, RepeatAttemptThreshold = 3, MissingCourseThreshold = 1,
+                UpdatedAt = DateTime.UtcNow
             });
             await db.SaveChangesAsync();
         }

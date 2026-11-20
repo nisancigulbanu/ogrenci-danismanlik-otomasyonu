@@ -15,6 +15,7 @@ import tableStyles from '../../components/Table.module.css'
 import { TermGpaChart } from '../../components/TermGpaChart'
 import { formatGpa, formatMonthYear, isGpaBelow, studentStatusLabels } from '../../lib/format'
 import { AlertsCard } from './AlertsCard'
+import { CurriculumProgressCard } from './CurriculumProgressCard'
 import styles from './StudentDetailPage.module.css'
 import { MeetingNotesCard } from './MeetingNotesTimeline'
 import { TranscriptDialog } from './TranscriptDialog'
@@ -106,6 +107,10 @@ function StudentDetailView({ student }: { student: StudentDetail }) {
           <Card title="Dönem ortalamaları">
             <TermGpaChart results={student.termResults} threshold={threshold} />
           </Card>
+        </div>
+        {/* OBS ders kayıtları + bölüm müfredatı karşılaştırması (rapor F8, Senaryo 1 adım 2) */}
+        <div className={styles.fullWidth}>
+          <CurriculumProgressCard studentId={student.id} />
         </div>
       </ObsPanel>
 

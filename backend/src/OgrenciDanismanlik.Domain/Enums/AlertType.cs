@@ -10,5 +10,8 @@ public enum AlertType
     AbsenceNearLimit,
 
     /// <summary>Ders, eşikteki sayıda veya daha fazla kez alınıyor.</summary>
-    CourseRepeat
+    CourseRepeat,
+
+    /// <summary>Yarıyılı geçmiş, bu dönem açılmış ama alınmamış zorunlu dersler (müfredata göre).</summary>
+    MissingMandatoryCourses
 }

@@ -409,6 +409,71 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                     b.ToTable("Courses");
                 });
 
+            modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.Curriculum", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("DepartmentId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("GraduationEcts")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DepartmentId");
+
+                    b.ToTable("Curricula", t =>
+                        {
+                            t.HasCheckConstraint("CK_Curricula_GraduationEcts", "[GraduationEcts] BETWEEN 1 AND 400");
+                        });
+                });
+
+            modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.CurriculumCourse", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CourseId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CurriculumId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsMandatory")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("Semester")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CourseId");
+
+                    b.HasIndex("CurriculumId", "CourseId")
+                        .IsUnique();
+
+                    b.ToTable("CurriculumCourses", t =>
+                        {
+                            t.HasCheckConstraint("CK_CurriculumCourses_Semester", "[Semester] BETWEEN 1 AND 12");
+                        });
+                });
+
             modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.Department", b =>
                 {
                     b.Property<int>("Id")
@@ -452,6 +517,9 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                         .HasPrecision(3, 2)
                         .HasColumnType("decimal(3,2)");
 
+                    b.Property<int>("MissingCourseThreshold")
+                        .HasColumnType("int");
+
                     b.Property<int>("RepeatAttemptThreshold")
                         .HasColumnType("int");
 
@@ -465,6 +533,8 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_DepartmentAlertSettings_AbsenceMargin", "[AbsenceMarginWeeks] BETWEEN 0 AND 10");
 
                             t.HasCheckConstraint("CK_DepartmentAlertSettings_Gpa", "[GpaThreshold] > 0 AND [GpaThreshold] <= 4.00");
+
+                            t.HasCheckConstraint("CK_DepartmentAlertSettings_MissingCourses", "[MissingCourseThreshold] BETWEEN 1 AND 20");
 
                             t.HasCheckConstraint("CK_DepartmentAlertSettings_Repeat", "[RepeatAttemptThreshold] BETWEEN 2 AND 10");
                         });
@@ -1028,6 +1098,36 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                     b.Navigation("Term");
                 });
 
+            modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.Curriculum", b =>
+                {
+                    b.HasOne("OgrenciDanismanlik.Domain.Entities.Department", "Department")
+                        .WithMany()
+                        .HasForeignKey("DepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Department");
+                });
+
+            modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.CurriculumCourse", b =>
+                {
+                    b.HasOne("OgrenciDanismanlik.Domain.Entities.Course", "Course")
+                        .WithMany()
+                        .HasForeignKey("CourseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("OgrenciDanismanlik.Domain.Entities.Curriculum", "Curriculum")
+                        .WithMany("Courses")
+                        .HasForeignKey("CurriculumId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Course");
+
+                    b.Navigation("Curriculum");
+                });
+
             modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.DepartmentAlertSettings", b =>
                 {
                     b.HasOne("OgrenciDanismanlik.Domain.Entities.Department", "Department")
@@ -1160,6 +1260,11 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.Advisor", b =>
                 {
                     b.Navigation("Assignments");
+                });
+
+            modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.Curriculum", b =>
+                {
+                    b.Navigation("Courses");
                 });
 
             modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.Department", b =>

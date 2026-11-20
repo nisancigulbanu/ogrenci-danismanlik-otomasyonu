@@ -19,6 +19,9 @@ public class DepartmentAlertSettings : IAuditedEntity
     /// <summary>Ders bu kadar kez (veya daha fazla) alınıyorsa uyarı; 3 = "ikinci tekrar".</summary>
     public int RepeatAttemptThreshold { get; set; }
 
+    /// <summary>Geride kalmış, bu dönem açık ama alınmamış zorunlu ders sayısı bu değere ulaşınca uyarı.</summary>
+    public int MissingCourseThreshold { get; set; }
+
     public DateTime UpdatedAt { get; set; }
 
     public Department Department { get; set; } = null!;

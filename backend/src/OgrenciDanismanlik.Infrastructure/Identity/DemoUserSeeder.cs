@@ -1,3 +1,4 @@
+using OgrenciDanismanlik.Infrastructure.Obis.Fake;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -111,6 +112,12 @@ public static class DemoUserSeeder
         if (notes > 0)
         {
             logger.LogInformation("{Count} demo görüşme notu eklendi.", notes);
+        }
+
+        var curriculumCourses = await DemoCurriculumSeeder.SeedAsync(db, scope.ServiceProvider.GetRequiredService<TimeProvider>());
+        if (curriculumCourses > 0)
+        {
+            logger.LogInformation("Demo müfredat yüklendi: {Count} ders.", curriculumCourses);
         }
     }
 }

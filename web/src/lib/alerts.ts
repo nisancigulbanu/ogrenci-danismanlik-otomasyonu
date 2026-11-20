@@ -13,6 +13,13 @@ export function describeAlert(alert: StudentAlert, gpaThreshold: number): { titl
         detail: `${alert.courseName ?? alert.courseCode ?? 'Ders'}: ${alert.absenceCount ?? '—'} / ${alert.absenceLimit ?? '—'} hafta`,
       }
     }
+    case 'MissingMandatoryCourses': {
+      const codes = alert.missingCourseCodes ?? []
+      return {
+        title: `Geride kalan zorunlu ders (${codes.length})`,
+        detail: `${codes.join(', ')} · bu dönem açık ama alınmıyor`,
+      }
+    }
     case 'CourseRepeat':
       return {
         title: `Ders tekrarı (${alert.attemptNumber ?? '?'}. alış)`,

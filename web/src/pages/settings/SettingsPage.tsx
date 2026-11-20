@@ -10,6 +10,7 @@ import { PageHeader } from '../../components/PageHeader'
 import { Spinner } from '../../components/Spinner'
 import { TextField } from '../../components/TextField'
 import { formatDateTime } from '../../lib/format'
+import { CurriculumSection } from './CurriculumSection'
 import styles from './SettingsPage.module.css'
 
 // Sunucudaki AlertRules ile aynı sınırlar (asıl kontrol sunucudadır)
@@ -17,11 +18,13 @@ const MAX_GPA = 4
 const MAX_MARGIN = 10
 const MIN_REPEAT = 2
 const MAX_REPEAT = 10
+const MAX_MISSING = 20
 
 interface FormState {
   gpaThreshold: string
   absenceMarginWeeks: string
   repeatAttemptThreshold: string
+  missingCourseThreshold: string
 }
 
 type FieldErrors = Partial<Record<keyof FormState, string>>
@@ -31,6 +34,7 @@ function toForm(settings: AlertSettings): FormState {
     gpaThreshold: settings.gpaThreshold.toFixed(2),
     absenceMarginWeeks: String(settings.absenceMarginWeeks),
     repeatAttemptThreshold: String(settings.repeatAttemptThreshold),
+    missingCourseThreshold: String(settings.missingCourseThreshold),
   }
 }
 
@@ -49,6 +53,10 @@ function validate(form: FormState): FieldErrors {
   if (!/^\d+$/.test(form.repeatAttemptThreshold) || repeat < MIN_REPEAT || repeat > MAX_REPEAT) {
     errors.repeatAttemptThreshold = `${MIN_REPEAT} ile ${MAX_REPEAT} arasında tam sayı girin.`
   }
+  const missing = Number(form.missingCourseThreshold)
+  if (!/^\d+$/.test(form.missingCourseThreshold) || missing < 1 || missing > MAX_MISSING) {
+    errors.missingCourseThreshold = `1 ile ${MAX_MISSING} arasında tam sayı girin.`
+  }
   return errors
 }
 
@@ -59,7 +67,7 @@ function resultMessage(result: AlertSettingsUpdateResult): string {
 
 /**
  * Bölüm yetkilisinin ayarlar sayfası (rapor Bölüm 4: uyarı eşiklerini ve müfredatı ayarlar).
- * Eşikler kaydedilince bölümün uyarıları sunucuda hemen yeniden değerlendirilir. Müfredat bölümü 2.4'te eklenecek.
+ * Eşikler kaydedilince bölümün uyarıları sunucuda hemen yeniden değerlendirilir. Müfredat: CurriculumSection.
  */
 export function SettingsPage() {
   const query = useQuery({ queryKey: ['settings', 'alerts'], queryFn: alertsApi.settings })
@@ -77,9 +85,7 @@ export function SettingsPage() {
             <AlertSettingsForm settings={query.data} />
           )}
         </Card>
-        <Card title="Müfredat">
-          <p className={styles.muted}>Müfredat girişi ve eksik ders hesabı 2.4'te eklenecek.</p>
-        </Card>
+        <CurriculumSection />
       </div>
     </>
   )
@@ -97,6 +103,7 @@ function AlertSettingsForm({ settings }: { settings: AlertSettings }) {
         gpaThreshold: Number(form.gpaThreshold),
         absenceMarginWeeks: Number(form.absenceMarginWeeks),
         repeatAttemptThreshold: Number(form.repeatAttemptThreshold),
+        missingCourseThreshold: Number(form.missingCourseThreshold),
       }),
     onSuccess: (result) => {
       setMessage(resultMessage(result))
@@ -154,6 +161,14 @@ function AlertSettingsForm({ settings }: { settings: AlertSettings }) {
           onChange={(e) => update('repeatAttemptThreshold', e.target.value)}
           error={errors.repeatAttemptThreshold}
           hint="Ders bu kadar kez veya daha fazla alınıyorsa uyarı oluşturulur (3 = ikinci tekrar)."
+        />
+        <TextField
+          label="Eksik ders eşiği"
+          inputMode="numeric"
+          value={form.missingCourseThreshold}
+          onChange={(e) => update('missingCourseThreshold', e.target.value)}
+          error={errors.missingCourseThreshold}
+          hint="Yarıyılı geçmiş, bu dönem açılmış ama alınmayan zorunlu ders sayısı buna ulaşınca uyarı oluşturulur (yaz dönemi hariç)."
         />
       </div>
 

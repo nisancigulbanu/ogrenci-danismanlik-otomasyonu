@@ -6,6 +6,7 @@ import { mockFetch, renderApp, session, user } from '../../test/utils'
 
 const advisorSession = { 'POST /api/auth/refresh': () => ({ status: 200, body: session() }) }
 const noNotes = {
+  'GET /api/students/1/curriculum-progress': () => ({ status: 200, body: { hasCurriculum: false, curriculumName: null, graduationEcts: 240, totalEcts: 0, mandatoryCount: 0, mandatoryPassed: 0, currentSemester: 5, missing: [] } }),
   'GET /api/students/1/alerts': () => ({ status: 200, body: { items: [], followUp: null, gpaThreshold: 2 } }),
   'GET /api/students/1/meeting-notes': () => ({ status: 200, body: { items: [], totalCount: 0, page: 1, pageSize: 10, canCreate: true } }),
 }
@@ -25,6 +26,7 @@ function item(overrides: Partial<StudentListItem> = {}): StudentListItem {
     lastMeetingDate: null,
     requiresAttention: true,
     gpaAtRisk: true,
+    graduationEcts: 240,
     ...overrides,
   }
 }

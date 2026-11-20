@@ -79,5 +79,6 @@ app.MapHealthChecks("/health").AllowAnonymous();
 
 await app.Services.SyncObisOnStartupIfEmptyAsync();
 await app.Services.SeedDemoUsersIfEnabledAsync();
+await app.Services.EvaluateAlertsOnStartupAsync();
 
 app.Run();

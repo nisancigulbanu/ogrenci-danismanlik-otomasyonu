@@ -17,6 +17,8 @@ public interface IApplicationDbContext
     DbSet<StudentTermResult> StudentTermResults { get; }
     DbSet<StudentCourseEnrollment> StudentCourseEnrollments { get; }
     DbSet<Term> Terms { get; }
+    DbSet<Curriculum> Curricula { get; }
+    DbSet<CurriculumCourse> CurriculumCourses { get; }
     DbSet<AdvisorAssignment> AdvisorAssignments { get; }
     DbSet<MeetingNote> MeetingNotes { get; }
     DbSet<Alert> Alerts { get; }

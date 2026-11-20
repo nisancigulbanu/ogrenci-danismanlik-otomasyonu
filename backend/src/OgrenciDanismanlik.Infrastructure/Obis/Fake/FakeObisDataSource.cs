@@ -72,6 +72,11 @@ public sealed class FakeObisDataSource(TimeProvider time) : IObisDataSource
 
     private sealed record TermInfo(ObisTerm Term, int StartYear, int Order);
 
+    /// <summary>Güncel dönemde kaldığı dersleri tekrar almayan öğrenciler (sıra numarası 7'nin katı).</summary>
+    public static bool SkipsRetakeThisTerm(int sequence, string number) => sequence % 7 == 0 && number != FixedStudentNumber;
+
+    private static bool SkipsRetakeThisTerm(StudentProfile p) => SkipsRetakeThisTerm(p.Sequence, p.Number);
+
     /// <summary>Yeni kayıt olup henüz danışmanı atanmamış öğrenci (bölüm yetkilisi atama ekranından atar).</summary>
     private static bool IsUnassignedNewStudent(StudentProfile profile, int currentStartYear) =>
         profile.EntryYear == currentStartYear && profile.Sequence > StudentsPerClass - UnassignedNewStudents;
@@ -177,10 +182,13 @@ public sealed class FakeObisDataSource(TimeProvider time) : IObisDataSource
             var semester = yearIndex * 2 + (term.Season == TermSeason.Fall ? 1 : 2);
             var seasonParity = term.Season == TermSeason.Fall ? 1 : 0;
 
-            // O yarıyılın dersleri + aynı dönemde açılan, daha önce kalınmış dersler (tekrar)
+            // O yarıyılın dersleri + aynı dönemde açılan, daha önce kalınmış dersler (tekrar).
+            // Deterministik bir grup güncel dönemde kaldığı dersleri tekrar almaz: "geride kalmış, açık ama alınmamış"
+            // zorunlu ders örnekleri (eksik ders uyarısı) demoda görünsün.
+            var skipsRetake = isCurrent && SkipsRetakeThisTerm(p);
             var taken = Courses
                 .Where(c => c.Semester == semester ||
-                            (c.Semester < semester && c.Semester % 2 == seasonParity &&
+                            (!skipsRetake && c.Semester < semester && c.Semester % 2 == seasonParity &&
                              latestGrade.TryGetValue(c.Code, out var g) && !g.Passed))
                 .ToList();
 

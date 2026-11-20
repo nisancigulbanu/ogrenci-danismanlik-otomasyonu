@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using OgrenciDanismanlik.Application.Alerts;
 using OgrenciDanismanlik.Application.Auditing;
 using OgrenciDanismanlik.Application.Common;
+using OgrenciDanismanlik.Application.Curricula;
 using OgrenciDanismanlik.Application.Terms;
 using OgrenciDanismanlik.Domain;
 using OgrenciDanismanlik.Domain.Entities;
@@ -24,7 +25,7 @@ public class StudentQueryService(
     ICurrentUser currentUser,
     IAuditLogger audit,
     ITermCalendar termCalendar,
-    IOptions<AcademicOptions> academicOptions) : IStudentQueryService
+    ICurriculumProgressCalculator curriculumProgress) : IStudentQueryService
 {
     /// <summary>Türkçe harfler için (ı/I, i/İ eşleşmesi; Ç, Ş, Ü sıralaması) sorguda kullanılan karşılaştırma kuralı.</summary>
     internal const string TurkishCollation = "Turkish_CI_AS";
@@ -156,8 +157,13 @@ public class StudentQueryService(
                         .Where(d => d.DepartmentId == s.DepartmentId)
                         .Select(d => (decimal?)d.GpaThreshold)
                         .FirstOrDefault() ?? defaultGpaThreshold)
-                    : null))
+                    : null,
+                0))
             .ToListAsync(cancellationToken);
+
+        // Mezuniyet AKTS'si öğrencinin müfredatından (müfredat seçimi tek noktada: ICurriculumResolver)
+        var graduationEcts = await curriculumProgress.GetGraduationEctsAsync(items.Select(i => i.Id).ToList(), cancellationToken);
+        items = items.Select(i => i with { GraduationEcts = graduationEcts[i.Id] }).ToList();
 
         return ServiceResult<PagedResult<StudentListItem>>.Ok(new PagedResult<StudentListItem>(items, totalCount, page, pageSize));
     }
@@ -223,7 +229,7 @@ public class StudentQueryService(
             termResults.LastOrDefault()?.TermGpa,
             thresholds.GpaThreshold,
             student.TotalEcts,
-            academicOptions.Value.GraduationEcts,
+            (await curriculumProgress.GetGraduationEctsAsync([studentId], cancellationToken))[studentId],
             currentCourses.Sum(c => c.Ects),
             currentTerm is null ? null : TermLabels.Format(currentTerm.AcademicYear, currentTerm.Season),
             termResults,

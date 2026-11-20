@@ -44,6 +44,8 @@ public class TestDatabaseFixture : IAsyncLifetime
         await db.Alerts.ExecuteDeleteAsync();
         await db.MeetingNotes.ExecuteDeleteAsync();
         await db.AdvisorAssignments.ExecuteDeleteAsync();
+        await db.CurriculumCourses.ExecuteDeleteAsync();
+        await db.Curricula.ExecuteDeleteAsync();
         await db.StudentCourseEnrollments.ExecuteDeleteAsync();
         await db.StudentTermResults.ExecuteDeleteAsync();
         await db.Students.ExecuteDeleteAsync();

@@ -57,21 +57,23 @@ public class AlertRulesTests
     [Fact]
     public void Defaults_match_report()
     {
-        Assert.Equal(new AlertThresholds(2.00m, 1, 3), AlertRules.Defaults);
+        Assert.Equal(new AlertThresholds(2.00m, 1, 3, 1), AlertRules.Defaults);
         Assert.Null(AlertRules.ValidateThresholds(AlertRules.Defaults));
     }
 
     [Theory]
-    [InlineData(0, 1, 3)]
-    [InlineData(4.01, 1, 3)]
-    [InlineData(2.005, 1, 3)]     // en fazla iki ondalık
-    [InlineData(2, -1, 3)]
-    [InlineData(2, 11, 3)]
-    [InlineData(2, 1, 1)]         // her alış tekrar sayılamaz
-    [InlineData(2, 1, 11)]
-    public void Invalid_thresholds_are_rejected(double gpa, int margin, int repeat)
+    [InlineData(0, 1, 3, 1)]
+    [InlineData(4.01, 1, 3, 1)]
+    [InlineData(2.005, 1, 3, 1)]  // en fazla iki ondalık
+    [InlineData(2, -1, 3, 1)]
+    [InlineData(2, 11, 3, 1)]
+    [InlineData(2, 1, 1, 1)]      // her alış tekrar sayılamaz
+    [InlineData(2, 1, 11, 1)]
+    [InlineData(2, 1, 3, 0)]      // eksik ders eşiği en az 1
+    [InlineData(2, 1, 3, 21)]
+    public void Invalid_thresholds_are_rejected(double gpa, int margin, int repeat, int missing)
     {
-        Assert.NotNull(AlertRules.ValidateThresholds(new AlertThresholds((decimal)gpa, margin, repeat)));
+        Assert.NotNull(AlertRules.ValidateThresholds(new AlertThresholds((decimal)gpa, margin, repeat, missing)));
     }
 
     [Fact]

@@ -20,7 +20,8 @@ public sealed record StudentAlertItem(
     int? AttemptNumber,
     DateTime CreatedAt,
     DateTime? DiscussedAt,
-    DateOnly? DiscussedMeetingDate);
+    DateOnly? DiscussedMeetingDate,
+    IReadOnlyList<string>? MissingCourseCodes);
 
 /// <summary>Elle takip: öğrencinin en son görüşme notunda takip işareti varsa doludur.</summary>
 public sealed record FollowUpInfo(int MeetingNoteId, DateOnly MeetingDate, DateOnly? NextMeetingDate);
@@ -29,9 +30,10 @@ public sealed record FollowUpInfo(int MeetingNoteId, DateOnly MeetingDate, DateO
 public sealed record StudentAlerts(IReadOnlyList<StudentAlertItem> Items, FollowUpInfo? FollowUp, decimal GpaThreshold);
 
 /// <summary>Bölüm uyarı eşikleri. IsDefault: bölüm henüz ayar kaydetmedi, varsayılanlar geçerli.</summary>
-public sealed record AlertSettings(decimal GpaThreshold, int AbsenceMarginWeeks, int RepeatAttemptThreshold, bool IsDefault, DateTime? UpdatedAt);
+public sealed record AlertSettings(
+    decimal GpaThreshold, int AbsenceMarginWeeks, int RepeatAttemptThreshold, int MissingCourseThreshold, bool IsDefault, DateTime? UpdatedAt);
 
-public sealed record AlertSettingsRequest(decimal GpaThreshold, int AbsenceMarginWeeks, int RepeatAttemptThreshold);
+public sealed record AlertSettingsRequest(decimal GpaThreshold, int AbsenceMarginWeeks, int RepeatAttemptThreshold, int MissingCourseThreshold);
 
 /// <summary>Kaydedilen eşikler ve hemen ardından yapılan değerlendirmenin özeti.</summary>
 public sealed record AlertSettingsUpdateResult(AlertSettings Settings, AlertEvaluationResult Evaluation);

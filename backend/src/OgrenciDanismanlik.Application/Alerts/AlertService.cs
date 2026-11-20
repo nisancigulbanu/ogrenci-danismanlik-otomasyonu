@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using OgrenciDanismanlik.Application.Common;
+using OgrenciDanismanlik.Application.Curricula;
 using OgrenciDanismanlik.Application.Students;
+using OgrenciDanismanlik.Application.Terms;
 using OgrenciDanismanlik.Domain;
 using OgrenciDanismanlik.Domain.Entities;
 
@@ -23,6 +25,8 @@ public class AlertService(
     IStudentAccessPolicy accessPolicy,
     ICurrentUser currentUser,
     IAlertEvaluator evaluator,
+    ICurriculumProgressCalculator curriculumProgress,
+    ITermCalendar termCalendar,
     TimeProvider time) : IAlertService
 {
     public async Task<ServiceResult<StudentAlerts>> GetStudentAlertsAsync(int studentId, CancellationToken cancellationToken = default)
@@ -67,13 +71,26 @@ public class AlertService(
             .Select(n => new { n.Id, n.MeetingDate, n.NextMeetingDate, n.RequiresFollowUp })
             .FirstOrDefaultAsync(cancellationToken);
 
+        // Eksik ders uyarısında hangi derslerin sayıldığı saklanmaz; müfredattan o anki haliyle hesaplanır
+        IReadOnlyList<string>? missingCodes = null;
+        if (items.Any(a => a.Type == Domain.Enums.AlertType.MissingMandatoryCourses))
+        {
+            var term = await termCalendar.GetCurrentTermAsync(cancellationToken);
+            var progress = (await curriculumProgress.CalculateAsync([studentId], term, cancellationToken))[studentId];
+            missingCodes = progress.Missing
+                .Where(m => m.IsOverdue && m.IsOfferedThisTerm && m.Status != MissingCourseStatus.EnrolledNow)
+                .Select(m => m.Code)
+                .ToList();
+        }
+
         var thresholds = await db.GetThresholdsAsync(student.DepartmentId, cancellationToken);
         return ServiceResult<StudentAlerts>.Ok(new StudentAlerts(
             items.Select(a => new StudentAlertItem(
                 a.Id, a.Type, a.CourseCode, a.CourseName,
                 a.Type == Domain.Enums.AlertType.LowGpa ? student.Gpa : null,
                 a.Enrollment?.AbsenceCount, a.Enrollment?.AbsenceLimit, a.Enrollment?.AttemptNumber,
-                a.CreatedAt, a.DiscussedAt, a.DiscussedMeetingDate)).ToList(),
+                a.CreatedAt, a.DiscussedAt, a.DiscussedMeetingDate,
+                a.Type == Domain.Enums.AlertType.MissingMandatoryCourses ? missingCodes : null)).ToList(),
             followUp is { RequiresFollowUp: true } ? new FollowUpInfo(followUp.Id, followUp.MeetingDate, followUp.NextMeetingDate) : null,
             thresholds.GpaThreshold));
     }
@@ -96,7 +113,8 @@ public class AlertService(
         {
             return Forbidden<AlertSettingsUpdateResult>();
         }
-        var thresholds = new AlertThresholds(request.GpaThreshold, request.AbsenceMarginWeeks, request.RepeatAttemptThreshold);
+        var thresholds = new AlertThresholds(
+            request.GpaThreshold, request.AbsenceMarginWeeks, request.RepeatAttemptThreshold, request.MissingCourseThreshold);
         if (AlertRules.ValidateThresholds(thresholds) is { } error)
         {
             return Fail<AlertSettingsUpdateResult>(ServiceError.Validation, error);
@@ -111,6 +129,7 @@ public class AlertService(
         entity.GpaThreshold = thresholds.GpaThreshold;
         entity.AbsenceMarginWeeks = thresholds.AbsenceMarginWeeks;
         entity.RepeatAttemptThreshold = thresholds.RepeatAttemptThreshold;
+        entity.MissingCourseThreshold = thresholds.MissingCourseThreshold;
         entity.UpdatedAt = time.GetUtcNow().UtcDateTime;
         await db.SaveChangesAsync(cancellationToken);   // değişiklik audit log'a yazılır (IAuditedEntity)
 
@@ -122,8 +141,9 @@ public class AlertService(
     private static AlertSettings ToSettings(DepartmentAlertSettings? entity) =>
         entity is null
             ? new AlertSettings(AlertRules.Defaults.GpaThreshold, AlertRules.Defaults.AbsenceMarginWeeks,
-                AlertRules.Defaults.RepeatAttemptThreshold, IsDefault: true, UpdatedAt: null)
-            : new AlertSettings(entity.GpaThreshold, entity.AbsenceMarginWeeks, entity.RepeatAttemptThreshold, IsDefault: false, entity.UpdatedAt);
+                AlertRules.Defaults.RepeatAttemptThreshold, AlertRules.Defaults.MissingCourseThreshold, IsDefault: true, UpdatedAt: null)
+            : new AlertSettings(entity.GpaThreshold, entity.AbsenceMarginWeeks, entity.RepeatAttemptThreshold,
+                entity.MissingCourseThreshold, IsDefault: false, entity.UpdatedAt);
 
     private int? DepartmentId() => currentUser.IsInRole(Roles.DepartmentAdmin) ? currentUser.DepartmentId : null;
 

@@ -11,7 +11,7 @@ namespace OgrenciDanismanlik.Infrastructure.Obis;
 public static class ObisStartupSync
 {
     /// <summary>
-    /// "Obis:SyncOnStartup" açıksa ve öğrenci tablosu boşsa senkronizasyonu bir kez çalıştırır; doluysa yalnızca uyarıları değerlendirir.
+    /// "Obis:SyncOnStartup" açıksa ve öğrenci tablosu boşsa senkronizasyonu bir kez çalıştırır.
     /// Geliştirme ortamında boş veritabanını sahte veriyle doldurmak içindir; gece çalışan görev 4.2'de eklenecek.
     /// </summary>
     public static async Task SyncObisOnStartupIfEmptyAsync(this IServiceProvider services)
@@ -33,14 +33,34 @@ public static class ObisStartupSync
         }
         if (await db.Students.AnyAsync())
         {
-            // Veri zaten var: yalnızca uyarıları güncel eşik ve tarihle yeniden değerlendir (sync sonrası da çalışır)
-            var result = await scope.ServiceProvider.GetRequiredService<IAlertEvaluator>().EvaluateAsync();
-            logger.LogInformation("Uyarılar değerlendirildi: {Created} yeni, {Reopened} yeniden açıldı, {Resolved} kapandı.",
-                result.Created, result.Reopened, result.Resolved);
             return;
         }
 
         logger.LogInformation("Öğrenci tablosu boş; OBİS ({Source}) senkronizasyonu başlatılıyor.", options.Source);
         await scope.ServiceProvider.GetRequiredService<IObisSyncService>().RunAsync();
+    }
+
+    /// <summary>
+    /// "Obis:SyncOnStartup" açıksa uyarıları bir kez değerlendirir. Demo verisi (kullanıcılar, notlar, müfredat)
+    /// yüklendikten SONRA çağrılır; böylece müfredata bağlı eksik ders uyarıları da ilk açılışta oluşur.
+    /// Gece çalışan görev 4.2'de eklenecek.
+    /// </summary>
+    public static async Task EvaluateAlertsOnStartupAsync(this IServiceProvider services)
+    {
+        using var scope = services.CreateScope();
+        if (!scope.ServiceProvider.GetRequiredService<IOptions<ObisOptions>>().Value.SyncOnStartup)
+        {
+            return;
+        }
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        if ((await db.Database.GetPendingMigrationsAsync()).Any() || !await db.Students.AnyAsync())
+        {
+            return;
+        }
+
+        var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger(nameof(ObisStartupSync));
+        var result = await scope.ServiceProvider.GetRequiredService<IAlertEvaluator>().EvaluateAsync();
+        logger.LogInformation("Uyarılar değerlendirildi: {Created} yeni, {Reopened} yeniden açıldı, {Resolved} kapandı.",
+            result.Created, result.Reopened, result.Resolved);
     }
 }

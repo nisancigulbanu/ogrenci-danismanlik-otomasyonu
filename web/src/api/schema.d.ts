@@ -531,6 +531,255 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/curriculum": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["CurriculumDetail"];
+                        "application/json": components["schemas"]["CurriculumDetail"];
+                        "text/json": components["schemas"]["CurriculumDetail"];
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CurriculumRequest"];
+                    "text/json": components["schemas"]["CurriculumRequest"];
+                    "application/*+json": components["schemas"]["CurriculumRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["CurriculumDetail"];
+                        "application/json": components["schemas"]["CurriculumDetail"];
+                        "text/json": components["schemas"]["CurriculumDetail"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/curriculum/courses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CurriculumCourseRequest"];
+                    "text/json": components["schemas"]["CurriculumCourseRequest"];
+                    "application/*+json": components["schemas"]["CurriculumCourseRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["CurriculumCourseItem"];
+                        "application/json": components["schemas"]["CurriculumCourseItem"];
+                        "text/json": components["schemas"]["CurriculumCourseItem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/curriculum/courses/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CurriculumCourseUpdateRequest"];
+                    "text/json": components["schemas"]["CurriculumCourseUpdateRequest"];
+                    "application/*+json": components["schemas"]["CurriculumCourseUpdateRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["CurriculumCourseItem"];
+                        "application/json": components["schemas"]["CurriculumCourseItem"];
+                        "text/json": components["schemas"]["CurriculumCourseItem"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/courses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    search?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["CourseSearchItem"][];
+                        "application/json": components["schemas"]["CourseSearchItem"][];
+                        "text/json": components["schemas"]["CourseSearchItem"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/students/{studentId}/curriculum-progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    studentId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["CurriculumProgress"];
+                        "application/json": components["schemas"]["CurriculumProgress"];
+                        "text/json": components["schemas"]["CurriculumProgress"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/kvkk/notice": {
         parameters: {
             query?: never;
@@ -948,6 +1197,8 @@ export interface components {
             absenceMarginWeeks: number;
             /** Format: int32 */
             repeatAttemptThreshold: number;
+            /** Format: int32 */
+            missingCourseThreshold: number;
             isDefault: boolean;
             /** Format: date-time */
             updatedAt: null | string;
@@ -959,13 +1210,15 @@ export interface components {
             absenceMarginWeeks: number;
             /** Format: int32 */
             repeatAttemptThreshold: number;
+            /** Format: int32 */
+            missingCourseThreshold: number;
         };
         AlertSettingsUpdateResult: {
             settings: components["schemas"]["AlertSettings"];
             evaluation: components["schemas"]["AlertEvaluationResult"];
         };
         /** @enum {unknown} */
-        AlertType: "LowGpa" | "AbsenceNearLimit" | "CourseRepeat";
+        AlertType: "LowGpa" | "AbsenceNearLimit" | "CourseRepeat" | "MissingMandatoryCourses";
         AssignAdvisorRequest: {
             studentIds: number[];
             /** Format: int32 */
@@ -1050,6 +1303,17 @@ export interface components {
             currentPassword: string;
             newPassword: string;
         };
+        CourseSearchItem: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+            /** Format: int32 */
+            credit: number;
+            /** Format: int32 */
+            ects: number;
+            inCurriculum: boolean;
+        };
         CurrentAssignment: {
             /** Format: int32 */
             assignmentId: number;
@@ -1085,6 +1349,62 @@ export interface components {
             /** Format: date */
             endDate: string;
             isInSession: boolean;
+        };
+        CurriculumCourseItem: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            courseId: number;
+            code: string;
+            name: string;
+            /** Format: int32 */
+            credit: number;
+            /** Format: int32 */
+            ects: number;
+            /** Format: int32 */
+            semester: number;
+            isMandatory: boolean;
+        };
+        CurriculumCourseRequest: {
+            /** Format: int32 */
+            courseId: number;
+            /** Format: int32 */
+            semester: number;
+            isMandatory: boolean;
+        };
+        CurriculumCourseUpdateRequest: {
+            /** Format: int32 */
+            semester: number;
+            isMandatory: boolean;
+        };
+        CurriculumDetail: {
+            exists: boolean;
+            name: string;
+            /** Format: int32 */
+            graduationEcts: number;
+            /** Format: date-time */
+            updatedAt: null | string;
+            courses: components["schemas"]["CurriculumCourseItem"][];
+        };
+        CurriculumProgress: {
+            hasCurriculum: boolean;
+            curriculumName: null | string;
+            /** Format: int32 */
+            graduationEcts: number;
+            /** Format: int32 */
+            totalEcts: number;
+            /** Format: int32 */
+            mandatoryCount: number;
+            /** Format: int32 */
+            mandatoryPassed: number;
+            /** Format: int32 */
+            currentSemester: number;
+            missing: components["schemas"]["MissingCourse"][];
+        };
+        CurriculumRequest: {
+            name: string;
+            /** Format: int32 */
+            graduationEcts: number;
         };
         /** @enum {unknown} */
         EnrollmentStatus: "Enrolled" | "Passed" | "Failed" | "Withdrawn";
@@ -1160,6 +1480,19 @@ export interface components {
         MeetingTopic: "AcademicStatus" | "CourseSelection" | "Internship" | "Career" | "Personal" | "Other";
         /** @enum {unknown} */
         MeetingType: "InPerson" | "Online" | "Phone";
+        MissingCourse: {
+            code: string;
+            name: string;
+            /** Format: int32 */
+            ects: number;
+            /** Format: int32 */
+            semester: number;
+            status: components["schemas"]["MissingCourseStatus"];
+            isOverdue: boolean;
+            isOfferedThisTerm: boolean;
+        };
+        /** @enum {unknown} */
+        MissingCourseStatus: "NotTaken" | "Failed" | "EnrolledNow";
         PagedResultOfAdvisorListItem: {
             items: components["schemas"]["AdvisorListItem"][];
             /** Format: int32 */
@@ -1213,6 +1546,7 @@ export interface components {
             discussedAt: null | string;
             /** Format: date */
             discussedMeetingDate: null | string;
+            missingCourseCodes: null | string[];
         };
         StudentAlerts: {
             items: components["schemas"]["StudentAlertItem"][];
@@ -1273,6 +1607,8 @@ export interface components {
             lastMeetingDate: null | string;
             requiresAttention: null | boolean;
             gpaAtRisk: null | boolean;
+            /** Format: int32 */
+            graduationEcts: number;
         };
         /** @enum {unknown} */
         StudentStatus: "Active" | "Frozen" | "Graduated" | "Withdrawn";

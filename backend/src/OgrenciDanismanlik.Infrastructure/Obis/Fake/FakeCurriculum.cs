@@ -1,7 +1,7 @@
 namespace OgrenciDanismanlik.Infrastructure.Obis.Fake;
 
 /// <summary>Sahte veri için örnek Bilgisayar Mühendisliği ders planı (8 yarıyıl, her yarıyıl 30 AKTS).</summary>
-internal static class FakeCurriculum
+public static class FakeCurriculum
 {
     public sealed record CurriculumCourse(string Code, string Name, int Credit, int Ects, int Semester);
 
