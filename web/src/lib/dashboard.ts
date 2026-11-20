@@ -1,5 +1,5 @@
 import type { AdvisorDashboard, AlertType, DashboardAlertGroup, DashboardStudent } from '../api/types'
-import { formatGpa } from './format'
+import { formatGpa, todayIsoDate } from './format'
 
 /** Uyarı grubunun rozet metni (değerler sunucudan o anki OBİS verisiyle gelir). */
 export function alertBadgeLabel(group: DashboardAlertGroup): string {
@@ -67,9 +67,28 @@ export function classYearRange(min: number | null, max: number | null): string {
   return min === max ? `${min}. sınıf` : `${min}–${max}. sınıf`
 }
 
-/** Başlık altındaki özet: "7 öğrenci dikkat gerektiriyor · 1 takip görüşmesi gecikti". */
+/** Randevu cümlesi: "Önümüzdeki 7 günde 3 randevunuz ve 2 bekleyen talebiniz var"; ikisi de yoksa boş. */
+export function appointmentSummary(dashboard: Pick<AdvisorDashboard, 'nextSevenDaysCount' | 'pendingRequestCount'>): string {
+  const { nextSevenDaysCount: upcoming, pendingRequestCount: pending } = dashboard
+  if (upcoming > 0 && pending > 0) return `Önümüzdeki 7 günde ${upcoming} randevunuz ve ${pending} bekleyen talebiniz var`
+  if (upcoming > 0) return `Önümüzdeki 7 günde ${upcoming} randevunuz var`
+  if (pending > 0) return `${pending} bekleyen randevu talebiniz var`
+  return ''
+}
+
+/** "Bekleyen randevu talebi" KPI notu: en eski talebin kaç gün önce geldiği (danışmanın yerel gününe göre). */
+export function oldestPendingNote(oldestCreatedAt: string | null, today: string): string {
+  if (!oldestCreatedAt) return 'Bekleyen talep yok'
+  const days = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${todayIsoDate(new Date(oldestCreatedAt))}T00:00:00Z`)) / 86_400_000)
+  if (days <= 0) return 'En eskisi bugün'
+  if (days === 1) return 'En eskisi dün'
+  return `En eskisi ${days} gün önce`
+}
+
+/** Başlık altındaki özet: "Önümüzdeki 7 günde 3 randevunuz var · 7 öğrenci dikkat gerektiriyor · 1 takip görüşmesi gecikti". */
 export function dashboardSummary(dashboard: AdvisorDashboard): string {
   const parts = [
+    appointmentSummary(dashboard),
     dashboard.attentionCount === 0
       ? 'Dikkat gerektiren öğrenci yok'
       : `${dashboard.attentionCount} öğrenci dikkat gerektiriyor`,
@@ -77,5 +96,5 @@ export function dashboardSummary(dashboard: AdvisorDashboard): string {
   if (dashboard.overdueFollowUpCount > 0) {
     parts.push(`${dashboard.overdueFollowUpCount} takip görüşmesi gecikti`)
   }
-  return parts.join(' · ')
+  return parts.filter(Boolean).join(' · ')
 }

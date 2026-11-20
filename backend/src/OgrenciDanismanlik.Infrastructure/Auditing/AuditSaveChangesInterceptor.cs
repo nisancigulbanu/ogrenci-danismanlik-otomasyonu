@@ -123,7 +123,8 @@ public class AuditSaveChangesInterceptor(ICurrentUser currentUser, IHttpContextA
     /// </summary>
     private static string? Describe(EntityEntry entry)
     {
-        var properties = entry.Properties.Where(p => !p.Metadata.IsPrimaryKey());
+        // Eşzamanlılık damgası (RowVersion) teknik bir alandır; log'a yazılmaz
+        var properties = entry.Properties.Where(p => !p.Metadata.IsPrimaryKey() && !p.Metadata.IsConcurrencyToken);
         object? details = entry.State switch
         {
             EntityState.Added => properties.ToDictionary<PropertyEntry, string, object?>(

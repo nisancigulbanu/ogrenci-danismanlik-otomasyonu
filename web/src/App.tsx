@@ -7,6 +7,8 @@ import { AppShell } from './layout/AppShell'
 import { navigationByRole } from './layout/navigation'
 import { ChangePasswordPage } from './pages/ChangePasswordPage'
 import { KvkkConsentPage } from './pages/KvkkConsentPage'
+import { AdvisorAppointmentsPage } from './pages/appointments/AdvisorAppointmentsPage'
+import { StudentAppointmentsPage } from './pages/appointments/StudentAppointmentsPage'
 import { AdvisorAssignmentPage } from './pages/assignments/AdvisorAssignmentPage'
 import { LoginPage } from './pages/LoginPage'
 import { PlaceholderPage } from './pages/PlaceholderPage'
@@ -16,7 +18,7 @@ import { StudentDetailPage } from './pages/students/StudentDetailPage'
 import { StudentListPage } from './pages/students/StudentListPage'
 
 /** Gerçek ekranı olan sayfalar; diğer menü sayfaları yol haritasına göre eklenene kadar yer tutucudur. */
-const implementedPaths = new Set(['/panel', '/ogrencilerim', '/ogrenciler', '/danisman-atama', '/ayarlar'])
+const implementedPaths = new Set(['/panel', '/ogrencilerim', '/randevular', '/randevularim', '/ogrenciler', '/danisman-atama', '/ayarlar'])
 const placeholderPaths = [...new Set(Object.values(navigationByRole).flatMap((items) => items.map((i) => i.path)))].filter(
   (path) => !implementedPaths.has(path),
 )
@@ -79,6 +81,22 @@ export function App() {
           element={
             <RequireRole roles={['Advisor']}>
               <StudentDetailPage />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/randevular"
+          element={
+            <RequireRole roles={['Advisor']}>
+              <AdvisorAppointmentsPage />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/randevularim"
+          element={
+            <RequireRole roles={['Student']}>
+              <StudentAppointmentsPage />
             </RequireRole>
           }
         />

@@ -1,0 +1,461 @@
+import { fireEvent, screen, within } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+import type { Appointment, AppointmentSlots } from '../../api/types'
+import {
+  appointmentBadge,
+  formatSlotLong,
+  newNotePath,
+  newNoteValuesFrom,
+  weekRangeLabel,
+} from '../../lib/appointments'
+import { mockFetch, renderApp, session, user } from '../../test/utils'
+
+const studentSession = {
+  'POST /api/auth/refresh': () => ({
+    status: 200,
+    body: session(user({ userName: '220201034', displayName: 'Mehmet Yılmaz', roles: ['Student'], studentId: 1, advisorId: null })),
+  }),
+}
+const advisorSession = { 'POST /api/auth/refresh': () => ({ status: 200, body: session() }) }
+
+const slots: AppointmentSlots = {
+  weekStart: '2026-10-26',
+  firstWeekStart: '2026-10-26',
+  lastWeekStart: '2026-11-23',
+  slotMinutes: 20,
+  advisor: {
+    title: 'Dr. Öğr. Üyesi',
+    firstName: 'Ayşe',
+    lastName: 'Kaya',
+    email: 'ayse.kaya@ornek.edu.tr',
+    departmentName: 'Bilgisayar Mühendisliği',
+    facultyName: 'Mühendislik Fakültesi',
+  },
+  slots: [
+    { date: '2026-10-26', startTime: '10:00:00', endTime: '10:20:00', state: 'Past' },
+    { date: '2026-10-28', startTime: '11:00:00', endTime: '11:20:00', state: 'Taken' },
+    { date: '2026-10-28', startTime: '14:00:00', endTime: '14:20:00', state: 'Available' },
+  ],
+  openRequestCount: 0,
+  maxOpenRequests: 2,
+  canRequest: true,
+}
+
+function appointment(overrides: Partial<Appointment>): Appointment {
+  return {
+    id: 1,
+    studentId: 1,
+    studentNumber: '220201034',
+    studentFirstName: 'Mehmet',
+    studentLastName: 'Yılmaz',
+    advisorName: 'Dr. Öğr. Üyesi Ayşe Kaya',
+    date: '2026-10-28',
+    startTime: '11:00:00',
+    endTime: '11:20:00',
+    requestedDate: '2026-10-28',
+    requestedStartTime: '11:00:00',
+    timeChanged: false,
+    meetingType: 'InPerson',
+    topic: 'AcademicStatus',
+    description: null,
+    responseNote: null,
+    status: 'Approved',
+    effectiveStatus: 'Approved',
+    cancelledByRole: null,
+    createdAt: '2026-10-20T09:00:00Z',
+    respondedAt: null,
+    canApprove: false,
+    canReject: false,
+    canPropose: false,
+    canAccept: false,
+    canCancel: false,
+    canMarkOutcome: false,
+    ...overrides,
+  }
+}
+
+const page = (items: Appointment[]) => ({ status: 200, body: { items, totalCount: items.length, page: 1, pageSize: 10 } })
+
+describe('öğrencinin randevu ekranı', () => {
+  it('shows advisor card, week grid and requests table', async () => {
+    mockFetch({
+      ...studentSession,
+      'GET /api/appointment-slots': () => ({ status: 200, body: slots }),
+      'GET /api/appointments': () =>
+        page([
+          appointment({ id: 1 }),
+          appointment({
+            id: 2,
+            date: '2026-09-23',
+            requestedDate: '2026-09-22',
+            requestedStartTime: '15:00:00',
+            startTime: '10:00:00',
+            timeChanged: true,
+            status: 'Proposed',
+            effectiveStatus: 'Proposed',
+            meetingType: 'Online',
+            topic: 'CourseSelection',
+            responseNote: 'O saatte dersim var.',
+            canAccept: true,
+            canCancel: true,
+          }),
+        ]),
+    })
+
+    renderApp('/randevularim')
+
+    expect(await screen.findByRole('heading', { name: 'Randevu talebi oluştur' })).toBeInTheDocument()
+    const advisor = await screen.findByRole('region', { name: 'Danışmanınız' })
+    expect(advisor).toHaveTextContent('Dr. Öğr. Üyesi Ayşe Kaya')
+    expect(advisor).toHaveTextContent('ayse.kaya@ornek.edu.tr')
+    expect(advisor).toHaveTextContent('OBS')
+
+    expect(screen.getByText('26 – 30 Ekim 2026')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Önceki hafta' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /^10:00\s*\(geçti\)$/ })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /^11:00\s*\(dolu\)$/ })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '14:00' })).toBeEnabled()
+    expect(screen.getByText('Görüşmeler 20 dakikadır')).toBeInTheDocument()
+
+    const table = (await screen.findByRole('heading', { name: 'Taleplerim' })).closest('section')!
+    const rows = within(table).getAllByRole('row')
+    expect(rows[1]).toHaveTextContent('28 Eki 2026, 11:00')
+    expect(rows[1]).toHaveTextContent('Onaylandı')
+    expect(rows[2]).toHaveTextContent('Saat değişti → 23 Eyl')
+    expect(rows[2]).toHaveTextContent('İstediğiniz: 22 Eyl 15:00 · Önerilen: 10:00')
+    expect(rows[2]).toHaveTextContent('Danışman notu: O saatte dersim var.')
+    expect(within(rows[1]!).queryByRole('button')).not.toBeInTheDocument()
+    expect(within(rows[2]!).getByRole('button', { name: 'Kabul et' })).toBeInTheDocument()
+  })
+
+  it('sends a request with the selected slot', async () => {
+    let body: unknown
+    mockFetch({
+      ...studentSession,
+      'GET /api/appointment-slots': () => ({ status: 200, body: slots }),
+      'GET /api/appointments': () => page([]),
+      'POST /api/appointments': (request) => {
+        body = request.body
+        return { status: 201, body: appointment({ status: 'Pending', effectiveStatus: 'Pending' }) }
+      },
+    })
+
+    renderApp('/randevularim')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Talebi gönder' }))
+    expect(await screen.findByText('Önce bir saat seçin.')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: '14:00' }))
+    expect(screen.getByRole('button', { name: '14:00' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('Çarşamba 28 Ekim, 14:00–14:20')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('radio', { name: 'Online' }))
+    fireEvent.change(screen.getByLabelText('Konu'), { target: { value: 'Internship' } })
+    fireEvent.change(screen.getByLabelText(/Açıklama/), { target: { value: '  Staj yeri  ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Talebi gönder' }))
+
+    expect(await screen.findByText(/Talebiniz danışmanınıza iletildi/)).toBeInTheDocument()
+    expect(body).toEqual({ date: '2026-10-28', startTime: '14:00:00', meetingType: 'Online', topic: 'Internship', description: 'Staj yeri' })
+  })
+
+  it('shows server conflict message', async () => {
+    mockFetch({
+      ...studentSession,
+      'GET /api/appointment-slots': () => ({ status: 200, body: slots }),
+      'GET /api/appointments': () => page([]),
+      'POST /api/appointments': () => ({ status: 409, body: { title: 'Bu saat dolu. Lütfen başka bir saat seçin.' } }),
+    })
+
+    renderApp('/randevularim')
+
+    fireEvent.click(await screen.findByRole('button', { name: '14:00' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Talebi gönder' }))
+
+    expect(await screen.findByText('Bu saat dolu. Lütfen başka bir saat seçin.')).toBeInTheDocument()
+  })
+
+  it('disables the form when the open request limit is reached', async () => {
+    mockFetch({
+      ...studentSession,
+      'GET /api/appointment-slots': () => ({ status: 200, body: { ...slots, openRequestCount: 2, canRequest: false } }),
+      'GET /api/appointments': () => page([]),
+    })
+
+    renderApp('/randevularim')
+
+    expect(await screen.findByText(/en fazla 2 açık talebiniz olabilir/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Talebi gönder' })).toBeDisabled()
+  })
+
+  it('loads the next week', async () => {
+    const calls = mockFetch({
+      ...studentSession,
+      'GET /api/appointment-slots': ({ query }) => ({
+        status: 200,
+        body: query.get('weekStart') ? { ...slots, weekStart: '2026-11-02', slots: [] } : slots,
+      }),
+      'GET /api/appointments': () => page([]),
+    })
+
+    renderApp('/randevularim')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Sonraki hafta' }))
+
+    expect(await screen.findByText('2 – 6 Kasım 2026')).toBeInTheDocument()
+    expect(calls.some((c) => c.key === 'GET /api/appointment-slots' && c.query.get('weekStart') === '2026-11-02')).toBe(true)
+    expect(screen.getByText(/bu hafta müsait saati yok/)).toBeInTheDocument()
+  })
+
+  it('accepts a proposed time and cancels a request', async () => {
+    const posted: string[] = []
+    mockFetch({
+      ...studentSession,
+      'GET /api/appointment-slots': () => ({ status: 200, body: slots }),
+      'GET /api/appointments': () =>
+        page([appointment({ id: 7, status: 'Proposed', effectiveStatus: 'Proposed', timeChanged: true, canAccept: true, canCancel: true })]),
+      'POST /api/appointments/7/accept': () => {
+        posted.push('accept')
+        return { status: 200, body: appointment({ id: 7 }) }
+      },
+      'POST /api/appointments/7/cancel': (request) => {
+        posted.push(`cancel:${JSON.stringify(request.body)}`)
+        return { status: 200, body: appointment({ id: 7, status: 'Cancelled', effectiveStatus: 'Cancelled' }) }
+      },
+    })
+
+    renderApp('/randevularim')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Kabul et' }))
+    await vi.waitFor(() => expect(posted).toContain('accept'))
+
+    fireEvent.click(screen.getByRole('button', { name: 'İptal et' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Talebi iptal et' })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'İptal et' }))
+    await vi.waitFor(() => expect(posted).toContain('cancel:{"note":null}'))
+  })
+
+  it('explains when the student has no advisor', async () => {
+    mockFetch({
+      ...studentSession,
+      'GET /api/appointment-slots': () => ({ status: 200, body: { ...slots, advisor: null, slots: [], canRequest: false } }),
+      'GET /api/appointments': () => page([]),
+    })
+
+    renderApp('/randevularim')
+
+    expect(await screen.findByText(/Henüz atanmış bir danışmanınız yok/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Talebi gönder' })).not.toBeInTheDocument()
+    expect(await screen.findByText('Henüz randevu talebiniz yok.')).toBeInTheDocument()
+  })
+})
+
+describe('danışmanın randevu ekranı', () => {
+  const emptyLists = {
+    'GET /api/appointments': ({ query }: { query: URLSearchParams }) => {
+      switch (query.get('view')) {
+        case 'Pending':
+          return page([
+            appointment({
+              id: 1,
+              status: 'Pending',
+              effectiveStatus: 'Pending',
+              description: 'Ders seçimi hakkında',
+              canApprove: true,
+              canReject: true,
+              canPropose: true,
+            }),
+          ])
+        case 'Outcome':
+          return page([
+            appointment({
+              id: 2,
+              studentId: 5,
+              studentFirstName: 'Elif',
+              studentLastName: 'Şahin',
+              date: '2026-11-19',
+              effectiveStatus: 'AwaitingOutcome',
+              meetingType: 'Online',
+              topic: 'Internship',
+              canMarkOutcome: true,
+            }),
+          ])
+        case 'Upcoming':
+          return page([appointment({ id: 3, canCancel: true })])
+        default:
+          return page([])
+      }
+    },
+  }
+
+  it('lists pending, upcoming and outcome sections with server permissions', async () => {
+    mockFetch({ ...advisorSession, ...emptyLists })
+
+    renderApp('/randevular')
+
+    const pending = (await screen.findByRole('heading', { name: 'Bekleyen talepler' })).closest('section')!
+    expect(await within(pending).findByRole('link', { name: 'Mehmet Yılmaz' })).toHaveAttribute('href', '/ogrencilerim/1')
+    expect(pending).toHaveTextContent('Akademik durum · Yüz yüze')
+    expect(pending).toHaveTextContent('Ders seçimi hakkında')
+    expect(within(pending).getByRole('button', { name: 'Onayla' })).toBeInTheDocument()
+    expect(within(pending).getByRole('button', { name: 'Reddet' })).toBeInTheDocument()
+
+    const upcoming = screen.getByRole('heading', { name: 'Yaklaşan randevular' }).closest('section')!
+    expect(await within(upcoming).findByRole('button', { name: 'İptal et' })).toBeInTheDocument()
+
+    const outcome = screen.getByRole('heading', { name: 'Sonuç bekleyenler' }).closest('section')!
+    expect(await within(outcome).findByRole('button', { name: 'Tamamlandı' })).toBeInTheDocument()
+    expect(within(outcome).getByRole('button', { name: 'Gelmedi' })).toBeInTheDocument()
+
+    // Öğrenci yanıtı bekleyen öneri yoksa bölüm gösterilmez
+    expect(screen.queryByRole('heading', { name: 'Öğrencinin yanıtını bekleyen öneriler' })).not.toBeInTheDocument()
+    expect(await screen.findByText('Geçmiş randevu yok.')).toBeInTheDocument()
+  })
+
+  it('marks completed and links to a prefilled meeting note', async () => {
+    mockFetch({
+      ...advisorSession,
+      ...emptyLists,
+      'POST /api/appointments/2/complete': () => ({
+        status: 200,
+        body: appointment({
+          id: 2,
+          studentId: 5,
+          studentFirstName: 'Elif',
+          studentLastName: 'Şahin',
+          date: '2026-11-19',
+          meetingType: 'Online',
+          topic: 'Internship',
+          status: 'Completed',
+          effectiveStatus: 'Completed',
+        }),
+      }),
+    })
+
+    renderApp('/randevular')
+
+    const outcome = (await screen.findByRole('heading', { name: 'Sonuç bekleyenler' })).closest('section')!
+    fireEvent.click(await within(outcome).findByRole('button', { name: 'Tamamlandı' }))
+
+    const link = await screen.findByRole('link', { name: 'Görüşme notu yaz' })
+    expect(link).toHaveAttribute('href', '/ogrencilerim/5?not=yeni&tarih=2026-11-19&tur=Online&konu=Internship')
+    expect(screen.getByText(/Elif Şahin ile görüşme tamamlandı olarak işaretlendi/)).toBeInTheDocument()
+  })
+
+  it('requires a reason to cancel an approved appointment', async () => {
+    let body: unknown
+    mockFetch({
+      ...advisorSession,
+      ...emptyLists,
+      'POST /api/appointments/3/cancel': (request) => {
+        body = request.body
+        return { status: 200, body: appointment({ id: 3, status: 'Cancelled', effectiveStatus: 'Cancelled' }) }
+      },
+    })
+
+    renderApp('/randevular')
+
+    const upcoming = (await screen.findByRole('heading', { name: 'Yaklaşan randevular' })).closest('section')!
+    fireEvent.click(await within(upcoming).findByRole('button', { name: 'İptal et' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Randevuyu iptal et' })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'İptal et' }))
+    expect(await within(dialog).findByText('Öğrenciye bir açıklama yazın.')).toBeInTheDocument()
+    expect(body).toBeUndefined()
+
+    fireEvent.change(within(dialog).getByLabelText('Öğrenciye açıklama'), { target: { value: 'Toplantı çıktı.' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'İptal et' }))
+    await vi.waitFor(() => expect(body).toEqual({ note: 'Toplantı çıktı.' }))
+  })
+
+  it('proposes another time from own slots', async () => {
+    let body: unknown
+    mockFetch({
+      ...advisorSession,
+      ...emptyLists,
+      'GET /api/appointment-slots': () => ({ status: 200, body: { ...slots, advisor: null, canRequest: false } }),
+      'POST /api/appointments/1/propose': (request) => {
+        body = request.body
+        return { status: 200, body: appointment({ id: 1, status: 'Proposed', effectiveStatus: 'Proposed' }) }
+      },
+    })
+
+    renderApp('/randevular')
+
+    const pending = (await screen.findByRole('heading', { name: 'Bekleyen talepler' })).closest('section')!
+    fireEvent.click(await within(pending).findByRole('button', { name: 'Başka saat öner' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Başka saat öner' })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Saati öner' }))
+    expect(await within(dialog).findByText('Önermek için bir saat seçin.')).toBeInTheDocument()
+
+    fireEvent.click(await within(dialog).findByRole('button', { name: '14:00' }))
+    fireEvent.change(within(dialog).getByLabelText(/Öğrenciye not/), { target: { value: 'Uygun mu?' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Saati öner' }))
+
+    await vi.waitFor(() => expect(body).toEqual({ date: '2026-10-28', startTime: '14:00:00', note: 'Uygun mu?' }))
+  })
+
+  it('edits weekly availability', async () => {
+    let saved: unknown
+    mockFetch({
+      ...advisorSession,
+      ...emptyLists,
+      'GET /api/availability/me': () => ({
+        status: 200,
+        body: { slotMinutes: 20, bookingHorizonDays: 28, windows: [{ dayOfWeek: 'Monday', startTime: '10:00:00', endTime: '11:00:00' }] },
+      }),
+      'PUT /api/availability/me': (request) => {
+        saved = request.body
+        return { status: 200, body: { slotMinutes: 20, bookingHorizonDays: 28, windows: (request.body as { windows: unknown[] }).windows } }
+      },
+    })
+
+    renderApp('/randevular')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Müsait saatlerim' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Müsait saatlerim' })
+    expect(await within(dialog).findByLabelText('Gün 1')).toHaveValue('Monday')
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Aralık ekle' }))
+    fireEvent.change(within(dialog).getByLabelText('Gün 2'), { target: { value: 'Wednesday' } })
+    fireEvent.change(within(dialog).getAllByLabelText('Başlangıç')[1]!, { target: { value: '14:00:00' } })
+    fireEvent.change(within(dialog).getAllByLabelText('Bitiş')[1]!, { target: { value: '15:00:00' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Pazartesi 10:00–11:00 aralığını kaldır' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Kaydet' }))
+
+    await vi.waitFor(() =>
+      expect(saved).toEqual({ windows: [{ dayOfWeek: 'Wednesday', startTime: '14:00:00', endTime: '15:00:00' }] }),
+    )
+  })
+})
+
+describe('randevu metinleri', () => {
+  it('formats week ranges and slots', () => {
+    expect(weekRangeLabel('2026-10-26')).toBe('26 – 30 Ekim 2026')
+    expect(weekRangeLabel('2026-11-30')).toBe('30 Kasım – 4 Aralık 2026')
+    expect(weekRangeLabel('2026-12-28')).toBe('28 Aralık 2026 – 1 Ocak 2027')
+    expect(formatSlotLong('2026-10-28', '14:00:00', '14:20:00')).toBe('Çarşamba 28 Ekim, 14:00–14:20')
+  })
+
+  it('builds status badges', () => {
+    const base = { timeChanged: false, date: '2026-09-23', cancelledByRole: null }
+    expect(appointmentBadge({ ...base, effectiveStatus: 'Approved' })).toEqual({ label: 'Onaylandı', tone: 'success' })
+    expect(appointmentBadge({ ...base, effectiveStatus: 'Proposed', timeChanged: true })).toEqual({ label: 'Saat değişti → 23 Eyl', tone: 'warning' })
+    expect(appointmentBadge({ ...base, effectiveStatus: 'Expired' }).label).toBe('Süresi doldu')
+    expect(appointmentBadge({ ...base, effectiveStatus: 'AwaitingOutcome' }).label).toBe('Sonuç bekliyor')
+    expect(appointmentBadge({ ...base, effectiveStatus: 'Cancelled', cancelledByRole: 'System' }).label).toBe('İptal (danışman değişti)')
+    expect(appointmentBadge({ ...base, effectiveStatus: 'Completed' }).tone).toBe('neutral')
+  })
+
+  it('round-trips the meeting note link and ignores invalid values', () => {
+    const path = newNotePath({ studentId: 5, date: '2026-11-19', meetingType: 'Online', topic: 'Internship' })
+    expect(newNoteValuesFrom(new URLSearchParams(path.split('?')[1]))).toEqual({
+      meetingDate: '2026-11-19',
+      meetingType: 'Online',
+      topic: 'Internship',
+    })
+    expect(newNoteValuesFrom(new URLSearchParams('not=yeni&tarih=dün&tur=Uçak&konu=x'))).toEqual({
+      meetingDate: undefined,
+      meetingType: undefined,
+      topic: undefined,
+    })
+    expect(newNoteValuesFrom(new URLSearchParams('tarih=2026-11-19'))).toBeUndefined()
+  })
+})

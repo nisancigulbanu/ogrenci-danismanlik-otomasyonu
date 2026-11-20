@@ -11,7 +11,7 @@ import { Card } from '../../components/Card'
 import { Dialog } from '../../components/Dialog'
 import { Spinner } from '../../components/Spinner'
 import { formatDate, meetingTopicLabels, meetingTypeLabels } from '../../lib/format'
-import { MeetingNoteDialog } from './MeetingNoteDialog'
+import { MeetingNoteDialog, type MeetingNoteInitialValues } from './MeetingNoteDialog'
 import styles from './MeetingNotesTimeline.module.css'
 
 const PAGE_SIZE = 10
@@ -19,10 +19,19 @@ const PAGE_SIZE = 10
 /**
  * Öğrenci detayındaki "Danışmanlık kayıtları" kartı: görüşme notları zaman çizelgesi (en yeni üstte).
  * Hangi butonların görüneceğine sunucu karar verir (canCreate / canEdit / canDelete); arayüz yalnızca gizler.
- * Randevular (3.1) ve belgeler (3.2) bu karta sekme olarak eklenecek.
+ * Belgeler (3.2) bu karta sekme olarak eklenebilir.
  */
-export function MeetingNotesCard({ studentId }: { studentId: number }) {
-  const [editing, setEditing] = useState<MeetingNote | 'new' | null>(null)
+export function MeetingNotesCard({
+  studentId,
+  newNoteValues,
+  onNewNoteClosed,
+}: {
+  studentId: number
+  /** Verilirse yeni not formu bu değerlerle açılır (tamamlanan randevudan "Görüşme notu yaz"). */
+  newNoteValues?: MeetingNoteInitialValues
+  onNewNoteClosed?: () => void
+}) {
+  const [editing, setEditing] = useState<MeetingNote | 'new' | null>(newNoteValues ? 'new' : null)
   const [deleting, setDeleting] = useState<MeetingNote | null>(null)
 
   const query = useInfiniteQuery({
@@ -80,7 +89,15 @@ export function MeetingNotesCard({ studentId }: { studentId: number }) {
       )}
 
       {editing ? (
-        <MeetingNoteDialog studentId={studentId} note={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />
+        <MeetingNoteDialog
+          studentId={studentId}
+          note={editing === 'new' ? undefined : editing}
+          initialValues={editing === 'new' ? newNoteValues : undefined}
+          onClose={() => {
+            setEditing(null)
+            onNewNoteClosed?.()
+          }}
+        />
       ) : null}
       {deleting ? <DeleteNoteDialog studentId={studentId} note={deleting} onClose={() => setDeleting(null)} /> : null}
     </Card>

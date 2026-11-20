@@ -1,7 +1,7 @@
 /* KPI kutuları: danışmanlık verisi beyaz, OBİS verisi gri zeminde (tasarım kuralı) */
 .kpis {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 20px;
   margin-bottom: 24px;
 }
@@ -64,12 +64,55 @@
   color: var(--text-muted);
 }
 
-/* Sol: dikkat listesi (geniş), sağ: planlanan görüşmeler */
+/* Sol: dikkat listesi ve planlanan görüşmeler (geniş), sağ: randevu talepleri ve yaklaşan randevular */
 .columns {
   display: grid;
   grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
   gap: 20px;
   align-items: start;
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+/* "Bekleyen talepler": her talep çerçeveli kutu, altında iki düğme (tasarım 4) */
+.requestList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.request {
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  min-width: 0;
+}
+
+.requestActions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.rowTitleText {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.moreLink {
+  display: inline-block;
+  margin-top: 16px;
+  font-size: var(--font-size-md);
+  font-weight: 500;
 }
 
 .list {
@@ -177,6 +220,10 @@
 @media (max-width: 1100px) {
   .columns {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 

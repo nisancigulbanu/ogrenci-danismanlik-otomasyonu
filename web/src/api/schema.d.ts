@@ -363,6 +363,493 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/appointment-slots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    weekStart?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["AppointmentSlots"];
+                        "application/json": components["schemas"]["AppointmentSlots"];
+                        "text/json": components["schemas"]["AppointmentSlots"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/appointments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    view?: components["schemas"]["AppointmentView"];
+                    studentId?: number;
+                    page?: number;
+                    pageSize?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["PagedResultOfAppointmentItem"];
+                        "application/json": components["schemas"]["PagedResultOfAppointmentItem"];
+                        "text/json": components["schemas"]["PagedResultOfAppointmentItem"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateAppointmentRequest"];
+                    "text/json": components["schemas"]["CreateAppointmentRequest"];
+                    "application/*+json": components["schemas"]["CreateAppointmentRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["AppointmentItem"];
+                        "application/json": components["schemas"]["AppointmentItem"];
+                        "text/json": components["schemas"]["AppointmentItem"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/appointments/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["AppointmentItem"];
+                        "application/json": components["schemas"]["AppointmentItem"];
+                        "text/json": components["schemas"]["AppointmentItem"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/appointments/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AppointmentNoteRequest"];
+                    "text/json": components["schemas"]["AppointmentNoteRequest"];
+                    "application/*+json": components["schemas"]["AppointmentNoteRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["AppointmentItem"];
+                        "application/json": components["schemas"]["AppointmentItem"];
+                        "text/json": components["schemas"]["AppointmentItem"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/appointments/{id}/propose": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ProposeAppointmentRequest"];
+                    "text/json": components["schemas"]["ProposeAppointmentRequest"];
+                    "application/*+json": components["schemas"]["ProposeAppointmentRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["AppointmentItem"];
+                        "application/json": components["schemas"]["AppointmentItem"];
+                        "text/json": components["schemas"]["AppointmentItem"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/appointments/{id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["AppointmentItem"];
+                        "application/json": components["schemas"]["AppointmentItem"];
+                        "text/json": components["schemas"]["AppointmentItem"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/appointments/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AppointmentNoteRequest"];
+                    "text/json": components["schemas"]["AppointmentNoteRequest"];
+                    "application/*+json": components["schemas"]["AppointmentNoteRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["AppointmentItem"];
+                        "application/json": components["schemas"]["AppointmentItem"];
+                        "text/json": components["schemas"]["AppointmentItem"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/appointments/{id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["AppointmentItem"];
+                        "application/json": components["schemas"]["AppointmentItem"];
+                        "text/json": components["schemas"]["AppointmentItem"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/appointments/{id}/no-show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["AppointmentItem"];
+                        "application/json": components["schemas"]["AppointmentItem"];
+                        "text/json": components["schemas"]["AppointmentItem"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/login": {
         parameters: {
             query?: never;
@@ -562,6 +1049,70 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/availability/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["AvailabilityResponse"];
+                        "application/json": components["schemas"]["AvailabilityResponse"];
+                        "text/json": components["schemas"]["AvailabilityResponse"];
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AvailabilityRequest"];
+                    "text/json": components["schemas"]["AvailabilityRequest"];
+                    "application/*+json": components["schemas"]["AvailabilityRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["AvailabilityResponse"];
+                        "application/json": components["schemas"]["AvailabilityResponse"];
+                        "text/json": components["schemas"]["AvailabilityResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1220,6 +1771,16 @@ export interface components {
             /** Format: int32 */
             plannedCount: number;
             plannedMeetings: components["schemas"]["PlannedMeeting"][];
+            /** Format: int32 */
+            pendingRequestCount: number;
+            /** Format: date-time */
+            oldestPendingCreatedAt: null | string;
+            pendingRequests: components["schemas"]["DashboardAppointment"][];
+            /** Format: int32 */
+            upcomingCount: number;
+            /** Format: int32 */
+            nextSevenDaysCount: number;
+            upcomingAppointments: components["schemas"]["DashboardAppointment"][];
         };
         AdvisorListItem: {
             /** Format: int32 */
@@ -1278,6 +1839,76 @@ export interface components {
         };
         /** @enum {unknown} */
         AlertType: "LowGpa" | "AbsenceNearLimit" | "CourseRepeat" | "MissingMandatoryCourses";
+        AppointmentAdvisorInfo: {
+            title: string;
+            firstName: string;
+            lastName: string;
+            email: string;
+            departmentName: string;
+            facultyName: string;
+        };
+        AppointmentItem: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            studentId: number;
+            studentNumber: string;
+            studentFirstName: string;
+            studentLastName: string;
+            advisorName: string;
+            /** Format: date */
+            date: string;
+            /** Format: time */
+            startTime: string;
+            /** Format: time */
+            endTime: string;
+            /** Format: date */
+            requestedDate: string;
+            /** Format: time */
+            requestedStartTime: string;
+            timeChanged: boolean;
+            meetingType: components["schemas"]["MeetingType"];
+            topic: components["schemas"]["MeetingTopic"];
+            description: null | string;
+            responseNote: null | string;
+            status: components["schemas"]["AppointmentStatus"];
+            effectiveStatus: components["schemas"]["EffectiveAppointmentStatus"];
+            cancelledByRole: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            respondedAt: null | string;
+            canApprove: boolean;
+            canReject: boolean;
+            canPropose: boolean;
+            canAccept: boolean;
+            canCancel: boolean;
+            canMarkOutcome: boolean;
+        };
+        AppointmentNoteRequest: {
+            note: null | string;
+        };
+        AppointmentSlots: {
+            /** Format: date */
+            weekStart: string;
+            /** Format: date */
+            firstWeekStart: string;
+            /** Format: date */
+            lastWeekStart: string;
+            /** Format: int32 */
+            slotMinutes: number;
+            advisor: null | components["schemas"]["AppointmentAdvisorInfo"];
+            slots: components["schemas"]["SlotItem"][];
+            /** Format: int32 */
+            openRequestCount: number;
+            /** Format: int32 */
+            maxOpenRequests: number;
+            canRequest: boolean;
+        };
+        /** @enum {unknown} */
+        AppointmentStatus: "Pending" | "Proposed" | "Approved" | "Rejected" | "Cancelled" | "Completed" | "NoShow";
+        /** @enum {unknown} */
+        AppointmentView: "All" | "Pending" | "Proposed" | "Upcoming" | "Outcome" | "Past";
         AssignAdvisorRequest: {
             studentIds: number[];
             /** Format: int32 */
@@ -1358,6 +1989,23 @@ export interface components {
             refreshTokenExpiresAt: string;
             user: components["schemas"]["UserInfo"];
         };
+        AvailabilityRequest: {
+            windows: components["schemas"]["AvailabilityWindow"][];
+        };
+        AvailabilityResponse: {
+            /** Format: int32 */
+            slotMinutes: number;
+            /** Format: int32 */
+            bookingHorizonDays: number;
+            windows: components["schemas"]["AvailabilityWindow"][];
+        };
+        AvailabilityWindow: {
+            dayOfWeek: components["schemas"]["DayOfWeek"];
+            /** Format: time */
+            startTime: string;
+            /** Format: time */
+            endTime: string;
+        };
         ChangePasswordRequest: {
             currentPassword: string;
             newPassword: string;
@@ -1372,6 +2020,15 @@ export interface components {
             /** Format: int32 */
             ects: number;
             inCurriculum: boolean;
+        };
+        CreateAppointmentRequest: {
+            /** Format: date */
+            date: string;
+            /** Format: time */
+            startTime: string;
+            meetingType: components["schemas"]["MeetingType"];
+            topic: components["schemas"]["MeetingTopic"];
+            description: null | string;
         };
         CurrentAssignment: {
             /** Format: int32 */
@@ -1478,6 +2135,23 @@ export interface components {
             /** Format: int32 */
             missingCount: null | number;
         };
+        DashboardAppointment: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            studentId: number;
+            studentNumber: string;
+            firstName: string;
+            lastName: string;
+            /** Format: date */
+            date: string;
+            /** Format: time */
+            startTime: string;
+            meetingType: components["schemas"]["MeetingType"];
+            topic: components["schemas"]["MeetingTopic"];
+            /** Format: date-time */
+            createdAt: string;
+        };
         DashboardStudent: {
             /** Format: int32 */
             id: number;
@@ -1491,6 +2165,10 @@ export interface components {
             requiresFollowUp: boolean;
             alerts: components["schemas"]["DashboardAlertGroup"][];
         };
+        /** @enum {unknown} */
+        DayOfWeek: "Sunday" | "Monday" | "Tuesday" | "Wednesday" | "Thursday" | "Friday" | "Saturday";
+        /** @enum {unknown} */
+        EffectiveAppointmentStatus: "Pending" | "Proposed" | "Approved" | "Rejected" | "Cancelled" | "Completed" | "NoShow" | "Expired" | "AwaitingOutcome";
         /** @enum {unknown} */
         EnrollmentStatus: "Enrolled" | "Passed" | "Failed" | "Withdrawn";
         FollowUpInfo: {
@@ -1587,6 +2265,15 @@ export interface components {
             /** Format: int32 */
             pageSize: number;
         };
+        PagedResultOfAppointmentItem: {
+            items: components["schemas"]["AppointmentItem"][];
+            /** Format: int32 */
+            totalCount: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+        };
         PagedResultOfStudentListItem: {
             items: components["schemas"]["StudentListItem"][];
             /** Format: int32 */
@@ -1619,9 +2306,27 @@ export interface components {
             detail?: null | string;
             instance?: null | string;
         };
+        ProposeAppointmentRequest: {
+            /** Format: date */
+            date: string;
+            /** Format: time */
+            startTime: string;
+            note: null | string;
+        };
         RefreshRequest: {
             refreshToken: null | string;
         };
+        SlotItem: {
+            /** Format: date */
+            date: string;
+            /** Format: time */
+            startTime: string;
+            /** Format: time */
+            endTime: string;
+            state: components["schemas"]["SlotState"];
+        };
+        /** @enum {unknown} */
+        SlotState: "Available" | "Taken" | "Past";
         StudentAlertItem: {
             /** Format: int32 */
             id: number;

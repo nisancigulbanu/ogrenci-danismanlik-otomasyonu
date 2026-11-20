@@ -1,9 +1,11 @@
 using Microsoft.EntityFrameworkCore;
+using OgrenciDanismanlik.Application.Appointments;
 using OgrenciDanismanlik.Application.Common;
 using OgrenciDanismanlik.Application.Curricula;
 using OgrenciDanismanlik.Application.Students;
 using OgrenciDanismanlik.Application.Terms;
 using OgrenciDanismanlik.Domain;
+using OgrenciDanismanlik.Domain.Entities;
 using OgrenciDanismanlik.Domain.Enums;
 
 namespace OgrenciDanismanlik.Application.Dashboard;
@@ -24,7 +26,7 @@ public class AdvisorDashboardService(
     ICurrentUser currentUser,
     ICurriculumProgressCalculator curriculumProgress,
     ITermCalendar termCalendar,
-    TimeProvider time) : IAdvisorDashboardService
+    IAppClock clock) : IAdvisorDashboardService
 {
     public async Task<ServiceResult<AdvisorDashboard>> GetAsync(CancellationToken cancellationToken = default)
     {
@@ -33,7 +35,7 @@ public class AdvisorDashboardService(
             return ServiceResult<AdvisorDashboard>.Fail(ServiceError.Forbidden, "Danışman panelini yalnızca danışmanlar görebilir.");
         }
 
-        var today = DateOnly.FromDateTime(time.GetLocalNow().DateTime);
+        var today = clock.Today;
         var firstName = await db.Advisors.AsNoTracking()
             .Where(a => a.Id == advisorId)
             .Select(a => a.FirstName)
@@ -101,6 +103,24 @@ public class AdvisorDashboardService(
             .Select(f => new PlannedMeeting(f.Id, f.StudentNumber, f.FirstName, f.LastName, f.Note.NextMeetingDate!.Value,
                 AdvisorDashboardRules.IsOverdue(f.Note.NextMeetingDate.Value, today), f.Note.Topic)));
 
+        // Randevular (3.1): yalnızca bu danışmanın ve aktif öğrencilerinin randevuları
+        var now = clock.LocalNow;
+        var studentIds = students.Select(s => s.Id);
+        var appointments = db.Appointments.AsNoTracking().Where(a => a.AdvisorId == advisorId && studentIds.Contains(a.StudentId));
+
+        var pending = appointments.Where(a => a.Status == AppointmentStatus.Pending).Where(AppointmentQueries.NotStarted(now));
+        var pendingCount = await pending.CountAsync(cancellationToken);
+        var oldestPending = await pending.MinAsync(a => (DateTime?)a.CreatedAt, cancellationToken);
+        var pendingTop = await ToDashboardAppointments(pending.OrderBy(a => a.CreatedAt).ThenBy(a => a.Id), AdvisorDashboardRules.PendingLimit)
+            .ToListAsync(cancellationToken);
+
+        var upcoming = appointments.Where(a => a.Status == AppointmentStatus.Approved).Where(AppointmentQueries.NotStarted(now));
+        var upcomingCount = await upcoming.CountAsync(cancellationToken);
+        var weekEnd = today.AddDays(6);
+        var nextSevenDays = await upcoming.CountAsync(a => a.Date <= weekEnd, cancellationToken);
+        var upcomingTop = await ToDashboardAppointments(upcoming.OrderBy(a => a.Date).ThenBy(a => a.StartTime), AdvisorDashboardRules.ListLimit)
+            .ToListAsync(cancellationToken);
+
         return ServiceResult<AdvisorDashboard>.Ok(new AdvisorDashboard(
             firstName,
             today,
@@ -113,8 +133,19 @@ public class AdvisorDashboardService(
             planned.Count(p => p.IsOverdue),
             top,
             planned.Count,
-            planned.Take(AdvisorDashboardRules.ListLimit).ToList()));
+            planned.Take(AdvisorDashboardRules.ListLimit).ToList(),
+            pendingCount,
+            oldestPending,
+            pendingTop,
+            upcomingCount,
+            nextSevenDays,
+            upcomingTop));
     }
+
+    private static IQueryable<DashboardAppointment> ToDashboardAppointments(IQueryable<Appointment> query, int limit) =>
+        query.Take(limit).Select(a => new DashboardAppointment(
+            a.Id, a.StudentId, a.Student.StudentNumber, a.Student.FirstName, a.Student.LastName,
+            a.Date, a.StartTime, a.MeetingType, a.Topic, a.CreatedAt));
 
     /// <summary>
     /// Eksik ders rozetindeki sayı saklanmaz; yalnızca gösterilen öğrenciler için müfredattan canlı hesaplanır

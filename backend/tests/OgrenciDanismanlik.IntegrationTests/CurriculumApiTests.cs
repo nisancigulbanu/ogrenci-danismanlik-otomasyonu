@@ -22,7 +22,7 @@ public class CurriculumApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
     private const string BmAdmin = "bolum.admin";
     private const string EeAdmin = "ee.admin";
 
-    private static readonly DateOnly Today = DateOnly.FromDateTime(DateTime.Now);
+    private static readonly DateOnly Today = TestClock.Today;
     private Seed _seed = null!;
 
     public async Task InitializeAsync() => await fixture.ResetAsync();

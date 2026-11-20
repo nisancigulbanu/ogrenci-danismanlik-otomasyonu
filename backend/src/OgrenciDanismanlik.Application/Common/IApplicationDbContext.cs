@@ -23,6 +23,8 @@ public interface IApplicationDbContext
     DbSet<MeetingNote> MeetingNotes { get; }
     DbSet<Alert> Alerts { get; }
     DbSet<DepartmentAlertSettings> DepartmentAlertSettings { get; }
+    DbSet<AdvisorAvailability> AdvisorAvailabilities { get; }
+    DbSet<Appointment> Appointments { get; }
     DbSet<SyncRun> SyncRuns { get; }
 
     /// <summary>Birden fazla SaveChanges'ı tek transaction'da toplamak için (ör. eski atamayı kapat + yenisini aç).</summary>

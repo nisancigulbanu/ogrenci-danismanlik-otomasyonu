@@ -23,7 +23,7 @@ public class MeetingNotesApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
     private const string StudentUser = "220201034";
     private const string SecretText = "GİZLİ-ÖZET-METNİ";
 
-    private static readonly DateOnly Today = DateOnly.FromDateTime(DateTime.Now);
+    private static readonly DateOnly Today = TestClock.Today;
     private Seed _seed = null!;
 
     public async Task InitializeAsync()

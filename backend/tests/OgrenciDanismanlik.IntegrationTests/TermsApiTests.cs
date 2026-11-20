@@ -10,7 +10,7 @@ namespace OgrenciDanismanlik.IntegrationTests;
 [Collection(DatabaseCollection.Name)]
 public class TermsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
 {
-    private static readonly DateOnly Today = DateOnly.FromDateTime(DateTime.Now);
+    private static readonly DateOnly Today = TestClock.Today;
 
     public async Task InitializeAsync()
     {

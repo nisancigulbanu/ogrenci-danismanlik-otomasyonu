@@ -214,7 +214,7 @@ public class StudentsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
         db.AdvisorAssignments.AddRange(students.Select(s => TestData.Assignment(s, a1)));
         db.AdvisorAssignments.Add(TestData.Assignment(other, a2));
 
-        var today = DateOnly.FromDateTime(DateTime.Now);
+        var today = TestClock.Today;
         var older = new Term { AcademicYear = "2024-2025", Season = TermSeason.Fall, StartDate = today.AddDays(-400), EndDate = today.AddDays(-280) };
         var previous = new Term { AcademicYear = "2024-2025", Season = TermSeason.Spring, StartDate = today.AddDays(-250), EndDate = today.AddDays(-130) };
         var current = new Term { AcademicYear = "2025-2026", Season = TermSeason.Fall, StartDate = today.AddDays(-30), EndDate = today.AddDays(60) };

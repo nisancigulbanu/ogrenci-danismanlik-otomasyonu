@@ -41,9 +41,24 @@ public sealed record PlannedMeeting(
     bool IsOverdue,
     MeetingTopic Topic);
 
+/// <summary>Paneldeki randevu satırı ("Bekleyen talepler" ve "Yaklaşan randevular" kartları).</summary>
+public sealed record DashboardAppointment(
+    int Id,
+    int StudentId,
+    string StudentNumber,
+    string FirstName,
+    string LastName,
+    DateOnly Date,
+    TimeOnly StartTime,
+    MeetingType MeetingType,
+    MeetingTopic Topic,
+    DateTime CreatedAt);
+
 /// <summary>
 /// Danışman paneli (rapor Senaryo 1, Bölüm 12). Sayılar yalnızca danışmanın aktif atanmış, aktif öğrencilerini kapsar.
-/// AttentionStudents / PlannedMeetings ilk birkaç kayıttır; toplamları AttentionCount / PlannedCount'tadır.
+/// AttentionStudents / PlannedMeetings / PendingRequests / UpcomingAppointments ilk birkaç kayıttır; toplamları *Count alanlarındadır.
+/// Randevular (3.1): süresi dolmamış bekleyen talepler (en eskisi önce) ve başlamamış onaylı randevular (en yakını önce).
+/// NextSevenDaysCount: bugün dahil 7 gün içindeki onaylı randevu sayısı (başlık cümlesi için).
 /// </summary>
 public sealed record AdvisorDashboard(
     string AdvisorFirstName,
@@ -57,4 +72,10 @@ public sealed record AdvisorDashboard(
     int OverdueFollowUpCount,
     IReadOnlyList<DashboardStudent> AttentionStudents,
     int PlannedCount,
-    IReadOnlyList<PlannedMeeting> PlannedMeetings);
+    IReadOnlyList<PlannedMeeting> PlannedMeetings,
+    int PendingRequestCount,
+    DateTime? OldestPendingCreatedAt,
+    IReadOnlyList<DashboardAppointment> PendingRequests,
+    int UpcomingCount,
+    int NextSevenDaysCount,
+    IReadOnlyList<DashboardAppointment> UpcomingAppointments);

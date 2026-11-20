@@ -11,6 +11,9 @@ public static class AdvisorDashboardRules
     /// <summary>Panelde gösterilen en fazla satır sayısı (dikkat listesi ve planlanan görüşmeler).</summary>
     public const int ListLimit = 5;
 
+    /// <summary>"Bekleyen talepler" kartında gösterilen en fazla talep (tasarımda 2 talep + "1 talep daha").</summary>
+    public const int PendingLimit = 3;
+
     /// <summary>Rozet önceliği: GANO > devamsızlık > ders tekrarı > eksik zorunlu ders.</summary>
     private static readonly AlertType[] TypePriority =
         [AlertType.LowGpa, AlertType.AbsenceNearLimit, AlertType.CourseRepeat, AlertType.MissingMandatoryCourses];

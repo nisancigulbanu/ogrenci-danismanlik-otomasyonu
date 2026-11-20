@@ -23,7 +23,7 @@ public class AlertsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
     private const string BmAdmin = "bolum.admin";
     private const string SettingsUrl = "/api/settings/alerts";
 
-    private static readonly DateOnly Today = DateOnly.FromDateTime(DateTime.Now);
+    private static readonly DateOnly Today = TestClock.Today;
     private Seed _seed = null!;
 
     public async Task InitializeAsync()

@@ -1,4 +1,5 @@
 using System.Text;
+using OgrenciDanismanlik.Application.Common;
 using OgrenciDanismanlik.Application.Obis;
 using OgrenciDanismanlik.Domain.Enums;
 using static OgrenciDanismanlik.Infrastructure.Obis.Fake.FakeCurriculum;
@@ -11,7 +12,7 @@ namespace OgrenciDanismanlik.Infrastructure.Obis.Fake;
 /// Uyarı ekranlarında gösterilecek veri olsun diye düşük ortalamalı, devamsızlık sınırına yakın
 /// ve ders tekrarı yapan öğrenciler bilerek eklenir.
 /// </summary>
-public sealed class FakeObisDataSource(TimeProvider time) : IObisDataSource
+public sealed class FakeObisDataSource(IAppClock clock) : IObisDataSource
 {
     public const string DepartmentCode = "BM";
     public const string FixedAdvisorStaffCode = "P1001";      // Dr. Öğr. Üyesi Ayşe Kaya (tasarımlardaki danışman)
@@ -31,7 +32,7 @@ public sealed class FakeObisDataSource(TimeProvider time) : IObisDataSource
     ];
 
     public Task<ObisSnapshot> GetSnapshotAsync(CancellationToken cancellationToken = default) =>
-        Task.FromResult(Generate(DateOnly.FromDateTime(time.GetLocalNow().DateTime)));
+        Task.FromResult(Generate(clock.Today));
 
     public static ObisSnapshot Generate(DateOnly today)
     {

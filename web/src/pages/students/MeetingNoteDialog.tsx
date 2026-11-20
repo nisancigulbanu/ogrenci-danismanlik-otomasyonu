@@ -36,11 +36,14 @@ interface FormState {
 
 type FieldErrors = Partial<Record<'meetingDate' | 'summary' | 'nextMeetingDate', string>>
 
-function initialState(note?: MeetingNote): FormState {
+/** Yeni not için ön doldurulan alanlar (ör. tamamlanan randevudan: tarih, tür, konu). */
+export type MeetingNoteInitialValues = Partial<Pick<FormState, 'meetingDate' | 'meetingType' | 'topic'>>
+
+function initialState(note?: MeetingNote, initialValues?: MeetingNoteInitialValues): FormState {
   return {
-    meetingDate: note?.meetingDate ?? todayIsoDate(),
-    meetingType: note?.meetingType ?? 'InPerson',
-    topic: note?.topic ?? 'AcademicStatus',
+    meetingDate: note?.meetingDate ?? initialValues?.meetingDate ?? todayIsoDate(),
+    meetingType: note?.meetingType ?? initialValues?.meetingType ?? 'InPerson',
+    topic: note?.topic ?? initialValues?.topic ?? 'AcademicStatus',
     summary: note?.summary ?? '',
     decision: note?.decision ?? '',
     nextStep: note?.nextStep ?? '',
@@ -87,9 +90,19 @@ const typeOptions = Object.entries(meetingTypeLabels).map(([value, label]) => ({
 const topicOptions = Object.entries(meetingTopicLabels).map(([value, label]) => ({ value, label }))
 
 /** Görüşme notu ekleme/düzenleme penceresi (rapor Senaryo 2, adım 3–5). note verilirse düzenleme yapılır. */
-export function MeetingNoteDialog({ studentId, note, onClose }: { studentId: number; note?: MeetingNote; onClose: () => void }) {
+export function MeetingNoteDialog({
+  studentId,
+  note,
+  initialValues,
+  onClose,
+}: {
+  studentId: number
+  note?: MeetingNote
+  initialValues?: MeetingNoteInitialValues
+  onClose: () => void
+}) {
   const queryClient = useQueryClient()
-  const [form, setForm] = useState<FormState>(() => initialState(note))
+  const [form, setForm] = useState<FormState>(() => initialState(note, initialValues))
   const [errors, setErrors] = useState<FieldErrors>({})
   const today = todayIsoDate()
 

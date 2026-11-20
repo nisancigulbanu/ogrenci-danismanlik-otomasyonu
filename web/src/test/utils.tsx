@@ -99,6 +99,12 @@ export const emptyAdvisorDashboard: AdvisorDashboard = {
   attentionStudents: [],
   plannedCount: 0,
   plannedMeetings: [],
+  pendingRequestCount: 0,
+  oldestPendingCreatedAt: null,
+  pendingRequests: [],
+  upcomingCount: 0,
+  nextSevenDaysCount: 0,
+  upcomingAppointments: [],
 }
 
 /** Danışman paneli isteğine boş yanıt. */

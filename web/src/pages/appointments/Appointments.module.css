@@ -1,0 +1,371 @@
+/* Randevu ekranları (tasarım 13 ve danışmanın randevu yönetimi) */
+
+/* Danışman kartı: OBİS verisi, gri zemin + kilitli OBS etiketi */
+.advisorCard {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 24px 28px;
+  margin-bottom: 24px;
+  background: var(--surface-obs);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  min-width: 0;
+}
+
+.advisorMain {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.advisorLabel {
+  font-size: var(--font-size-md);
+  color: var(--text-muted);
+}
+
+.advisorName {
+  font-size: var(--font-size-title);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.advisorMeta {
+  font-size: var(--font-size-md);
+  color: var(--text-subtle);
+  overflow-wrap: anywhere;
+}
+
+.obsChip {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 4px;
+  padding: 4px 10px;
+  border: 1px solid var(--border-input);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: var(--text-subtle);
+  white-space: nowrap;
+}
+
+/* 1. Saat seçin (geniş) | 2. Görüşme detayları */
+.requestGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+  margin-bottom: 24px;
+}
+
+.detailsForm {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.typeGroup {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.fieldLabel {
+  padding: 0;
+  margin-bottom: 8px;
+  font-size: var(--font-size-md);
+  font-weight: 500;
+  color: var(--text);
+}
+
+.typeOptions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.typeOption {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: var(--control-height);
+  padding: 0 14px;
+  border: 1px solid var(--border-input);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.typeOption input {
+  accent-color: var(--primary);
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+
+.typeOptionActive {
+  border: 2px solid var(--primary);
+  padding: 0 13px;
+}
+
+.typeOption:focus-within {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.selectedBox {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 18px;
+  border-radius: var(--radius-md);
+  background: var(--primary-soft);
+}
+
+.selectedLabel {
+  font-size: var(--font-size-sm);
+  color: var(--primary);
+}
+
+.selectedValue {
+  font-weight: 600;
+  color: var(--primary-hover);
+}
+
+.fieldError {
+  margin: -8px 0 0;
+  font-size: var(--font-size-sm);
+  color: var(--warning);
+}
+
+.requestsCard {
+  margin-top: 0;
+}
+
+.empty {
+  color: var(--text-muted);
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+/* Durum notları dar ekranda sütunu daraltıp satırları uzatmasın; tablo kendi içinde kayar */
+.statusCell {
+  min-width: 260px;
+}
+
+.cellNote {
+  margin-top: 6px;
+  font-size: var(--font-size-sm);
+  color: var(--text-muted);
+}
+
+.rowActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.smallButton {
+  height: 36px;
+  padding: 0 14px;
+  font-size: var(--font-size-md);
+  white-space: nowrap;
+}
+
+.textLink {
+  font-size: var(--font-size-md);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* Danışman sayfası */
+.advisorGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+
+.sectionNote {
+  margin: -4px 0 8px;
+  font-size: var(--font-size-md);
+  color: var(--text-muted);
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 0;
+  border-top: 1px solid var(--divider);
+  min-width: 0;
+}
+
+.row:last-child {
+  padding-bottom: 0;
+}
+
+.rowMain {
+  flex: 1;
+  min-width: 0;
+}
+
+.rowTitle {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.rowTitle a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.rowTitle a:hover {
+  color: var(--primary);
+  text-decoration: underline;
+}
+
+.rowMeta {
+  margin-top: 2px;
+  font-size: var(--font-size-md);
+  color: var(--text-muted);
+}
+
+.rowDescription {
+  margin-top: 4px;
+  font-size: var(--font-size-md);
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.badges {
+  display: flex;
+  flex-shrink: 0;
+}
+
+/* Takvim kutusu (tasarım 4: "PZT 26") */
+.dateBox {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 52px;
+  height: 52px;
+  border-radius: var(--radius-md);
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.dateWeekday {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.dateDay {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+/* Diyaloglar */
+.dialogForm {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.dialogForm p {
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+.dialogActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.windowList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.windowRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: end;
+}
+
+.iconButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-height);
+  height: var(--control-height);
+  border: 1px solid var(--border-input);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text-subtle);
+  cursor: pointer;
+}
+
+.iconButton:hover {
+  color: var(--warning);
+  border-color: var(--warning);
+}
+
+@media (max-width: 1100px) {
+  .requestGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 700px) {
+  .advisorCard {
+    flex-wrap: wrap;
+    padding: 18px;
+    gap: 14px;
+  }
+
+  .row {
+    flex-wrap: wrap;
+  }
+
+  /* Dar ekranda rozet ve düğmeler satırın altına iner */
+  .badges,
+  .rowActions {
+    width: 100%;
+    justify-content: flex-start;
+    padding-left: 66px;
+  }
+
+  .windowRow {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .windowRow > :first-child {
+    grid-column: 1 / -1;
+  }
+}

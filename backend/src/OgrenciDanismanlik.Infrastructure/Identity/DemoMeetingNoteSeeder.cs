@@ -1,3 +1,4 @@
+using OgrenciDanismanlik.Application.Common;
 using Microsoft.EntityFrameworkCore;
 using OgrenciDanismanlik.Domain.Entities;
 using OgrenciDanismanlik.Domain.Enums;
@@ -14,7 +15,7 @@ internal static class DemoMeetingNoteSeeder
     private const string DemoAdvisorEmailPrefix = "ayse.kaya@";
     private const string DemoStudentNumber = "220201034";
 
-    public static async Task<int> SeedAsync(AppDbContext db, TimeProvider time)
+    public static async Task<int> SeedAsync(AppDbContext db, IAppClock clock)
     {
         if (await db.MeetingNotes.AnyAsync())
         {
@@ -39,8 +40,8 @@ internal static class DemoMeetingNoteSeeder
             return 0;
         }
 
-        var now = time.GetUtcNow().UtcDateTime;
-        var today = DateOnly.FromDateTime(time.GetLocalNow().DateTime);
+        var now = clock.UtcNow;
+        var today = clock.Today;
 
         MeetingNote Note(int studentId, int daysAgo, MeetingType type, MeetingTopic topic, string summary,
             string? decision = null, string? nextStep = null, bool shared = false, int? followUpInDays = null) => new()

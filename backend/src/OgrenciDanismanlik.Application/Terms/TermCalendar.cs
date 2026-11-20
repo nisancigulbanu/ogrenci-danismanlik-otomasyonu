@@ -16,7 +16,7 @@ public interface ITermCalendar
     Task<CurrentTerm?> GetCurrentTermInfoAsync(CancellationToken cancellationToken = default);
 }
 
-public class TermCalendar(IApplicationDbContext db, TimeProvider time) : ITermCalendar
+public class TermCalendar(IApplicationDbContext db, IAppClock clock) : ITermCalendar
 {
     public Task<Term?> GetCurrentTermAsync(CancellationToken cancellationToken = default)
     {
@@ -39,5 +39,5 @@ public class TermCalendar(IApplicationDbContext db, TimeProvider time) : ITermCa
             term.StartDate, term.EndDate, today <= term.EndDate);
     }
 
-    private DateOnly Today() => DateOnly.FromDateTime(time.GetLocalNow().DateTime);
+    private DateOnly Today() => clock.Today;
 }

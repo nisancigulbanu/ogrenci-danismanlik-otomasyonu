@@ -21,7 +21,7 @@ public class AdvisorAssignmentsApiTests(TestDatabaseFixture fixture) : IAsyncLif
     private const string StudentsUrl = "/api/advisor-assignments/students";
     private const string SecretNote = "GİZLİ-ATAMA-NOTU";
 
-    private static readonly DateOnly Today = DateOnly.FromDateTime(DateTime.Now);
+    private static readonly DateOnly Today = TestClock.Today;
     private Seed _seed = null!;
     private HttpClient _admin = null!;
 

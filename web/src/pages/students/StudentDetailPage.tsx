@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Link, useLocation, useParams } from 'react-router'
+import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { ApiError } from '../../api/client'
 import { studentsApi } from '../../api/students'
 import type { CurrentCourse, StudentDetail } from '../../api/types'
@@ -13,6 +13,7 @@ import { Spinner } from '../../components/Spinner'
 import { StatTile } from '../../components/StatTile'
 import tableStyles from '../../components/Table.module.css'
 import { TermGpaChart } from '../../components/TermGpaChart'
+import { newNoteValuesFrom } from '../../lib/appointments'
 import { formatGpa, formatMonthYear, isGpaBelow, studentStatusLabels } from '../../lib/format'
 import { AlertsCard } from './AlertsCard'
 import { CurriculumProgressCard } from './CurriculumProgressCard'
@@ -58,6 +59,9 @@ export function StudentDetailPage() {
 }
 
 function StudentDetailView({ student }: { student: StudentDetail }) {
+  const [searchParams, setSearchParams] = useSearchParams()
+  // Tamamlanan randevudan "Görüşme notu yaz" ile gelindiyse not formu tarih, tür ve konu dolu açılır
+  const newNoteValues = newNoteValuesFrom(searchParams)
   const [showTranscript, setShowTranscript] = useState(false)
   const name = `${student.firstName} ${student.lastName}`
   // Eşik bölüm ayarından gelir (sunucu)
@@ -116,7 +120,11 @@ function StudentDetailView({ student }: { student: StudentDetail }) {
 
       {/* Danışmanlık verileri: beyaz kartlar, OBS çerçevesinin dışında */}
       <div className={styles.advisingGrid}>
-        <MeetingNotesCard studentId={student.id} />
+        <MeetingNotesCard
+          studentId={student.id}
+          newNoteValues={newNoteValues}
+          onNewNoteClosed={newNoteValues ? () => setSearchParams({}, { replace: true }) : undefined}
+        />
         <AlertsCard studentId={student.id} />
       </div>
 

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using OgrenciDanismanlik.Application.Appointments;
 using OgrenciDanismanlik.Application.Auditing;
 using OgrenciDanismanlik.Application.Common;
 using OgrenciDanismanlik.Application.Students;
@@ -31,7 +32,7 @@ public class AdvisorAssignmentService(
     IStudentAccessPolicy accessPolicy,
     ICurrentUser currentUser,
     IAuditLogger audit,
-    TimeProvider time) : IAdvisorAssignmentService
+    IAppClock clock) : IAdvisorAssignmentService
 {
     private const int MaxPageSize = 100;
     private const int MaxListedStudentNumbers = 10;
@@ -193,7 +194,7 @@ public class AdvisorAssignmentService(
                 $"Mezun, ilişiği kesilmiş veya OBİS'te pasif öğrencilere danışman atanamaz: {FormatNumbers(blocked)}. Hiçbir atama yapılmadı.");
         }
 
-        var today = DateOnly.FromDateTime(time.GetLocalNow().DateTime);
+        var today = clock.Today;
         var note = AdvisorAssignmentRules.NormalizeNote(request.Note);
         var changes = new List<AssignmentChange>();
         var unchanged = 0;
@@ -232,6 +233,14 @@ public class AdvisorAssignmentService(
             await db.SaveChangesAsync(cancellationToken);
             db.AdvisorAssignments.AddRange(toCreate);
             await db.SaveChangesAsync(cancellationToken);
+
+            // Eski danışmanla olan başlamamış açık talepler ve onaylı randevular iptal edilir (3.1); öğrenci yeni danışmanından randevu alır
+            var reassigned = changes.Where(c => c.PreviousAdvisorId is not null).Select(c => c.StudentId).ToList();
+            if (reassigned.Count > 0)
+            {
+                await AppointmentQueries.CancelForEndedAssignmentsAsync(db, reassigned, clock.LocalNow, clock.UtcNow, cancellationToken);
+                await db.SaveChangesAsync(cancellationToken);
+            }
 
             // 3.3: "Danışmanınız değişti" bildirimleri burada, aynı transaction içinde `changes` listesinden üretilecek.
 

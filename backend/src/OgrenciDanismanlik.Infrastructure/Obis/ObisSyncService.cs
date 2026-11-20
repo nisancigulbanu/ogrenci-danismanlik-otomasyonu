@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using OgrenciDanismanlik.Application.Alerts;
+using OgrenciDanismanlik.Application.Appointments;
+using OgrenciDanismanlik.Application.Common;
 using OgrenciDanismanlik.Application.Obis;
 using OgrenciDanismanlik.Domain.Entities;
 using OgrenciDanismanlik.Domain.Enums;
@@ -18,13 +20,13 @@ public class ObisSyncService(
     AppDbContext db,
     IObisDataSource source,
     IAlertEvaluator alertEvaluator,
-    TimeProvider time,
+    IAppClock clock,
     IOptions<ObisOptions> options,
     ILogger<ObisSyncService> logger) : IObisSyncService
 {
     public async Task<ObisSyncResult> RunAsync(CancellationToken cancellationToken = default)
     {
-        var startedAt = time.GetUtcNow().UtcDateTime;
+        var startedAt = clock.UtcNow;
         var counter = new SyncCounter();
 
         // Toplu sistem işlemi: binlerce kaydı tek tek audit log'a yazmak yerine SyncRuns'a özet yazılır
@@ -42,7 +44,7 @@ public class ObisSyncService(
             var courses = await SyncCoursesAsync(snapshot, counter, cancellationToken);
             await SyncTermResultsAsync(snapshot, students, terms, counter, cancellationToken);
             await SyncEnrollmentsAsync(snapshot, students, courses, terms, counter, cancellationToken);
-            await SyncAssignmentsAsync(snapshot, students, advisors, DateOnly.FromDateTime(startedAt), counter, cancellationToken);
+            await SyncAssignmentsAsync(snapshot, students, advisors, clock.Today, counter, cancellationToken);
 
             db.SyncRuns.Add(NewRun(startedAt, counter, succeeded: true, error: null));
             await db.SaveChangesAsync(cancellationToken);
@@ -345,6 +347,11 @@ public class ObisSyncService(
         await SaveAsync(counter, ct);
         db.AdvisorAssignments.AddRange(toCreate);
         await SaveAsync(counter, ct);
+
+        // Danışmanı değişen veya ataması kapanan öğrencilerin eski danışmanla olan açık randevuları iptal edilir (3.1)
+        // (projenin kendi verisidir; OBİS sayaçlarına katılmaz)
+        await AppointmentQueries.CancelForEndedAssignmentsAsync(db, studentIds: null, clock.LocalNow, clock.UtcNow, ct);
+        await db.SaveChangesAsync(ct);
     }
 
     private void RemoveMissingForSyncedStudents<TKey, TEntity>(
@@ -398,7 +405,7 @@ public class ObisSyncService(
     {
         Source = options.Value.Source,
         StartedAt = startedAt,
-        FinishedAt = time.GetUtcNow().UtcDateTime,
+        FinishedAt = clock.UtcNow,
         Succeeded = succeeded,
         Inserted = counter.Inserted,
         Updated = counter.Updated,

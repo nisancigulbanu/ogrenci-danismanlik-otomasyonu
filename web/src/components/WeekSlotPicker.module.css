@@ -1,0 +1,175 @@
+/* Haftalık dilim seçici (tasarım 13: "1. Saat seçin") */
+.picker {
+  min-width: 0;
+}
+
+.weekNav {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.navButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--border-input);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.navButton:hover:not(:disabled) {
+  background: var(--surface-muted);
+}
+
+.navButton:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.weekLabel {
+  font-weight: 500;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  min-width: 0;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.dayHeader {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-bottom: 10px;
+  margin-bottom: 2px;
+  border-bottom: 1px solid var(--border);
+}
+
+.weekday {
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--text-subtle);
+}
+
+.dayNumber {
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.noSlots {
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.slot {
+  height: 42px;
+  border: 1px solid var(--border-input);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--primary);
+  font: inherit;
+  font-size: var(--font-size-lg);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  min-width: 0;
+}
+
+.slot:hover:not(:disabled) {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.selected,
+.selected:hover:not(:disabled) {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+
+/* Dolu / geçmiş: gri zemin ve üstü çizili (renk tek başına anlam taşımaz) */
+.unavailable {
+  background: var(--surface-obs);
+  border-color: var(--border);
+  color: var(--text-muted);
+  text-decoration: line-through;
+  cursor: not-allowed;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  margin-top: 20px;
+  font-size: var(--font-size-md);
+  color: var(--text-muted);
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.swatch {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  border: 1px solid var(--border-input);
+}
+
+.swatchAvailable {
+  background: var(--surface);
+}
+
+.swatchSelected {
+  background: var(--primary);
+  border-color: var(--primary);
+}
+
+.swatchTaken {
+  background: var(--surface-obs);
+  border-color: var(--border);
+}
+
+@media (max-width: 700px) {
+  .grid {
+    gap: 6px;
+  }
+
+  .weekNav {
+    justify-content: space-between;
+  }
+
+  .slot {
+    height: 38px;
+    font-size: var(--font-size-sm);
+    padding: 0;
+  }
+
+  .dayNumber {
+    font-size: 17px;
+  }
+}

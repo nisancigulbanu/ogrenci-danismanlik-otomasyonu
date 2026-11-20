@@ -11,7 +11,7 @@ namespace OgrenciDanismanlik.IntegrationTests;
 public static class TestAlertEvaluator
 {
     public static AlertEvaluator Create(AppDbContext db, TimeProvider time) =>
-        new(db, new TermCalendar(db, time),
+        new(db, new TermCalendar(db, AppClock.Turkey(time)),
             new CurriculumProgressCalculator(db, new DepartmentCurriculumResolver(db), new EnrollmentBasedOfferedCourses(db),
                 Options.Create(new AcademicOptions())),
             time);

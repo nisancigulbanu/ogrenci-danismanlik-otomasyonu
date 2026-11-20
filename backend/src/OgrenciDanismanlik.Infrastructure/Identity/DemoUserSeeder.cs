@@ -4,6 +4,9 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using OgrenciDanismanlik.Application.Appointments;
+using OgrenciDanismanlik.Application.Common;
 using OgrenciDanismanlik.Domain;
 using OgrenciDanismanlik.Infrastructure.Persistence;
 
@@ -108,10 +111,17 @@ public static class DemoUserSeeder
             logger.LogInformation("{Count} demo hesap oluşturuldu/güncellendi (ortak geliştirme şifresiyle).", created);
         }
 
-        var notes = await DemoMeetingNoteSeeder.SeedAsync(db, scope.ServiceProvider.GetRequiredService<TimeProvider>());
+        var notes = await DemoMeetingNoteSeeder.SeedAsync(db, scope.ServiceProvider.GetRequiredService<IAppClock>());
         if (notes > 0)
         {
             logger.LogInformation("{Count} demo görüşme notu eklendi.", notes);
+        }
+
+        var appointments = await DemoAppointmentSeeder.SeedAsync(db, scope.ServiceProvider.GetRequiredService<IAppClock>(),
+            scope.ServiceProvider.GetRequiredService<IOptions<AppointmentOptions>>().Value.SlotMinutes);
+        if (appointments > 0)
+        {
+            logger.LogInformation("{Count} demo randevu ve danışman müsaitliği eklendi.", appointments);
         }
 
         var curriculumCourses = await DemoCurriculumSeeder.SeedAsync(db, scope.ServiceProvider.GetRequiredService<TimeProvider>());

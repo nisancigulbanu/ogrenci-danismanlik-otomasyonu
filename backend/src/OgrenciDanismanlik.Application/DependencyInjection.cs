@@ -1,6 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
 using OgrenciDanismanlik.Application.AdvisorAssignments;
 using OgrenciDanismanlik.Application.Alerts;
+using OgrenciDanismanlik.Application.Appointments;
+using OgrenciDanismanlik.Application.Common;
 using OgrenciDanismanlik.Application.Curricula;
 using OgrenciDanismanlik.Application.Dashboard;
 using OgrenciDanismanlik.Application.MeetingNotes;
@@ -16,6 +18,8 @@ public static class DependencyInjection
     /// </summary>
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
+        // Tek saat noktası: "bugün" ve "şimdi" ayardaki saat diliminden (Europe/Istanbul) hesaplanır
+        services.AddSingleton<IAppClock, AppClock>();
         services.AddScoped<IStudentAccessPolicy, StudentAccessPolicy>();
         services.AddScoped<IStudentQueryService, StudentQueryService>();
         services.AddScoped<ITermCalendar, TermCalendar>();
@@ -29,6 +33,8 @@ public static class DependencyInjection
         services.AddScoped<ICurriculumService, CurriculumService>();
         services.AddScoped<IStudentCurriculumService, StudentCurriculumService>();
         services.AddScoped<IAdvisorDashboardService, AdvisorDashboardService>();
+        services.AddScoped<IAvailabilityService, AvailabilityService>();
+        services.AddScoped<IAppointmentService, AppointmentService>();
         return services;
     }
 }

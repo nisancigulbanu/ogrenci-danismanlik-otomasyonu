@@ -60,7 +60,7 @@ function list(items: MeetingNote[], overrides: Partial<MeetingNoteList> = {}): M
   return { items, totalCount: items.length, page: 1, pageSize: 10, canCreate: true, ...overrides }
 }
 
-function renderDetail(notes: MeetingNoteList, extra: Parameters<typeof mockFetch>[0] = {}) {
+function renderDetail(notes: MeetingNoteList, extra: Parameters<typeof mockFetch>[0] = {}, path = '/ogrencilerim/1') {
   const calls = mockFetch({
     ...advisorSession,
     'GET /api/students/1': () => ({ status: 200, body: detail }),
@@ -69,7 +69,7 @@ function renderDetail(notes: MeetingNoteList, extra: Parameters<typeof mockFetch
     'GET /api/students/1/curriculum-progress': () => ({ status: 200, body: { hasCurriculum: false, curriculumName: null, graduationEcts: 240, totalEcts: 0, mandatoryCount: 0, mandatoryPassed: 0, currentSemester: 5, missing: [] } }),
     ...extra,
   })
-  renderApp('/ogrencilerim/1')
+  renderApp(path)
   return calls
 }
 
@@ -277,5 +277,20 @@ describe('Öğrenci listesi son görüşme sütunu', () => {
     expect(await screen.findByRole('columnheader', { name: 'Son görüşme' })).toBeInTheDocument()
     expect(screen.getByText('14 Eki 2026').closest('tr')).toHaveTextContent('Mehmet Yılmaz')
     expect(screen.getByText('Görüşme yok').closest('tr')).toHaveTextContent('Elif Işık')
+  })
+})
+
+describe('randevudan görüşme notu', () => {
+  it('opens the new note form prefilled from a completed appointment link', async () => {
+    renderDetail(list([]), {}, '/ogrencilerim/1?not=yeni&tarih=2026-11-19&tur=Online&konu=Internship')
+
+    const dialog = await screen.findByRole('dialog', { name: 'Görüşme notu ekle' })
+    expect(within(dialog).getByLabelText('Görüşme tarihi')).toHaveValue('2026-11-19')
+    expect(within(dialog).getByLabelText('Görüşme türü')).toHaveValue('Online')
+    expect(within(dialog).getByLabelText('Konu')).toHaveValue('Internship')
+
+    // Form kapanınca adresteki değerler temizlenir; sayfa yenilense form yeniden açılmaz
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Vazgeç' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 })

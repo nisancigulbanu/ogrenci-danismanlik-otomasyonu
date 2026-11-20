@@ -6,6 +6,7 @@ using Microsoft.IdentityModel.Tokens;
 using OgrenciDanismanlik.Api.Auth;
 using OgrenciDanismanlik.Api.OpenApi;
 using OgrenciDanismanlik.Application;
+using OgrenciDanismanlik.Application.Appointments;
 using OgrenciDanismanlik.Application.Auth;
 using OgrenciDanismanlik.Application.Common;
 using OgrenciDanismanlik.Infrastructure;
@@ -29,6 +30,7 @@ builder.Services.AddHealthChecks();
 builder.Services.AddOpenApi(options => options.AddDocumentTransformer<BearerSecuritySchemeTransformer>());
 
 builder.Services.Configure<AcademicOptions>(builder.Configuration.GetSection(AcademicOptions.SectionName));
+builder.Services.Configure<AppointmentOptions>(builder.Configuration.GetSection(AppointmentOptions.SectionName));
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 
@@ -76,6 +78,9 @@ app.UseAuthorization();
 
 app.MapControllers();
 app.MapHealthChecks("/health").AllowAnonymous();
+
+// Saat dilimi ayarı geçersizse uygulama açılışta hemen hata versin (ilk istekte değil)
+_ = app.Services.GetRequiredService<IAppClock>();
 
 await app.Services.SyncObisOnStartupIfEmptyAsync();
 await app.Services.SeedDemoUsersIfEnabledAsync();

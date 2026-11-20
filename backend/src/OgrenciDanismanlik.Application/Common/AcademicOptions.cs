@@ -9,6 +9,11 @@ public class AcademicOptions
 
     /// <summary>Mezuniyet için gereken toplam AKTS. 2.4'te müfredattan hesaplanacak.</summary>
     public int GraduationEcts { get; set; } = 240;
+
+    public const string DefaultTimeZoneId = "Europe/Istanbul";
+
+    /// <summary>"Bugün" ve randevu saatlerinin hesaplandığı saat dilimi (IANA kimliği). Sunucunun saat diliminden bağımsızdır.</summary>
+    public string TimeZoneId { get; set; } = DefaultTimeZoneId;
 }
 
 public static class TermLabels

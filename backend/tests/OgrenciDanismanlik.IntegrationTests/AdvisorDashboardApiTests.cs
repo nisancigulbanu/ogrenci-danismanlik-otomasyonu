@@ -19,7 +19,7 @@ public class AdvisorDashboardApiTests(TestDatabaseFixture fixture) : IAsyncLifet
     private const string BmAdmin = "bolum.admin";
     private const string Url = "/api/advisor/dashboard";
 
-    private static readonly DateOnly Today = DateOnly.FromDateTime(DateTime.Now);
+    private static readonly DateOnly Today = TestClock.Today;
     private Seed _seed = null!;
 
     public async Task InitializeAsync()

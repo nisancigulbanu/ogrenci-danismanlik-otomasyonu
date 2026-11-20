@@ -60,6 +60,16 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 | K-45 | Satırda tek ana rozet + "+N"; görüşülmüş uyarı nötr renkte | 2.5 | Raporda yoktu |
 | K-46 | "Dikkat" tanımı tek noktada (StudentAttention) | 2.5 | Raporda yoktu |
 | K-47 | Panel yalnızca aktif öğrencileri sayar, audit log'a yazılmaz | 2.5 | Raporda yoktu |
+| K-48 | Müsaitlik haftalık tekrarlayan aralıklar; hafta içi 08–20, 28 günlük ufuk | 3.1 | Rapordan |
+| K-49 | Sabit 20 dk dilim ızgarası; çakışmanın son garantisi unique index | 3.1 | Raporda yoktu |
+| K-50 | Öğrenci başına en fazla 2 açık talep | 3.1 | Raporda yoktu |
+| K-51 | "Başka saat öner" öğrencinin kabulüyle kesinleşir | 3.1 | Raporda yoktu |
+| K-52 | Saati geçen randevunun durumu hesaplanır; sonuç ancak başladıktan sonra işaretlenir | 3.1 | Raporda yoktu |
+| K-53 | Tek saat noktası (IAppClock, Europe/Istanbul); randevu saati duvar saati | 3.1 | Raporda yoktu |
+| K-54 | Randevu erişimi: öğrenci aktif danışmanından, danışman yalnız aktif öğrencilerinin | 3.1 | Rapordan |
+| K-55 | Danışman değişince açık randevular sistemce iptal edilir | 3.1 | Raporda yoktu |
+| K-56 | Panelde randevu KPI'sı ve kartları; takip verisi sol sütunda kalır | 3.1 | Rapordan farklı |
+| K-57 | Tamamlanan randevudan görüşme notu formu dolu açılır (şema bağı yok) | 3.1 | Raporda yoktu |
 
 ---
 
@@ -442,7 +452,7 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 - **Durum:** Rapordan farklı (tasarımda "Bekleyen randevu talebi", "Okunmamış mesaj" KPI'ları ve randevu kartları var).
 - **Karar:** Mesaj KPI'sı yok (mesajlaşma askıda, K-15). Randevu (3.1) gelene kadar onun yerinde görüşme notlarındaki takip verisi gösterilir. "Takip bekleyen öğrenci" KPI'sı, en son notunda takip işareti olan öğrencileri sayar. "Planlanan görüşmeler" kartı, sonraki görüşme tarihine göre sıralanır; tarihi geçenler en üstte "Gecikti" rozetiyle görünür. Bugünkü görüşme gecikmiş sayılmaz.
 - **Neden:** Panelde uydurma ya da boş alan bulunmasın; danışman var olan gerçek veriyle iş görsün. Seçenekler: yer tutucu kartlar (sunumda boş görünür), tamamen gizlemek (panel fakirleşir).
-- **Sonra:** 3.1'de randevu KPI'sı ve kartları eklenir.
+- **Sonra:** 3.1'de randevu KPI'sı ve kartları eklendi → K-56 ile değişti (takip verisi kaldı, sol sütuna indi).
 
 ### K-44 · Dikkat listesi sırası
 - **Durum:** Raporda yoktu (Senaryo 6: "görüşme yapıldıkça uyarı 'görüşüldü' olarak işaretlenir").
@@ -469,6 +479,58 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 - **Karar:** Panel, danışmanın aktif atanmış ve aktif (OBİS'te pasife alınmamış) öğrencilerini sayar; bu, öğrenci listesinin varsayılanıyla aynıdır. Panel bir özet/liste görünümü olduğu için audit log'a yazılmaz; öğrenci detayı açıldığında loglama sürer. Endpoint `GET /api/advisor/dashboard` yalnızca danışmana açıktır: hem controller'da rol niteliği hem serviste kontrol vardır.
 - **Neden:** En az yetki ilkesi ve detay görüntülemenin loglanması (F14) korunur. Her panel açılışında öğrenci başına log yazmak gürültü üretirdi.
 
+## Aşama 3.1: Randevu sistemi
+
+### K-48 · Müsaitlik haftalık tekrarlayan aralıklar
+- **Durum:** Rapordan (F9; Bölüm 12: "danışmanın haftalık müsait saatleri").
+- **Karar:** Danışman "Pazartesi 10:00–11:00" gibi aralıklar girer (`AdvisorAvailabilities`); sistem bunları her hafta dilimlere böler. Yalnızca hafta içi, 08:00–20:00 arası; aynı gündeki aralıklar çakışamaz. Liste bütün olarak değiştirilir (`PUT /api/availability/me`); aynı aralıklar yeniden gönderilirse kayıtlara dokunulmaz. Değişiklik mevcut randevuları etkilemez. Randevu en fazla 28 gün sonrası için alınır (`Appointments:BookingHorizonDays`). Hafta seçilmemişse ve bu haftanın bütün dilimleri geçmişse sonraki hafta açılır.
+- **Neden:** Danışmanların saatleri dönem boyunca büyük ölçüde sabittir; her hafta yeniden girmek gereksiz iş olurdu. Seçenekler: tarihli dilimler (esnek ama zahmetli), haftalık + tarih kapatma (ek tablo ve ekran; tatil/izin için danışman şimdilik talebi reddeder veya aralığı geçici kaldırır).
+
+### K-49 · Sabit 20 dakikalık dilim ızgarası ve çakışma garantisi
+- **Durum:** Raporda yoktu (süre tasarımdan: "Görüşmeler 20 dakikadır").
+- **Karar:** Dilim süresi tüm danışmanlar için tek ayardır (`Appointments:SlotMinutes = 20`); müsaitlik ve randevu saatleri bu ızgaraya uyar (10:00, 10:20 …). Çakışma kuralı saf ve birim testlidir (`AppointmentRules.Overlaps`: uç uca dilimler çakışmaz). Bekleyen, saat önerilmiş ve onaylı randevular dilimi tutar; reddedilen ve iptal edilenler dilimi boşaltır. Son garanti veritabanındadır: `UX_Appointments_AdvisorSlot` unique index'i `(AdvisorId, Date, StartTime)` üzerinde, dilimi tutan durumlarla filtrelidir. Izgara sayesinde "çakışma" = "aynı başlangıç" olur. İki öğrenci aynı anda aynı dilime talep gönderirse ikincisi 409 alır.
+- **Neden:** Uygulamadaki kontrol ile kayıt arasında yarış olabilir; veritabanı kuralı bunu kesin kapatır. Danışman başına farklı süre, index garantisini kaldırıp kontrolü yalnızca uygulamaya bırakırdı.
+
+### K-50 · Öğrenci başına en fazla 2 açık talep
+- **Durum:** Raporda yoktu.
+- **Karar:** Bir öğrencinin aynı anda en fazla 2 açık talebi (onay bekleyen + kendisine saat önerilmiş) olabilir. Onaylı randevular ve süresi dolmuş talepler sayılmaz. Sınır dolunca form pasifleşir; sunucu 400 döner.
+- **Neden:** Danışmanın takvimini tek öğrencinin doldurmasını önlemek; yine de farklı iki konu için talep açılabilsin (kullanıcı tercihi; önerilen 1'di).
+
+### K-51 · "Başka saat öner" öğrencinin kabulüyle kesinleşir
+- **Durum:** Raporda yoktu (Senaryo 3: "onaylar ya da yeni saat önerir").
+- **Karar:** Danışman kendi müsait dilimlerinden birini önerir; randevu `Proposed` olur ve önerilen dilimi tutar, ilk istenen saat boşalır (`RequestedDate/RequestedStartTime` saklanır, "Saat değişti → 23 Eyl" rozeti buradan). Öğrenci "Kabul et" derse onaylanır, "İptal et" derse kapanır. Danışman yeniden önerebilir veya öneriyi geri çekebilir (ret).
+- **Neden:** Öğrencinin rızası olmadan randevu kesinleşmemeli; öneri doğrudan onay olsaydı öğrenci uymayan bir saate bağlanırdı.
+
+### K-52 · Saati geçen randevunun durumu hesaplanır
+- **Durum:** Raporda yoktu.
+- **Karar:** Arka plan işi yok. Saati geçmiş açık talep ekranda "Süresi doldu", saati geçmiş onaylı randevu "Sonuç bekliyor" görünür (`AppointmentRules.EffectiveStatus`; saklanmaz). Yanıt, kabul ve iptal randevu başlamadan; "tamamlandı / gelmedi" ancak başladıktan sonra yapılabilir. Yanlış işaret düzeltilebilir (Completed ↔ NoShow). Tüm geçişler tek tabloda (`CanTransition`) ve birim testlidir; geçersiz geçiş 409 döner. Eşzamanlı işlemler `RowVersion` ile 409'a çevrilir.
+- **Neden:** Zamanlanmış görev 4.2'de gelecek; o güne kadar saklanan durumun saatle çelişmemesi için hesaplanan durum en basit ve tutarlı yol. "Kendiliğinden tamamlandı" seçeneği yanlış kayıt üretirdi.
+
+### K-53 · Tek saat noktası: IAppClock (Europe/Istanbul)
+- **Durum:** Raporda yoktu. Kullanıcı ek isteği.
+- **Karar:** "Bugün" ve "şimdi" sunucunun saat diliminden değil, ayardaki saat diliminden (`Academic:TimeZoneId`, varsayılan `Europe/Istanbul`) `TimeZoneInfo` ile tek bir yerde hesaplanır (`Application/Common/AppClock.cs`). Geçersiz saat dilimi açılışta hata verir. Daha önce `TimeProvider.GetLocalNow()` kullanan her yer (görüşme notları, dönem takvimi, panel, danışman atama, sahte OBİS, demo notlar) ve OBİS senkronizasyonundaki UTC tarihli "bugün" bu noktaya geçti. Randevu tarih ve saati Türkiye duvar saati olarak `date` + `time` sütunlarında saklanır; `DateTime` kullanılmaz çünkü veritabanındaki tüm `DateTime` değerleri UTC'ye çevrilir. Damgalar (`CreatedAt` vb.) UTC kalır.
+- **Neden:** Uygulama UTC'de çalışan bir sunucuya kurulursa gece 00:00–03:00 arası "bugün" bir gün geride kalırdı. Birim testi, sunucu saat dilimi UTC iken Türkiye saatinin döndüğünü doğrular.
+
+### K-54 · Randevu erişim kuralları
+- **Durum:** Rapordan (Bölüm 4 yetki tablosu, tasarım ilkesi 3).
+- **Karar:** Öğrenci yalnızca kendi randevularını görür; talebi yalnızca o anki aktif danışmanına açar, danışman istemciden alınmaz. Danışman yalnızca kendisine ait ve öğrencisi kendisine **aktif** atanmış randevuları görür ve yanıtlar (`IStudentAccessPolicy`); yeni danışman da eski danışmanın randevusunu görmez. Bölüm ve sistem yöneticisi randevu verisi görmez. Rol kontrolü hem controller'da hem serviste; düğmeleri sunucunun bayrakları (`canApprove`, `canCancel`, `canAccept`, `canMarkOutcome` …) belirler. Danışman onaylı randevuyu ancak açıklamayla iptal eder. Açıklama ve yanıt notları audit log'a maskeli yazılır.
+- **Neden:** En az yetki; danışman değişince erişim yeni danışmana geçer kuralının randevuya uzantısı.
+
+### K-55 · Danışman değişince açık randevular iptal edilir
+- **Durum:** Raporda yoktu.
+- **Karar:** Öğrencinin aktif ataması değişince ya da kapanınca, eski danışmanla olan başlamamış açık talepleri ve onaylı randevuları sistem tarafından iptal edilir (`CancelledByRole = "System"`, "Danışmanınız değiştiği için randevu iptal edildi."). Bu, atamayla aynı transaction'da yapılır; hem bölüm yetkilisinin ataması hem OBİS senkronizasyonu için geçerlidir. Geçmiş kayıtlara dokunulmaz.
+- **Neden:** Aksi halde eski danışmanın erişemediği bir randevu takvimde kalır ve öğrencinin açık talep hakkını tüketirdi. Öğrenci yeni danışmanından hemen randevu alabilir. Bildirim 3.3'te.
+
+### K-56 · Panelde randevu KPI'sı ve kartları
+- **Durum:** Rapordan farklı (K-43'ü günceller; tasarımda mesaj KPI'sı da var).
+- **Karar:** KPI'lar dört kutu: öğrenci, dikkat, **bekleyen randevu talebi** ("En eskisi 2 gün önce"), takip bekleyen (tasarımdaki mesaj kutusunun yerinde). Sağ sütunda "Bekleyen talepler" (Onayla / Başka saat öner, en eskisi önce, 3 tane + "N talep daha") ve "Yaklaşan randevular" (en yakını önce). "Planlanan görüşmeler" (takip) sol sütunda dikkat kartının altına indi; iki kaynak karışmaz. Başlık cümlesi: "Önümüzdeki 7 günde N randevunuz ve M bekleyen talebiniz var". Süresi dolmuş talepler sayılmaz; yalnızca aktif öğrenciler (K-47).
+- **Neden:** Takip tarihi saatsizdir ve randevudan farklı bir iştir; tek listede karışırdı. Kullanıcı tercihi.
+
+### K-57 · Tamamlanan randevudan görüşme notu
+- **Durum:** Raporda yoktu.
+- **Karar:** "Tamamlandı" işaretlenince ve geçmiş listesinde "Görüşme notu yaz" bağlantısı çıkar; öğrenci detayını `?not=yeni&tarih=…&tur=…&konu=…` ile açar ve mevcut not formu bu değerlerle dolu gelir. Adresteki değerler yalnızca geçerliyse kullanılır. Şema değişmedi; not isteğe bağlıdır.
+- **Neden:** Danışmana iş yükü bindirmeden kayıt alışkanlığını desteklemek. Zorunlu bağlı not (MeetingNotes'a `AppointmentId`) mevcut tabloyu değiştirir ve "tamamlandı"yı nota bağlardı.
+
 ---
 
 ## Sonraki adımlara bırakılanlar
@@ -476,9 +538,10 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 | Konu | Adım |
 | --- | --- |
 | "Danışmanınız değişti" bildirimi (atama servisinde kancası hazır) | 3.3 |
-| Randevu iptali, "tamamlandı / gelmedi" işaretlemesi | 3.1 |
 | Öğrencinin web ekranları (paylaşılan notların API'si hazır) | 3.4 |
 | Uyarı bildirimleri (F12) | 3.3 |
-| Panelde randevu KPI'sı ve "Bekleyen talepler" / "Yaklaşan randevular" kartları (K-43) | 3.1 |
+| Randevu bildirimleri (talep, onay, öneri, iptal; serviste kancası hazır) ve menüdeki bekleyen talep sayısı rozeti | 3.3 |
+| Öğrenci detayında randevular sekmesi (`GET /api/appointments?studentId=` hazır) | 3.4 |
+| Müsaitlikte belirli bir günü kapatma (izin, toplantı) | ileride |
 | Öğrenciye/gruba müfredat ataması, ders eşdeğerlik (intibak) tablosu, CSV içe aktarma | ileride |
 | Gece senkronizasyon görevi, gerçek OBİS bağlantısı | 4.2 |

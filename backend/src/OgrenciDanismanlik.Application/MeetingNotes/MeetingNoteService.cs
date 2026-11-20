@@ -27,7 +27,7 @@ public class MeetingNoteService(
     IStudentAccessPolicy accessPolicy,
     ICurrentUser currentUser,
     IAuditLogger audit,
-    TimeProvider time) : IMeetingNoteService
+    IAppClock clock) : IMeetingNoteService
 {
     private const int MaxPageSize = 50;
 
@@ -96,7 +96,7 @@ public class MeetingNoteService(
             StudentId = studentId,
             AdvisorId = advisorId,
             Summary = "",
-            CreatedAt = time.GetUtcNow().UtcDateTime
+            CreatedAt = clock.UtcNow
         };
         Apply(note, request);
         db.MeetingNotes.Add(note);
@@ -125,7 +125,7 @@ public class MeetingNoteService(
         }
 
         Apply(note, request);
-        note.UpdatedAt = time.GetUtcNow().UtcDateTime;
+        note.UpdatedAt = clock.UtcNow;
         ApplyAlertSelection(note, linked, selected, note.UpdatedAt.Value);
         await db.SaveChangesAsync(cancellationToken);
 
@@ -139,7 +139,7 @@ public class MeetingNoteService(
         {
             return failure;
         }
-        if (!MeetingNoteRules.IsWithinDeleteWindow(note!.CreatedAt, time.GetUtcNow().UtcDateTime))
+        if (!MeetingNoteRules.IsWithinDeleteWindow(note!.CreatedAt, clock.UtcNow))
         {
             return Fail<bool>(ServiceError.Forbidden,
                 "Not yalnızca oluşturulduktan sonraki 24 saat içinde silinebilir; bu notu düzenleyebilirsiniz.");
@@ -147,7 +147,7 @@ public class MeetingNoteService(
 
         // Bu görüşmede ele alınan uyarılar yeniden "açık" olur (görüşme kaydı artık yok)
         var linked = await db.Alerts.Where(a => a.DiscussedInMeetingNoteId == note.Id).ToListAsync(cancellationToken);
-        ApplyAlertSelection(note, linked, selected: [], time.GetUtcNow().UtcDateTime);
+        ApplyAlertSelection(note, linked, selected: [], clock.UtcNow);
 
         // Silme kaydı (danışman, zaman, not Id, öğrenci Id) audit interceptor tarafından yazılır; içerik yazılmaz
         db.MeetingNotes.Remove(note);
@@ -224,7 +224,7 @@ public class MeetingNoteService(
             n.CreatedAt,
             n.UpdatedAt,
             canEdit,
-            canEdit && MeetingNoteRules.IsWithinDeleteWindow(n.CreatedAt, time.GetUtcNow().UtcDateTime),
+            canEdit && MeetingNoteRules.IsWithinDeleteWindow(n.CreatedAt, clock.UtcNow),
             discussedAlerts[n.Id].ToList());
     }
 
@@ -289,8 +289,8 @@ public class MeetingNoteService(
             _ => null
         };
 
-    /// <summary>Türkiye saatine göre bugün (sunucu yerel saati; TermCalendar ile aynı yaklaşım).</summary>
-    private DateOnly Today() => DateOnly.FromDateTime(time.GetLocalNow().DateTime);
+    /// <summary>Uygulamanın saat dilimine (Türkiye) göre bugün; tek saat noktası IAppClock.</summary>
+    private DateOnly Today() => clock.Today;
 
     private static ServiceResult<T> Fail<T>(ServiceError error, string message) => ServiceResult<T>.Fail(error, message);
 }
