@@ -81,3 +81,22 @@ export function todayIsoDate(now: Date = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
 }
+
+const longDate = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+const weekdayLong = new Intl.DateTimeFormat('tr-TR', { weekday: 'long', timeZone: 'UTC' })
+const weekdayShort = new Intl.DateTimeFormat('tr-TR', { weekday: 'short', timeZone: 'UTC' })
+
+const utcDay = (isoDate: string) => new Date(`${isoDate.slice(0, 10)}T00:00:00Z`)
+
+/** "2026-11-20" → "20 Kasım 2026, Cuma" (panel başlığı, tasarım). */
+export function formatLongDateWithWeekday(isoDate: string): string {
+  return `${longDate.format(utcDay(isoDate))}, ${weekdayLong.format(utcDay(isoDate))}`
+}
+
+/** "2026-11-20" → { weekday: "CUM", day: "20" } (takvim kutusu, tasarım: "PZT 26"). */
+export function calendarBoxParts(isoDate: string): { weekday: string; day: string } {
+  return {
+    weekday: weekdayShort.format(utcDay(isoDate)).replace('.', '').toLocaleUpperCase('tr-TR'),
+    day: String(utcDay(isoDate).getUTCDate()),
+  }
+}

@@ -223,6 +223,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/advisor/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["AdvisorDashboard"];
+                        "application/json": components["schemas"]["AdvisorDashboard"];
+                        "text/json": components["schemas"]["AdvisorDashboard"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/students/{studentId}/alerts": {
         parameters: {
             query?: never;
@@ -1162,6 +1199,28 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AdvisorDashboard: {
+            advisorFirstName: string;
+            /** Format: date */
+            today: string;
+            /** Format: int32 */
+            studentCount: number;
+            /** Format: int32 */
+            minClassYear: null | number;
+            /** Format: int32 */
+            maxClassYear: null | number;
+            /** Format: int32 */
+            attentionCount: number;
+            attentionAlertTypes: components["schemas"]["AlertType"][];
+            /** Format: int32 */
+            followUpCount: number;
+            /** Format: int32 */
+            overdueFollowUpCount: number;
+            attentionStudents: components["schemas"]["DashboardStudent"][];
+            /** Format: int32 */
+            plannedCount: number;
+            plannedMeetings: components["schemas"]["PlannedMeeting"][];
+        };
         AdvisorListItem: {
             /** Format: int32 */
             id: number;
@@ -1406,6 +1465,32 @@ export interface components {
             /** Format: int32 */
             graduationEcts: number;
         };
+        DashboardAlertGroup: {
+            type: components["schemas"]["AlertType"];
+            /** Format: int32 */
+            count: number;
+            /** Format: int32 */
+            undiscussedCount: number;
+            /** Format: double */
+            gpa: null | number;
+            /** Format: int32 */
+            maxAttempt: null | number;
+            /** Format: int32 */
+            missingCount: null | number;
+        };
+        DashboardStudent: {
+            /** Format: int32 */
+            id: number;
+            studentNumber: string;
+            firstName: string;
+            lastName: string;
+            /** Format: int32 */
+            classYear: number;
+            /** Format: date */
+            lastMeetingDate: null | string;
+            requiresFollowUp: boolean;
+            alerts: components["schemas"]["DashboardAlertGroup"][];
+        };
         /** @enum {unknown} */
         EnrollmentStatus: "Enrolled" | "Passed" | "Failed" | "Withdrawn";
         FollowUpInfo: {
@@ -1514,6 +1599,17 @@ export interface components {
         PasswordResetResponse: {
             userName: string;
             temporaryPassword: string;
+        };
+        PlannedMeeting: {
+            /** Format: int32 */
+            studentId: number;
+            studentNumber: string;
+            firstName: string;
+            lastName: string;
+            /** Format: date */
+            nextMeetingDate: string;
+            isOverdue: boolean;
+            topic: components["schemas"]["MeetingTopic"];
         };
         ProblemDetails: {
             type?: null | string;

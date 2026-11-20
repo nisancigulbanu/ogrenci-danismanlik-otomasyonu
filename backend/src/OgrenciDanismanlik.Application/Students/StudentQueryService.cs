@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using System.Linq.Expressions;
 using Microsoft.Extensions.Options;
 using OgrenciDanismanlik.Application.Alerts;
 using OgrenciDanismanlik.Application.Auditing;
@@ -81,23 +80,16 @@ public class StudentQueryService(
             students = students.Where(s => s.Gpa <= gpaMax);
         }
 
-        // "Dikkat": kapanmamış uyarı veya en son görüşme notunda takip işareti (elle takip, rapor F7)
-        Expression<Func<Student, bool>> requiresAttention = s =>
-            db.Alerts.Any(a => a.StudentId == s.Id && a.ResolvedAt == null) ||
-            db.MeetingNotes.Where(n => n.StudentId == s.Id)
-                .OrderByDescending(n => n.MeetingDate).ThenByDescending(n => n.Id)
-                .Select(n => n.RequiresFollowUp)
-                .FirstOrDefault();
+        // "Dikkat": kapanmamış uyarı veya en son görüşme notunda takip işareti (tanım tek noktada: StudentAttention)
         switch (query.Status?.Trim().ToLowerInvariant())
         {
             case null or "":
                 break;
             case "attention":
-                students = students.Where(requiresAttention);
+                students = students.Where(StudentAttention.RequiresAttention(db));
                 break;
             case "normal":
-                students = students.Where(Expression.Lambda<Func<Student, bool>>(
-                    Expression.Not(requiresAttention.Body), requiresAttention.Parameters));
+                students = students.Where(StudentAttention.NotRequiresAttention(db));
                 break;
             default:
                 return Fail<PagedResult<StudentListItem>>(ServiceError.Validation,
@@ -145,13 +137,7 @@ public class StudentQueryService(
                         .Where(n => n.StudentId == s.Id && (!sharedNotesOnly || n.IsSharedWithStudent))
                         .Max(n => (DateOnly?)n.MeetingDate)
                     : null,
-                includeAlerts
-                    ? db.Alerts.Any(a => a.StudentId == s.Id && a.ResolvedAt == null) ||
-                      db.MeetingNotes.Where(n => n.StudentId == s.Id)
-                          .OrderByDescending(n => n.MeetingDate).ThenByDescending(n => n.Id)
-                          .Select(n => n.RequiresFollowUp)
-                          .FirstOrDefault()
-                    : null,
+                null,   // RequiresAttention: aşağıda tek noktadaki ifadeyle (StudentAttention) doldurulur
                 includeAlerts
                     ? s.Gpa != null && s.Gpa < (db.DepartmentAlertSettings
                         .Where(d => d.DepartmentId == s.DepartmentId)
@@ -163,7 +149,22 @@ public class StudentQueryService(
 
         // Mezuniyet AKTS'si öğrencinin müfredatından (müfredat seçimi tek noktada: ICurriculumResolver)
         var graduationEcts = await curriculumProgress.GetGraduationEctsAsync(items.Select(i => i.Id).ToList(), cancellationToken);
-        items = items.Select(i => i with { GraduationEcts = graduationEcts[i.Id] }).ToList();
+        // "Dikkat" yalnızca danışmana; sayfadaki öğrenciler için panelle aynı tanımla (StudentAttention)
+        HashSet<int>? attentionIds = null;
+        if (includeAlerts && items.Count > 0)
+        {
+            var pageIds = items.Select(i => i.Id).ToList();
+            attentionIds = (await db.Students.AsNoTracking()
+                .Where(s => pageIds.Contains(s.Id))
+                .Where(StudentAttention.RequiresAttention(db))
+                .Select(s => s.Id)
+                .ToListAsync(cancellationToken)).ToHashSet();
+        }
+        items = items.Select(i => i with
+        {
+            GraduationEcts = graduationEcts[i.Id],
+            RequiresAttention = attentionIds?.Contains(i.Id)
+        }).ToList();
 
         return ServiceResult<PagedResult<StudentListItem>>.Ok(new PagedResult<StudentListItem>(items, totalCount, page, pageSize));
     }

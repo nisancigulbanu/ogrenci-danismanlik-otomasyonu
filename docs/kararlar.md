@@ -55,6 +55,11 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 | K-40 | Müfredat ekrandan, OBİS kataloğundan seçilerek girilir | 2.4 | Rapordan |
 | K-41 | Eksikleri danışman ve öğrenci görür; yalnızca zorunlu dersler | 2.4 | Rapordan |
 | K-42 | Sahte veride kaldığı dersi tekrar almayan öğrenci grubu | 2.4 | Raporda yoktu |
+| K-43 | Panelde randevu ve mesaj yerine şimdilik takip verisi | 2.5 | Rapordan farklı |
+| K-44 | Dikkat listesi: görüşülmemiş uyarı sayısı, son görüşme, ad sırası | 2.5 | Raporda yoktu |
+| K-45 | Satırda tek ana rozet + "+N"; görüşülmüş uyarı nötr renkte | 2.5 | Raporda yoktu |
+| K-46 | "Dikkat" tanımı tek noktada (StudentAttention) | 2.5 | Raporda yoktu |
+| K-47 | Panel yalnızca aktif öğrencileri sayar, audit log'a yazılmaz | 2.5 | Raporda yoktu |
 
 ---
 
@@ -433,6 +438,37 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 - **Karar:** Sıra numarası 7'nin katı olan öğrenciler, güncel dönemde kaldıkları dersleri tekrar almaz. Testler, demoda açılması gereken her dersin kaydı olduğunu ve eksik ders uyarısı alan öğrenciler bulunduğunu doğrular.
 - **Neden:** Önceden kalınan her ders mutlaka tekrar alınıyordu; bu yüzden eksik ders uyarısı demoda hiç görünmüyordu.
 
+### K-43 · Panelde randevu ve mesaj yerine şimdilik takip verisi
+- **Durum:** Rapordan farklı (tasarımda "Bekleyen randevu talebi", "Okunmamış mesaj" KPI'ları ve randevu kartları var).
+- **Karar:** Mesaj KPI'sı yok (mesajlaşma askıda, K-15). Randevu (3.1) gelene kadar onun yerinde görüşme notlarındaki takip verisi gösterilir. "Takip bekleyen öğrenci" KPI'sı, en son notunda takip işareti olan öğrencileri sayar. "Planlanan görüşmeler" kartı, sonraki görüşme tarihine göre sıralanır; tarihi geçenler en üstte "Gecikti" rozetiyle görünür. Bugünkü görüşme gecikmiş sayılmaz.
+- **Neden:** Panelde uydurma ya da boş alan bulunmasın; danışman var olan gerçek veriyle iş görsün. Seçenekler: yer tutucu kartlar (sunumda boş görünür), tamamen gizlemek (panel fakirleşir).
+- **Sonra:** 3.1'de randevu KPI'sı ve kartları eklenir.
+
+### K-44 · Dikkat listesi sırası
+- **Durum:** Raporda yoktu (Senaryo 6: "görüşme yapıldıkça uyarı 'görüşüldü' olarak işaretlenir").
+- **Karar:** Sıralama ölçütleri: önce görüşülmemiş açık uyarı sayısı (çoktan aza), sonra son görüşme tarihi (eskiden yeniye, "görüşme yok" en başta), sonra soyad ve ad (Türkçe sıralama). Panelde ilk 5 öğrenci gösterilir; "Tümünü gör" bağlantısı öğrenci listesini "Dikkat" filtresiyle açar. Kural `AdvisorDashboardRules.OrderAttention`'dadır ve birim testlidir.
+- **Neden:** Görüşülmüş uyarısı ya da yalnızca takip işareti olan öğrenci zaten ele alınmıştır; sona kalmalıdır. Planda ayrıca "görüşülmemiş uyarısı olan önce" diye bir kademe vardı. Mutasyon kontrolünde bunun sayı sıralamasıyla aynı işi yaptığı görüldü ve kaldırıldı.
+
+### K-45 · Satırda tek ana rozet + "+N"
+- **Durum:** Raporda yoktu (tasarımda her satırda tek rozet var).
+- **Karar:**
+  - Sunucu uyarıları türe göre gruplar ve öncelik sırasıyla döner: önce görüşülmemiş olanlar, sonra GANO > devamsızlık > ders tekrarı > eksik ders.
+  - İlk grup ana rozettir. Diğer uyarılar ve takip işareti "+N" olarak gösterilir; tam metin ekran okuyucuya ve ipucuna verilir.
+  - Görüşülmüş uyarının rozeti nötr renkte olur ve yanında "görüşüldü" yazar. Yalnızca takip işareti olan öğrencide rozet "Takip" olur.
+  - Rozet metnini web üretir (`lib/dashboard.ts`).
+  - Değerler canlı okunur (K-33): GANO, kaçıncı alış ve eksik ders sayısı. Eksik ders sayısı yalnızca gösterilen öğrenciler için `CurriculumRules.CountForAlert` ile hesaplanır.
+- **Neden:** Tasarıma sadık kalınır, satır taşmaz ve bilgi de kaybolmaz.
+
+### K-46 · "Dikkat" tanımı tek noktada
+- **Durum:** Raporda yoktu.
+- **Karar:** "Kapanmamış uyarı veya en son notta takip işareti" ifadesi `Students/StudentAttention.cs`'e taşındı. Öğrenci listesi (filtre ve sütun) ile panel bu ifadeyi kullanır. Takip işareti yalnızca en son notta geçerlidir; eski nottaki işaret sayılmaz.
+- **Neden:** Paneldeki sayı, listenin "Dikkat" filtresindeki toplamla her zaman aynı olmalıdır. Bu eşitlik entegrasyon testiyle ve uçtan uca denemeyle doğrulanır.
+
+### K-47 · Panel kapsamı ve audit
+- **Durum:** Raporda yoktu.
+- **Karar:** Panel, danışmanın aktif atanmış ve aktif (OBİS'te pasife alınmamış) öğrencilerini sayar; bu, öğrenci listesinin varsayılanıyla aynıdır. Panel bir özet/liste görünümü olduğu için audit log'a yazılmaz; öğrenci detayı açıldığında loglama sürer. Endpoint `GET /api/advisor/dashboard` yalnızca danışmana açıktır: hem controller'da rol niteliği hem serviste kontrol vardır.
+- **Neden:** En az yetki ilkesi ve detay görüntülemenin loglanması (F14) korunur. Her panel açılışında öğrenci başına log yazmak gürültü üretirdi.
+
 ---
 
 ## Sonraki adımlara bırakılanlar
@@ -443,6 +479,6 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 | Randevu iptali, "tamamlandı / gelmedi" işaretlemesi | 3.1 |
 | Öğrencinin web ekranları (paylaşılan notların API'si hazır) | 3.4 |
 | Uyarı bildirimleri (F12) | 3.3 |
-| "Dikkat gerektiren öğrenciler" paneli ve "N zorunlu ders eksik" rozeti | 2.5 |
+| Panelde randevu KPI'sı ve "Bekleyen talepler" / "Yaklaşan randevular" kartları (K-43) | 3.1 |
 | Öğrenciye/gruba müfredat ataması, ders eşdeğerlik (intibak) tablosu, CSV içe aktarma | ileride |
 | Gece senkronizasyon görevi, gerçek OBİS bağlantısı | 4.2 |

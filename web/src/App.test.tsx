@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
-import { mockFetch, renderApp, session, user } from './test/utils'
+import { emptyDashboardHandler, mockFetch, renderApp, session, user } from './test/utils'
 
 const anonymous = { 'POST /api/auth/refresh': () => ({ status: 401 }) }
 const kvkkNotice = { 'GET /api/kvkk/notice': () => ({ status: 200, body: { version: '1.0', content: '# Aydınlatma Metni' } }) }
@@ -104,12 +104,13 @@ describe('giriş ve yönlendirme', () => {
 })
 
 describe('menü', () => {
-  it('shows advisor menu items', async () => {
-    mockFetch({ 'POST /api/auth/refresh': () => ({ status: 200, body: session() }) })
+  it('shows advisor menu items and advisor panel as home', async () => {
+    mockFetch({ 'POST /api/auth/refresh': () => ({ status: 200, body: session() }), ...emptyDashboardHandler })
 
     renderApp('/')
 
-    const nav = await screen.findByRole('navigation')
+    expect(await screen.findByRole('heading', { name: 'Hoş geldiniz, Ayşe Hoca' })).toBeInTheDocument()
+    const nav = screen.getByRole('navigation')
     expect(nav).toHaveTextContent('Öğrencilerim')
     expect(nav).toHaveTextContent('Randevular')
     expect(nav).not.toHaveTextContent('Belgelerim')

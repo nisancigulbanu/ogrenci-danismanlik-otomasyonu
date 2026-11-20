@@ -23,7 +23,7 @@ export interface NavItem {
 /** Role göre sol menü. Yönetim ekranları yalnızca web'dedir; mesajlaşma askıda olduğu için yer almaz. */
 export const navigationByRole: Record<Role, NavItem[]> = {
   Advisor: [
-    { path: '/panel', label: 'Panel', icon: House, plannedStep: '2.5' },
+    { path: '/panel', label: 'Panel', icon: House },
     { path: '/ogrencilerim', label: 'Öğrencilerim', icon: Users },
     { path: '/randevular', label: 'Randevular', icon: Calendar, plannedStep: '3.1' },
     { path: '/raporlar', label: 'Raporlar', icon: ChartColumn, plannedStep: 'sonraki sürüm' },

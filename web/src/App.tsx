@@ -10,12 +10,13 @@ import { KvkkConsentPage } from './pages/KvkkConsentPage'
 import { AdvisorAssignmentPage } from './pages/assignments/AdvisorAssignmentPage'
 import { LoginPage } from './pages/LoginPage'
 import { PlaceholderPage } from './pages/PlaceholderPage'
+import { AdvisorPanelPage } from './pages/panel/AdvisorPanelPage'
 import { SettingsPage } from './pages/settings/SettingsPage'
 import { StudentDetailPage } from './pages/students/StudentDetailPage'
 import { StudentListPage } from './pages/students/StudentListPage'
 
 /** Gerçek ekranı olan sayfalar; diğer menü sayfaları yol haritasına göre eklenene kadar yer tutucudur. */
-const implementedPaths = new Set(['/ogrencilerim', '/ogrenciler', '/danisman-atama', '/ayarlar'])
+const implementedPaths = new Set(['/panel', '/ogrencilerim', '/ogrenciler', '/danisman-atama', '/ayarlar'])
 const placeholderPaths = [...new Set(Object.values(navigationByRole).flatMap((items) => items.map((i) => i.path)))].filter(
   (path) => !implementedPaths.has(path),
 )
@@ -57,6 +58,14 @@ export function App() {
         }
       >
         <Route index element={<HomeRedirect />} />
+        <Route
+          path="/panel"
+          element={
+            <RequireRole roles={['Advisor']}>
+              <AdvisorPanelPage />
+            </RequireRole>
+          }
+        />
         <Route
           path="/ogrencilerim"
           element={

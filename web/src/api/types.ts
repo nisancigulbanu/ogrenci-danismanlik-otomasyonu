@@ -54,3 +54,8 @@ export type MissingCourse = Schemas['MissingCourse']
 export type MissingCourseStatus = Schemas['MissingCourseStatus']
 
 export type Role = 'Student' | 'Advisor' | 'DepartmentAdmin' | 'SystemAdmin'
+
+export type AdvisorDashboard = Schemas['AdvisorDashboard']
+export type DashboardStudent = Schemas['DashboardStudent']
+export type DashboardAlertGroup = Schemas['DashboardAlertGroup']
+export type PlannedMeeting = Schemas['PlannedMeeting']

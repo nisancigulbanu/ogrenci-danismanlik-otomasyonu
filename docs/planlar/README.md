@@ -8,5 +8,6 @@ Her alt adımdan önce hazırlanıp onaylanan ayrıntılı planlar. Genel plan: 
 | 2.2 Danışman atama | [2.2-danisman-atama.md](2.2-danisman-atama.md) |
 | 2.3 Uyarı kuralları | [2.3-uyari-kurallari.md](2.3-uyari-kurallari.md) |
 | 2.4 Müfredat ve eksik dersler | [2.4-mufredat.md](2.4-mufredat.md) |
+| 2.5 Danışman paneli | [2.5-danisman-paneli.md](2.5-danisman-paneli.md) |
 
 Yeni adımın planı onaylanınca buraya `<adım>-<kısa-ad>.md` adıyla eklenir.

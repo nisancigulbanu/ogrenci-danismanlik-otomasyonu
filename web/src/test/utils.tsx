@@ -3,7 +3,7 @@ import { render } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { vi } from 'vitest'
 import { resetClientForTests } from '../api/client'
-import type { AuthResponse, UserInfo } from '../api/types'
+import type { AdvisorDashboard, AuthResponse, UserInfo } from '../api/types'
 import { App } from '../App'
 import { AuthProvider } from '../auth/AuthContext'
 
@@ -83,4 +83,25 @@ export function renderApp(path: string) {
       </MemoryRouter>
     </QueryClientProvider>,
   )
+}
+
+/** Boş danışman paneli: danışmanı ana sayfaya ("/panel") yönlendiren testlerde kullanılır. */
+export const emptyAdvisorDashboard: AdvisorDashboard = {
+  advisorFirstName: 'Ayşe',
+  today: '2026-11-20',
+  studentCount: 0,
+  minClassYear: null,
+  maxClassYear: null,
+  attentionCount: 0,
+  attentionAlertTypes: [],
+  followUpCount: 0,
+  overdueFollowUpCount: 0,
+  attentionStudents: [],
+  plannedCount: 0,
+  plannedMeetings: [],
+}
+
+/** Danışman paneli isteğine boş yanıt. */
+export const emptyDashboardHandler = {
+  'GET /api/advisor/dashboard': () => ({ status: 200, body: emptyAdvisorDashboard }),
 }

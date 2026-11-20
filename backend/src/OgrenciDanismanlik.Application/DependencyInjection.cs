@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using OgrenciDanismanlik.Application.AdvisorAssignments;
 using OgrenciDanismanlik.Application.Alerts;
 using OgrenciDanismanlik.Application.Curricula;
+using OgrenciDanismanlik.Application.Dashboard;
 using OgrenciDanismanlik.Application.MeetingNotes;
 using OgrenciDanismanlik.Application.Students;
 using OgrenciDanismanlik.Application.Terms;
@@ -27,6 +28,7 @@ public static class DependencyInjection
         services.AddScoped<ICurriculumProgressCalculator, CurriculumProgressCalculator>();
         services.AddScoped<ICurriculumService, CurriculumService>();
         services.AddScoped<IStudentCurriculumService, StudentCurriculumService>();
+        services.AddScoped<IAdvisorDashboardService, AdvisorDashboardService>();
         return services;
     }
 }
