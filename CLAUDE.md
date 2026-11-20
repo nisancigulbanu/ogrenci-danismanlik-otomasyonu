@@ -90,7 +90,7 @@ npm test                                   # Jest
 3. Randevu sistemi, belge yükleme, sistem içi bildirimler; mobil uygulama ekranları
 4. Testler ve düzeltmeler, OBİS veri kaynağının bağlanması (erişim alındıysa), dokümantasyon
 
-**Karar kaydı:** `docs/kararlar.md` (sunum için). Her adımın sonunda o adımın kararları eklenir. Adım öncesinde okunmaz; sıradaki numara veya değişen eski bir kayıt için yalnızca `grep` ile bakılır.
+**Belgeler (sunum için):** yol haritası `docs/yol-haritasi.md`, adım planları `docs/planlar/`, karar kaydı `docs/kararlar.md`. Her adımın sonunda güncellenir: onaylı plan kopyalanır, kararlar eklenir, "Durum" güncellenir. Adım öncesinde okunmaz; gerekirse yalnızca `grep` ile ilgili satıra bakılır.
 
 ## Arayüz kuralları
 

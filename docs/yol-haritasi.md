@@ -1,0 +1,60 @@
+# Genel Yol Haritası – Öğrenci Danışmanlık Otomasyonu
+
+Projenin genel planı: aşamalar (0–4) ve alt adımlar (1.1, 1.2 …). Her alt adıma geçerken ayrıntılı bir plan yazılıp onaya sunulur; dosyalar, paketler ve migration'lar o aşamada netleşir.
+
+- **Ayrıntılı adım planları:** [`planlar/`](planlar/)
+- **Alınan kararlar ve nedenleri:** [`kararlar.md`](kararlar.md)
+- **Kaynaklar:** rapor Bölüm 6 (F1–F14), 7 (senaryolar), 11 (DB taslağı), 14 (geliştirme sırası); `CLAUDE.md`; tasarımlar `Danışmanlık Otomasyonu Ekranları-png/`.
+
+## Çalışma şekli (her adımda)
+1. Adımın ayrıntılı planı → onay (paket, şema, migration ve mimari değişiklikleri burada açıkça listelenir).
+2. Uygulama + test (build, birim/yetki testleri, gerekiyorsa uygulamayı çalıştırma).
+3. Türkçe özet + önerilen commit mesajı (commit'i kullanıcı yapar).
+4. Karar kaydına (`kararlar.md`) o adımda alınan kararlar eklenir, bu dosyadaki "Durum" güncellenir.
+5. Gerekirse CLAUDE.md'deki "Komutlar" bölümü güncellenir (kısa tutulur).
+
+## Aşama 0 – Hazırlık
+- 0.1 Ortam kontrolü: .NET 10 SDK (ilk planda .NET 8'di, bkz. K-1), Node LTS, Docker Desktop, `dotnet-ef` aracı. Eksik olan varsa kurulumu kullanıcı yapar.
+- 0.2 `git init` (kullanıcı) + kök `.gitignore` + `README.md` iskeleti.
+- 0.3 `docker-compose.yml`: SQL Server konteyneri.
+
+## Aşama 1 – İskelet, giriş, öğrenci listesi/detay (rapor 14.1)
+- 1.1 **Backend iskeleti:** solution + Api/Application/Domain/Infrastructure + tests projeleri, katman referansları, health endpoint.
+- 1.2 **Domain + DB (ilk migration):** OBİS kaynaklı tablolar (Students, Advisors, Courses, Terms, StudentCourseEnrollments, devamsızlık), AdvisorAssignments, AuditLogs. Diğer tablolar ilgili aşamada eklenir.
+- 1.3 **OBİS soyutlaması + sahte veri:** `IObisDataSource`, Bogus ile sahte implementasyon, senkronizasyonla yerel DB'ye seed.
+- 1.4 **Kimlik doğrulama:** Identity + JWT access/refresh, 4 rol, seed kullanıcılar, giriş endpoint'i, **yöneticinin şifre sıfırlaması** (e-postayla sıfırlama Zimbra erişimine kalır), **KVKK aydınlatma metni** (ilk girişte gösterilir, onay tarihi kaydedilir).
+- 1.5 **Yetki + audit:** "danışman yalnızca aktif atanmış öğrencisini görür" policy'si, audit log middleware/servisi, yetki testleri.
+- 1.6 **Öğrenci API'leri:** liste (arama, filtre, sayfalama) ve detay (OBS bilgileri, dönem ortalamaları, dersler, devamsızlık).
+- 1.7 **Web iskeleti:** Vite + React + TS, tasarım tokenları, uygulama kabuğu (sol menü, üst bar), router, API istemcisi, auth akışı.
+- 1.8 **Web ekranları:** Giriş, Öğrenci listesi, Öğrenci detay (yalnızca OBS kısmı; danışmanlık kayıtları alanı boş durumla).
+
+## Aşama 2 – Danışmanlık çekirdeği (rapor 14.2)
+- 2.1 Görüşme notları (CRUD, öğrenciyle paylaşma, takip işareti) + detay ekranındaki zaman çizelgesi
+- 2.2 Danışman atama (tekli/toplu, geçmiş, tek aktif atama kuralı) + yönetici ekranı
+- 2.3 Uyarı kuralları (GANO, devamsızlık, ders tekrarı; eşikler yönetici ayarından) + elle takip işareti
+- 2.4 Müfredat girişi + eksik ders hesabı
+- 2.5 Danışman paneli (KPI'lar, dikkat gerektiren öğrenciler)
+
+## Aşama 3 – Randevu, belge, bildirim, mobil (rapor 14.3)
+- 3.1 Müsaitlik dilimleri + randevu talebi/onay/öneri (çakışma kuralı) + **öğrencinin iptali, danışmanın "tamamlandı/gelmedi" işaretlemesi**
+- 3.2 Belge yükleme (tür/boyut kontrolü, diskte saklama) + inceleme durumu
+- 3.3 Sistem içi bildirimler (**"danışmanınız değişti"** bildirimi dahil)
+- 3.4 Öğrenci ana sayfası (web)
+- 3.5 Mobil (Expo + TS): giriş, ana sayfa, randevu, belge, bildirimler, öğrenci detay (danışman)
+
+## Aşama 4 – Tamamlama (rapor 14.4)
+- 4.1 Eksik testler, senaryoların uçtan uca denenmesi (rapor Bölüm 7)
+- 4.2 Gece senkronizasyon job'ı + hata bildirimi; erişim alındıysa gerçek OBİS implementasyonu
+- 4.3 Dokümantasyon (README, kurulum) ve sunum hazırlığı
+
+## Kapsam dışı / sonraya bırakılanlar
+- **Mesajlaşma: askıda.** Menüde gösterilmez; istenirse en sonda eklenir.
+- Kurumsal giriş (SSO): Bilgi İşlem bilgisi gelince eklenir. Giriş ekranında buton pasif kalır.
+- Excel'e aktarma ve Raporlar ekranı: tasarımda var, sonraya bırakılır.
+
+## Doğrulama (genel)
+- Her alt adım sonunda `dotnet build` / `dotnet test`; web için `npm run build` / `npm test`.
+- Aşama 1 sonunda uçtan uca kontrol: Docker'da DB ayağa kalkar, API çalışır, web'den danışman olarak giriş yapılır, yalnızca kendi öğrencileri listelenir, detay açılır, audit log kaydı oluşur; başka danışmanın öğrencisine erişim 403 döner.
+
+## Durum
+Tamamlanan: **Aşama 0, Aşama 1 (1.1–1.8), 2.1, 2.2 ve 2.3**. Kararların ayrıntısı repoda `docs/kararlar.md`'de (K-1–K-34). 2.3: bölüm bazlı eşikler (varsayılan 2.00 / 1 hafta / 3. alış), Alerts tablosu (açık → görüşüldü → kapandı), değerlendirme sync sonrası + eşik değişince + dev açılışında; "görüşüldü" not penceresinden; elle takip = en son notun takip işareti; listede Durum sütunu; uyarıları yalnızca danışman görür. Sıradaki: **2.4** (müfredat girişi + eksik ders hesabı).
