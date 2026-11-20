@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using OgrenciDanismanlik.Application.Alerts;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -10,7 +11,7 @@ namespace OgrenciDanismanlik.Infrastructure.Obis;
 public static class ObisStartupSync
 {
     /// <summary>
-    /// "Obis:SyncOnStartup" açıksa ve öğrenci tablosu boşsa senkronizasyonu bir kez çalıştırır.
+    /// "Obis:SyncOnStartup" açıksa ve öğrenci tablosu boşsa senkronizasyonu bir kez çalıştırır; doluysa yalnızca uyarıları değerlendirir.
     /// Geliştirme ortamında boş veritabanını sahte veriyle doldurmak içindir; gece çalışan görev 4.2'de eklenecek.
     /// </summary>
     public static async Task SyncObisOnStartupIfEmptyAsync(this IServiceProvider services)
@@ -32,6 +33,10 @@ public static class ObisStartupSync
         }
         if (await db.Students.AnyAsync())
         {
+            // Veri zaten var: yalnızca uyarıları güncel eşik ve tarihle yeniden değerlendir (sync sonrası da çalışır)
+            var result = await scope.ServiceProvider.GetRequiredService<IAlertEvaluator>().EvaluateAsync();
+            logger.LogInformation("Uyarılar değerlendirildi: {Created} yeni, {Reopened} yeniden açıldı, {Resolved} kapandı.",
+                result.Created, result.Reopened, result.Resolved);
             return;
         }
 

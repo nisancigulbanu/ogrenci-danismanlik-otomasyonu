@@ -281,6 +281,57 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.Alert", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("CourseId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DiscussedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("DiscussedInMeetingNoteId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("ResolvedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TermId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CourseId");
+
+                    b.HasIndex("DiscussedInMeetingNoteId");
+
+                    b.HasIndex("TermId");
+
+                    b.HasIndex("StudentId", "ResolvedAt");
+
+                    b.HasIndex("StudentId", "Type", "TermId", "CourseId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Alerts_Key");
+
+                    b.ToTable("Alerts");
+                });
+
             modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.AuditLog", b =>
                 {
                     b.Property<long>("Id")
@@ -387,6 +438,36 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("Departments");
+                });
+
+            modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.DepartmentAlertSettings", b =>
+                {
+                    b.Property<int>("DepartmentId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("AbsenceMarginWeeks")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("GpaThreshold")
+                        .HasPrecision(3, 2)
+                        .HasColumnType("decimal(3,2)");
+
+                    b.Property<int>("RepeatAttemptThreshold")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("DepartmentId");
+
+                    b.ToTable("DepartmentAlertSettings", t =>
+                        {
+                            t.HasCheckConstraint("CK_DepartmentAlertSettings_AbsenceMargin", "[AbsenceMarginWeeks] BETWEEN 0 AND 10");
+
+                            t.HasCheckConstraint("CK_DepartmentAlertSettings_Gpa", "[GpaThreshold] > 0 AND [GpaThreshold] <= 4.00");
+
+                            t.HasCheckConstraint("CK_DepartmentAlertSettings_Repeat", "[RepeatAttemptThreshold] BETWEEN 2 AND 10");
+                        });
                 });
 
             modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.MeetingNote", b =>
@@ -912,6 +993,50 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                     b.Navigation("Advisor");
 
                     b.Navigation("Student");
+                });
+
+            modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.Alert", b =>
+                {
+                    b.HasOne("OgrenciDanismanlik.Domain.Entities.Course", "Course")
+                        .WithMany()
+                        .HasForeignKey("CourseId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("OgrenciDanismanlik.Domain.Entities.MeetingNote", "DiscussedInMeetingNote")
+                        .WithMany()
+                        .HasForeignKey("DiscussedInMeetingNoteId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("OgrenciDanismanlik.Domain.Entities.Student", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("OgrenciDanismanlik.Domain.Entities.Term", "Term")
+                        .WithMany()
+                        .HasForeignKey("TermId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Course");
+
+                    b.Navigation("DiscussedInMeetingNote");
+
+                    b.Navigation("Student");
+
+                    b.Navigation("Term");
+                });
+
+            modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.DepartmentAlertSettings", b =>
+                {
+                    b.HasOne("OgrenciDanismanlik.Domain.Entities.Department", "Department")
+                        .WithOne()
+                        .HasForeignKey("OgrenciDanismanlik.Domain.Entities.DepartmentAlertSettings", "DepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Department");
                 });
 
             modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.MeetingNote", b =>

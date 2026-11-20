@@ -1,0 +1,97 @@
+using Microsoft.EntityFrameworkCore;
+using OgrenciDanismanlik.Application.Common;
+using OgrenciDanismanlik.Application.Terms;
+using OgrenciDanismanlik.Domain.Enums;
+
+namespace OgrenciDanismanlik.Application.Alerts;
+
+public interface IAlertEvaluator
+{
+    /// <summary>
+    /// Uyarı kurallarını güncel OBİS verisiyle yeniden değerlendirir (departmentId boşsa tüm bölümler).
+    /// Tekrar çalıştırılabilir: koşulu süren uyarılar olduğu gibi kalır, kopya oluşmaz.
+    /// </summary>
+    Task<AlertEvaluationResult> EvaluateAsync(int? departmentId = null, CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// Uyarı üretimi (rapor Senaryo 6, 8.6 adım 6). OBİS senkronizasyonundan sonra ve bölüm eşikleri değişince çalışır.
+/// Yalnızca OBİS'te aktif ve öğrenimi süren (Active) öğrenciler için güncel dönem değerlendirilir; diğerlerinin açık
+/// uyarıları kapanır. Önceki dönemlerden kalan açık uyarılar da kapanır (her dönem kendi uyarısını üretir).
+/// </summary>
+public class AlertEvaluator(IApplicationDbContext db, ITermCalendar termCalendar, TimeProvider time) : IAlertEvaluator
+{
+    public async Task<AlertEvaluationResult> EvaluateAsync(int? departmentId = null, CancellationToken cancellationToken = default)
+    {
+        var term = await termCalendar.GetCurrentTermAsync(cancellationToken);
+        if (term is null)
+        {
+            return new AlertEvaluationResult(0, 0, 0);
+        }
+
+        var thresholds = await db.DepartmentAlertSettings.AsNoTracking()
+            .ToDictionaryAsync(s => s.DepartmentId, s => new AlertThresholds(s.GpaThreshold, s.AbsenceMarginWeeks, s.RepeatAttemptThreshold),
+                cancellationToken);
+
+        var students = await db.Students.AsNoTracking()
+            .Where(s => departmentId == null || s.DepartmentId == departmentId)
+            .Where(s => s.IsActive && s.Status == StudentStatus.Active)
+            .Select(s => new
+            {
+                s.Id,
+                s.DepartmentId,
+                s.Gpa,
+                Courses = s.Enrollments
+                    .Where(e => e.TermId == term.Id)
+                    .Select(e => new { e.CourseId, e.AttemptNumber, e.AbsenceCount, e.AbsenceLimit })
+                    .ToList()
+            })
+            .AsSplitQuery()
+            .ToListAsync(cancellationToken);
+
+        var triggered = new HashSet<AlertKey>();
+        foreach (var student in students)
+        {
+            var t = thresholds.GetValueOrDefault(student.DepartmentId, AlertRules.Defaults);
+            if (AlertRules.IsLowGpa(student.Gpa, t.GpaThreshold))
+            {
+                triggered.Add(new AlertKey(student.Id, AlertType.LowGpa, term.Id, null));
+            }
+            foreach (var course in student.Courses)
+            {
+                if (AlertRules.IsAbsenceNearLimit(course.AbsenceCount, course.AbsenceLimit, t.AbsenceMarginWeeks))
+                {
+                    triggered.Add(new AlertKey(student.Id, AlertType.AbsenceNearLimit, term.Id, course.CourseId));
+                }
+                if (AlertRules.IsRepeatOverThreshold(course.AttemptNumber, t.RepeatAttemptThreshold))
+                {
+                    triggered.Add(new AlertKey(student.Id, AlertType.CourseRepeat, term.Id, course.CourseId));
+                }
+            }
+        }
+
+        // Kapsamdaki tüm açık uyarılar (hangi dönemden olursa olsun) + bu dönemin kapanmış uyarıları (yeniden açılabilir)
+        var existing = await db.Alerts
+            .Where(a => departmentId == null || a.Student.DepartmentId == departmentId)
+            .Where(a => a.ResolvedAt == null || a.TermId == term.Id)
+            .ToListAsync(cancellationToken);
+
+        var plan = AlertRules.Reconcile(existing, triggered);
+        db.Alerts.AddRange(AlertRules.Apply(plan, time.GetUtcNow().UtcDateTime));
+        await db.SaveChangesAsync(cancellationToken);
+
+        return new AlertEvaluationResult(plan.ToCreate.Count, plan.ToReopen.Count, plan.ToResolve.Count);
+    }
+}
+
+/// <summary>Bölüm eşiklerini okuma (kayıt yoksa varsayılanlar).</summary>
+public static class AlertThresholdQueries
+{
+    public static async Task<AlertThresholds> GetThresholdsAsync(
+        this IApplicationDbContext db, int departmentId, CancellationToken cancellationToken = default) =>
+        await db.DepartmentAlertSettings.AsNoTracking()
+            .Where(s => s.DepartmentId == departmentId)
+            .Select(s => new AlertThresholds(s.GpaThreshold, s.AbsenceMarginWeeks, s.RepeatAttemptThreshold))
+            .SingleOrDefaultAsync(cancellationToken)
+        ?? AlertRules.Defaults;
+}

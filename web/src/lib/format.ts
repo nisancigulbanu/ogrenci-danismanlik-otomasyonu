@@ -1,15 +1,11 @@
 import type { AssignmentSource, MeetingTopic, MeetingType, StudentStatus } from '../api/types'
 
-/**
- * Akademik risk eşiği. Şimdilik sabit; 2.3'te uyarı eşikleri yönetici ayarlarından gelecek.
- */
-export const GPA_RISK_THRESHOLD = 2.0
-
 /** Mezuniyet AKTS'si (listede "x / 240"). Detay ekranı değeri sunucudan alır; 2.4'te müfredattan gelecek. */
 export const DEFAULT_GRADUATION_ECTS = 240
 
-export function isGpaAtRisk(gpa: number | null | undefined): boolean {
-  return gpa !== null && gpa !== undefined && gpa < GPA_RISK_THRESHOLD
+/** GANO bölümün risk eşiğinin altında mı? Eşik sunucudan gelir (bölüm ayarı); eşitlik risk değildir. */
+export function isGpaBelow(gpa: number | null | undefined, threshold: number): boolean {
+  return gpa !== null && gpa !== undefined && gpa < threshold
 }
 
 /** Not ortalaması iki basamakla ve ondalık noktayla: 1.84 (tasarım kuralı). */
@@ -29,6 +25,13 @@ export function formatDate(isoDate: string): string {
 /** "2022-09-01" → "Eylül 2022" */
 export function formatMonthYear(isoDate: string): string {
   return monthYear.format(new Date(`${isoDate.slice(0, 10)}T00:00:00Z`))
+}
+
+const localDate = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' })
+
+/** UTC zaman → kullanıcının yerel gününe göre "14 Eki 2026" */
+export function formatLocalDate(isoDateTime: string): string {
+  return localDate.format(new Date(isoDateTime))
 }
 
 /** UTC zaman → kullanıcının yerel saatiyle "17 Kas 03:00" */

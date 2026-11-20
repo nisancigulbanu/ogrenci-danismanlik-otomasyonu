@@ -58,7 +58,8 @@ public class MeetingNoteService(
             .ToListAsync(cancellationToken);
 
         var activeAdvisorId = await ActiveAdvisorIdAsync(studentId, cancellationToken);
-        var items = entities.Select(n => ToItem(n, activeAdvisorId, hideFollowUp: isStudent)).ToList();
+        var discussed = await DiscussedAlertIdsAsync(isStudent ? [] : entities.Select(n => n.Id).ToList(), cancellationToken);
+        var items = entities.Select(n => ToItem(n, activeAdvisorId, hideFollowUp: isStudent, discussed)).ToList();
 
         await audit.LogAsync(AuditActions.StudentViewed, currentUser.UserId, nameof(Student), studentId.ToString(),
             details: "Görüşme notları", cancellationToken: cancellationToken);
@@ -84,6 +85,11 @@ public class MeetingNoteService(
         {
             return Fail<MeetingNoteItem>(ServiceError.Validation, error);
         }
+        var (linked, selected, alertError) = await LoadAlertSelectionAsync(studentId, request.DiscussedAlertIds, noteId: null, cancellationToken);
+        if (alertError is not null)
+        {
+            return Fail<MeetingNoteItem>(ServiceError.Validation, alertError);
+        }
 
         var note = new MeetingNote
         {
@@ -94,6 +100,7 @@ public class MeetingNoteService(
         };
         Apply(note, request);
         db.MeetingNotes.Add(note);
+        ApplyAlertSelection(note, linked, selected, note.CreatedAt);
         await db.SaveChangesAsync(cancellationToken);
 
         return await LoadItemAsync(note.Id, cancellationToken);
@@ -111,9 +118,15 @@ public class MeetingNoteService(
         {
             return Fail<MeetingNoteItem>(ServiceError.Validation, error);
         }
+        var (linked, selected, alertError) = await LoadAlertSelectionAsync(note.StudentId, request.DiscussedAlertIds, note.Id, cancellationToken);
+        if (alertError is not null)
+        {
+            return Fail<MeetingNoteItem>(ServiceError.Validation, alertError);
+        }
 
         Apply(note, request);
         note.UpdatedAt = time.GetUtcNow().UtcDateTime;
+        ApplyAlertSelection(note, linked, selected, note.UpdatedAt.Value);
         await db.SaveChangesAsync(cancellationToken);
 
         return await LoadItemAsync(note.Id, cancellationToken);
@@ -131,6 +144,10 @@ public class MeetingNoteService(
             return Fail<bool>(ServiceError.Forbidden,
                 "Not yalnızca oluşturulduktan sonraki 24 saat içinde silinebilir; bu notu düzenleyebilirsiniz.");
         }
+
+        // Bu görüşmede ele alınan uyarılar yeniden "açık" olur (görüşme kaydı artık yok)
+        var linked = await db.Alerts.Where(a => a.DiscussedInMeetingNoteId == note.Id).ToListAsync(cancellationToken);
+        ApplyAlertSelection(note, linked, selected: [], time.GetUtcNow().UtcDateTime);
 
         // Silme kaydı (danışman, zaman, not Id, öğrenci Id) audit interceptor tarafından yazılır; içerik yazılmaz
         db.MeetingNotes.Remove(note);
@@ -183,10 +200,11 @@ public class MeetingNoteService(
     {
         var note = await db.MeetingNotes.AsNoTracking().Include(n => n.Advisor).SingleAsync(n => n.Id == noteId, cancellationToken);
         var activeAdvisorId = await ActiveAdvisorIdAsync(note.StudentId, cancellationToken);
-        return ServiceResult<MeetingNoteItem>.Ok(ToItem(note, activeAdvisorId, hideFollowUp: false));
+        var discussed = await DiscussedAlertIdsAsync([note.Id], cancellationToken);
+        return ServiceResult<MeetingNoteItem>.Ok(ToItem(note, activeAdvisorId, hideFollowUp: false, discussed));
     }
 
-    private MeetingNoteItem ToItem(MeetingNote n, int? activeAdvisorId, bool hideFollowUp)
+    private MeetingNoteItem ToItem(MeetingNote n, int? activeAdvisorId, bool hideFollowUp, ILookup<int, int> discussedAlerts)
     {
         var canEdit = currentUser.IsInRole(Roles.Advisor) && n.AdvisorId == currentUser.AdvisorId;
         return new MeetingNoteItem(
@@ -206,8 +224,56 @@ public class MeetingNoteService(
             n.CreatedAt,
             n.UpdatedAt,
             canEdit,
-            canEdit && MeetingNoteRules.IsWithinDeleteWindow(n.CreatedAt, time.GetUtcNow().UtcDateTime));
+            canEdit && MeetingNoteRules.IsWithinDeleteWindow(n.CreatedAt, time.GetUtcNow().UtcDateTime),
+            discussedAlerts[n.Id].ToList());
     }
+
+    /// <summary>
+    /// Nota bağlanacak uyarıları yükler ve denetler: hepsi bu öğrencinin olmalı; yeni seçilenler kapanmamış ve başka bir
+    /// görüşmede ele alınmamış olmalı. Linked: notun şu an bağlı olduğu uyarılar (düzenlemede).
+    /// </summary>
+    private async Task<(List<Alert> Linked, List<Alert> Selected, string? Error)> LoadAlertSelectionAsync(
+        int studentId, IReadOnlyList<int>? alertIds, int? noteId, CancellationToken cancellationToken)
+    {
+        var requested = (alertIds ?? []).Distinct().ToList();
+        var linked = noteId is null
+            ? []
+            : await db.Alerts.Where(a => a.DiscussedInMeetingNoteId == noteId).ToListAsync(cancellationToken);
+        var selected = requested.Count == 0
+            ? []
+            : await db.Alerts.Where(a => requested.Contains(a.Id)).ToListAsync(cancellationToken);
+
+        var valid = selected.Count == requested.Count && selected.All(a =>
+            a.StudentId == studentId && (linked.Contains(a) || (a.ResolvedAt == null && a.DiscussedAt == null)));
+        return valid
+            ? (linked, selected, null)
+            : (linked, selected, "Seçilen uyarılardan bazıları bu öğrenciye ait değil, kapanmış veya başka bir görüşmede ele alınmış.");
+    }
+
+    /// <summary>Seçimden çıkarılan uyarılar yeniden açılır, yeni seçilenler bu nota bağlanıp "görüşüldü" olur.</summary>
+    private static void ApplyAlertSelection(MeetingNote note, List<Alert> linked, List<Alert> selected, DateTime nowUtc)
+    {
+        foreach (var alert in linked.Where(a => !selected.Contains(a)))
+        {
+            alert.DiscussedAt = null;
+            alert.DiscussedInMeetingNoteId = null;
+            alert.DiscussedInMeetingNote = null;
+        }
+        foreach (var alert in selected.Where(a => !linked.Contains(a)))
+        {
+            alert.DiscussedAt = nowUtc;
+            alert.DiscussedInMeetingNote = note;
+        }
+    }
+
+    private async Task<ILookup<int, int>> DiscussedAlertIdsAsync(IReadOnlyList<int> noteIds, CancellationToken cancellationToken) =>
+        noteIds.Count == 0
+            ? Array.Empty<int>().ToLookup(id => id)
+            : (await db.Alerts.AsNoTracking()
+                .Where(a => a.DiscussedInMeetingNoteId != null && noteIds.Contains(a.DiscussedInMeetingNoteId.Value))
+                .Select(a => new { NoteId = a.DiscussedInMeetingNoteId!.Value, a.Id })
+                .ToListAsync(cancellationToken))
+            .ToLookup(x => x.NoteId, x => x.Id);
 
     private Task<int?> ActiveAdvisorIdAsync(int studentId, CancellationToken cancellationToken) =>
         db.AdvisorAssignments.AsNoTracking()

@@ -19,6 +19,8 @@ public interface IApplicationDbContext
     DbSet<Term> Terms { get; }
     DbSet<AdvisorAssignment> AdvisorAssignments { get; }
     DbSet<MeetingNote> MeetingNotes { get; }
+    DbSet<Alert> Alerts { get; }
+    DbSet<DepartmentAlertSettings> DepartmentAlertSettings { get; }
     DbSet<SyncRun> SyncRuns { get; }
 
     /// <summary>Birden fazla SaveChanges'ı tek transaction'da toplamak için (ör. eski atamayı kapat + yenisini aç).</summary>

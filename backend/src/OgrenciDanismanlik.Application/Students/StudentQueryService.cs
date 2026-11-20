@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+using System.Linq.Expressions;
 using Microsoft.Extensions.Options;
+using OgrenciDanismanlik.Application.Alerts;
 using OgrenciDanismanlik.Application.Auditing;
 using OgrenciDanismanlik.Application.Common;
 using OgrenciDanismanlik.Application.Terms;
@@ -43,6 +45,13 @@ public class StudentQueryService(
             return Fail<PagedResult<StudentListItem>>(ServiceError.Validation, "GANO alt sınırı üst sınırdan büyük olamaz.");
         }
 
+        // Uyarı bilgisi ("Dikkat", GANO riski) yalnızca danışmana gösterilir
+        var includeAlerts = currentUser.IsInRole(Roles.Advisor);
+        if (!string.IsNullOrWhiteSpace(query.Status) && !includeAlerts)
+        {
+            return Fail<PagedResult<StudentListItem>>(ServiceError.Forbidden, "Duruma göre filtreleme yalnızca danışmanlar içindir.");
+        }
+
         // Öğrenci kendi listesinde yalnızca kendisiyle paylaşılan görüşmeleri "son görüşme" olarak görür
         var sharedNotesOnly = currentUser.IsInRole(Roles.Student);
         var students = accessPolicy.VisibleStudents().AsNoTracking();
@@ -70,6 +79,30 @@ public class StudentQueryService(
         {
             students = students.Where(s => s.Gpa <= gpaMax);
         }
+
+        // "Dikkat": kapanmamış uyarı veya en son görüşme notunda takip işareti (elle takip, rapor F7)
+        Expression<Func<Student, bool>> requiresAttention = s =>
+            db.Alerts.Any(a => a.StudentId == s.Id && a.ResolvedAt == null) ||
+            db.MeetingNotes.Where(n => n.StudentId == s.Id)
+                .OrderByDescending(n => n.MeetingDate).ThenByDescending(n => n.Id)
+                .Select(n => n.RequiresFollowUp)
+                .FirstOrDefault();
+        switch (query.Status?.Trim().ToLowerInvariant())
+        {
+            case null or "":
+                break;
+            case "attention":
+                students = students.Where(requiresAttention);
+                break;
+            case "normal":
+                students = students.Where(Expression.Lambda<Func<Student, bool>>(
+                    Expression.Not(requiresAttention.Body), requiresAttention.Parameters));
+                break;
+            default:
+                return Fail<PagedResult<StudentListItem>>(ServiceError.Validation,
+                    $"Geçersiz durum: '{query.Status}'. Kullanılabilir değerler: attention, normal.");
+        }
+        var defaultGpaThreshold = AlertRules.Defaults.GpaThreshold;
 
         IOrderedQueryable<Student>? ordered = query.Sort?.ToLowerInvariant() switch
         {
@@ -110,6 +143,19 @@ public class StudentQueryService(
                     ? db.MeetingNotes
                         .Where(n => n.StudentId == s.Id && (!sharedNotesOnly || n.IsSharedWithStudent))
                         .Max(n => (DateOnly?)n.MeetingDate)
+                    : null,
+                includeAlerts
+                    ? db.Alerts.Any(a => a.StudentId == s.Id && a.ResolvedAt == null) ||
+                      db.MeetingNotes.Where(n => n.StudentId == s.Id)
+                          .OrderByDescending(n => n.MeetingDate).ThenByDescending(n => n.Id)
+                          .Select(n => n.RequiresFollowUp)
+                          .FirstOrDefault()
+                    : null,
+                includeAlerts
+                    ? s.Gpa != null && s.Gpa < (db.DepartmentAlertSettings
+                        .Where(d => d.DepartmentId == s.DepartmentId)
+                        .Select(d => (decimal?)d.GpaThreshold)
+                        .FirstOrDefault() ?? defaultGpaThreshold)
                     : null))
             .ToListAsync(cancellationToken);
 
@@ -140,6 +186,7 @@ public class StudentQueryService(
             .Select(r => new TermResultItem(r.AcademicYear, r.Season, TermLabels.Format(r.AcademicYear, r.Season), r.TermGpa, r.EctsEarned))
             .ToList();
 
+        var thresholds = await db.GetThresholdsAsync(student.DepartmentId, cancellationToken);
         var currentTerm = await termCalendar.GetCurrentTermAsync(cancellationToken);
         var currentCourses = currentTerm is null
             ? []
@@ -147,7 +194,8 @@ public class StudentQueryService(
                 .Where(e => e.StudentId == studentId && e.TermId == currentTerm.Id)
                 .OrderBy(e => e.Course.Code)
                 .Select(e => new CurrentCourseItem(e.Course.Code, e.Course.Name, e.Course.Ects, e.AttemptNumber,
-                    e.AttemptNumber > 1, e.AbsenceCount, e.AbsenceLimit, e.LetterGrade))
+                    e.AttemptNumber > 1, e.AbsenceCount, e.AbsenceLimit, e.LetterGrade,
+                    AlertRules.IsAbsenceNearLimit(e.AbsenceCount, e.AbsenceLimit, thresholds.AbsenceMarginWeeks)))
                 .ToListAsync(cancellationToken);
 
         var lastSync = await db.SyncRuns.AsNoTracking()
@@ -173,6 +221,7 @@ public class StudentQueryService(
             student.EnrolledOn,
             student.Gpa,
             termResults.LastOrDefault()?.TermGpa,
+            thresholds.GpaThreshold,
             student.TotalEcts,
             academicOptions.Value.GraduationEcts,
             currentCourses.Sum(c => c.Ects),

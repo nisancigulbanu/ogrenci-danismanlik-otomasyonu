@@ -13,7 +13,8 @@ import { Spinner } from '../../components/Spinner'
 import { StatTile } from '../../components/StatTile'
 import tableStyles from '../../components/Table.module.css'
 import { TermGpaChart } from '../../components/TermGpaChart'
-import { formatGpa, formatMonthYear, GPA_RISK_THRESHOLD, isGpaAtRisk, studentStatusLabels } from '../../lib/format'
+import { formatGpa, formatMonthYear, isGpaBelow, studentStatusLabels } from '../../lib/format'
+import { AlertsCard } from './AlertsCard'
 import styles from './StudentDetailPage.module.css'
 import { MeetingNotesCard } from './MeetingNotesTimeline'
 import { TranscriptDialog } from './TranscriptDialog'
@@ -58,8 +59,10 @@ export function StudentDetailPage() {
 function StudentDetailView({ student }: { student: StudentDetail }) {
   const [showTranscript, setShowTranscript] = useState(false)
   const name = `${student.firstName} ${student.lastName}`
-  const gpaAtRisk = isGpaAtRisk(student.gpa)
-  const lastTermAtRisk = isGpaAtRisk(student.lastTermGpa)
+  // Eşik bölüm ayarından gelir (sunucu)
+  const threshold = student.gpaRiskThreshold
+  const gpaAtRisk = isGpaBelow(student.gpa, threshold)
+  const lastTermAtRisk = isGpaBelow(student.lastTermGpa, threshold)
 
   return (
     <div className={styles.layout}>
@@ -86,8 +89,8 @@ function StudentDetailView({ student }: { student: StudentDetail }) {
             </div>
           </div>
           <div className={styles.tiles}>
-            <StatTile label="GANO" value={formatGpa(student.gpa)} warning={gpaAtRisk} warningText={`${GPA_RISK_THRESHOLD.toFixed(2)} altı`} />
-            <StatTile label="Son dönem" value={formatGpa(student.lastTermGpa)} warning={lastTermAtRisk} warningText={`${GPA_RISK_THRESHOLD.toFixed(2)} altı`} />
+            <StatTile label="GANO" value={formatGpa(student.gpa)} warning={gpaAtRisk} warningText={`${threshold.toFixed(2)} altı`} />
+            <StatTile label="Son dönem" value={formatGpa(student.lastTermGpa)} warning={lastTermAtRisk} warningText={`${threshold.toFixed(2)} altı`} />
             <StatTile label="AKTS" value={student.totalEcts} suffix={`/ ${student.graduationEcts}`} />
             <StatTile label="Bu dönem" value={student.currentTermEcts} suffix="AKTS" />
           </div>
@@ -101,7 +104,7 @@ function StudentDetailView({ student }: { student: StudentDetail }) {
             </button>
           </Card>
           <Card title="Dönem ortalamaları">
-            <TermGpaChart results={student.termResults} />
+            <TermGpaChart results={student.termResults} threshold={threshold} />
           </Card>
         </div>
       </ObsPanel>
@@ -109,10 +112,7 @@ function StudentDetailView({ student }: { student: StudentDetail }) {
       {/* Danışmanlık verileri: beyaz kartlar, OBS çerçevesinin dışında */}
       <div className={styles.advisingGrid}>
         <MeetingNotesCard studentId={student.id} />
-        <Card title="Uyarılar">
-          <p className={styles.placeholder}>Akademik risk uyarıları 2.3'te eklenecek.</p>
-          <p className={styles.note}>Uyarılar OBS verisinden sistem kurallarıyla üretilir.</p>
-        </Card>
+        <AlertsCard studentId={student.id} />
       </div>
 
       {showTranscript ? <TranscriptDialog studentId={student.id} studentName={name} onClose={() => setShowTranscript(false)} /> : null}
@@ -139,7 +139,7 @@ function CurrentCoursesTable({ courses }: { courses: CurrentCourse[] }) {
           {courses.map((course) => {
             // Sınıra bir hafta (veya daha az) kaldıysa turuncu
             const nearLimit =
-              course.absenceCount !== null && course.absenceLimit !== null && course.absenceCount >= course.absenceLimit - 1
+              course.absenceNearLimit
             return (
               <tr key={course.code}>
                 <td className={tableStyles.numeric}>{course.code}</td>

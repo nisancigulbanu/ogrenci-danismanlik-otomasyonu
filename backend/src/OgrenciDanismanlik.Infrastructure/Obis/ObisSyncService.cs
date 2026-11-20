@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using OgrenciDanismanlik.Application.Alerts;
 using OgrenciDanismanlik.Application.Obis;
 using OgrenciDanismanlik.Domain.Entities;
 using OgrenciDanismanlik.Domain.Enums;
@@ -16,6 +17,7 @@ namespace OgrenciDanismanlik.Infrastructure.Obis;
 public class ObisSyncService(
     AppDbContext db,
     IObisDataSource source,
+    IAlertEvaluator alertEvaluator,
     TimeProvider time,
     IOptions<ObisOptions> options,
     ILogger<ObisSyncService> logger) : IObisSyncService
@@ -46,6 +48,8 @@ public class ObisSyncService(
             await db.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
 
+            await EvaluateAlertsAsync(cancellationToken);
+
             logger.LogInformation(
                 "OBİS senkronizasyonu tamamlandı: {Inserted} eklendi, {Updated} güncellendi, {Deactivated} pasife alındı, {ManualConflicts} elle atama korundu.",
                 counter.Inserted, counter.Updated, counter.Deactivated, counter.ManualConflicts);
@@ -64,6 +68,26 @@ public class ObisSyncService(
         finally
         {
             db.SuppressEntityAudit = false;
+        }
+    }
+
+    /// <summary>
+    /// Güncel veriyle uyarı kurallarını yeniden değerlendirir (rapor 8.6, adım 6). OBİS verisi zaten kaydedildiği için
+    /// buradaki bir hata senkronizasyonu başarısız saymaz; loglanır, bir sonraki çalışmada tekrar denenir.
+    /// </summary>
+    private async Task EvaluateAlertsAsync(CancellationToken cancellationToken)
+    {
+        db.ChangeTracker.Clear();
+        try
+        {
+            var result = await alertEvaluator.EvaluateAsync(cancellationToken: cancellationToken);
+            logger.LogInformation("Uyarılar değerlendirildi: {Created} yeni, {Reopened} yeniden açıldı, {Resolved} kapandı.",
+                result.Created, result.Reopened, result.Resolved);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            db.ChangeTracker.Clear();
+            logger.LogError(ex, "Uyarı değerlendirmesi başarısız oldu; OBİS verisi güncellendi, uyarılar bir sonraki çalışmada yenilenecek.");
         }
     }
 

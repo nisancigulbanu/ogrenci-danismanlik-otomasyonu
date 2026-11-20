@@ -40,6 +40,13 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 | K-25 | Kime atama yapılabilir | 2.2 | Raporda yoktu |
 | K-26 | Tekli ve toplu atama aynı işlem | 2.2 | Rapordan |
 | K-27 | Sahte veride danışmansız yeni öğrenciler | 2.2 | Rapordan |
+| K-28 | Uyarı eşikleri bölüm bazında, yönetici ayarından | 2.3 | Rapordan |
+| K-29 | Ders tekrarı uyarısı varsayılan olarak 3. alışta | 2.3 | Raporda yoktu |
+| K-30 | Devamsızlık kuralı hafta cinsinden: sınıra ≤ 1 hafta | 2.3 | Rapordan |
+| K-31 | Elle takip = en son notun takip işareti | 2.3 | Raporda yoktu |
+| K-32 | "Görüşüldü" not penceresinden, nota bağlı | 2.3 | Raporda yoktu |
+| K-33 | Uyarılar kayıtlı, değerleri sorguda okunur; yaşam döngüsü | 2.3 | Rapordan |
+| K-34 | Uyarıları yalnızca danışman görür | 2.3 | Raporda yoktu |
 
 ---
 
@@ -172,7 +179,8 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
   - Öğrenci listesindeki "Durum" sütunu 2.3'te (uyarı kuralları) eklenecek.
   - "Mesaj gönder" ve "Excel'e aktar" düğmeleri ile Raporlar ekranı yok.
   - "Randevu ver" düğmesi 3.1'de eklenecek.
-  - GANO risk eşiği (2.00) şimdilik sabit; 2.3'te yönetici ayarından gelecek.
+  - GANO risk eşiği (2.00) şimdilik sabit; 2.3'te yönetici ayarından gelecek. → K-28 ile değişti (2.3).
+  - "Durum" sütunu 2.3'te eklendi (K-33).
 - **Neden:** Bir düğme, arkasındaki özellik hazır olduğunda eklenir. Çalışmayan düğme gösterilmez.
 
 ## Aşama 2.1: Görüşme notları
@@ -270,6 +278,73 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 
 ---
 
+## Aşama 2.3: Uyarı kuralları
+
+### K-28 · Uyarı eşikleri bölüm bazında, yönetici ayarından
+- **Durum:** Rapordan (F7: "yöneticinin belirlediği eşikler"; Bölüm 4: eşikleri bölüm yetkilisi ayarlar). K-16'daki sabit eşiğin yerini aldı.
+- **Karar:**
+  - Üç eşik var: GANO eşiği, devamsızlık uyarı aralığı (hafta), ders tekrarı eşiği (kaçıncı alış).
+  - Eşikler bölüm başına `DepartmentAlertSettings` tablosunda tutulur. Kayıt yoksa varsayılanlar geçerli: 2.00 / 1 hafta / 3. alış.
+  - Bölüm yetkilisi "Müfredat ve ayarlar" sayfasından değiştirir. Kaydedince o bölümün uyarıları hemen yeniden değerlendirilir.
+  - Değişiklikler audit log'a yazılır.
+  - GANO renklendirmesi (liste, detay, grafik) de eşiği sunucudan alır; web'deki sabit kaldırıldı.
+- **Neden:** Rapor eşikleri yöneticiye bırakıyor. Bölümler farklı ölçütler kullanabilir.
+- **Nerede:** `Application/Alerts/AlertRules.cs`, `AlertService.cs`, `web/src/pages/settings/`
+
+### K-29 · Ders tekrarı uyarısı varsayılan olarak 3. alışta
+- **Durum:** Raporda yoktu. Rapor "aynı dersin ikinci tekrarı" diyor ama yorumu belirsiz.
+- **Değerlendirilen seçenekler:**
+  1. Dersi 3. kez alıyorsa. **(seçildi)**
+  2. Dersi 2. kez alıyorsa.
+- **Karar:** Varsayılan eşik 3 (ikinci tekrar = üçüncü alış). İlk tekrar uyarı üretmez; detay ekranında yine "Tekrar" rozetiyle görünür. Bölüm yetkilisi 2 yapabilir.
+- **Neden:** Raporun lafzına uygun. Tekrar yaygın olduğu için her tekrarı uyarı yapmak "Dikkat" listesini kalabalıklaştırırdı.
+
+### K-30 · Devamsızlık kuralı hafta cinsinden: sınıra ≤ 1 hafta
+- **Durum:** Rapordan (F7: "devamsızlık sınırına bir hafta kala").
+- **Karar:** `sınır − devamsızlık ≤ aralık` ise uyarı çıkar (varsayılan aralık 1 hafta). Sınır aşılmışsa da uyarı çıkar. Yalnızca güncel dönemin dersleri değerlendirilir. OBİS'te devamsızlık tutulmayan derslerde uyarı üretilmez.
+- **Neden:** Tasarım ve OBİS verisi devamsızlığı hafta olarak gösteriyor ("3 / 4 hafta").
+
+### K-31 · Elle takip = en son notun takip işareti
+- **Durum:** Raporda yoktu. F7 "elle takip işareti" diyor; 2.1'de notlara zaten takip işareti eklenmişti (Senaryo 2, adım 4).
+- **Değerlendirilen seçenekler:**
+  1. Mevcut not işaretini kullan. **(seçildi)**
+  2. Notlardan bağımsız, ayrı bir öğrenci işareti ekle.
+- **Karar:** Öğrencinin en son görüşme notunda takip işareti varsa öğrenci "Dikkat" sayılır. Uyarılar kartında "Takipte · sonraki görüşme …" görünür. Sonraki görüşme takipsiz kaydedilince kendiliğinden kalkar.
+- **Neden:** Aynı işi yapan iki ayrı kavram olmaz. Takip işareti her zaman bir görüşmeye dayanır.
+
+### K-32 · "Görüşüldü" not penceresinden, nota bağlı
+- **Durum:** Raporda yoktu. Senaryo 6 adım 4 "görüşme yapıldıkça görüşüldü işaretlenir" diyor, nasıl yapılacağını söylemiyor.
+- **Değerlendirilen seçenekler:**
+  1. Not penceresinden seçilir. **(seçildi)**
+  2. Uyarı üzerinde ayrı bir düğme.
+  3. İkisi birden.
+- **Karar:**
+  - Görüşme notu eklerken veya düzenlerken açık uyarılar onay kutusu olarak listelenir. Seçilenler o nota bağlanıp "görüşüldü" olur.
+  - Not silinirse veya uyarı seçimden çıkarılırsa uyarı yeniden açılır.
+  - Görüşülmüş bir uyarı başka bir notta tekrar seçilemez.
+- **Neden:** Hangi görüşmede konuşulduğu izlenebilir. "Görüşüldü" demek için bir görüşme kaydı gerekir.
+
+### K-33 · Uyarılar kayıtlı, değerleri sorguda okunur; yaşam döngüsü
+- **Durum:** Rapordan (Senaryo 6: uyarı kaydı oluşturulur; 8.6 adım 6: senkronizasyondan sonra değerlendirilir; Bölüm 11: uyarılar tablosu).
+- **Karar:**
+  - Uyarılar `Alerts` tablosunda tutulur. Anahtar: öğrenci + tür + dönem + ders; aynı koşul için tek kayıt.
+  - Yaşam döngüsü: açık → görüşüldü → koşul kalkınca kendiliğinden kapandı. Aynı dönemde koşul geri dönerse aynı kayıt yeniden açılır.
+  - Gösterilen değerler (GANO, "3 / 4 hafta", kaçıncı alış) uyarıda saklanmaz, OBİS tablolarından okunur.
+  - Değerlendirme şu durumlarda çalışır: her başarılı senkronizasyondan sonra, eşik değişince (o bölüm için) ve geliştirmede uygulama açılışında. Tekrar çalıştırılabilir; kopya üretmez.
+  - Uyarılar sistem tarafından toplu üretildiği için kayıt kayıt audit'lenmez (K-11'deki senkronizasyonla aynı gerekçe).
+  - Öğrenci listesine "Durum" sütunu eklendi: kapanmamış uyarı veya takip işareti varsa "Dikkat", yoksa "Normal". Görüşülmüş uyarı, koşul sürdükçe öğrenciyi "Dikkat"te tutar.
+- **Neden:** "Görüşüldü" bilgisi ve tarihler kalıcı olmalı, bu yüzden uyarı yalnızca anlık hesaplanamaz. Değerleri kopyalamamak şemayı normalize tutar (ilke 7).
+- **Nerede:** `Application/Alerts/AlertEvaluator.cs`, `ObisSyncService`, migration `AddAlerts`
+
+### K-34 · Uyarıları yalnızca danışman görür
+- **Durum:** Raporda yoktu (Bölüm 4: "danışman uyarıları takip eder").
+- **Karar:** Uyarıları yalnızca öğrencinin aktif danışmanı görür. Öğrenci kendi uyarılarını görmez. Bölüm yetkilisi uyarıları ve "Dikkat" durumunu görmez, bu duruma göre filtreleyemez; yalnızca eşikleri ayarlar. Sistem yöneticisi görmez.
+- **Neden:**
+  - Öğrenci: "Risk" etiketi gereksiz kaygı yaratabilir (K-20 ile aynı gerekçe).
+  - Bölüm yetkilisi: akademik veri görmez (K-10).
+
+---
+
 ## Sonraki adımlara bırakılanlar
 
 | Konu | Adım |
@@ -277,5 +352,6 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 | "Danışmanınız değişti" bildirimi (atama servisinde kancası hazır) | 3.3 |
 | Randevu iptali, "tamamlandı / gelmedi" işaretlemesi | 3.1 |
 | Öğrencinin web ekranları (paylaşılan notların API'si hazır) | 3.4 |
-| Uyarı eşiklerinin yönetici ayarından gelmesi | 2.3 |
+| Uyarı bildirimleri (F12) | 3.3 |
+| "Dikkat gerektiren öğrenciler" paneli (2.3'ün verisini kullanır) | 2.5 |
 | Gece senkronizasyon görevi, gerçek OBİS bağlantısı | 4.2 |

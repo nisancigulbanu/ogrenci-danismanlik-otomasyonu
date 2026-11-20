@@ -11,6 +11,9 @@ public class StudentListQuery
     public decimal? GpaMin { get; set; }
     public decimal? GpaMax { get; set; }
 
+    /// <summary>attention: uyarısı veya takip işareti olanlar; normal: olmayanlar (yalnızca danışman).</summary>
+    public string? Status { get; set; }
+
     /// <summary>Mezun / ilişiği kesilmiş (OBİS'te pasif) öğrencileri de getirir.</summary>
     public bool IncludeInactive { get; set; }
 
@@ -23,6 +26,8 @@ public class StudentListQuery
 /// <summary>
 /// Liste satırı. Bölüm yetkilisi için Gpa, TotalEcts ve LastMeetingDate boş döner (yalnızca temel bilgi).
 /// LastMeetingDate: en son görüşme notunun tarihi (öğrenci için yalnızca paylaşılan notlardan); sorguda hesaplanır, saklanmaz.
+/// RequiresAttention ("Dikkat"): kapanmamış uyarı veya en son notta takip işareti var. GpaAtRisk: GANO bölüm eşiğinin altında.
+/// Bu ikisi yalnızca danışmana döner; öğrenci ve bölüm yetkilisi için boştur.
 /// </summary>
 public sealed record StudentListItem(
     int Id,
@@ -35,7 +40,9 @@ public sealed record StudentListItem(
     decimal? Gpa,
     int? TotalEcts,
     string? AdvisorName,
-    DateOnly? LastMeetingDate);
+    DateOnly? LastMeetingDate,
+    bool? RequiresAttention,
+    bool? GpaAtRisk);
 
 public sealed record AdvisorSummary(int Id, string Title, string FirstName, string LastName, string Email);
 
@@ -49,7 +56,8 @@ public sealed record CurrentCourseItem(
     bool IsRepeat,
     int? AbsenceCount,
     int? AbsenceLimit,
-    string? LetterGrade);
+    string? LetterGrade,
+    bool AbsenceNearLimit);
 
 /// <summary>Öğrenci detay ekranının OBS (salt okunur) kısmı.</summary>
 public sealed record StudentDetail(
@@ -66,6 +74,7 @@ public sealed record StudentDetail(
     DateOnly EnrolledOn,
     decimal? Gpa,
     decimal? LastTermGpa,
+    decimal GpaRiskThreshold,
     int TotalEcts,
     int GraduationEcts,
     int CurrentTermEcts,

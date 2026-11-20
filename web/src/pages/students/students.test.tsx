@@ -6,6 +6,7 @@ import { mockFetch, renderApp, session, user } from '../../test/utils'
 
 const advisorSession = { 'POST /api/auth/refresh': () => ({ status: 200, body: session() }) }
 const noNotes = {
+  'GET /api/students/1/alerts': () => ({ status: 200, body: { items: [], followUp: null, gpaThreshold: 2 } }),
   'GET /api/students/1/meeting-notes': () => ({ status: 200, body: { items: [], totalCount: 0, page: 1, pageSize: 10, canCreate: true } }),
 }
 
@@ -22,6 +23,8 @@ function item(overrides: Partial<StudentListItem> = {}): StudentListItem {
     totalEcts: 128,
     advisorName: 'Dr. Öğr. Üyesi Ayşe Kaya',
     lastMeetingDate: null,
+    requiresAttention: true,
+    gpaAtRisk: true,
     ...overrides,
   }
 }
@@ -44,6 +47,7 @@ const detail: StudentDetail = {
   enrolledOn: '2022-09-01',
   gpa: 1.84,
   lastTermGpa: 1.62,
+  gpaRiskThreshold: 2,
   totalEcts: 128,
   graduationEcts: 240,
   currentTermEcts: 11,
@@ -53,8 +57,8 @@ const detail: StudentDetail = {
     { academicYear: '2024-2025', season: 'Spring', label: '2025 Bahar', termGpa: 1.71, ectsEarned: 24 },
   ],
   currentCourses: [
-    { code: 'BM305', name: 'Veritabanı Yönetim Sistemleri', ects: 6, attemptNumber: 2, isRepeat: true, absenceCount: 1, absenceLimit: 4, letterGrade: null },
-    { code: 'BM309', name: 'Bilgisayar Ağları', ects: 5, attemptNumber: 1, isRepeat: false, absenceCount: 3, absenceLimit: 4, letterGrade: null },
+    { code: 'BM305', name: 'Veritabanı Yönetim Sistemleri', ects: 6, attemptNumber: 2, isRepeat: true, absenceCount: 1, absenceLimit: 4, letterGrade: null, absenceNearLimit: false },
+    { code: 'BM309', name: 'Bilgisayar Ağları', ects: 5, attemptNumber: 1, isRepeat: false, absenceCount: 3, absenceLimit: 4, letterGrade: null, absenceNearLimit: true },
   ],
   advisor: { id: 1, title: 'Dr. Öğr. Üyesi', firstName: 'Ayşe', lastName: 'Kaya', email: 'ayse.kaya@ornek.edu.tr' },
   obisLastSyncedAt: '2026-11-17T00:00:00Z',
@@ -64,7 +68,7 @@ describe('Öğrencilerim listesi', () => {
   it('shows rows, paging summary and highlights GPA below threshold with text', async () => {
     mockFetch({
       ...advisorSession,
-      'GET /api/students': () => ({ status: 200, body: page([item(), item({ id: 2, firstName: 'Elif', lastName: 'Işık', gpa: 3.1 })], 31) }),
+      'GET /api/students': () => ({ status: 200, body: page([item(), item({ id: 2, firstName: 'Elif', lastName: 'Işık', gpa: 3.1, gpaAtRisk: false, requiresAttention: false })], 31) }),
     })
 
     renderApp('/ogrencilerim')
@@ -72,7 +76,7 @@ describe('Öğrencilerim listesi', () => {
     expect(await screen.findByText('Danışmanlığınızdaki 31 öğrenci')).toBeInTheDocument()
     expect(screen.getByText('31 öğrenciden 1–20 gösteriliyor')).toBeInTheDocument()
     const riskyCell = screen.getByText('1.84').closest('td')!
-    expect(riskyCell).toHaveTextContent('(2.00 altı)')                 // renk tek başına anlam taşımaz
+    expect(riskyCell).toHaveTextContent('(risk eşiğinin altında)')                 // renk tek başına anlam taşımaz
     expect(screen.getByText('3.10').closest('td')).not.toHaveTextContent('altı')
     expect(screen.getByRole('link', { name: 'Detay: Mehmet Yılmaz' })).toHaveAttribute('href', '/ogrencilerim/1')
   })

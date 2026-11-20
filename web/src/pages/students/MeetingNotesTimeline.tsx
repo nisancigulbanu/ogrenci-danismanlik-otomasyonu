@@ -159,6 +159,8 @@ function DeleteNoteDialog({ studentId, note, onClose }: { studentId: number; not
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['meeting-notes', studentId] }),
         queryClient.invalidateQueries({ queryKey: ['students'] }),
+        // Silinen notta "görüşüldü" işaretlenen uyarılar yeniden açılır
+        queryClient.invalidateQueries({ queryKey: ['alerts', studentId] }),
       ])
       onClose()
     },

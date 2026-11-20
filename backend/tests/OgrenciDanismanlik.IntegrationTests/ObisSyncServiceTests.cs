@@ -1,3 +1,5 @@
+using OgrenciDanismanlik.Application.Alerts;
+using OgrenciDanismanlik.Application.Terms;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -153,6 +155,18 @@ public class ObisSyncServiceTests(TestDatabaseFixture fixture) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Successful_sync_evaluates_alert_rules()
+    {
+        // S1: GANO 1.84 (< 2.00) ve BM305'te 3/4 hafta devamsızlık; dersi 2. kez alıyor (varsayılan eşik 3. alış)
+        await RunSyncAsync(BaseSnapshot());
+
+        await using var db = fixture.CreateContext();
+        var types = (await db.Alerts.Where(a => a.Student.StudentNumber == "S1").Select(a => a.Type).ToListAsync()).Order();
+        Assert.Equal([AlertType.LowGpa, AlertType.AbsenceNearLimit], types);
+        Assert.False(await db.Alerts.AnyAsync(a => a.Student.StudentNumber == "S2"));
+    }
+
+    [Fact]
     public async Task Failed_sync_keeps_existing_data_and_records_failure()
     {
         await RunSyncAsync(BaseSnapshot());
@@ -208,8 +222,9 @@ public class ObisSyncServiceTests(TestDatabaseFixture fixture) : IAsyncLifetime
     private async Task<ObisSyncResult> RunSyncAsync(ObisSnapshot snapshot)
     {
         await using var db = fixture.CreateContext();
+        var clock = new FixedTimeProvider(Now);
         var service = new ObisSyncService(
-            db, new StubObisDataSource(snapshot), new FixedTimeProvider(Now),
+            db, new StubObisDataSource(snapshot), new AlertEvaluator(db, new TermCalendar(db, clock), clock), clock,
             Options.Create(new ObisOptions { Source = "Test" }), NullLogger<ObisSyncService>.Instance);
         return await service.RunAsync();
     }

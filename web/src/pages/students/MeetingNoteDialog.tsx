@@ -1,5 +1,6 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
+import { alertsApi } from '../../api/alerts'
 import { ApiError } from '../../api/client'
 import { meetingNotesApi } from '../../api/meetingNotes'
 import type { MeetingNote, MeetingNoteRequest, MeetingTopic, MeetingType } from '../../api/types'
@@ -10,6 +11,7 @@ import { Dialog } from '../../components/Dialog'
 import { Select } from '../../components/Select'
 import { TextArea } from '../../components/TextArea'
 import { TextField } from '../../components/TextField'
+import { describeAlert } from '../../lib/alerts'
 import { meetingTopicLabels, meetingTypeLabels, todayIsoDate } from '../../lib/format'
 import styles from './MeetingNoteDialog.module.css'
 
@@ -28,6 +30,8 @@ interface FormState {
   isSharedWithStudent: boolean
   requiresFollowUp: boolean
   nextMeetingDate: string
+  /** Bu görüşmede ele alınan uyarılar ("görüşüldü" olarak bu nota bağlanır) */
+  discussedAlertIds: number[]
 }
 
 type FieldErrors = Partial<Record<'meetingDate' | 'summary' | 'nextMeetingDate', string>>
@@ -43,6 +47,7 @@ function initialState(note?: MeetingNote): FormState {
     isSharedWithStudent: note?.isSharedWithStudent ?? false,
     requiresFollowUp: note?.requiresFollowUp ?? false,
     nextMeetingDate: note?.nextMeetingDate ?? '',
+    discussedAlertIds: note?.discussedAlertIds ?? [],
   }
 }
 
@@ -74,6 +79,7 @@ function toRequest(form: FormState): MeetingNoteRequest {
     isSharedWithStudent: form.isSharedWithStudent,
     requiresFollowUp: form.requiresFollowUp,
     nextMeetingDate: form.requiresFollowUp && form.nextMeetingDate ? form.nextMeetingDate : null,
+    discussedAlertIds: form.discussedAlertIds,
   }
 }
 
@@ -87,6 +93,11 @@ export function MeetingNoteDialog({ studentId, note, onClose }: { studentId: num
   const [errors, setErrors] = useState<FieldErrors>({})
   const today = todayIsoDate()
 
+  // Seçilebilir uyarılar: henüz görüşülmemiş olanlar + (düzenlemede) bu notta zaten işaretlenmiş olanlar
+  const alertsQuery = useQuery({ queryKey: ['alerts', studentId], queryFn: () => alertsApi.forStudent(studentId) })
+  const linkedAlertIds = new Set(note?.discussedAlertIds ?? [])
+  const selectableAlerts = (alertsQuery.data?.items ?? []).filter((a) => a.discussedAt === null || linkedAlertIds.has(a.id))
+
   const mutation = useMutation({
     mutationFn: (request: MeetingNoteRequest) =>
       note ? meetingNotesApi.update(note.id, request) : meetingNotesApi.create(studentId, request),
@@ -95,6 +106,7 @@ export function MeetingNoteDialog({ studentId, note, onClose }: { studentId: num
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['meeting-notes', studentId] }),
         queryClient.invalidateQueries({ queryKey: ['students'] }),
+        queryClient.invalidateQueries({ queryKey: ['alerts', studentId] }),
       ])
       onClose()
     },
@@ -155,6 +167,29 @@ export function MeetingNoteDialog({ studentId, note, onClose }: { studentId: num
           value={form.nextStep}
           onChange={(e) => update('nextStep', e.target.value)}
         />
+
+        {selectableAlerts.length > 0 ? (
+          <fieldset className={styles.options}>
+            <legend className={styles.legend}>Bu görüşmede konuşulan uyarılar</legend>
+            {selectableAlerts.map((alert) => {
+              const { title, detail } = describeAlert(alert, alertsQuery.data!.gpaThreshold)
+              return (
+                <Checkbox
+                  key={alert.id}
+                  label={`${title} — ${detail}`}
+                  checked={form.discussedAlertIds.includes(alert.id)}
+                  onChange={(e) =>
+                    update(
+                      'discussedAlertIds',
+                      e.target.checked ? [...form.discussedAlertIds, alert.id] : form.discussedAlertIds.filter((id) => id !== alert.id),
+                    )
+                  }
+                />
+              )
+            })}
+            <p className={styles.helpBlock}>İşaretlenen uyarılar "görüşüldü" olarak bu nota bağlanır.</p>
+          </fieldset>
+        ) : null}
 
         <fieldset className={styles.options}>
           <legend className="visually-hidden">Paylaşım ve takip</legend>

@@ -223,6 +223,109 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/students/{studentId}/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    studentId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["StudentAlerts"];
+                        "application/json": components["schemas"]["StudentAlerts"];
+                        "text/json": components["schemas"]["StudentAlerts"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["AlertSettings"];
+                        "application/json": components["schemas"]["AlertSettings"];
+                        "text/json": components["schemas"]["AlertSettings"];
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AlertSettingsRequest"];
+                    "text/json": components["schemas"]["AlertSettingsRequest"];
+                    "application/*+json": components["schemas"]["AlertSettingsRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["AlertSettingsUpdateResult"];
+                        "application/json": components["schemas"]["AlertSettingsUpdateResult"];
+                        "text/json": components["schemas"]["AlertSettingsUpdateResult"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/login": {
         parameters: {
             query?: never;
@@ -651,6 +754,7 @@ export interface paths {
                     ClassYear?: number;
                     GpaMin?: number;
                     GpaMax?: number;
+                    Status?: string;
                     IncludeInactive?: boolean;
                     Sort?: string;
                     Page?: number;
@@ -829,6 +933,39 @@ export interface components {
             lastName: string;
             email: string;
         };
+        AlertEvaluationResult: {
+            /** Format: int32 */
+            created: number;
+            /** Format: int32 */
+            reopened: number;
+            /** Format: int32 */
+            resolved: number;
+        };
+        AlertSettings: {
+            /** Format: double */
+            gpaThreshold: number;
+            /** Format: int32 */
+            absenceMarginWeeks: number;
+            /** Format: int32 */
+            repeatAttemptThreshold: number;
+            isDefault: boolean;
+            /** Format: date-time */
+            updatedAt: null | string;
+        };
+        AlertSettingsRequest: {
+            /** Format: double */
+            gpaThreshold: number;
+            /** Format: int32 */
+            absenceMarginWeeks: number;
+            /** Format: int32 */
+            repeatAttemptThreshold: number;
+        };
+        AlertSettingsUpdateResult: {
+            settings: components["schemas"]["AlertSettings"];
+            evaluation: components["schemas"]["AlertEvaluationResult"];
+        };
+        /** @enum {unknown} */
+        AlertType: "LowGpa" | "AbsenceNearLimit" | "CourseRepeat";
         AssignAdvisorRequest: {
             studentIds: number[];
             /** Format: int32 */
@@ -937,6 +1074,7 @@ export interface components {
             /** Format: int32 */
             absenceLimit: null | number;
             letterGrade: null | string;
+            absenceNearLimit: boolean;
         };
         CurrentTerm: {
             academicYear: string;
@@ -950,6 +1088,14 @@ export interface components {
         };
         /** @enum {unknown} */
         EnrollmentStatus: "Enrolled" | "Passed" | "Failed" | "Withdrawn";
+        FollowUpInfo: {
+            /** Format: int32 */
+            meetingNoteId: number;
+            /** Format: date */
+            meetingDate: string;
+            /** Format: date */
+            nextMeetingDate: null | string;
+        };
         KvkkNotice: {
             version: string;
             content: string;
@@ -984,6 +1130,7 @@ export interface components {
             updatedAt: null | string;
             canEdit: boolean;
             canDelete: boolean;
+            discussedAlertIds: number[];
         };
         MeetingNoteList: {
             items: components["schemas"]["MeetingNoteItem"][];
@@ -1007,6 +1154,7 @@ export interface components {
             requiresFollowUp: boolean;
             /** Format: date */
             nextMeetingDate: null | string;
+            discussedAlertIds?: null | number[];
         };
         /** @enum {unknown} */
         MeetingTopic: "AcademicStatus" | "CourseSelection" | "Internship" | "Career" | "Personal" | "Other";
@@ -1045,6 +1193,33 @@ export interface components {
         RefreshRequest: {
             refreshToken: null | string;
         };
+        StudentAlertItem: {
+            /** Format: int32 */
+            id: number;
+            type: components["schemas"]["AlertType"];
+            courseCode: null | string;
+            courseName: null | string;
+            /** Format: double */
+            gpa: null | number;
+            /** Format: int32 */
+            absenceCount: null | number;
+            /** Format: int32 */
+            absenceLimit: null | number;
+            /** Format: int32 */
+            attemptNumber: null | number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            discussedAt: null | string;
+            /** Format: date */
+            discussedMeetingDate: null | string;
+        };
+        StudentAlerts: {
+            items: components["schemas"]["StudentAlertItem"][];
+            followUp: null | components["schemas"]["FollowUpInfo"];
+            /** Format: double */
+            gpaThreshold: number;
+        };
         StudentDetail: {
             /** Format: int32 */
             id: number;
@@ -1064,6 +1239,8 @@ export interface components {
             gpa: null | number;
             /** Format: double */
             lastTermGpa: null | number;
+            /** Format: double */
+            gpaRiskThreshold: number;
             /** Format: int32 */
             totalEcts: number;
             /** Format: int32 */
@@ -1094,6 +1271,8 @@ export interface components {
             advisorName: null | string;
             /** Format: date */
             lastMeetingDate: null | string;
+            requiresAttention: null | boolean;
+            gpaAtRisk: null | boolean;
         };
         /** @enum {unknown} */
         StudentStatus: "Active" | "Frozen" | "Graduated" | "Withdrawn";

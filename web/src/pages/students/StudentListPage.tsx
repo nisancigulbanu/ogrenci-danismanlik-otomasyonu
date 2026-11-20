@@ -13,7 +13,7 @@ import { SearchInput } from '../../components/SearchInput'
 import { Select } from '../../components/Select'
 import { Spinner } from '../../components/Spinner'
 import tableStyles from '../../components/Table.module.css'
-import { DEFAULT_GRADUATION_ECTS, formatDate, formatGpa, GPA_RISK_THRESHOLD, isGpaAtRisk, studentStatusLabels } from '../../lib/format'
+import { DEFAULT_GRADUATION_ECTS, formatDate, formatGpa, studentStatusLabels } from '../../lib/format'
 import { useDebouncedValue } from '../../lib/useDebouncedValue'
 import styles from './StudentListPage.module.css'
 
@@ -26,6 +26,13 @@ const gpaRanges: Record<string, { label: string; min?: number; max?: number }> =
   '2-2.5': { label: '2.00 – 2.49', min: 2.0, max: 2.49 },
   '2.5-3': { label: '2.50 – 2.99', min: 2.5, max: 2.99 },
   gte3: { label: '3.00 ve üzeri', min: 3.0 },
+}
+
+/** "Durum" filtresi: adres çubuğundaki Türkçe değer → API değeri. */
+const statusFilters: Record<string, { label: string; value?: 'attention' | 'normal' }> = {
+  '': { label: 'Tümü' },
+  dikkat: { label: 'Dikkat', value: 'attention' },
+  normal: { label: 'Normal', value: 'normal' },
 }
 
 const classOptions = [
@@ -45,6 +52,7 @@ export function StudentListPage({ mode }: { mode: 'advisor' | 'department' }) {
   const page = Math.max(1, Number(searchParams.get('sayfa')) || 1)
   const classYear = searchParams.get('sinif') ?? ''
   const gpaRange = isAdvisor ? (searchParams.get('gano') ?? '') : ''
+  const statusKey = isAdvisor && statusFilters[searchParams.get('durum') ?? ''] ? (searchParams.get('durum') ?? '') : ''
 
   // Arama kutusu anında güncellenir, istek 300 ms bekledikten sonra gider
   const [searchText, setSearchText] = useState(searchParams.get('ara') ?? '')
@@ -79,6 +87,7 @@ export function StudentListPage({ mode }: { mode: 'advisor' | 'department' }) {
     classYear: classYear ? Number(classYear) : undefined,
     gpaMin: range.min,
     gpaMax: range.max,
+    status: statusFilters[statusKey].value,
     page,
     pageSize: PAGE_SIZE,
   }
@@ -96,7 +105,7 @@ export function StudentListPage({ mode }: { mode: 'advisor' | 'department' }) {
     <>
       <PageHeader title={isAdvisor ? 'Öğrencilerim' : 'Öğrenciler'} description={description} />
 
-      <section className={styles.filters} aria-label="Filtreler">
+      <section className={`${styles.filters} ${isAdvisor ? styles.advisorFilters : ''}`} aria-label="Filtreler">
         <div className={styles.searchCell}>
           <SearchInput
             label="Ara"
@@ -106,6 +115,14 @@ export function StudentListPage({ mode }: { mode: 'advisor' | 'department' }) {
           />
         </div>
         <Select label="Sınıf" options={classOptions} value={classYear} onChange={(e) => updateParams({ sinif: e.target.value })} />
+        {isAdvisor ? (
+          <Select
+            label="Durum"
+            options={Object.entries(statusFilters).map(([value, f]) => ({ value, label: f.label }))}
+            value={statusKey}
+            onChange={(e) => updateParams({ durum: e.target.value })}
+          />
+        ) : null}
         {isAdvisor ? (
           <Select
             label="GANO aralığı"
@@ -125,7 +142,7 @@ export function StudentListPage({ mode }: { mode: 'advisor' | 'department' }) {
           <Spinner label="Öğrenciler yükleniyor" />
         ) : query.data.items.length === 0 ? (
           <p className={styles.message}>
-            {params.search || params.classYear || gpaRange ? 'Aramanızla eşleşen öğrenci yok.' : 'Listelenecek öğrenci yok.'}
+            {params.search || params.classYear || gpaRange || statusKey ? 'Aramanızla eşleşen öğrenci yok.' : 'Listelenecek öğrenci yok.'}
           </p>
         ) : (
           <>
@@ -158,8 +175,7 @@ function AdvisorTable({ rows }: { rows: StudentListItem[] }) {
               <Lock size={13} aria-hidden="true" /> OBS'den gelen bilgiler
             </span>
           </th>
-          {/* Durum sütunu 2.3'te (uyarı kuralları) eklenecek */}
-          <th colSpan={2} className={`${tableStyles.groupAdvising} ${tableStyles.divider}`} scope="colgroup">
+          <th colSpan={3} className={`${tableStyles.groupAdvising} ${tableStyles.divider}`} scope="colgroup">
             Danışmanlık kayıtları
           </th>
         </tr>
@@ -170,8 +186,9 @@ function AdvisorTable({ rows }: { rows: StudentListItem[] }) {
           <th scope="col">GANO</th>
           <th scope="col">AKTS</th>
           <th scope="col" className={tableStyles.divider}>
-            Son görüşme
+            Durum
           </th>
+          <th scope="col">Son görüşme</th>
           <th scope="col">
             <span className="visually-hidden">İşlem</span>
           </th>
@@ -179,7 +196,8 @@ function AdvisorTable({ rows }: { rows: StudentListItem[] }) {
       </thead>
       <tbody>
         {rows.map((student) => {
-          const atRisk = isGpaAtRisk(student.gpa)
+          // Eşik bölüm ayarından; hesap sunucuda yapılır
+          const atRisk = student.gpaAtRisk === true
           return (
             <tr key={student.id}>
               <td className={tableStyles.numeric}>{student.studentNumber}</td>
@@ -195,12 +213,15 @@ function AdvisorTable({ rows }: { rows: StudentListItem[] }) {
               <td>{student.classYear}</td>
               <td className={`${tableStyles.numeric} ${atRisk ? tableStyles.warningText : ''}`}>
                 {formatGpa(student.gpa)}
-                {atRisk ? <span className="visually-hidden"> ({GPA_RISK_THRESHOLD.toFixed(2)} altı)</span> : null}
+                {atRisk ? <span className="visually-hidden"> (risk eşiğinin altında)</span> : null}
               </td>
               <td className={tableStyles.numeric}>
                 {student.totalEcts ?? '—'} / {DEFAULT_GRADUATION_ECTS}
               </td>
               <td className={tableStyles.divider}>
+                {student.requiresAttention ? <Badge tone="warning">Dikkat</Badge> : <Badge tone="success">Normal</Badge>}
+              </td>
+              <td>
                 {student.lastMeetingDate ? formatDate(student.lastMeetingDate) : <span className={styles.muted}>Görüşme yok</span>}
               </td>
               <td>

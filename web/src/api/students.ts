@@ -9,6 +9,8 @@ export interface StudentListParams {
   page?: number
   pageSize?: number
   sort?: 'name' | 'number' | 'gpa' | 'classYear'
+  /** Yalnızca danışman: uyarısı/takip işareti olanlar veya olmayanlar */
+  status?: 'attention' | 'normal'
 }
 
 function toQuery(params: StudentListParams): string {

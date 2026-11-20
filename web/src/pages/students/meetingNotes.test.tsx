@@ -21,6 +21,7 @@ const detail: StudentDetail = {
   enrolledOn: '2022-09-01',
   gpa: 1.84,
   lastTermGpa: 1.62,
+  gpaRiskThreshold: 2,
   totalEcts: 128,
   graduationEcts: 240,
   currentTermEcts: 0,
@@ -50,6 +51,7 @@ function note(overrides: Partial<MeetingNote> = {}): MeetingNote {
     updatedAt: null,
     canEdit: true,
     canDelete: true,
+    discussedAlertIds: [],
     ...overrides,
   }
 }
@@ -63,6 +65,7 @@ function renderDetail(notes: MeetingNoteList, extra: Parameters<typeof mockFetch
     ...advisorSession,
     'GET /api/students/1': () => ({ status: 200, body: detail }),
     'GET /api/students/1/meeting-notes': () => ({ status: 200, body: notes }),
+    'GET /api/students/1/alerts': () => ({ status: 200, body: { items: [], followUp: null, gpaThreshold: 2 } }),
     ...extra,
   })
   renderApp('/ogrencilerim/1')
@@ -162,6 +165,7 @@ describe('Görüşme notları zaman çizelgesi', () => {
       isSharedWithStudent: true,
       requiresFollowUp: true,
       nextMeetingDate: '2099-01-10',
+      discussedAlertIds: [],
     })
     expect(await screen.findByText('Görüşme notları (1)')).toBeInTheDocument()
     expect(calls.filter((c) => c.key === 'GET /api/students/1/meeting-notes')).toHaveLength(2)

@@ -36,4 +36,11 @@ export type AssignmentHistory = Schemas['AssignmentHistory']
 export type AdvisorListItem = Schemas['AdvisorListItem']
 export type AdvisorPage = Schemas['PagedResultOfAdvisorListItem']
 
+export type StudentAlerts = Schemas['StudentAlerts']
+export type StudentAlert = Schemas['StudentAlertItem']
+export type AlertType = Schemas['AlertType']
+export type AlertSettings = Schemas['AlertSettings']
+export type AlertSettingsRequest = Schemas['AlertSettingsRequest']
+export type AlertSettingsUpdateResult = Schemas['AlertSettingsUpdateResult']
+
 export type Role = 'Student' | 'Advisor' | 'DepartmentAdmin' | 'SystemAdmin'
