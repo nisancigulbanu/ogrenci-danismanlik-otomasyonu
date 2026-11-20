@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import type { MeetingNote, MeetingNoteList, StudentDetail } from '../../api/types'
 import { todayIsoDate } from '../../lib/format'
-import { mockFetch, renderApp, session } from '../../test/utils'
+import { mockFetch, renderApp, session, emptyDocumentsHandler } from '../../test/utils'
 
 const advisorSession = { 'POST /api/auth/refresh': () => ({ status: 200, body: session() }) }
 
@@ -67,6 +67,7 @@ function renderDetail(notes: MeetingNoteList, extra: Parameters<typeof mockFetch
     'GET /api/students/1/meeting-notes': () => ({ status: 200, body: notes }),
     'GET /api/students/1/alerts': () => ({ status: 200, body: { items: [], followUp: null, gpaThreshold: 2 } }),
     'GET /api/students/1/curriculum-progress': () => ({ status: 200, body: { hasCurriculum: false, curriculumName: null, graduationEcts: 240, totalEcts: 0, mandatoryCount: 0, mandatoryPassed: 0, currentSemester: 5, missing: [] } }),
+    ...emptyDocumentsHandler,
     ...extra,
   })
   renderApp(path)
@@ -292,5 +293,36 @@ describe('randevudan görüşme notu', () => {
     // Form kapanınca adresteki değerler temizlenir; sayfa yenilense form yeniden açılmaz
     await userEvent.click(within(dialog).getByRole('button', { name: 'Vazgeç' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+})
+
+describe('öğrenci detayında belgeler', () => {
+  it('shows the student documents with review actions', async () => {
+    const calls = renderDetail(list([]), {
+      'GET /api/documents': () => ({
+        status: 200,
+        body: {
+          items: [
+            {
+              id: 5, studentId: 1, studentNumber: '220201034', studentFirstName: 'Mehmet', studentLastName: 'Yılmaz',
+              type: 'Internship', description: null, fileName: 'staj_kabul.pdf', contentType: 'application/pdf', sizeBytes: 900,
+              uploadedAt: '2026-11-19T09:00:00Z', status: 'Pending', effectiveStatus: 'Pending', reviewNote: null,
+              reviewedByName: null, reviewedAt: null, replacesDocumentId: null, replacesFileName: null, replacedByDocumentId: null,
+              canReview: true, canDelete: false, canReplace: false,
+            },
+          ],
+          totalCount: 1, page: 1, pageSize: 10, canUpload: false, pendingCount: 0, maxPending: 10,
+        },
+      }),
+    })
+
+    const card = (await screen.findByRole('heading', { name: 'Belgeler' })).closest('section')!
+    const row = (await within(card).findAllByRole('row'))[1]!
+    expect(row).toHaveTextContent('staj_kabul.pdf')
+    expect(row).toHaveTextContent('Bekliyor')
+    expect(within(row).getByRole('button', { name: 'İncelendi' })).toBeInTheDocument()
+    // Öğrenci detayında yalnızca bu öğrencinin belgeleri istenir; öğrenci sütunu yok
+    expect(calls.find((c) => c.key === 'GET /api/documents')!.query.get('studentId')).toBe('1')
+    expect(within(card).queryByRole('columnheader', { name: 'Öğrenci' })).not.toBeInTheDocument()
   })
 })

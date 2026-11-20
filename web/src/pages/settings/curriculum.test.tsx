@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import type { CurriculumDetail, CurriculumProgress, StudentDetail } from '../../api/types'
-import { mockFetch, renderApp, session, user } from '../../test/utils'
+import { mockFetch, renderApp, session, user, emptyDocumentsHandler } from '../../test/utils'
 
 const adminSession = {
   'POST /api/auth/refresh': () => ({
@@ -186,6 +186,7 @@ describe('Öğrenci detayı: eksik zorunlu dersler', () => {
       'GET /api/students/1/meeting-notes': () => ({ status: 200, body: { items: [], totalCount: 0, page: 1, pageSize: 10, canCreate: true } }),
       'GET /api/students/1/alerts': () => ({ status: 200, body: { items: alertItems, followUp: null, gpaThreshold: 2 } }),
       'GET /api/students/1/curriculum-progress': () => ({ status: 200, body: progressBody }),
+      ...emptyDocumentsHandler,
     })
     renderApp('/ogrencilerim/1')
   }

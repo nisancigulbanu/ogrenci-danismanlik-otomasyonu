@@ -10,5 +10,6 @@ Her alt adımdan önce hazırlanıp onaylanan ayrıntılı planlar. Genel plan: 
 | 2.4 Müfredat ve eksik dersler | [2.4-mufredat.md](2.4-mufredat.md) |
 | 2.5 Danışman paneli | [2.5-danisman-paneli.md](2.5-danisman-paneli.md) |
 | 3.1 Randevu sistemi | [3.1-randevu.md](3.1-randevu.md) |
+| 3.2 Belge yükleme | [3.2-belge-yukleme.md](3.2-belge-yukleme.md) |
 
 Yeni adımın planı onaylanınca buraya `<adım>-<kısa-ad>.md` adıyla eklenir.

@@ -6,12 +6,14 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using OgrenciDanismanlik.Application.Auditing;
 using OgrenciDanismanlik.Application.Auth;
 using OgrenciDanismanlik.Application.Common;
+using OgrenciDanismanlik.Application.Documents;
 using OgrenciDanismanlik.Application.Obis;
 using OgrenciDanismanlik.Infrastructure.Auditing;
 using OgrenciDanismanlik.Infrastructure.Identity;
 using OgrenciDanismanlik.Infrastructure.Obis;
 using OgrenciDanismanlik.Infrastructure.Obis.Fake;
 using OgrenciDanismanlik.Infrastructure.Persistence;
+using OgrenciDanismanlik.Infrastructure.Storage;
 
 namespace OgrenciDanismanlik.Infrastructure;
 
@@ -36,6 +38,10 @@ public static class DependencyInjection
         services.TryAddSingleton(TimeProvider.System);
         services.AddHttpContextAccessor();
         services.AddScoped<IAuditLogger, AuditLogger>();
+
+        // Yüklenen belgeler sunucu diskinde (CLAUDE.md ilke 8)
+        services.Configure<DocumentOptions>(configuration.GetSection(DocumentOptions.SectionName));
+        services.AddSingleton<IDocumentStorage, LocalDocumentStorage>();
 
         AddIdentity(services, configuration);
         AddObis(services, configuration);

@@ -30,6 +30,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
     public DbSet<DepartmentAlertSettings> DepartmentAlertSettings => Set<DepartmentAlertSettings>();
     public DbSet<AdvisorAvailability> AdvisorAvailabilities => Set<AdvisorAvailability>();
     public DbSet<Appointment> Appointments => Set<Appointment>();
+    public DbSet<Document> Documents => Set<Document>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<SyncRun> SyncRuns => Set<SyncRun>();
 
@@ -56,6 +57,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
         configurationBuilder.Properties<MeetingTopic>().HaveConversion<string>().HaveMaxLength(30);
         configurationBuilder.Properties<AlertType>().HaveConversion<string>().HaveMaxLength(30);
         configurationBuilder.Properties<AppointmentStatus>().HaveConversion<string>().HaveMaxLength(20);
+        configurationBuilder.Properties<DocumentType>().HaveConversion<string>().HaveMaxLength(20);
+        configurationBuilder.Properties<DocumentStatus>().HaveConversion<string>().HaveMaxLength(20);
 
         // Not ortalamaları 0.00–4.00 aralığında
         configurationBuilder.Properties<decimal>().HavePrecision(3, 2);

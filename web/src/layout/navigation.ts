@@ -26,12 +26,13 @@ export const navigationByRole: Record<Role, NavItem[]> = {
     { path: '/panel', label: 'Panel', icon: House },
     { path: '/ogrencilerim', label: 'Öğrencilerim', icon: Users },
     { path: '/randevular', label: 'Randevular', icon: Calendar },
+    { path: '/belgeler', label: 'Belgeler', icon: FileText },
     { path: '/raporlar', label: 'Raporlar', icon: ChartColumn, plannedStep: 'sonraki sürüm' },
   ],
   Student: [
     { path: '/ana-sayfa', label: 'Ana sayfa', icon: House, plannedStep: '3.4' },
     { path: '/randevularim', label: 'Randevularım', icon: Calendar },
-    { path: '/belgelerim', label: 'Belgelerim', icon: FileText, plannedStep: '3.2' },
+    { path: '/belgelerim', label: 'Belgelerim', icon: FileText },
   ],
   DepartmentAdmin: [
     { path: '/ogrenciler', label: 'Öğrenciler', icon: Users },

@@ -1368,6 +1368,231 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    view?: components["schemas"]["DocumentView"];
+                    studentId?: number;
+                    page?: number;
+                    pageSize?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["DocumentList"];
+                        "application/json": components["schemas"]["DocumentList"];
+                        "text/json": components["schemas"]["DocumentList"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": {
+                        File?: components["schemas"]["IFormFile"];
+                        Type?: components["schemas"]["DocumentType"];
+                        Description?: string;
+                        /** Format: int32 */
+                        ReplacesDocumentId?: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["DocumentItem"];
+                        "application/json": components["schemas"]["DocumentItem"];
+                        "text/json": components["schemas"]["DocumentItem"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/documents/{id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    inline?: boolean;
+                };
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/octet-stream": components["schemas"]["FileStreamResult"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/documents/{id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReviewDocumentRequest"];
+                    "text/json": components["schemas"]["ReviewDocumentRequest"];
+                    "application/*+json": components["schemas"]["ReviewDocumentRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["DocumentItem"];
+                        "application/json": components["schemas"]["DocumentItem"];
+                        "text/json": components["schemas"]["DocumentItem"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/documents/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/kvkk/notice": {
         parameters: {
             query?: never;
@@ -2167,10 +2392,76 @@ export interface components {
         };
         /** @enum {unknown} */
         DayOfWeek: "Sunday" | "Monday" | "Tuesday" | "Wednesday" | "Thursday" | "Friday" | "Saturday";
+        DocumentItem: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            studentId: number;
+            studentNumber: string;
+            studentFirstName: string;
+            studentLastName: string;
+            type: components["schemas"]["DocumentType"];
+            description: null | string;
+            fileName: string;
+            contentType: string;
+            /** Format: int64 */
+            sizeBytes: number;
+            /** Format: date-time */
+            uploadedAt: string;
+            status: components["schemas"]["DocumentStatus"];
+            effectiveStatus: components["schemas"]["EffectiveDocumentStatus"];
+            reviewNote: null | string;
+            reviewedByName: null | string;
+            /** Format: date-time */
+            reviewedAt: null | string;
+            /** Format: int32 */
+            replacesDocumentId: null | number;
+            replacesFileName: null | string;
+            /** Format: int32 */
+            replacedByDocumentId: null | number;
+            canReview: boolean;
+            canDelete: boolean;
+            canReplace: boolean;
+        };
+        DocumentList: {
+            items: components["schemas"]["DocumentItem"][];
+            /** Format: int32 */
+            totalCount: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            canUpload: boolean;
+            /** Format: int32 */
+            pendingCount: number;
+            /** Format: int32 */
+            maxPending: number;
+        };
+        /** @enum {unknown} */
+        DocumentStatus: "Pending" | "Reviewed" | "CorrectionRequested";
+        /** @enum {unknown} */
+        DocumentType: "Internship" | "Petition" | "CourseExemption" | "Other";
+        /** @enum {unknown} */
+        DocumentView: "All" | "Pending" | "Reviewed";
         /** @enum {unknown} */
         EffectiveAppointmentStatus: "Pending" | "Proposed" | "Approved" | "Rejected" | "Cancelled" | "Completed" | "NoShow" | "Expired" | "AwaitingOutcome";
         /** @enum {unknown} */
+        EffectiveDocumentStatus: "Pending" | "Reviewed" | "CorrectionRequested" | "Replaced";
+        /** @enum {unknown} */
         EnrollmentStatus: "Enrolled" | "Passed" | "Failed" | "Withdrawn";
+        EntityTagHeaderValue: {
+            tag?: components["schemas"]["StringSegment"];
+            isWeak?: boolean;
+        };
+        FileStreamResult: {
+            fileStream?: components["schemas"]["Stream"];
+            contentType?: null | string;
+            fileDownloadName?: null | string;
+            /** Format: date-time */
+            lastModified?: null | string;
+            entityTag?: null | components["schemas"]["EntityTagHeaderValue"];
+            enableRangeProcessing?: boolean;
+        };
         FollowUpInfo: {
             /** Format: int32 */
             meetingNoteId: number;
@@ -2179,6 +2470,8 @@ export interface components {
             /** Format: date */
             nextMeetingDate: null | string;
         };
+        /** Format: binary */
+        IFormFile: string;
         KvkkNotice: {
             version: string;
             content: string;
@@ -2316,6 +2609,10 @@ export interface components {
         RefreshRequest: {
             refreshToken: null | string;
         };
+        ReviewDocumentRequest: {
+            status: components["schemas"]["DocumentStatus"];
+            note: null | string;
+        };
         SlotItem: {
             /** Format: date */
             date: string;
@@ -2327,6 +2624,17 @@ export interface components {
         };
         /** @enum {unknown} */
         SlotState: "Available" | "Taken" | "Past";
+        /** Format: binary */
+        Stream: string;
+        StringSegment: {
+            buffer?: null | string;
+            /** Format: int32 */
+            offset?: number;
+            /** Format: int32 */
+            length?: number;
+            value?: null | string;
+            hasValue?: boolean;
+        };
         StudentAlertItem: {
             /** Format: int32 */
             id: number;

@@ -1,0 +1,241 @@
+/* Belge ekranları (tasarım 14 ve danışmanın belge incelemesi) */
+
+.uploadCard {
+  margin-bottom: 24px;
+}
+
+.uploadForm {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.formRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.fieldError,
+.inlineError {
+  margin: -8px 0 0;
+  font-size: var(--font-size-sm);
+  color: var(--warning);
+}
+
+.inlineError {
+  margin: 0;
+}
+
+/* Seçilen dosya satırı: tür rozeti, ad, boyut, ilerleme, kaldır */
+.selectedFile {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  min-width: 0;
+}
+
+.selectedMain {
+  flex: 1;
+  min-width: 0;
+}
+
+.selectedTop {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.selectedSize {
+  flex-shrink: 0;
+  font-size: var(--font-size-md);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.progress {
+  margin-top: 8px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--chart-track);
+  overflow: hidden;
+}
+
+.progressBar {
+  height: 100%;
+  background: var(--primary);
+  transition: width 0.2s ease;
+}
+
+.removeButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--border-input);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text-subtle);
+  cursor: pointer;
+}
+
+.formActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+/* Tablo hücreleri */
+.fileCell {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.fileText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.fileColumn {
+  min-width: 240px;
+}
+
+.statusColumn {
+  min-width: 200px;
+}
+
+.kind {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-md);
+  background: var(--warning-soft);
+  color: var(--warning);
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+}
+
+.fileName {
+  font-weight: 500;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.cellNote {
+  margin-top: 4px;
+  font-size: var(--font-size-sm);
+  color: var(--text-muted);
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.studentLink {
+  font-weight: 500;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.studentLink:hover {
+  color: var(--primary);
+  text-decoration: underline;
+}
+
+.rowActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px 12px;
+}
+
+.smallButton {
+  height: 36px;
+  padding: 0 14px;
+  font-size: var(--font-size-md);
+  white-space: nowrap;
+}
+
+/* Danışman tablosunda dosya bağlantıları adın altında; inceleme düğmeleri sağda yan yana */
+.fileLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 8px;
+  padding-left: 50px;
+}
+
+.reviewActions {
+  flex-wrap: nowrap;
+}
+
+.linkButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--font-size-md);
+  font-weight: 500;
+  color: var(--primary);
+  text-decoration: underline;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.linkButton:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.empty {
+  color: var(--text-muted);
+}
+
+.sections {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+
+.dialogForm {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.dialogForm p {
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+.dialogActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+@media (max-width: 700px) {
+  .formRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .formActions > * {
+    flex: 1;
+  }
+}

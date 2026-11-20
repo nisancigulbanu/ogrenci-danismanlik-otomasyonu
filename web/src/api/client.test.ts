@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { mockFetch, session } from '../test/utils'
-import { ApiError, apiFetch, resetClientForTests, setSession } from './client'
+import { mockFetch, mockXhrUpload, session } from '../test/utils'
+import { ApiError, apiFetch, apiUpload, resetClientForTests, setSession, UploadAbortedError } from './client'
 
 describe('apiFetch', () => {
   beforeEach(() => resetClientForTests())
@@ -59,5 +59,45 @@ describe('apiFetch', () => {
 
     expect(error.code).toBe('password_change_required')
     expect(error.message).toBe('Devam etmek için şifrenizi değiştirmeniz gerekiyor.')
+  })
+})
+
+describe('apiUpload', () => {
+  beforeEach(() => resetClientForTests())
+
+  it('reports progress, sends headers and returns the created item', async () => {
+    setSession(session())
+    const uploads = mockXhrUpload(() => ({ status: 201, body: { id: 7 } }))
+    const progress: number[] = []
+
+    const result = await apiUpload<{ id: number }>('/api/documents', new FormData(), { onProgress: (p) => progress.push(p) })
+
+    expect(result).toEqual({ id: 7 })
+    expect(progress).toEqual([50, 100])
+    expect(uploads[0]!.headers['X-Auth-Client']).toBe('web')
+    expect(uploads[0]!.headers.Authorization).toBe('Bearer access-1')
+  })
+
+  it('refreshes the session once on 401 and retries', async () => {
+    setSession(session(undefined, 'expired'))
+    mockFetch({ 'POST /api/auth/refresh': () => ({ status: 200, body: session(undefined, 'fresh') }) })
+    const uploads = mockXhrUpload(({ headers }) =>
+      headers.Authorization === 'Bearer fresh' ? { status: 201, body: { id: 1 } } : { status: 401 },
+    )
+
+    await expect(apiUpload('/api/documents', new FormData())).resolves.toEqual({ id: 1 })
+    expect(uploads.map((u) => u.headers.Authorization)).toEqual(['Bearer expired', 'Bearer fresh'])
+  })
+
+  it('turns server problems into Turkish errors and aborts on signal', async () => {
+    setSession(session())
+    mockXhrUpload(() => ({ status: 400, body: { title: 'Dosya en fazla 10 MB olabilir.' } }))
+    await expect(apiUpload('/api/documents', new FormData())).rejects.toThrow('Dosya en fazla 10 MB olabilir.')
+
+    mockXhrUpload(() => new Promise(() => {}))
+    const controller = new AbortController()
+    const pending = apiUpload('/api/documents', new FormData(), { signal: controller.signal })
+    controller.abort()
+    await expect(pending).rejects.toBeInstanceOf(UploadAbortedError)
   })
 })

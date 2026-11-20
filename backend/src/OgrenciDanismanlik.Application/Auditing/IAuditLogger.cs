@@ -26,6 +26,9 @@ public static class AuditActions
     public const string StudentViewed = "StudentViewed";
     public const string StudentAccessDenied = "StudentAccessDenied";
 
+    /// <summary>Öğrencinin yüklediği belgenin indirilmesi / görüntülenmesi (EntityId = belge Id).</summary>
+    public const string DocumentDownloaded = "DocumentDownloaded";
+
     // Kayıt değişiklikleri (AuditSaveChangesInterceptor otomatik yazar)
     public const string Created = "Created";
     public const string Updated = "Updated";

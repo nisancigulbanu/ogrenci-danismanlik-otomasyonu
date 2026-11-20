@@ -14,6 +14,7 @@ import { StatTile } from '../../components/StatTile'
 import tableStyles from '../../components/Table.module.css'
 import { TermGpaChart } from '../../components/TermGpaChart'
 import { newNoteValuesFrom } from '../../lib/appointments'
+import { DocumentsTable } from '../documents/AdvisorDocumentsPage'
 import { formatGpa, formatMonthYear, isGpaBelow, studentStatusLabels } from '../../lib/format'
 import { AlertsCard } from './AlertsCard'
 import { CurriculumProgressCard } from './CurriculumProgressCard'
@@ -127,6 +128,9 @@ function StudentDetailView({ student }: { student: StudentDetail }) {
         />
         <AlertsCard studentId={student.id} />
       </div>
+
+      {/* Öğrencinin ilettiği belgeler (3.2); danışman buradan da inceler */}
+      <DocumentsTable title="Belgeler" view="All" empty="Öğrenci henüz belge iletmedi." studentId={student.id} />
 
       {showTranscript ? <TranscriptDialog studentId={student.id} studentName={name} onClose={() => setShowTranscript(false)} /> : null}
     </div>

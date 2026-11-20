@@ -70,6 +70,13 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 | K-55 | Danışman değişince açık randevular sistemce iptal edilir | 3.1 | Raporda yoktu |
 | K-56 | Panelde randevu KPI'sı ve kartları; takip verisi sol sütunda kalır | 3.1 | Rapordan farklı |
 | K-57 | Tamamlanan randevudan görüşme notu formu dolu açılır (şema bağı yok) | 3.1 | Raporda yoktu |
+| K-58 | Belge türleri sabit; "Diğer" için açıklama zorunlu | 3.2 | Raporda yoktu |
+| K-59 | Dosya türü imzadan denetlenir; diskte GUID adla saklanır | 3.2 | Rapordan |
+| K-60 | Düzeltilmiş sürüm önceki belgeye bağlanır | 3.2 | Raporda yoktu |
+| K-61 | Öğrenci yalnızca incelenmemiş belgesini geri çeker | 3.2 | Raporda yoktu |
+| K-62 | Belge erişimi: öğrenci kendisi, aktif danışman tüm geçmiş | 3.2 | Rapordan |
+| K-63 | İndirme yetkili istekle; görüntüleme audit log'a yazılır | 3.2 | Raporda yoktu |
+| K-64 | Öğrenci başına en fazla 10 bekleyen belge | 3.2 | Raporda yoktu |
 
 ---
 
@@ -531,6 +538,43 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 - **Karar:** "Tamamlandı" işaretlenince ve geçmiş listesinde "Görüşme notu yaz" bağlantısı çıkar; öğrenci detayını `?not=yeni&tarih=…&tur=…&konu=…` ile açar ve mevcut not formu bu değerlerle dolu gelir. Adresteki değerler yalnızca geçerliyse kullanılır. Şema değişmedi; not isteğe bağlıdır.
 - **Neden:** Danışmana iş yükü bindirmeden kayıt alışkanlığını desteklemek. Zorunlu bağlı not (MeetingNotes'a `AppointmentId`) mevcut tabloyu değiştirir ve "tamamlandı"yı nota bağlardı.
 
+## Aşama 3.2: Belge yükleme
+
+### K-58 · Belge türleri sabit; "Diğer" için açıklama zorunlu
+- **Durum:** Raporda yoktu (türler tasarım 14'ten).
+- **Karar:** Türler kodda enum: Staj belgesi, Dilekçe, Ders muafiyet talebi, Diğer. "Diğer" seçilince açıklama zorunludur (kullanıcı isteği). Kural sunucuda (`DocumentRules.ValidateDetails`); arayüz etiketi "Açıklama" olur ve alanı zorunlu işaretler.
+- **Neden:** Danışman belgenin ne olduğunu anlayabilsin. Yönetici ekranından tür yönetimi ek tablo ve ekran gerektirirdi; yeni tür gerekirse koda eklenir.
+
+### K-59 · Dosya türü imzadan denetlenir; diskte GUID adla saklanır
+- **Durum:** Rapordan (F10: PDF/JPG/PNG, boyut sınırı; CLAUDE.md ilke 8).
+- **Karar:** Sunucu dosyanın ilk baytlarına bakar (`%PDF-`, JPEG `FF D8 FF`, PNG imzası). Uzantı imzayla uyuşmalı; en fazla 10 MB (tam 10 MB geçer). Dosya `Documents:StoragePath` klasörüne sunucuda üretilen GUID adla, uzantısız yazılır; istemcinin verdiği ad diske gitmez (yol geçişi olmaz), yalnızca kısaltılıp temizlenerek veritabanında gösterim adı olarak tutulur. Önce dosya yazılır, kayıt başarısız olursa silinir; silmede önce kayıt, sonra dosya. İndirmede içerik türü sunucunun tespit ettiği türdür, `X-Content-Type-Options: nosniff` eklenir. Yeni paket yok; virüs taraması kapsam dışı (kurulumda Bilgi İşlem'in taraması önerilir).
+- **Neden:** Yalnızca uzantıya bakmak, adı .pdf yapılmış bir program dosyasını kabul ederdi.
+
+### K-60 · Düzeltilmiş sürüm önceki belgeye bağlanır
+- **Durum:** Raporda yoktu (Senaryo 4: "düzeltme istendi").
+- **Karar:** "Düzeltme istendi" denen belgenin satırında "Düzeltilmiş sürümü yükle" çıkar; yeni belge `ReplacesDocumentId` ile öncekine bağlanır, türü öncekinden alınır. Bir belgenin en fazla bir düzeltilmiş sürümü olur (`UX_Documents_Replaces`). Önceki belge "Yerine yenisi gönderildi" görünür; bu durum saklanmaz, bağlı sürüm olup olmadığından hesaplanır. Düzeltilmiş sürüm geri çekilirse önceki belge yeniden düzeltilebilir.
+- **Neden:** Danışman hangi düzeltmenin hangi belgeye ait olduğunu eşleştirmek zorunda kalmasın; geçmiş korunur.
+
+### K-61 · Öğrenci yalnızca incelenmemiş belgesini geri çeker
+- **Durum:** Raporda yoktu.
+- **Karar:** Durumu "Bekliyor" olan belgeyi sahibi öğrenci silebilir ("Geri çek"); dosya diskten de silinir, silme audit log'a yazılır. İncelenmiş belge silinmez (409). Danışman belge silmez. İnceleme yalnızca bekleyen belgeye yapılır; yeniden inceleme yok.
+- **Neden:** Yanlış dosyayı düzeltme imkânı, ama danışmanın inceleme kaydı kaybolmasın.
+
+### K-62 · Belge erişimi
+- **Durum:** Rapordan (Bölüm 4 yetki tablosu, tasarım ilkesi 3).
+- **Karar:** Belgeler öğrenciye aittir. Öğrenci yalnızca kendi belgelerini yükler, görür, indirir. Danışman yalnızca kendisine aktif atanmış öğrencilerin belgelerini (önceki danışman dönemindekiler dahil) görür, indirir ve inceler; eski danışman erişimini kaybeder, bekleyen belge yeni danışmanın listesine geçer (görüşme notlarıyla aynı kural). Bölüm ve sistem yöneticisi belge görmez. Danışman menüsünde "Belgeler" (`/belgeler`), öğrenci detayında "Belgeler" kartı var.
+- **Neden:** En az yetki; danışman değişince süreç kesilmesin.
+
+### K-63 · İndirme yetkili istekle; görüntüleme audit log'a yazılır
+- **Durum:** Raporda yoktu.
+- **Karar:** Access token yalnızca bellekte tutulduğu için (K-6) düz bağlantı kullanılamaz; web dosyayı yetkili `fetch` ile Blob olarak alır. "İndir" kaydeder, "Görüntüle" tıklama anında açılan sekmede gösterir (açılır pencere engelleyicisine takılmamak için). Her indirme/görüntüleme `DocumentDownloaded` olarak audit log'a yazılır (dosya adı yazılmaz). Yükleme ilerlemesi için `XMLHttpRequest` kullanılır (fetch ilerleme bildirmez); 401'de oturum bir kez yenilenip tekrar denenir, X ile iptal edilebilir.
+- **Neden:** Öğrenci verisinin görüntülenmesi KVKK açısından izlenebilir olmalı (F14).
+
+### K-64 · Öğrenci başına en fazla 10 bekleyen belge
+- **Durum:** Raporda yoktu.
+- **Karar:** İncelenmeyi bekleyen 10 belgesi olan öğrenci yenisini yükleyemez (400; form pasif ve açıklamalı). İncelenmiş belgeler sayılmaz.
+- **Neden:** Sunucu diskinin bir hesapla doldurulmasına karşı basit bir güvenlik sınırı.
+
 ---
 
 ## Sonraki adımlara bırakılanlar
@@ -543,5 +587,7 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 | Randevu bildirimleri (talep, onay, öneri, iptal; serviste kancası hazır) ve menüdeki bekleyen talep sayısı rozeti | 3.3 |
 | Öğrenci detayında randevular sekmesi (`GET /api/appointments?studentId=` hazır) | 3.4 |
 | Müsaitlikte belirli bir günü kapatma (izin, toplantı) | ileride |
+| Belge bildirimleri (yeni belge, incelendi, düzeltme istendi; serviste kancası hazır) | 3.3 |
+| Belgelerde virüs taraması, saklama süresi ve arşivleme | ileride |
 | Öğrenciye/gruba müfredat ataması, ders eşdeğerlik (intibak) tablosu, CSV içe aktarma | ileride |
 | Gece senkronizasyon görevi, gerçek OBİS bağlantısı | 4.2 |

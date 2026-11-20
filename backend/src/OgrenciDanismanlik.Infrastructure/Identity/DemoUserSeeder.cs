@@ -7,15 +7,16 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using OgrenciDanismanlik.Application.Appointments;
 using OgrenciDanismanlik.Application.Common;
+using OgrenciDanismanlik.Application.Documents;
 using OgrenciDanismanlik.Domain;
 using OgrenciDanismanlik.Infrastructure.Persistence;
 
 namespace OgrenciDanismanlik.Infrastructure.Identity;
 
 /// <summary>
-/// YALNIZCA GELİŞTİRME İÇİN: sahte öğrenci ve danışmanlara, ayrıca iki yöneticiye ortak şifreli demo hesap açar.
-/// "DemoUsers:Enabled" yalnızca appsettings.Development.json'da açıktır.
-/// Gerçek hesapların nasıl açılacağı Bilgi İşlem ile kurumsal giriş (SSO) netleşince belirlenecek.
+/// YALNIZCA GELÄ°ÅžTÄ°RME Ä°Ã‡Ä°N: sahte Ã¶ÄŸrenci ve danÄ±ÅŸmanlara, ayrÄ±ca iki yÃ¶neticiye ortak ÅŸifreli demo hesap aÃ§ar.
+/// "DemoUsers:Enabled" yalnÄ±zca appsettings.Development.json'da aÃ§Ä±ktÄ±r.
+/// GerÃ§ek hesaplarÄ±n nasÄ±l aÃ§Ä±lacaÄŸÄ± Bilgi Ä°ÅŸlem ile kurumsal giriÅŸ (SSO) netleÅŸince belirlenecek.
 /// </summary>
 public static class DemoUserSeeder
 {
@@ -40,9 +41,9 @@ public static class DemoUserSeeder
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
         var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger(nameof(DemoUserSeeder));
         var password = configuration["DemoUsers:Password"]
-            ?? throw new InvalidOperationException("DemoUsers:Password tanımlı değil.");
+            ?? throw new InvalidOperationException("DemoUsers:Password tanÄ±mlÄ± deÄŸil.");
 
-        // Yüzlerce hesap için şifreyi tek tek hash'lemek yavaş olduğundan aynı hash kullanılır (yalnızca demo)
+        // YÃ¼zlerce hesap iÃ§in ÅŸifreyi tek tek hash'lemek yavaÅŸ olduÄŸundan aynÄ± hash kullanÄ±lÄ±r (yalnÄ±zca demo)
         var passwordHash = userManager.PasswordHasher.HashPassword(new AppUser { DisplayName = "" }, password);
         var roleIds = await db.Roles.ToDictionaryAsync(r => r.Name!, r => r.Id);
         var existingUserNames = (await db.Users.Select(u => u.UserName!).ToListAsync()).ToHashSet();
@@ -90,44 +91,51 @@ public static class DemoUserSeeder
         var departmentId = await db.Departments.OrderBy(d => d.Id).Select(d => (int?)d.Id).FirstOrDefaultAsync();
         Add(new AppUser
             {
-                UserName = DepartmentAdminUserName, Email = "bolum.admin@ornek.edu.tr", DisplayName = "Bölüm Yetkilisi",
+                UserName = DepartmentAdminUserName, Email = "bolum.admin@ornek.edu.tr", DisplayName = "BÃ¶lÃ¼m Yetkilisi",
                 DepartmentId = departmentId
             },
             Roles.DepartmentAdmin);
 
-        // Bölüm bilgisi eklenmeden önce oluşturulmuş demo hesabı güncelle
+        // BÃ¶lÃ¼m bilgisi eklenmeden Ã¶nce oluÅŸturulmuÅŸ demo hesabÄ± gÃ¼ncelle
         var existingDepartmentAdmin = await db.Users.SingleOrDefaultAsync(u => u.UserName == DepartmentAdminUserName);
         if (existingDepartmentAdmin is { DepartmentId: null } && departmentId is not null)
         {
             existingDepartmentAdmin.DepartmentId = departmentId;
             created++;
         }
-        Add(new AppUser { UserName = SystemAdminUserName, Email = "sistem.admin@ornek.edu.tr", DisplayName = "Sistem Yöneticisi" },
+        Add(new AppUser { UserName = SystemAdminUserName, Email = "sistem.admin@ornek.edu.tr", DisplayName = "Sistem YÃ¶neticisi" },
             Roles.SystemAdmin);
 
         if (created > 0)
         {
             await db.SaveChangesAsync();
-            logger.LogInformation("{Count} demo hesap oluşturuldu/güncellendi (ortak geliştirme şifresiyle).", created);
+            logger.LogInformation("{Count} demo hesap oluÅŸturuldu/gÃ¼ncellendi (ortak geliÅŸtirme ÅŸifresiyle).", created);
         }
 
         var notes = await DemoMeetingNoteSeeder.SeedAsync(db, scope.ServiceProvider.GetRequiredService<IAppClock>());
         if (notes > 0)
         {
-            logger.LogInformation("{Count} demo görüşme notu eklendi.", notes);
+            logger.LogInformation("{Count} demo gÃ¶rÃ¼ÅŸme notu eklendi.", notes);
         }
 
         var appointments = await DemoAppointmentSeeder.SeedAsync(db, scope.ServiceProvider.GetRequiredService<IAppClock>(),
             scope.ServiceProvider.GetRequiredService<IOptions<AppointmentOptions>>().Value.SlotMinutes);
         if (appointments > 0)
         {
-            logger.LogInformation("{Count} demo randevu ve danışman müsaitliği eklendi.", appointments);
+            logger.LogInformation("{Count} demo randevu ve danÄ±ÅŸman mÃ¼saitliÄŸi eklendi.", appointments);
+        }
+
+        var documents = await DemoDocumentSeeder.SeedAsync(db, scope.ServiceProvider.GetRequiredService<IDocumentStorage>(),
+            scope.ServiceProvider.GetRequiredService<IAppClock>());
+        if (documents > 0)
+        {
+            logger.LogInformation("{Count} demo belge eklendi.", documents);
         }
 
         var curriculumCourses = await DemoCurriculumSeeder.SeedAsync(db, scope.ServiceProvider.GetRequiredService<TimeProvider>());
         if (curriculumCourses > 0)
         {
-            logger.LogInformation("Demo müfredat yüklendi: {Count} ders.", curriculumCourses);
+            logger.LogInformation("Demo mÃ¼fredat yÃ¼klendi: {Count} ders.", curriculumCourses);
         }
     }
 }

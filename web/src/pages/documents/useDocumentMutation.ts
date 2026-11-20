@@ -1,0 +1,13 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+
+/** Belge listesini değiştiren istek; başarılı olunca tüm belge listeleri (öğrenci, danışman, öğrenci detayı) yenilenir. */
+export function useDocumentMutation<TVariables, TResult>(mutationFn: (variables: TVariables) => Promise<TResult>, onSuccess?: () => void) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn,
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['documents'] })
+      onSuccess?.()
+    },
+  })
+}

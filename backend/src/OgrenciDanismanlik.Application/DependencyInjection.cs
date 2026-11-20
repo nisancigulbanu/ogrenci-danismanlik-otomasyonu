@@ -5,6 +5,7 @@ using OgrenciDanismanlik.Application.Appointments;
 using OgrenciDanismanlik.Application.Common;
 using OgrenciDanismanlik.Application.Curricula;
 using OgrenciDanismanlik.Application.Dashboard;
+using OgrenciDanismanlik.Application.Documents;
 using OgrenciDanismanlik.Application.MeetingNotes;
 using OgrenciDanismanlik.Application.Students;
 using OgrenciDanismanlik.Application.Terms;
@@ -35,6 +36,7 @@ public static class DependencyInjection
         services.AddScoped<IAdvisorDashboardService, AdvisorDashboardService>();
         services.AddScoped<IAvailabilityService, AvailabilityService>();
         services.AddScoped<IAppointmentService, AppointmentService>();
+        services.AddScoped<IDocumentService, DocumentService>();
         return services;
     }
 }

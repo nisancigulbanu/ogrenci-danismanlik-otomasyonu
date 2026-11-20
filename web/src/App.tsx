@@ -10,6 +10,8 @@ import { KvkkConsentPage } from './pages/KvkkConsentPage'
 import { AdvisorAppointmentsPage } from './pages/appointments/AdvisorAppointmentsPage'
 import { StudentAppointmentsPage } from './pages/appointments/StudentAppointmentsPage'
 import { AdvisorAssignmentPage } from './pages/assignments/AdvisorAssignmentPage'
+import { AdvisorDocumentsPage } from './pages/documents/AdvisorDocumentsPage'
+import { StudentDocumentsPage } from './pages/documents/StudentDocumentsPage'
 import { LoginPage } from './pages/LoginPage'
 import { PlaceholderPage } from './pages/PlaceholderPage'
 import { AdvisorPanelPage } from './pages/panel/AdvisorPanelPage'
@@ -18,7 +20,7 @@ import { StudentDetailPage } from './pages/students/StudentDetailPage'
 import { StudentListPage } from './pages/students/StudentListPage'
 
 /** Gerçek ekranı olan sayfalar; diğer menü sayfaları yol haritasına göre eklenene kadar yer tutucudur. */
-const implementedPaths = new Set(['/panel', '/ogrencilerim', '/randevular', '/randevularim', '/ogrenciler', '/danisman-atama', '/ayarlar'])
+const implementedPaths = new Set(['/panel', '/ogrencilerim', '/randevular', '/randevularim', '/belgeler', '/belgelerim', '/ogrenciler', '/danisman-atama', '/ayarlar'])
 const placeholderPaths = [...new Set(Object.values(navigationByRole).flatMap((items) => items.map((i) => i.path)))].filter(
   (path) => !implementedPaths.has(path),
 )
@@ -97,6 +99,22 @@ export function App() {
           element={
             <RequireRole roles={['Student']}>
               <StudentAppointmentsPage />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/belgeler"
+          element={
+            <RequireRole roles={['Advisor']}>
+              <AdvisorDocumentsPage />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/belgelerim"
+          element={
+            <RequireRole roles={['Student']}>
+              <StudentDocumentsPage />
             </RequireRole>
           }
         />

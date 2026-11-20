@@ -73,7 +73,8 @@ async function doRefresh(): Promise<AuthResponse | null> {
 
 export async function apiFetch<T>(path: string, init: RequestInit = {}, retryOnUnauthorized = true): Promise<T> {
   const headers: Record<string, string> = { ...CLIENT_HEADERS, ...(init.headers as Record<string, string> | undefined) }
-  if (init.body !== undefined) {
+  // FormData'da Content-Type'ı tarayıcı sınır (boundary) bilgisiyle kendisi koyar
+  if (init.body !== undefined && !(init.body instanceof FormData)) {
     headers['Content-Type'] = 'application/json'
   }
   if (accessToken) {
@@ -95,6 +96,83 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}, retryOnU
   }
   if (response.status === 204) {
     return undefined as T
+  }
+  return (await response.json()) as T
+}
+
+/**
+ * Dosyayı yetkili istekle indirir. Access token yalnızca bellekte olduğu için düz bir bağlantı (<a href>) kullanılamaz;
+ * dosya Blob olarak alınır, "İndir" kaydeder, "Görüntüle" yeni sekmede açar.
+ */
+export async function apiDownload(path: string, retryOnUnauthorized = true): Promise<Blob> {
+  const headers: Record<string, string> = { 'X-Auth-Client': 'web' }
+  if (accessToken) {
+    headers.Authorization = `Bearer ${accessToken}`
+  }
+  const response = await fetch(path, { headers, credentials: 'same-origin' })
+  if (response.status === 401 && retryOnUnauthorized && (await refreshSession())) {
+    return apiDownload(path, false)
+  }
+  if (!response.ok) {
+    throw await toApiError(response)
+  }
+  return response.blob()
+}
+
+export interface UploadOptions {
+  /** Yükleme ilerlemesi, 0–100. */
+  onProgress?: (percent: number) => void
+  /** İptal (dosya satırındaki X). */
+  signal?: AbortSignal
+}
+
+/** Yükleme iptal edildi; kullanıcıya hata olarak gösterilmez. */
+export class UploadAbortedError extends Error {
+  constructor() {
+    super('Yükleme iptal edildi.')
+    this.name = 'UploadAbortedError'
+  }
+}
+
+/**
+ * Dosya yükleme. fetch yükleme ilerlemesini bildirmediği için XMLHttpRequest kullanılır (tasarımdaki ilerleme çubuğu).
+ * apiFetch ile aynı kurallar: 401'de oturum bir kez yenilenip istek tekrarlanır; hata Türkçe ApiError olur.
+ */
+export async function apiUpload<T>(path: string, body: FormData, options: UploadOptions = {}, retryOnUnauthorized = true): Promise<T> {
+  const result = await new Promise<{ status: number; text: string }>((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open('POST', path)
+    xhr.withCredentials = true
+    for (const [name, value] of Object.entries(CLIENT_HEADERS)) {
+      xhr.setRequestHeader(name, value)
+    }
+    if (accessToken) {
+      xhr.setRequestHeader('Authorization', `Bearer ${accessToken}`)
+    }
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable) {
+        options.onProgress?.(Math.round((event.loaded / event.total) * 100))
+      }
+    }
+    xhr.onload = () => resolve({ status: xhr.status, text: xhr.responseText })
+    xhr.onerror = () => reject(new ApiError(0, 'Sunucuya ulaşılamadı. Bağlantınızı kontrol edip tekrar deneyin.'))
+    xhr.onabort = () => reject(new UploadAbortedError())
+    if (options.signal) {
+      if (options.signal.aborted) {
+        reject(new UploadAbortedError())
+        return
+      }
+      options.signal.addEventListener('abort', () => xhr.abort(), { once: true })
+    }
+    xhr.send(body)
+  })
+
+  if (result.status === 401 && retryOnUnauthorized && (await refreshSession())) {
+    return apiUpload<T>(path, body, options, false)
+  }
+  const response = new Response(result.text || null, { status: result.status, headers: { 'Content-Type': 'application/json' } })
+  if (!response.ok) {
+    throw await toApiError(response)
   }
   return (await response.json()) as T
 }

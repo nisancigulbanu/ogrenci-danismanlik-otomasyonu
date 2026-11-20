@@ -111,3 +111,68 @@ export const emptyAdvisorDashboard: AdvisorDashboard = {
 export const emptyDashboardHandler = {
   'GET /api/advisor/dashboard': () => ({ status: 200, body: emptyAdvisorDashboard }),
 }
+
+/** Öğrenci detayındaki belgeler kartı için boş yanıt (3.2). */
+export const emptyDocumentsHandler = {
+  'GET /api/documents': () => ({
+    status: 200,
+    body: { items: [], totalCount: 0, page: 1, pageSize: 10, canUpload: false, pendingCount: 0, maxPending: 10 },
+  }),
+}
+
+type UploadHandler = (request: { url: string; body: FormData; headers: Record<string, string> }) =>
+  | { status: number; body?: unknown }
+  | Promise<{ status: number; body?: unknown }>
+
+/**
+ * Dosya yüklemesi XMLHttpRequest ile yapılır (ilerleme için); fetch sahtesi onu yakalamaz. Bu yardımcı XHR'ı sahteler:
+ * gönderimde ilerleme olayları (%50, %100) üretir, sonra handler'ın yanıtını verir. Handler bitmeyen bir Promise dönerse
+ * istek askıda kalır (iptal testi). Dönen dizi yapılan yüklemeleri içerir.
+ */
+export function mockXhrUpload(handler: UploadHandler) {
+  const uploads: { url: string; body: FormData; headers: Record<string, string>; aborted: boolean }[] = []
+
+  class FakeXhr {
+    status = 0
+    responseText = ''
+    withCredentials = false
+    upload: { onprogress: ((event: { lengthComputable: boolean; loaded: number; total: number }) => void) | null } = { onprogress: null }
+    onload: (() => void) | null = null
+    onerror: (() => void) | null = null
+    onabort: (() => void) | null = null
+    private url = ''
+    private headers: Record<string, string> = {}
+    private record: (typeof uploads)[number] | null = null
+
+    open(_method: string, url: string) {
+      this.url = url
+    }
+
+    setRequestHeader(name: string, value: string) {
+      this.headers[name] = value
+    }
+
+    abort() {
+      if (this.record) this.record.aborted = true
+      this.onabort?.()
+    }
+
+    send(body: FormData) {
+      this.record = { url: this.url, body, headers: this.headers, aborted: false }
+      uploads.push(this.record)
+      const record = this.record
+      void (async () => {
+        this.upload.onprogress?.({ lengthComputable: true, loaded: 50, total: 100 })
+        const result = await handler({ url: this.url, body, headers: this.headers })
+        if (record.aborted) return
+        this.upload.onprogress?.({ lengthComputable: true, loaded: 100, total: 100 })
+        this.status = result.status
+        this.responseText = result.body === undefined ? '' : JSON.stringify(result.body)
+        this.onload?.()
+      })()
+    }
+  }
+
+  vi.stubGlobal('XMLHttpRequest', FakeXhr)
+  return uploads
+}
