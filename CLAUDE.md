@@ -90,6 +90,8 @@ npm test                                   # Jest
 3. Randevu sistemi, belge yükleme, sistem içi bildirimler; mobil uygulama ekranları
 4. Testler ve düzeltmeler, OBİS veri kaynağının bağlanması (erişim alındıysa), dokümantasyon
 
+**Karar kaydı:** `docs/kararlar.md` (sunum için). Her adımın sonunda o adımın kararları eklenir. Adım öncesinde okunmaz; sıradaki numara veya değişen eski bir kayıt için yalnızca `grep` ile bakılır.
+
 ## Arayüz kuralları
 
 Referans tasarımlar `Danışmanlık Otomasyonu Ekranları-png/` klasöründe (PNG'ler + ayrıntılı HTML). Bir ekranı yapmadan önce ilgili PNG'ye bak; renk ve ölçüleri oradan al. Tasarımlar referanstır, ileride değişebilir.
