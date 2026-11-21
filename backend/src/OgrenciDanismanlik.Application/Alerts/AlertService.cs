@@ -134,7 +134,7 @@ public class AlertService(
         await db.SaveChangesAsync(cancellationToken);   // değişiklik audit log'a yazılır (IAuditedEntity)
 
         // Yeni eşikler hemen geçerli olsun: yalnızca bu bölüm yeniden değerlendirilir
-        var evaluation = await evaluator.EvaluateAsync(departmentId, cancellationToken);
+        var evaluation = await evaluator.EvaluateAsync(departmentId, notify: true, cancellationToken);
         return ServiceResult<AlertSettingsUpdateResult>.Ok(new AlertSettingsUpdateResult(ToSettings(entity), evaluation));
     }
 

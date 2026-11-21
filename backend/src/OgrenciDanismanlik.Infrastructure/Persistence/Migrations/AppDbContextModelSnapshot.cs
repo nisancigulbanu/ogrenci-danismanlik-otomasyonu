@@ -817,6 +817,79 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.Notification", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("GroupKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Link")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Payload")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<DateTime?>("ReadAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("RecipientAdvisorId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("RecipientStudentId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("RelatedStudentId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RelatedStudentId");
+
+                    b.HasIndex("RecipientAdvisorId", "GroupKey")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Notifications_OpenGroup")
+                        .HasFilter("[GroupKey] IS NOT NULL AND [ReadAt] IS NULL");
+
+                    b.HasIndex("RecipientAdvisorId", "ReadAt", "CreatedAt");
+
+                    b.HasIndex("RecipientStudentId", "ReadAt", "CreatedAt");
+
+                    b.ToTable("Notifications", t =>
+                        {
+                            t.HasCheckConstraint("CK_Notifications_OneRecipient", "([RecipientStudentId] IS NOT NULL AND [RecipientAdvisorId] IS NULL) OR ([RecipientStudentId] IS NULL AND [RecipientAdvisorId] IS NOT NULL)");
+                        });
+                });
+
             modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.Student", b =>
                 {
                     b.Property<int>("Id")
@@ -1420,6 +1493,30 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                     b.Navigation("Advisor");
 
                     b.Navigation("Student");
+                });
+
+            modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.Notification", b =>
+                {
+                    b.HasOne("OgrenciDanismanlik.Domain.Entities.Advisor", "RecipientAdvisor")
+                        .WithMany()
+                        .HasForeignKey("RecipientAdvisorId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("OgrenciDanismanlik.Domain.Entities.Student", "RecipientStudent")
+                        .WithMany()
+                        .HasForeignKey("RecipientStudentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("OgrenciDanismanlik.Domain.Entities.Student", "RelatedStudent")
+                        .WithMany()
+                        .HasForeignKey("RelatedStudentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("RecipientAdvisor");
+
+                    b.Navigation("RecipientStudent");
+
+                    b.Navigation("RelatedStudent");
                 });
 
             modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.Student", b =>

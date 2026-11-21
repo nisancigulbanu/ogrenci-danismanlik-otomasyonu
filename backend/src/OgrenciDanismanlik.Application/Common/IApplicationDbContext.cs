@@ -26,6 +26,7 @@ public interface IApplicationDbContext
     DbSet<AdvisorAvailability> AdvisorAvailabilities { get; }
     DbSet<Appointment> Appointments { get; }
     DbSet<Document> Documents { get; }
+    DbSet<Notification> Notifications { get; }
     DbSet<SyncRun> SyncRuns { get; }
 
     /// <summary>Birden fazla SaveChanges'ı tek transaction'da toplamak için (ör. eski atamayı kapat + yenisini aç).</summary>

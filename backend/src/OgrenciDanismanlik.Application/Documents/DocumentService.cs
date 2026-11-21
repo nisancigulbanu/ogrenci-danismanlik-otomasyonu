@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using OgrenciDanismanlik.Application.Auditing;
 using OgrenciDanismanlik.Application.Common;
+using OgrenciDanismanlik.Application.Notifications;
 using OgrenciDanismanlik.Application.Students;
 using OgrenciDanismanlik.Domain;
 using OgrenciDanismanlik.Domain.Entities;
@@ -36,6 +37,7 @@ public class DocumentService(
     IDocumentStorage storage,
     IAuditLogger audit,
     IAppClock clock,
+    INotifier notifier,
     ILogger<DocumentService> logger) : IDocumentService
 {
     private const int MaxPageSize = 50;
@@ -160,6 +162,8 @@ public class DocumentService(
             UploadedAt = clock.UtcNow
         };
         db.Documents.Add(document);
+        // Danışmana "yeni belge" bildirimi (Senaryo 4 adım 2), belgeyle aynı SaveChanges içinde
+        await notifier.DocumentUploadedAsync(document, cancellationToken);
         try
         {
             await db.SaveChangesAsync(cancellationToken);
@@ -176,7 +180,6 @@ public class DocumentService(
             return Fail<DocumentItem>(ServiceError.Conflict, "Bu belgenin düzeltilmiş sürümü az önce gönderildi.");
         }
 
-        // 3.3: danışmana "yeni belge" bildirimi burada üretilecek (Senaryo 4 adım 2).
         return await LoadItemAsync(document.Id, cancellationToken);
     }
 
@@ -225,6 +228,7 @@ public class DocumentService(
         document.ReviewNote = DocumentRules.Normalize(request.Note);
         document.ReviewedByAdvisorId = advisorId;
         document.ReviewedAt = clock.UtcNow;
+        await notifier.DocumentReviewedAsync(document, cancellationToken);
         try
         {
             await db.SaveChangesAsync(cancellationToken);
@@ -234,7 +238,6 @@ public class DocumentService(
             return Fail<DocumentItem>(ServiceError.Conflict, "Belge bu sırada değiştirildi. Sayfayı yenileyip tekrar deneyin.");
         }
 
-        // 3.3: öğrenciye "belgeniz incelendi / düzeltme istendi" bildirimi burada üretilecek.
         return await LoadItemAsync(document.Id, cancellationToken);
     }
 

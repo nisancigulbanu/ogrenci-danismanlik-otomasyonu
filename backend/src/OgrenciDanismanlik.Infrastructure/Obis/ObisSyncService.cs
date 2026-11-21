@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using OgrenciDanismanlik.Application.Alerts;
 using OgrenciDanismanlik.Application.Appointments;
 using OgrenciDanismanlik.Application.Common;
+using OgrenciDanismanlik.Application.Notifications;
 using OgrenciDanismanlik.Application.Obis;
 using OgrenciDanismanlik.Domain.Entities;
 using OgrenciDanismanlik.Domain.Enums;
@@ -22,9 +23,10 @@ public class ObisSyncService(
     IAlertEvaluator alertEvaluator,
     IAppClock clock,
     IOptions<ObisOptions> options,
+    INotifier notifier,
     ILogger<ObisSyncService> logger) : IObisSyncService
 {
-    public async Task<ObisSyncResult> RunAsync(CancellationToken cancellationToken = default)
+    public async Task<ObisSyncResult> RunAsync(bool notify = true, CancellationToken cancellationToken = default)
     {
         var startedAt = clock.UtcNow;
         var counter = new SyncCounter();
@@ -44,13 +46,13 @@ public class ObisSyncService(
             var courses = await SyncCoursesAsync(snapshot, counter, cancellationToken);
             await SyncTermResultsAsync(snapshot, students, terms, counter, cancellationToken);
             await SyncEnrollmentsAsync(snapshot, students, courses, terms, counter, cancellationToken);
-            await SyncAssignmentsAsync(snapshot, students, advisors, clock.Today, counter, cancellationToken);
+            await SyncAssignmentsAsync(snapshot, students, advisors, clock.Today, counter, notify, cancellationToken);
 
             db.SyncRuns.Add(NewRun(startedAt, counter, succeeded: true, error: null));
             await db.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
 
-            await EvaluateAlertsAsync(cancellationToken);
+            await EvaluateAlertsAsync(notify, cancellationToken);
 
             logger.LogInformation(
                 "OBİS senkronizasyonu tamamlandı: {Inserted} eklendi, {Updated} güncellendi, {Deactivated} pasife alındı, {ManualConflicts} elle atama korundu.",
@@ -77,12 +79,12 @@ public class ObisSyncService(
     /// Güncel veriyle uyarı kurallarını yeniden değerlendirir (rapor 8.6, adım 6). OBİS verisi zaten kaydedildiği için
     /// buradaki bir hata senkronizasyonu başarısız saymaz; loglanır, bir sonraki çalışmada tekrar denenir.
     /// </summary>
-    private async Task EvaluateAlertsAsync(CancellationToken cancellationToken)
+    private async Task EvaluateAlertsAsync(bool notify, CancellationToken cancellationToken)
     {
         db.ChangeTracker.Clear();
         try
         {
-            var result = await alertEvaluator.EvaluateAsync(cancellationToken: cancellationToken);
+            var result = await alertEvaluator.EvaluateAsync(notify: notify, cancellationToken: cancellationToken);
             logger.LogInformation("Uyarılar değerlendirildi: {Created} yeni, {Reopened} yeniden açıldı, {Resolved} kapandı.",
                 result.Created, result.Reopened, result.Resolved);
         }
@@ -303,10 +305,11 @@ public class ObisSyncService(
     /// </summary>
     private async Task SyncAssignmentsAsync(
         ObisSnapshot snapshot, Dictionary<string, Student> students, Dictionary<string, Advisor> advisors,
-        DateOnly today, SyncCounter counter, CancellationToken ct)
+        DateOnly today, SyncCounter counter, bool notify, CancellationToken ct)
     {
         var active = await db.AdvisorAssignments.Where(a => a.EndDate == null).ToDictionaryAsync(a => a.StudentId, ct);
         var toCreate = new List<AdvisorAssignment>();
+        var changes = new List<AdvisorChange>();
 
         foreach (var item in snapshot.AdvisorAssignments)
         {
@@ -329,6 +332,7 @@ public class ObisSyncService(
                 }
                 current.EndDate = Max(current.StartDate, item.StartDate);
             }
+            changes.Add(new AdvisorChange(student.Id, current?.AdvisorId, advisor.Id));
             toCreate.Add(new AdvisorAssignment
             {
                 StudentId = student.Id, AdvisorId = advisor.Id, StartDate = item.StartDate, Source = AssignmentSource.Obis
@@ -350,7 +354,11 @@ public class ObisSyncService(
 
         // Danışmanı değişen veya ataması kapanan öğrencilerin eski danışmanla olan açık randevuları iptal edilir (3.1)
         // (projenin kendi verisidir; OBİS sayaçlarına katılmaz)
-        await AppointmentQueries.CancelForEndedAssignmentsAsync(db, studentIds: null, clock.LocalNow, clock.UtcNow, ct);
+        var cancelled = await AppointmentQueries.CancelForEndedAssignmentsAsync(db, studentIds: null, clock.LocalNow, clock.UtcNow, ct);
+        if (notify)
+        {
+            await notifier.AdvisorsChangedAsync(changes, cancelled, ct);
+        }
         await db.SaveChangesAsync(ct);
     }
 

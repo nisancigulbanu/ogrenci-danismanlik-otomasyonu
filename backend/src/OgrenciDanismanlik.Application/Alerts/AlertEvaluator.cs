@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using OgrenciDanismanlik.Application.Common;
+using OgrenciDanismanlik.Application.Notifications;
 using OgrenciDanismanlik.Application.Curricula;
 using OgrenciDanismanlik.Application.Terms;
 using OgrenciDanismanlik.Domain.Enums;
@@ -12,7 +13,8 @@ public interface IAlertEvaluator
     /// Uyarı kurallarını güncel OBİS verisiyle yeniden değerlendirir (departmentId boşsa tüm bölümler).
     /// Tekrar çalıştırılabilir: koşulu süren uyarılar olduğu gibi kalır, kopya oluşmaz.
     /// </summary>
-    Task<AlertEvaluationResult> EvaluateAsync(int? departmentId = null, CancellationToken cancellationToken = default);
+    /// <param name="notify">false: ilk kurulum ve açılış değerlendirmesi; yeni uyarılar için bildirim üretilmez.</param>
+    Task<AlertEvaluationResult> EvaluateAsync(int? departmentId = null, bool notify = true, CancellationToken cancellationToken = default);
 }
 
 /// <summary>
@@ -21,9 +23,10 @@ public interface IAlertEvaluator
 /// uyarıları kapanır. Önceki dönemlerden kalan açık uyarılar da kapanır (her dönem kendi uyarısını üretir).
 /// </summary>
 public class AlertEvaluator(
-    IApplicationDbContext db, ITermCalendar termCalendar, ICurriculumProgressCalculator curriculumProgress, TimeProvider time) : IAlertEvaluator
+    IApplicationDbContext db, ITermCalendar termCalendar, ICurriculumProgressCalculator curriculumProgress, TimeProvider time,
+    INotifier notifier) : IAlertEvaluator
 {
-    public async Task<AlertEvaluationResult> EvaluateAsync(int? departmentId = null, CancellationToken cancellationToken = default)
+    public async Task<AlertEvaluationResult> EvaluateAsync(int? departmentId = null, bool notify = true, CancellationToken cancellationToken = default)
     {
         var term = await termCalendar.GetCurrentTermAsync(cancellationToken);
         if (term is null)
@@ -96,6 +99,14 @@ public class AlertEvaluator(
 
         var plan = AlertRules.Reconcile(AlertRules.ReconcilableAlerts(existing, term.Season), triggered);
         db.Alerts.AddRange(AlertRules.Apply(plan, time.GetUtcNow().UtcDateTime));
+        if (notify)
+        {
+            // Yalnız değerlendirmede açılan / yeniden açılan uyarılar; aktif danışman başına gün içi özet.
+            // (Görüşme notu silinince uyarının yeniden açılması MeetingNoteService'tedir ve bildirim üretmez.)
+            await notifier.AlertsOpenedAsync(
+                plan.ToCreate.Select(k => (k.StudentId, k.Type)).Concat(plan.ToReopen.Select(a => (a.StudentId, a.Type))).ToList(),
+                cancellationToken);
+        }
         await db.SaveChangesAsync(cancellationToken);
 
         return new AlertEvaluationResult(plan.ToCreate.Count, plan.ToReopen.Count, plan.ToResolve.Count);

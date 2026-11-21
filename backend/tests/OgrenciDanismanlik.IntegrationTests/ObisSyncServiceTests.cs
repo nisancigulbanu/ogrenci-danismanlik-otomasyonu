@@ -1,4 +1,5 @@
 using OgrenciDanismanlik.Application.Common;
+using OgrenciDanismanlik.Application.Notifications;
 using OgrenciDanismanlik.Application.Alerts;
 using OgrenciDanismanlik.Application.Terms;
 using Microsoft.EntityFrameworkCore;
@@ -226,7 +227,7 @@ public class ObisSyncServiceTests(TestDatabaseFixture fixture) : IAsyncLifetime
         var clock = new FixedTimeProvider(Now);
         var service = new ObisSyncService(
             db, new StubObisDataSource(snapshot), TestAlertEvaluator.Create(db, clock), AppClock.Turkey(clock),
-            Options.Create(new ObisOptions { Source = "Test" }), NullLogger<ObisSyncService>.Instance);
+            Options.Create(new ObisOptions { Source = "Test" }), new Notifier(db, AppClock.Turkey(clock)), NullLogger<ObisSyncService>.Instance);
         return await service.RunAsync();
     }
 

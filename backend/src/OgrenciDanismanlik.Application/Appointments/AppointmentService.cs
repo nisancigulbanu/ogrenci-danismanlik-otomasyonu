@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using OgrenciDanismanlik.Application.Common;
+using OgrenciDanismanlik.Application.Notifications;
 using OgrenciDanismanlik.Application.Students;
 using OgrenciDanismanlik.Domain;
 using OgrenciDanismanlik.Domain.Entities;
@@ -38,7 +39,8 @@ public class AppointmentService(
     IStudentAccessPolicy accessPolicy,
     ICurrentUser currentUser,
     IAppClock clock,
-    IOptions<AppointmentOptions> options) : IAppointmentService
+    IOptions<AppointmentOptions> options,
+    INotifier notifier) : IAppointmentService
 {
     private const int MaxPageSize = 50;
 
@@ -191,11 +193,12 @@ public class AppointmentService(
             CreatedAt = clock.UtcNow
         };
         db.Appointments.Add(appointment);
+        // Bildirim aynı SaveChanges ile kaydedilir: talep kaydedilemezse (ör. dilim az önce doldu) bildirim de oluşmaz
+        await notifier.AppointmentRequestedAsync(appointment, cancellationToken);
         if (await SaveAsync(cancellationToken) is { } saveFailure)
         {
             return saveFailure;
         }
-        NotifyStatusChanged(appointment);
         return await LoadItemAsync(appointment.Id, cancellationToken);
     }
 
@@ -240,7 +243,7 @@ public class AppointmentService(
         appointment.StartTime = request.StartTime;
         appointment.EndTime = request.StartTime.AddMinutes(SlotMinutes);
         appointment.ResponseNote = AppointmentRules.Normalize(request.Note);
-        return await ApplyAsync(appointment, AppointmentAction.Propose, cancellationToken);
+        return await ApplyAsync(appointment, AppointmentAction.Propose, AppointmentActor.Advisor, cancellationToken);
     }
 
     // --- Öğrencinin yanıtları ---
@@ -290,10 +293,11 @@ public class AppointmentService(
             return failure;
         }
         change?.Invoke(appointment!);
-        return await ApplyAsync(appointment!, action, cancellationToken);
+        return await ApplyAsync(appointment!, action, actor, cancellationToken);
     }
 
-    private async Task<ServiceResult<AppointmentItem>> ApplyAsync(Appointment appointment, AppointmentAction action, CancellationToken cancellationToken)
+    private async Task<ServiceResult<AppointmentItem>> ApplyAsync(
+        Appointment appointment, AppointmentAction action, AppointmentActor actor, CancellationToken cancellationToken)
     {
         var nowUtc = clock.UtcNow;
         appointment.Status = AppointmentRules.TargetStatus(action);
@@ -302,11 +306,11 @@ public class AppointmentService(
         {
             appointment.RespondedAt = nowUtc;
         }
+        await notifier.AppointmentChangedAsync(appointment, action, actor, cancellationToken);
         if (await SaveAsync(cancellationToken) is { } saveFailure)
         {
             return saveFailure;
         }
-        NotifyStatusChanged(appointment);
         return await LoadItemAsync(appointment.Id, cancellationToken);
     }
 
@@ -492,12 +496,6 @@ public class AppointmentService(
             Can(AppointmentAction.Accept),
             Can(AppointmentAction.Cancel),
             Can(AppointmentAction.Complete) || Can(AppointmentAction.NoShow));
-    }
-
-    /// <summary>3.3: randevu durum değişikliği bildirimleri (talep geldi, onaylandı, saat önerildi, iptal…) burada üretilecek.</summary>
-    private static void NotifyStatusChanged(Appointment appointment)
-    {
-        _ = appointment;
     }
 
     private static string? ValidateDetails(CreateAppointmentRequest request)

@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using OgrenciDanismanlik.Application.Auditing;
 using OgrenciDanismanlik.Application.Common;
+using OgrenciDanismanlik.Application.Notifications;
 using OgrenciDanismanlik.Application.Obis;
 using OgrenciDanismanlik.Domain.Entities;
 using OgrenciDanismanlik.Domain.Enums;
@@ -70,7 +71,7 @@ public class AuditInterceptorTests(TestDatabaseFixture fixture) : IAsyncLifetime
             Terms: [], Courses: [], TermResults: [], Enrollments: [],
             AdvisorAssignments: [new("S1", "A1", new DateOnly(2024, 9, 1))]);
         var sync = new ObisSyncService(db, new StubSource(snapshot), TestAlertEvaluator.Create(db, TimeProvider.System), AppClock.Turkey(TimeProvider.System),
-            Options.Create(new ObisOptions { Source = "Test" }), NullLogger<ObisSyncService>.Instance);
+            Options.Create(new ObisOptions { Source = "Test" }), new Notifier(db, AppClock.Turkey(TimeProvider.System)), NullLogger<ObisSyncService>.Instance);
 
         var result = await sync.RunAsync();
 

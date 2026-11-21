@@ -18,6 +18,8 @@ export interface NavItem {
   icon: LucideIcon
   /** Ekran henüz yoksa ekleneceği yol haritası adımı (yer tutucu sayfada gösterilir). */
   plannedStep?: string
+  /** Menüde bekleyen iş sayısı rozeti (bildirim özetinden; tasarım 4'teki "Randevular 3"). */
+  badge?: 'appointments' | 'documents'
 }
 
 /** Role göre sol menü. Yönetim ekranları yalnızca web'dedir; mesajlaşma askıda olduğu için yer almaz. */
@@ -25,8 +27,8 @@ export const navigationByRole: Record<Role, NavItem[]> = {
   Advisor: [
     { path: '/panel', label: 'Panel', icon: House },
     { path: '/ogrencilerim', label: 'Öğrencilerim', icon: Users },
-    { path: '/randevular', label: 'Randevular', icon: Calendar },
-    { path: '/belgeler', label: 'Belgeler', icon: FileText },
+    { path: '/randevular', label: 'Randevular', icon: Calendar, badge: 'appointments' },
+    { path: '/belgeler', label: 'Belgeler', icon: FileText, badge: 'documents' },
     { path: '/raporlar', label: 'Raporlar', icon: ChartColumn, plannedStep: 'sonraki sürüm' },
   ],
   Student: [

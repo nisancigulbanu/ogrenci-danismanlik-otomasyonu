@@ -77,6 +77,13 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 | K-62 | Belge erişimi: öğrenci kendisi, aktif danışman tüm geçmiş | 3.2 | Rapordan |
 | K-63 | İndirme yetkili istekle; görüntüleme audit log'a yazılır | 3.2 | Raporda yoktu |
 | K-64 | Öğrenci başına en fazla 10 bekleyen belge | 3.2 | Raporda yoktu |
+| K-65 | Bildirimler periyodik sorguyla; zil, /bildirimler ve menü rozetleri | 3.3 | Raporda yoktu |
+| K-66 | Alıcı kişidir (öğrenci/danışman), kullanıcı hesabı değil | 3.3 | Raporda yoktu |
+| K-67 | Bildirim işlemle aynı kayıtta üretilir; metin anlık saklanır | 3.3 | Raporda yoktu |
+| K-68 | Serbest açıklamalar bildirime kopyalanmaz | 3.3 | Raporda yoktu |
+| K-69 | Uyarı ve atama bildirimleri danışmana gün içi özet | 3.3 | Rapordan |
+| K-70 | Eski danışman, öğrencinin bildirimlerini artık görmez | 3.3 | Raporda yoktu |
+| K-71 | Bildirimler audit log'a yazılmaz | 3.3 | Raporda yoktu |
 
 ---
 
@@ -575,19 +582,54 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 - **Karar:** İncelenmeyi bekleyen 10 belgesi olan öğrenci yenisini yükleyemez (400; form pasif ve açıklamalı). İncelenmiş belgeler sayılmaz.
 - **Neden:** Sunucu diskinin bir hesapla doldurulmasına karşı basit bir güvenlik sınırı.
 
+## Aşama 3.3: Sistem içi bildirimler
+
+### K-65 · Periyodik sorgu; zil, /bildirimler ve menü rozetleri
+- **Durum:** Raporda yoktu (F12 "sistem içi bildirim").
+- **Karar:** Web okunmamış sayısını ve menü rozetlerini `GET /api/notifications/summary` ile 60 saniyede bir ve sekme odaklanınca sorar; randevu, belge ve bildirim işlemlerinden sonra hemen yeniler. Üst bardaki zil son 10 bildirimi açar (tıklanan okundu olur, bağlantıya gidilir; "Tümünü okundu işaretle"; Esc ile kapanır). Sayfalı `/bildirimler` (Tümü / Okunmamış) tüm rollere açıktır. Danışmanın menüsünde Randevular ve Belgeler yanında bekleyen sayı rozeti var (tasarım 4); sayılar panelle aynı kuralla canlı hesaplanır.
+- **Neden:** Yeni paket gerekmez ve mobil (3.5) aynı endpoint'i kullanır; en fazla 1 dakikalık gecikme danışmanlık için yeterli. SignalR seçeneği bağlantı ve kimlik yönetimi getirirdi.
+
+### K-66 · Alıcı kişidir, kullanıcı hesabı değil
+- **Durum:** Raporda yoktu.
+- **Karar:** `Notifications` satırı `RecipientStudentId` ya da `RecipientAdvisorId` taşır (tam olarak biri; check constraint). Kullanıcı, hesabındaki öğrenci/danışman kimliğiyle kendi bildirimlerini görür; bölüm ve sistem yöneticisi boş liste alır. Sistem yöneticisi bildirimi (senkronizasyon hatası) 4.2'de eklenecek.
+- **Neden:** Hesabı henüz açılmamış öğrencinin bildirimi kaybolmaz; Application katmanı Identity'ye bağımlı olmaz.
+
+### K-67 · Bildirim işlemle aynı kayıtta üretilir; metin anlık saklanır
+- **Durum:** Raporda yoktu.
+- **Karar:** `INotifier` bildirimi DbContext'e ekler ama kaydetmez; çağıran servisin `SaveChanges`'ı ve transaction'ı içinde kalıcı olur (ör. dolu dilim 409'unda bildirim de oluşmaz). Başlık, metin ve bağlantı oluşturulduğu anki hâliyle saklanır (`NotificationTexts`, birim testli). Üretim noktaları: randevu talebi, onay, ret, öneri, önerinin kabulü, iptal (tamamlandı/gelmedi bildirim üretmez); belge yükleme (öğrencinin o anki aktif danışmanına; yoksa bildirim yok) ve inceleme; danışman değişimi (elle atama ve OBİS senkronizasyonu); uyarı değerlendirmesi. İlk kurulum senkronizasyonu ve açılış değerlendirmesi bildirim üretmez (`notify: false`).
+- **Neden:** Kayıt ile bildirim tutarsız kalmasın; bildirim geçmişi sonradan değişen veriden etkilenmesin.
+
+### K-68 · Serbest açıklamalar bildirime kopyalanmaz
+- **Durum:** Raporda yoktu. Kullanıcı isteği (plan onayında).
+- **Karar:** Bildirimde yalnızca olay yazar: "Randevu talebiniz reddedildi · 28 Eki 2026, 14:00", "Belgeniz için düzeltme istendi · Staj belgesi". Ret/iptal gerekçesi, öneri ve düzeltme notu, randevu ve belge açıklaması ile dosya adı bildirim metnine girmez; `NotificationTexts` bu metinleri parametre olarak hiç almaz. Açıklama bağlantıdaki sayfada görünür. Entegrasyon testi ve mutasyon kontrolü bunu sabitler.
+- **Neden:** Hassas olabilecek metin bildirimler tablosuna ikinci kez kaydedilmesin (KVKK, veri minimizasyonu).
+
+### K-69 · Uyarı ve atama bildirimleri danışmana gün içi özet
+- **Durum:** Rapordan (F12 uyarı bildirimi); ayrıntılar kullanıcı kararı.
+- **Karar:** Değerlendirmede (senkronizasyon, eşik veya müfredat değişikliği) açılan ya da yeniden açılan uyarılar, öğrencinin aktif danışmanına tek özet olarak gider: "4 öğrencide yeni uyarı: GANO, devamsızlık". Öğrenciye uyarı bildirimi gitmez (K-34). Görüşme notu silindiği için yeniden açılan uyarı bildirim üretmez (kullanıcı eklemesi). Aynı danışmanın aynı gün okunmamış özeti varsa yenisi açılmaz, mevcut özet güncellenir (öğrenci ve tür kümeleri birleştirilir; aynı öğrenci sayıyı artırmaz); okunduysa yeni özet açılır (kullanıcı eklemesi). Veritabanı da gün içi tek okunmamış özeti garanti eder (`UX_Notifications_OpenGroup`). Danışman değişiminde öğrenciye "Danışmanınız değişti" (iptal edilen randevu sayısıyla), yeni danışmana aynı kuralla "N öğrenci danışmanlığınıza atandı" özeti gider; eski danışmana bildirim gitmez.
+- **Neden:** Gece senkronizasyonu veya eşik değişikliği onlarca uyarı açabilir; tek tek bildirim zili anlamsız kılardı.
+
+### K-70 · Eski danışman, öğrencinin bildirimlerini artık görmez
+- **Durum:** Raporda yoktu.
+- **Karar:** Tek öğrenciyle ilgili bildirimlerde `RelatedStudentId` tutulur. Danışmanın listesi ve okunmamış sayısı, öğrenci artık kendisine aktif atanmış değilse bu bildirimleri göstermez.
+- **Neden:** En az yetki: erişimi biten danışman öğrencinin adını ve randevu bilgisini görmeye devam etmesin (görüşme notlarındaki erişim kuralının uzantısı).
+
+### K-71 · Bildirimler audit log'a yazılmaz
+- **Durum:** Raporda yoktu.
+- **Karar:** `Notification` `IAuditedEntity` değildir; okundu işaretleri de loglanmaz.
+- **Neden:** Bildirim, zaten loglanan bir işlemin (randevu, belge, atama) türetilmiş kaydıdır; her okundu işaretini loglamak gürültü üretirdi.
+
 ---
 
 ## Sonraki adımlara bırakılanlar
 
 | Konu | Adım |
 | --- | --- |
-| "Danışmanınız değişti" bildirimi (atama servisinde kancası hazır) | 3.3 |
 | Öğrencinin web ekranları (paylaşılan notların API'si hazır) | 3.4 |
-| Uyarı bildirimleri (F12) | 3.3 |
-| Randevu bildirimleri (talep, onay, öneri, iptal; serviste kancası hazır) ve menüdeki bekleyen talep sayısı rozeti | 3.3 |
 | Öğrenci detayında randevular sekmesi (`GET /api/appointments?studentId=` hazır) | 3.4 |
 | Müsaitlikte belirli bir günü kapatma (izin, toplantı) | ileride |
-| Belge bildirimleri (yeni belge, incelendi, düzeltme istendi; serviste kancası hazır) | 3.3 |
+| Sistem yöneticisine senkronizasyon hatası bildirimi; okunmuş bildirimlerin 90 gün sonra silinmesi | 4.2 |
+| E-posta ile bildirim | ileride |
 | Belgelerde virüs taraması, saklama süresi ve arşivleme | ileride |
 | Öğrenciye/gruba müfredat ataması, ders eşdeğerlik (intibak) tablosu, CSV içe aktarma | ileride |
 | Gece senkronizasyon görevi, gerçek OBİS bağlantısı | 4.2 |

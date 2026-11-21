@@ -1,12 +1,14 @@
 import { useQuery } from '@tanstack/react-query'
-import { Bell, LogOut, Menu, X } from 'lucide-react'
+import { LogOut, Menu, X } from 'lucide-react'
 import { useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router'
 import { termsApi } from '../api/students'
 import { useAuth } from '../auth/useAuth'
 import { Avatar } from '../components/Avatar'
 import { Logo } from '../components/Logo'
-import { navigationFor, roleLabels } from './navigation'
+import { navigationFor, roleLabels, type NavItem } from './navigation'
+import { NotificationMenu } from './NotificationMenu'
+import { useNotificationSummary } from './useNotificationSummary'
 import styles from './AppShell.module.css'
 
 /** Giriş yapmış kullanıcının uygulama kabuğu: solda role göre menü, üstte bar, ortada sayfa içeriği. */
@@ -15,6 +17,7 @@ export function AppShell() {
   const navigate = useNavigate()
   const [menuOpen, setMenuOpen] = useState(false)
   const currentTerm = useQuery({ queryKey: ['current-term'], queryFn: termsApi.current, staleTime: 60 * 60 * 1000 })
+  const summary = useNotificationSummary()
 
   const navigation = user ? navigationFor(user.roles) : null
   if (!user || !navigation) {
@@ -37,17 +40,26 @@ export function AppShell() {
         </div>
 
         <nav className={styles.nav}>
-          {navigation.items.map(({ path, label, icon: Icon }) => (
-            <NavLink
-              key={path}
-              to={path}
-              onClick={() => setMenuOpen(false)}
-              className={({ isActive }) => `${styles.navLink} ${isActive ? styles.navLinkActive : ''}`}
-            >
-              <Icon size={20} aria-hidden="true" />
-              <span>{label}</span>
-            </NavLink>
-          ))}
+          {navigation.items.map(({ path, label, icon: Icon, badge }) => {
+            const count = badgeValue(badge, summary.data)
+            return (
+              <NavLink
+                key={path}
+                to={path}
+                onClick={() => setMenuOpen(false)}
+                className={({ isActive }) => `${styles.navLink} ${isActive ? styles.navLinkActive : ''}`}
+              >
+                <Icon size={20} aria-hidden="true" />
+                <span>{label}</span>
+                {count > 0 ? (
+                  <span className={styles.navBadge}>
+                    {count}
+                    <span className="visually-hidden"> bekleyen</span>
+                  </span>
+                ) : null}
+              </NavLink>
+            )
+          })}
         </nav>
 
         <div className={styles.userBox}>
@@ -78,10 +90,7 @@ export function AppShell() {
                 {currentTerm.data.label}
               </span>
             ) : null}
-            {/* Bildirimler 3.3'te eklenecek */}
-            <button type="button" className={styles.iconButton} aria-label="Bildirimler" disabled title="Bildirimler yakında">
-              <Bell size={20} />
-            </button>
+            <NotificationMenu />
           </div>
         </header>
         <main className={styles.content}>
@@ -90,4 +99,13 @@ export function AppShell() {
       </div>
     </div>
   )
+}
+
+/** Menü rozetindeki sayı: danışmanın bekleyen randevu talepleri / incelenecek belgeleri. */
+function badgeValue(
+  badge: NavItem['badge'],
+  summary: { pendingAppointmentCount: number; pendingDocumentCount: number } | undefined,
+): number {
+  if (!summary || !badge) return 0
+  return badge === 'appointments' ? summary.pendingAppointmentCount : summary.pendingDocumentCount
 }

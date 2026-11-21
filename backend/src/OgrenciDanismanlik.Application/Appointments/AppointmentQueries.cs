@@ -42,7 +42,8 @@ public static class AppointmentQueries
     /// erişemeyeceği bir randevu kalmaz. Değişiklikler izlenir, kaydetmek çağıranın işidir (aynı transaction).
     /// studentIds boşsa tüm öğrencilere bakılır (OBİS senkronizasyonu).
     /// </summary>
-    public static async Task<int> CancelForEndedAssignmentsAsync(
+    /// <returns>Öğrenci başına iptal edilen randevu sayısı ("danışmanınız değişti" bildiriminde belirtilir).</returns>
+    public static async Task<IReadOnlyDictionary<int, int>> CancelForEndedAssignmentsAsync(
         IApplicationDbContext db, IReadOnlyCollection<int>? studentIds, DateTime now, DateTime utcNow, CancellationToken cancellationToken)
     {
         var query = db.Appointments
@@ -61,9 +62,8 @@ public static class AppointmentQueries
             appointment.CancelledByRole = SystemActor;
             appointment.ResponseNote = "Danışmanınız değiştiği için randevu iptal edildi.";
             appointment.UpdatedAt = utcNow;
-            // 3.3: "Randevunuz iptal edildi" bildirimi burada üretilecek.
         }
-        return appointments.Count;
+        return appointments.GroupBy(a => a.StudentId).ToDictionary(g => g.Key, g => g.Count());
     }
 
     /// <summary>Sistemin yaptığı iptallerde CancelledByRole değeri.</summary>

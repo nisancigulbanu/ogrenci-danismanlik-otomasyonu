@@ -13,6 +13,7 @@ import { AdvisorAssignmentPage } from './pages/assignments/AdvisorAssignmentPage
 import { AdvisorDocumentsPage } from './pages/documents/AdvisorDocumentsPage'
 import { StudentDocumentsPage } from './pages/documents/StudentDocumentsPage'
 import { LoginPage } from './pages/LoginPage'
+import { NotificationsPage } from './pages/notifications/NotificationsPage'
 import { PlaceholderPage } from './pages/PlaceholderPage'
 import { AdvisorPanelPage } from './pages/panel/AdvisorPanelPage'
 import { SettingsPage } from './pages/settings/SettingsPage'
@@ -62,6 +63,8 @@ export function App() {
         }
       >
         <Route index element={<HomeRedirect />} />
+        {/* Bildirimler tüm roller için (3.3) */}
+        <Route path="/bildirimler" element={<NotificationsPage />} />
         <Route
           path="/panel"
           element={

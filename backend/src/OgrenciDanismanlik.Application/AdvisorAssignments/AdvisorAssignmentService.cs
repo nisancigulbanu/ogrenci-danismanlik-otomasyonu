@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using OgrenciDanismanlik.Application.Appointments;
 using OgrenciDanismanlik.Application.Auditing;
 using OgrenciDanismanlik.Application.Common;
+using OgrenciDanismanlik.Application.Notifications;
 using OgrenciDanismanlik.Application.Students;
 using OgrenciDanismanlik.Domain;
 using OgrenciDanismanlik.Domain.Entities;
@@ -17,7 +18,7 @@ public interface IAdvisorAssignmentService
     Task<ServiceResult<AssignmentHistory>> GetHistoryAsync(int studentId, CancellationToken cancellationToken = default);
 }
 
-/// <summary>Danışman ataması değişen bir öğrenci (3.3'te "Danışmanınız değişti" bildirimi buradan üretilecek).</summary>
+/// <summary>Danışman ataması değişen bir öğrenci ("Danışmanınız değişti" bildirimi buradan üretilir).</summary>
 public sealed record AssignmentChange(int StudentId, int? PreviousAdvisorId, int NewAdvisorId);
 
 /// <summary>
@@ -32,7 +33,8 @@ public class AdvisorAssignmentService(
     IStudentAccessPolicy accessPolicy,
     ICurrentUser currentUser,
     IAuditLogger audit,
-    IAppClock clock) : IAdvisorAssignmentService
+    IAppClock clock,
+    INotifier notifier) : IAdvisorAssignmentService
 {
     private const int MaxPageSize = 100;
     private const int MaxListedStudentNumbers = 10;
@@ -236,13 +238,16 @@ public class AdvisorAssignmentService(
 
             // Eski danışmanla olan başlamamış açık talepler ve onaylı randevular iptal edilir (3.1); öğrenci yeni danışmanından randevu alır
             var reassigned = changes.Where(c => c.PreviousAdvisorId is not null).Select(c => c.StudentId).ToList();
+            IReadOnlyDictionary<int, int> cancelled = new Dictionary<int, int>();
             if (reassigned.Count > 0)
             {
-                await AppointmentQueries.CancelForEndedAssignmentsAsync(db, reassigned, clock.LocalNow, clock.UtcNow, cancellationToken);
-                await db.SaveChangesAsync(cancellationToken);
+                cancelled = await AppointmentQueries.CancelForEndedAssignmentsAsync(db, reassigned, clock.LocalNow, clock.UtcNow, cancellationToken);
             }
 
-            // 3.3: "Danışmanınız değişti" bildirimleri burada, aynı transaction içinde `changes` listesinden üretilecek.
+            // Öğrenciye "danışmanınız değişti", yeni danışmana gün içi "yeni öğrenci atandı" özeti (aynı transaction)
+            await notifier.AdvisorsChangedAsync(
+                changes.Select(c => new AdvisorChange(c.StudentId, c.PreviousAdvisorId, c.NewAdvisorId)).ToList(), cancelled, cancellationToken);
+            await db.SaveChangesAsync(cancellationToken);
 
             await transaction.CommitAsync(cancellationToken);
         }

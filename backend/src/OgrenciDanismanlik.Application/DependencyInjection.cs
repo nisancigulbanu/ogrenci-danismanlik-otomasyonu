@@ -7,6 +7,7 @@ using OgrenciDanismanlik.Application.Curricula;
 using OgrenciDanismanlik.Application.Dashboard;
 using OgrenciDanismanlik.Application.Documents;
 using OgrenciDanismanlik.Application.MeetingNotes;
+using OgrenciDanismanlik.Application.Notifications;
 using OgrenciDanismanlik.Application.Students;
 using OgrenciDanismanlik.Application.Terms;
 
@@ -37,6 +38,8 @@ public static class DependencyInjection
         services.AddScoped<IAvailabilityService, AvailabilityService>();
         services.AddScoped<IAppointmentService, AppointmentService>();
         services.AddScoped<IDocumentService, DocumentService>();
+        services.AddScoped<INotifier, Notifier>();
+        services.AddScoped<INotificationService, NotificationService>();
         return services;
     }
 }

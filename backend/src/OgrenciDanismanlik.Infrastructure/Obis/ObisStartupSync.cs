@@ -37,7 +37,8 @@ public static class ObisStartupSync
         }
 
         logger.LogInformation("Öğrenci tablosu boş; OBİS ({Source}) senkronizasyonu başlatılıyor.", options.Source);
-        await scope.ServiceProvider.GetRequiredService<IObisSyncService>().RunAsync();
+        // İlk kurulum: tüm atamalar "yeni" görünür; bildirim üretilmez
+        await scope.ServiceProvider.GetRequiredService<IObisSyncService>().RunAsync(notify: false);
     }
 
     /// <summary>
@@ -59,7 +60,7 @@ public static class ObisStartupSync
         }
 
         var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger(nameof(ObisStartupSync));
-        var result = await scope.ServiceProvider.GetRequiredService<IAlertEvaluator>().EvaluateAsync();
+        var result = await scope.ServiceProvider.GetRequiredService<IAlertEvaluator>().EvaluateAsync(notify: false);
         logger.LogInformation("Uyarılar değerlendirildi: {Created} yeni, {Reopened} yeniden açıldı, {Resolved} kapandı.",
             result.Created, result.Reopened, result.Resolved);
     }

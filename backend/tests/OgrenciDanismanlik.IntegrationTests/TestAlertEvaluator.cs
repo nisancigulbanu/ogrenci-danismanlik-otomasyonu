@@ -2,6 +2,7 @@ using Microsoft.Extensions.Options;
 using OgrenciDanismanlik.Application.Alerts;
 using OgrenciDanismanlik.Application.Common;
 using OgrenciDanismanlik.Application.Curricula;
+using OgrenciDanismanlik.Application.Notifications;
 using OgrenciDanismanlik.Application.Terms;
 using OgrenciDanismanlik.Infrastructure.Persistence;
 
@@ -14,5 +15,6 @@ public static class TestAlertEvaluator
         new(db, new TermCalendar(db, AppClock.Turkey(time)),
             new CurriculumProgressCalculator(db, new DepartmentCurriculumResolver(db), new EnrollmentBasedOfferedCourses(db),
                 Options.Create(new AcademicOptions())),
-            time);
+            time,
+            new Notifier(db, AppClock.Turkey(time)));
 }

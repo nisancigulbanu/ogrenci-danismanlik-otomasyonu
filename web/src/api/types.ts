@@ -82,3 +82,8 @@ export type DocumentType = Schemas['DocumentType']
 export type DocumentStatus = Schemas['DocumentStatus']
 export type EffectiveDocumentStatus = Schemas['EffectiveDocumentStatus']
 export type DocumentView = Schemas['DocumentView']
+
+export type NotificationItem = Schemas['NotificationItem']
+export type NotificationList = Schemas['NotificationList']
+export type NotificationSummary = Schemas['NotificationSummary']
+export type NotificationType = Schemas['NotificationType']

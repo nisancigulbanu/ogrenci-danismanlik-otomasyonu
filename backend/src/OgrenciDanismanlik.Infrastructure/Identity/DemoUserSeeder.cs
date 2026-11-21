@@ -132,6 +132,12 @@ public static class DemoUserSeeder
             logger.LogInformation("{Count} demo belge eklendi.", documents);
         }
 
+        var notifications = await DemoNotificationSeeder.SeedAsync(db, scope.ServiceProvider.GetRequiredService<IAppClock>());
+        if (notifications > 0)
+        {
+            logger.LogInformation("{Count} demo bildirim eklendi.", notifications);
+        }
+
         var curriculumCourses = await DemoCurriculumSeeder.SeedAsync(db, scope.ServiceProvider.GetRequiredService<TimeProvider>());
         if (curriculumCourses > 0)
         {

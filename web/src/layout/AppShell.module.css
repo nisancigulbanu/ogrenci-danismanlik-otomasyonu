@@ -57,6 +57,21 @@
   background: rgba(255, 255, 255, 0.06);
 }
 
+/* Bekleyen iş sayısı (turuncu = dikkat; "bekleyen" metni ekran okuyucuya da verilir) */
+.navBadge {
+  margin-left: auto;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 11px;
+  background: var(--badge-count);
+  color: #fff;
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  line-height: 22px;
+  text-align: center;
+}
+
 .navLinkActive,
 .navLinkActive:hover {
   background: var(--sidebar-active);
@@ -136,22 +151,6 @@
   color: var(--text-secondary);
   font-size: var(--font-size-md);
   white-space: nowrap;
-}
-
-.iconButton {
-  width: 44px;
-  height: 44px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--border-input);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  color: var(--text-secondary);
-}
-
-.iconButton:disabled {
-  opacity: 0.6;
 }
 
 .content {

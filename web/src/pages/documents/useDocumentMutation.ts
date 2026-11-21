@@ -6,7 +6,11 @@ export function useDocumentMutation<TVariables, TResult>(mutationFn: (variables:
   return useMutation({
     mutationFn,
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['documents'] })
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['documents'] }),
+        // Menü rozeti (incelenecek belgeler) ve bildirimler
+        queryClient.invalidateQueries({ queryKey: ['notifications'] }),
+      ])
       onSuccess?.()
     },
   })

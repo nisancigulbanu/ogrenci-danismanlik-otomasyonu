@@ -103,7 +103,7 @@ public class CurriculumService(
         };
         db.CurriculumCourses.Add(entity);
         await TouchAndSaveAsync(curriculumId, cancellationToken);
-        await evaluator.EvaluateAsync(departmentId, cancellationToken);
+        await evaluator.EvaluateAsync(departmentId, notify: true, cancellationToken);
         return ServiceResult<CurriculumCourseItem>.Ok(await LoadCourseAsync(entity.Id, cancellationToken));
     }
 
@@ -127,7 +127,7 @@ public class CurriculumService(
         entity.Semester = request.Semester;
         entity.IsMandatory = request.IsMandatory;
         await TouchAndSaveAsync(entity.CurriculumId, cancellationToken);
-        await evaluator.EvaluateAsync(departmentId, cancellationToken);
+        await evaluator.EvaluateAsync(departmentId, notify: true, cancellationToken);
         return ServiceResult<CurriculumCourseItem>.Ok(await LoadCourseAsync(entity.Id, cancellationToken));
     }
 
@@ -145,7 +145,7 @@ public class CurriculumService(
 
         db.CurriculumCourses.Remove(entity);
         await TouchAndSaveAsync(entity.CurriculumId, cancellationToken);
-        await evaluator.EvaluateAsync(departmentId, cancellationToken);
+        await evaluator.EvaluateAsync(departmentId, notify: true, cancellationToken);
         return ServiceResult<bool>.Ok(true);
     }
 

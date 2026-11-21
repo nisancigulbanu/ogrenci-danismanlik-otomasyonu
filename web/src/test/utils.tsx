@@ -15,6 +15,8 @@ type Handler = (request: { body: unknown; headers: Record<string, string>; query
 /** Her testte tanımlanmasına gerek olmayan istekler (üst bardaki dönem rozeti). Test kendi yanıtını verebilir. */
 const defaultHandlers: Record<string, Handler> = {
   'GET /api/terms/current': () => ({ status: 204 }),
+  // Üst bardaki zil ve menü rozetleri her sayfada sorulur (3.3)
+  'GET /api/notifications/summary': () => ({ status: 200, body: { unreadCount: 0, pendingAppointmentCount: 0, pendingDocumentCount: 0 } }),
 }
 
 /**
