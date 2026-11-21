@@ -1,10 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
-import { Lock } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { appointmentsApi } from '../../api/appointments'
-import type { Appointment, AppointmentAdvisorInfo, AppointmentSlots, MeetingTopic, MeetingType } from '../../api/types'
+import type { Appointment, AppointmentSlots, MeetingTopic, MeetingType } from '../../api/types'
+import { AdvisorCard } from '../../components/AdvisorCard'
 import { Alert } from '../../components/Alert'
-import { Avatar } from '../../components/Avatar'
 import { Badge } from '../../components/Badge'
 import { Button } from '../../components/Button'
 import { Card } from '../../components/Card'
@@ -23,7 +22,7 @@ import {
   formatSlotLong,
   formatTime,
 } from '../../lib/appointments'
-import { advisorFullName, meetingTopicLabels, meetingTypeLabels } from '../../lib/format'
+import { meetingTopicLabels, meetingTypeLabels } from '../../lib/format'
 import { NoteActionDialog } from './AppointmentDialogs'
 import styles from './Appointments.module.css'
 import { errorText, useAppointmentMutation } from './useAppointmentMutation'
@@ -60,27 +59,6 @@ export function StudentAppointmentsPage() {
       )}
       <MyRequests />
     </>
-  )
-}
-
-/** Danışman bilgisi OBİS'ten gelir: gri zemin + kilitli "OBS" etiketi (arayüz kuralı). */
-function AdvisorCard({ advisor }: { advisor: AppointmentAdvisorInfo }) {
-  const name = advisorFullName(advisor)
-  return (
-    <section className={styles.advisorCard} aria-label="Danışmanınız">
-      <Avatar name={`${advisor.firstName} ${advisor.lastName}`} size={56} />
-      <div className={styles.advisorMain}>
-        <span className={styles.advisorLabel}>Danışmanınız</span>
-        <span className={styles.advisorName}>{name}</span>
-        <span className={styles.advisorMeta}>
-          {advisor.facultyName}, {advisor.departmentName} · {advisor.email}
-        </span>
-      </div>
-      <span className={styles.obsChip}>
-        <Lock size={12} aria-hidden="true" />
-        OBS<span className="visually-hidden"> (salt okunur)</span>
-      </span>
-    </section>
   )
 }
 

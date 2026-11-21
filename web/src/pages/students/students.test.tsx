@@ -1,13 +1,14 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
-import type { StudentDetail, StudentListItem, StudentPage } from '../../api/types'
-import { mockFetch, renderApp, session, user, emptyDocumentsHandler } from '../../test/utils'
+import type { Appointment, StudentDetail, StudentListItem, StudentPage } from '../../api/types'
+import { mockFetch, renderApp, session, user, emptyDocumentsHandler, emptyAppointmentsHandler } from '../../test/utils'
 
 const advisorSession = { 'POST /api/auth/refresh': () => ({ status: 200, body: session() }) }
 const noNotes = {
   'GET /api/students/1/curriculum-progress': () => ({ status: 200, body: { hasCurriculum: false, curriculumName: null, graduationEcts: 240, totalEcts: 0, mandatoryCount: 0, mandatoryPassed: 0, currentSemester: 5, missing: [] } }),
   ...emptyDocumentsHandler,
+  ...emptyAppointmentsHandler,
   'GET /api/students/1/alerts': () => ({ status: 200, body: { items: [], followUp: null, gpaThreshold: 2 } }),
   'GET /api/students/1/meeting-notes': () => ({ status: 200, body: { items: [], totalCount: 0, page: 1, pageSize: 10, canCreate: true } }),
 }
@@ -193,6 +194,58 @@ describe('Öğrenci detay', () => {
     expect(within(dialog).getByText('FF').closest('td')).toHaveTextContent('(kaldı)')
     await userEvent.keyboard('{Escape}')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('shows the student appointments with status badges, paging and a note link for completed ones', async () => {
+    const appointment = (overrides: Partial<Appointment>): Appointment => ({
+      id: 1, studentId: 1, studentNumber: '220201034', studentFirstName: 'Mehmet', studentLastName: 'Yılmaz',
+      advisorName: 'Dr. Öğr. Üyesi Ayşe Kaya', date: '2026-11-25', startTime: '10:00:00', endTime: '10:20:00',
+      requestedDate: '2026-11-25', requestedStartTime: '10:00:00', timeChanged: false, meetingType: 'InPerson',
+      topic: 'CourseSelection', description: null, responseNote: null, status: 'Approved', effectiveStatus: 'Approved',
+      cancelledByRole: null, createdAt: '2026-11-18T09:00:00Z', respondedAt: null, canApprove: false, canReject: false,
+      canPropose: false, canAccept: false, canCancel: false, canMarkOutcome: false, ...overrides,
+    })
+    const calls = mockFetch({
+      ...advisorSession,
+      'GET /api/students/1': () => ({ status: 200, body: detail }),
+      ...noNotes,
+      'GET /api/appointments': ({ query }) => ({
+        status: 200,
+        body:
+          query.get('page') === '2'
+            ? { items: [appointment({ id: 3, date: '2026-09-22', status: 'Cancelled', effectiveStatus: 'Cancelled' })], totalCount: 6, page: 2, pageSize: 5 }
+            : {
+                items: [
+                  appointment({ id: 1 }),
+                  appointment({ id: 2, date: '2026-11-19', meetingType: 'Online', topic: 'Internship', status: 'Completed', effectiveStatus: 'Completed' }),
+                ],
+                totalCount: 6,
+                page: 1,
+                pageSize: 5,
+              },
+      }),
+    })
+
+    renderApp('/ogrencilerim/1')
+
+    const card = (await screen.findByRole('heading', { name: 'Randevular' })).closest('section')!
+    const rows = await within(card).findAllByRole('row')
+    expect(rows[1]).toHaveTextContent('25 Kas 2026, 10:00Ders seçimiYüz yüzeOnaylandı')
+    expect(rows[2]).toHaveTextContent('TamamlandıGörüşme notu yaz')
+    expect(within(rows[2]!).getByRole('link', { name: 'Görüşme notu yaz' })).toHaveAttribute(
+      'href',
+      '/ogrencilerim/1?not=yeni&tarih=2026-11-19&tur=Online&konu=Internship',
+    )
+    expect(within(rows[1]!).queryByRole('link', { name: 'Görüşme notu yaz' })).not.toBeInTheDocument()
+    expect(card).toHaveTextContent('6 randevudan 1–5 gösteriliyor')
+    // Yalnızca bu öğrencinin randevuları istenir (yetki yine sunucuda)
+    const request = calls.find((c) => c.key === 'GET /api/appointments')!
+    expect(request.query.get('studentId')).toBe('1')
+    expect(request.query.get('view')).toBe('All')
+
+    await userEvent.click(within(card).getByRole('button', { name: 'Sonraki' }))
+
+    expect(await within(card).findByText('İptal edildi')).toBeInTheDocument()
   })
 
   it('shows server message when access is denied', async () => {

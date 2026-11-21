@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Lock } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router'
 import { appointmentsApi } from '../../api/appointments'
 import { ApiError } from '../../api/client'
@@ -15,7 +15,8 @@ import { PageHeader } from '../../components/PageHeader'
 import { Spinner } from '../../components/Spinner'
 import { appointmentSubtitle, formatDayLong, formatTime } from '../../lib/appointments'
 import { attentionReasons, classYearRange, dashboardSummary, oldestPendingNote, studentBadge } from '../../lib/dashboard'
-import { calendarBoxParts, formatDate, formatLongDateWithWeekday, meetingTopicLabels } from '../../lib/format'
+import { DateBox } from '../../components/DateBox'
+import { formatDate, formatLongDateWithWeekday, meetingTopicLabels } from '../../lib/format'
 import { ProposeDialog } from '../appointments/AppointmentDialogs'
 import { errorText, useAppointmentMutation } from '../appointments/useAppointmentMutation'
 import styles from './AdvisorPanelPage.module.css'
@@ -230,10 +231,9 @@ function UpcomingAppointmentsCard({ appointments, total }: { appointments: Dashb
       ) : (
         <ul className={styles.list}>
           {appointments.map((a) => {
-            const { weekday, day } = calendarBoxParts(a.date)
             return (
               <li key={a.id} className={styles.row}>
-                <DateBox weekday={weekday} day={day} overdue={false} />
+                <DateBox date={a.date} />
                 <div className={styles.rowMain}>
                   <div className={styles.rowTitleText}>
                     <span className="visually-hidden">{formatDayLong(a.date)}, </span>
@@ -260,10 +260,9 @@ function UpcomingAppointmentsCard({ appointments, total }: { appointments: Dashb
 
 
 function PlannedRow({ meeting }: { meeting: PlannedMeeting }) {
-  const { weekday, day } = calendarBoxParts(meeting.nextMeetingDate)
   return (
     <li className={styles.row}>
-      <DateBox weekday={weekday} day={day} overdue={meeting.isOverdue} />
+      <DateBox date={meeting.nextMeetingDate} warning={meeting.isOverdue} />
       <div className={styles.rowMain}>
         <Link to={`/ogrencilerim/${meeting.studentId}`} className={styles.rowTitle}>
           {meeting.firstName} {meeting.lastName}
@@ -278,14 +277,5 @@ function PlannedRow({ meeting }: { meeting: PlannedMeeting }) {
         </div>
       ) : null}
     </li>
-  )
-}
-
-function DateBox({ weekday, day, overdue }: { weekday: string; day: string; overdue: boolean }): ReactNode {
-  return (
-    <span className={`${styles.dateBox} ${overdue ? styles.dateBoxOverdue : ''}`} aria-hidden="true">
-      <span className={styles.dateWeekday}>{weekday}</span>
-      <span className={styles.dateDay}>{day}</span>
-    </span>
   )
 }

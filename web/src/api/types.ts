@@ -61,6 +61,13 @@ export type DashboardAlertGroup = Schemas['DashboardAlertGroup']
 export type PlannedMeeting = Schemas['PlannedMeeting']
 export type DashboardAppointment = Schemas['DashboardAppointment']
 
+export type StudentDashboard = Schemas['StudentDashboard']
+export type StudentAcademicSummary = Schemas['StudentAcademicSummary']
+export type StudentCourseSummary = Schemas['StudentCourseSummary']
+export type StudentDashboardAppointment = Schemas['StudentDashboardAppointment']
+export type SharedNote = Schemas['SharedNoteSummary']
+export type SharedNoteList = Schemas['SharedNoteList']
+
 export type AvailabilityWindow = Schemas['AvailabilityWindow']
 export type AvailabilityResponse = Schemas['AvailabilityResponse']
 export type DayOfWeek = Schemas['DayOfWeek']

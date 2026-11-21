@@ -1,3 +1,4 @@
+import { withAblative } from '../lib/format'
 import styles from './Pagination.module.css'
 
 interface PaginationProps {
@@ -18,7 +19,7 @@ export function Pagination({ page, pageSize, totalCount, itemLabel, onPageChange
   return (
     <nav className={styles.pagination} aria-label="Sayfalar">
       <p className={styles.summary}>
-        {totalCount} {itemLabel}den {first}–{last} gösteriliyor
+        {totalCount} {withAblative(itemLabel)} {first}–{last} gösteriliyor
       </p>
       {pageCount > 1 ? (
         <div className={styles.buttons}>

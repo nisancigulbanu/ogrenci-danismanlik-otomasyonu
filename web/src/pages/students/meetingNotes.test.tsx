@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import type { MeetingNote, MeetingNoteList, StudentDetail } from '../../api/types'
 import { todayIsoDate } from '../../lib/format'
-import { mockFetch, renderApp, session, emptyDocumentsHandler } from '../../test/utils'
+import { mockFetch, renderApp, session, emptyDocumentsHandler, emptyAppointmentsHandler } from '../../test/utils'
 
 const advisorSession = { 'POST /api/auth/refresh': () => ({ status: 200, body: session() }) }
 
@@ -68,6 +68,7 @@ function renderDetail(notes: MeetingNoteList, extra: Parameters<typeof mockFetch
     'GET /api/students/1/alerts': () => ({ status: 200, body: { items: [], followUp: null, gpaThreshold: 2 } }),
     'GET /api/students/1/curriculum-progress': () => ({ status: 200, body: { hasCurriculum: false, curriculumName: null, graduationEcts: 240, totalEcts: 0, mandatoryCount: 0, mandatoryPassed: 0, currentSemester: 5, missing: [] } }),
     ...emptyDocumentsHandler,
+    ...emptyAppointmentsHandler,
     ...extra,
   })
   renderApp(path)

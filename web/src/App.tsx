@@ -12,6 +12,7 @@ import { StudentAppointmentsPage } from './pages/appointments/StudentAppointment
 import { AdvisorAssignmentPage } from './pages/assignments/AdvisorAssignmentPage'
 import { AdvisorDocumentsPage } from './pages/documents/AdvisorDocumentsPage'
 import { StudentDocumentsPage } from './pages/documents/StudentDocumentsPage'
+import { StudentHomePage } from './pages/home/StudentHomePage'
 import { LoginPage } from './pages/LoginPage'
 import { NotificationsPage } from './pages/notifications/NotificationsPage'
 import { PlaceholderPage } from './pages/PlaceholderPage'
@@ -21,7 +22,7 @@ import { StudentDetailPage } from './pages/students/StudentDetailPage'
 import { StudentListPage } from './pages/students/StudentListPage'
 
 /** Gerçek ekranı olan sayfalar; diğer menü sayfaları yol haritasına göre eklenene kadar yer tutucudur. */
-const implementedPaths = new Set(['/panel', '/ogrencilerim', '/randevular', '/randevularim', '/belgeler', '/belgelerim', '/ogrenciler', '/danisman-atama', '/ayarlar'])
+const implementedPaths = new Set(['/panel', '/ana-sayfa','/ogrencilerim', '/randevular', '/randevularim', '/belgeler', '/belgelerim', '/ogrenciler', '/danisman-atama', '/ayarlar'])
 const placeholderPaths = [...new Set(Object.values(navigationByRole).flatMap((items) => items.map((i) => i.path)))].filter(
   (path) => !implementedPaths.has(path),
 )
@@ -70,6 +71,14 @@ export function App() {
           element={
             <RequireRole roles={['Advisor']}>
               <AdvisorPanelPage />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/ana-sayfa"
+          element={
+            <RequireRole roles={['Student']}>
+              <StudentHomePage />
             </RequireRole>
           }
         />

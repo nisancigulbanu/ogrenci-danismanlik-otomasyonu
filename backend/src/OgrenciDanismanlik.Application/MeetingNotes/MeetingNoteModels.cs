@@ -19,9 +19,9 @@ public sealed record MeetingNoteRequest(
     IReadOnlyList<int>? DiscussedAlertIds = null);
 
 /// <summary>
-/// Zaman çizelgesindeki bir not. Öğrenciye dönerken takip alanları (RequiresFollowUp, NextMeetingDate) boş bırakılır.
+/// Danışmanın zaman çizelgesindeki bir not (yalnızca danışmana döner; öğrenci SharedNoteSummary alır).
 /// CanEdit/CanDelete sunucuda hesaplanır; arayüz yalnızca butonları gösterip gizler.
-/// DiscussedAlertIds: bu notta ele alınan uyarılar (öğrenciye boş döner).
+/// DiscussedAlertIds: bu notta ele alınan uyarılar.
 /// </summary>
 public sealed record MeetingNoteItem(
     int Id,
@@ -50,3 +50,24 @@ public sealed record MeetingNoteList(
     int Page,
     int PageSize,
     bool CanCreate);
+
+/// <summary>
+/// Öğrenciyle paylaşılan bir notun öğrenciye görünen hali (K-20). Danışmanın iç bilgileri (takip işareti, sonraki görüşme
+/// tarihi, ele alınan uyarılar, düzenleme yetkileri) bu tipte alan olarak hiç yoktur; boşaltmayı unutmak mümkün değildir.
+/// </summary>
+public sealed record SharedNoteSummary(
+    int Id,
+    DateOnly MeetingDate,
+    MeetingType MeetingType,
+    MeetingTopic Topic,
+    string Summary,
+    string? Decision,
+    string? NextStep,
+    string AdvisorName);
+
+/// <summary>Öğrencinin kendisiyle paylaşılan notları (sayfalı, en yeni önce).</summary>
+public sealed record SharedNoteList(
+    IReadOnlyList<SharedNoteSummary> Items,
+    int TotalCount,
+    int Page,
+    int PageSize);

@@ -1,8 +1,20 @@
 import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { passwordRuleError } from '../auth/passwordRules'
+import { withAblative } from '../lib/format'
 import { initialsOf } from './initials'
 import { SimpleMarkdown } from './SimpleMarkdown'
+
+describe('withAblative (sayfalama özeti)', () => {
+  it('follows vowel harmony and consonant hardening', () => {
+    expect(withAblative('öğrenci')).toBe('öğrenciden')
+    expect(withAblative('belge')).toBe('belgeden')
+    expect(withAblative('bildirim')).toBe('bildirimden')
+    expect(withAblative('randevu')).toBe('randevudan')
+    expect(withAblative('talep')).toBe('talepten')
+    expect(withAblative('not')).toBe('nottan')
+  })
+})
 
 describe('initialsOf', () => {
   it.each([

@@ -10,6 +10,7 @@ namespace OgrenciDanismanlik.Application.MeetingNotes;
 public interface IMeetingNoteService
 {
     Task<ServiceResult<MeetingNoteList>> ListAsync(int studentId, int page, int pageSize, CancellationToken cancellationToken = default);
+    Task<ServiceResult<SharedNoteList>> ListSharedForCurrentStudentAsync(int page, int pageSize, CancellationToken cancellationToken = default);
     Task<ServiceResult<MeetingNoteItem>> CreateAsync(int studentId, MeetingNoteRequest request, CancellationToken cancellationToken = default);
     Task<ServiceResult<MeetingNoteItem>> UpdateAsync(int noteId, MeetingNoteRequest request, CancellationToken cancellationToken = default);
     Task<ServiceResult<bool>> DeleteAsync(int noteId, CancellationToken cancellationToken = default);
@@ -18,7 +19,8 @@ public interface IMeetingNoteService
 /// <summary>
 /// Görüşme notları (rapor F6). Yetki kuralları:
 /// - Öğrenciye erişim her zaman IStudentAccessPolicy'den geçer (öğrenci → kendisi, danışman → aktif atanmış öğrencileri).
-/// - Öğrenci yalnızca kendisiyle paylaşılan notları görür; takip bilgileri gizlenir.
+/// - Öğrenci yalnızca kendisiyle paylaşılan notları, ayrı bir uç noktadan ve takip/uyarı alanları olmayan ayrı bir tiple
+///   (SharedNoteSummary) görür. Tam not listesi (ListAsync) yalnızca danışmana döner.
 /// - Aktif danışman, önceki danışmanların notları dahil tüm geçmişi görür.
 /// - Notu yalnızca yazan danışman, öğrencinin hâlâ aktif danışmanıysa düzenler; silme ayrıca ilk 24 saatle sınırlıdır.
 /// </summary>
@@ -34,18 +36,18 @@ public class MeetingNoteService(
     public async Task<ServiceResult<MeetingNoteList>> ListAsync(
         int studentId, int page, int pageSize, CancellationToken cancellationToken = default)
     {
+        // Öğrenci kendi notlarını ListSharedForCurrentStudentAsync ile alır (takip ve uyarı alanları yapısal olarak yok)
+        if (!currentUser.IsInRole(Roles.Advisor))
+        {
+            return Fail<MeetingNoteList>(ServiceError.Forbidden, "Tam görüşme notu listesini yalnızca öğrencinin danışmanı görebilir.");
+        }
         var denied = await CheckStudentAccessAsync<MeetingNoteList>(studentId, cancellationToken);
         if (denied is not null)
         {
             return denied;
         }
 
-        var isStudent = currentUser.IsInRole(Roles.Student);
         var notes = db.MeetingNotes.AsNoTracking().Where(n => n.StudentId == studentId);
-        if (isStudent)
-        {
-            notes = notes.Where(n => n.IsSharedWithStudent);
-        }
 
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, MaxPageSize);
@@ -58,15 +60,39 @@ public class MeetingNoteService(
             .ToListAsync(cancellationToken);
 
         var activeAdvisorId = await ActiveAdvisorIdAsync(studentId, cancellationToken);
-        var discussed = await DiscussedAlertIdsAsync(isStudent ? [] : entities.Select(n => n.Id).ToList(), cancellationToken);
-        var items = entities.Select(n => ToItem(n, activeAdvisorId, hideFollowUp: isStudent, discussed)).ToList();
+        var discussed = await DiscussedAlertIdsAsync(entities.Select(n => n.Id).ToList(), cancellationToken);
+        var items = entities.Select(n => ToItem(n, activeAdvisorId, discussed)).ToList();
 
         await audit.LogAsync(AuditActions.StudentViewed, currentUser.UserId, nameof(Student), studentId.ToString(),
             details: "Görüşme notları", cancellationToken: cancellationToken);
 
         // Erişim kontrolünden geçen danışman zaten aktif danışmandır
-        var canCreate = currentUser.IsInRole(Roles.Advisor);
-        return ServiceResult<MeetingNoteList>.Ok(new MeetingNoteList(items, totalCount, page, pageSize, canCreate));
+        return ServiceResult<MeetingNoteList>.Ok(new MeetingNoteList(items, totalCount, page, pageSize, CanCreate: true));
+    }
+
+    public async Task<ServiceResult<SharedNoteList>> ListSharedForCurrentStudentAsync(
+        int page, int pageSize, CancellationToken cancellationToken = default)
+    {
+        if (!currentUser.IsInRole(Roles.Student) || currentUser.StudentId is not { } studentId)
+        {
+            return Fail<SharedNoteList>(ServiceError.Forbidden, "Bu liste yalnızca öğrencinin kendisi içindir.");
+        }
+        var denied = await CheckStudentAccessAsync<SharedNoteList>(studentId, cancellationToken);
+        if (denied is not null)
+        {
+            return denied;
+        }
+
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, MaxPageSize);
+        var notes = SharedNoteQueries.ForStudent(db, studentId);
+        var totalCount = await notes.CountAsync(cancellationToken);
+        var items = await notes.Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(cancellationToken);
+
+        await audit.LogAsync(AuditActions.StudentViewed, currentUser.UserId, nameof(Student), studentId.ToString(),
+            details: "Görüşme notları", cancellationToken: cancellationToken);
+
+        return ServiceResult<SharedNoteList>.Ok(new SharedNoteList(items, totalCount, page, pageSize));
     }
 
     public async Task<ServiceResult<MeetingNoteItem>> CreateAsync(
@@ -201,10 +227,10 @@ public class MeetingNoteService(
         var note = await db.MeetingNotes.AsNoTracking().Include(n => n.Advisor).SingleAsync(n => n.Id == noteId, cancellationToken);
         var activeAdvisorId = await ActiveAdvisorIdAsync(note.StudentId, cancellationToken);
         var discussed = await DiscussedAlertIdsAsync([note.Id], cancellationToken);
-        return ServiceResult<MeetingNoteItem>.Ok(ToItem(note, activeAdvisorId, hideFollowUp: false, discussed));
+        return ServiceResult<MeetingNoteItem>.Ok(ToItem(note, activeAdvisorId, discussed));
     }
 
-    private MeetingNoteItem ToItem(MeetingNote n, int? activeAdvisorId, bool hideFollowUp, ILookup<int, int> discussedAlerts)
+    private MeetingNoteItem ToItem(MeetingNote n, int? activeAdvisorId, ILookup<int, int> discussedAlerts)
     {
         var canEdit = currentUser.IsInRole(Roles.Advisor) && n.AdvisorId == currentUser.AdvisorId;
         return new MeetingNoteItem(
@@ -217,8 +243,8 @@ public class MeetingNoteService(
             n.Decision,
             n.NextStep,
             n.IsSharedWithStudent,
-            !hideFollowUp && n.RequiresFollowUp,
-            hideFollowUp ? null : n.NextMeetingDate,
+            n.RequiresFollowUp,
+            n.NextMeetingDate,
             $"{n.Advisor.Title} {n.Advisor.FirstName} {n.Advisor.LastName}",
             n.AdvisorId != activeAdvisorId,
             n.CreatedAt,

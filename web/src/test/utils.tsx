@@ -3,7 +3,7 @@ import { render } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { vi } from 'vitest'
 import { resetClientForTests } from '../api/client'
-import type { AdvisorDashboard, AuthResponse, UserInfo } from '../api/types'
+import type { AdvisorDashboard, AuthResponse, StudentDashboard, UserInfo } from '../api/types'
 import { App } from '../App'
 import { AuthProvider } from '../auth/AuthContext'
 
@@ -112,6 +112,48 @@ export const emptyAdvisorDashboard: AdvisorDashboard = {
 /** Danışman paneli isteğine boş yanıt. */
 export const emptyDashboardHandler = {
   'GET /api/advisor/dashboard': () => ({ status: 200, body: emptyAdvisorDashboard }),
+}
+
+/** Boş öğrenci ana sayfası: öğrenciyi ana sayfaya ("/ana-sayfa") yönlendiren testlerde kullanılır (3.4). */
+export const emptyStudentDashboard: StudentDashboard = {
+  today: '2026-11-21',
+  firstName: 'Mehmet',
+  advisor: null,
+  academic: {
+    classYear: 3,
+    gpa: null,
+    lastTermGpa: null,
+    totalEcts: 0,
+    graduationEcts: 240,
+    currentTermLabel: null,
+    currentTermEcts: 0,
+    currentCourses: [],
+    hasCurriculum: false,
+    mandatoryCount: 0,
+    mandatoryPassed: 0,
+    missingMandatoryCount: 0,
+    overdueMandatoryCount: 0,
+    obisLastSyncedAt: null,
+  },
+  nextAppointment: null,
+  upcomingCount: 0,
+  proposals: [],
+  proposedCount: 0,
+  pendingRequestCount: 0,
+  documentCorrectionCount: 0,
+  documentPendingCount: 0,
+  sharedNotes: [],
+  sharedNoteCount: 0,
+}
+
+/** Öğrenci ana sayfası isteğine boş yanıt. */
+export const emptyStudentDashboardHandler = {
+  'GET /api/student/dashboard': () => ({ status: 200, body: emptyStudentDashboard }),
+}
+
+/** Öğrenci detayındaki randevular kartı için boş yanıt (3.4). */
+export const emptyAppointmentsHandler = {
+  'GET /api/appointments': () => ({ status: 200, body: { items: [], totalCount: 0, page: 1, pageSize: 5 } }),
 }
 
 /** Öğrenci detayındaki belgeler kartı için boş yanıt (3.2). */

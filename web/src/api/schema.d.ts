@@ -1738,6 +1738,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/student/meeting-notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    page?: number;
+                    pageSize?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["SharedNoteList"];
+                        "application/json": components["schemas"]["SharedNoteList"];
+                        "text/json": components["schemas"]["SharedNoteList"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/meeting-notes/{id}": {
         parameters: {
             query?: never;
@@ -1942,6 +1982,43 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/student/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["StudentDashboard"];
+                        "application/json": components["schemas"]["StudentDashboard"];
+                        "text/json": components["schemas"]["StudentDashboard"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2793,6 +2870,27 @@ export interface components {
             status: components["schemas"]["DocumentStatus"];
             note: null | string;
         };
+        SharedNoteList: {
+            items: components["schemas"]["SharedNoteSummary"][];
+            /** Format: int32 */
+            totalCount: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+        };
+        SharedNoteSummary: {
+            /** Format: int32 */
+            id: number;
+            /** Format: date */
+            meetingDate: string;
+            meetingType: components["schemas"]["MeetingType"];
+            topic: components["schemas"]["MeetingTopic"];
+            summary: string;
+            decision: null | string;
+            nextStep: null | string;
+            advisorName: string;
+        };
         SlotItem: {
             /** Format: date */
             date: string;
@@ -2814,6 +2912,33 @@ export interface components {
             length?: number;
             value?: null | string;
             hasValue?: boolean;
+        };
+        StudentAcademicSummary: {
+            /** Format: int32 */
+            classYear: number;
+            /** Format: double */
+            gpa: null | number;
+            /** Format: double */
+            lastTermGpa: null | number;
+            /** Format: int32 */
+            totalEcts: number;
+            /** Format: int32 */
+            graduationEcts: number;
+            currentTermLabel: null | string;
+            /** Format: int32 */
+            currentTermEcts: number;
+            currentCourses: components["schemas"]["StudentCourseSummary"][];
+            hasCurriculum: boolean;
+            /** Format: int32 */
+            mandatoryCount: number;
+            /** Format: int32 */
+            mandatoryPassed: number;
+            /** Format: int32 */
+            missingMandatoryCount: number;
+            /** Format: int32 */
+            overdueMandatoryCount: number;
+            /** Format: date-time */
+            obisLastSyncedAt: null | string;
         };
         StudentAlertItem: {
             /** Format: int32 */
@@ -2842,6 +2967,50 @@ export interface components {
             followUp: null | components["schemas"]["FollowUpInfo"];
             /** Format: double */
             gpaThreshold: number;
+        };
+        StudentCourseSummary: {
+            code: string;
+            name: string;
+            /** Format: int32 */
+            ects: number;
+            isRepeat: boolean;
+            /** Format: int32 */
+            absenceCount: null | number;
+            /** Format: int32 */
+            absenceLimit: null | number;
+            absenceNearLimit: boolean;
+        };
+        StudentDashboard: {
+            /** Format: date */
+            today: string;
+            firstName: string;
+            advisor: null | components["schemas"]["AppointmentAdvisorInfo"];
+            academic: components["schemas"]["StudentAcademicSummary"];
+            nextAppointment: null | components["schemas"]["StudentDashboardAppointment"];
+            /** Format: int32 */
+            upcomingCount: number;
+            proposals: components["schemas"]["StudentDashboardAppointment"][];
+            /** Format: int32 */
+            proposedCount: number;
+            /** Format: int32 */
+            pendingRequestCount: number;
+            /** Format: int32 */
+            documentCorrectionCount: number;
+            /** Format: int32 */
+            documentPendingCount: number;
+            sharedNotes: components["schemas"]["SharedNoteSummary"][];
+            /** Format: int32 */
+            sharedNoteCount: number;
+        };
+        StudentDashboardAppointment: {
+            /** Format: int32 */
+            id: number;
+            /** Format: date */
+            date: string;
+            /** Format: time */
+            startTime: string;
+            meetingType: components["schemas"]["MeetingType"];
+            topic: components["schemas"]["MeetingTopic"];
         };
         StudentDetail: {
             /** Format: int32 */

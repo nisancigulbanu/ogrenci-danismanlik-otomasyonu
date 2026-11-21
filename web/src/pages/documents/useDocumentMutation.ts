@@ -8,6 +8,8 @@ export function useDocumentMutation<TVariables, TResult>(mutationFn: (variables:
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['documents'] }),
+        // Öğrenci ana sayfasındaki belge durumu sayıları
+        queryClient.invalidateQueries({ queryKey: ['student-dashboard'] }),
         // Menü rozeti (incelenecek belgeler) ve bildirimler
         queryClient.invalidateQueries({ queryKey: ['notifications'] }),
       ])

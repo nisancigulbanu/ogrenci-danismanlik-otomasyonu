@@ -20,6 +20,7 @@ import { AlertsCard } from './AlertsCard'
 import { CurriculumProgressCard } from './CurriculumProgressCard'
 import styles from './StudentDetailPage.module.css'
 import { MeetingNotesCard } from './MeetingNotesTimeline'
+import { StudentAppointmentsCard } from './StudentAppointmentsCard'
 import { TranscriptDialog } from './TranscriptDialog'
 
 /**
@@ -128,6 +129,9 @@ function StudentDetailView({ student }: { student: StudentDetail }) {
         />
         <AlertsCard studentId={student.id} />
       </div>
+
+      {/* Bu danışmanla olan randevular (3.4) */}
+      <StudentAppointmentsCard studentId={student.id} />
 
       {/* Öğrencinin ilettiği belgeler (3.2); danışman buradan da inceler */}
       <DocumentsTable title="Belgeler" view="All" empty="Öğrenci henüz belge iletmedi." studentId={student.id} />

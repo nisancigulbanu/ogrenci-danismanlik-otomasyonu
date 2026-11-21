@@ -35,6 +35,7 @@ public static class DependencyInjection
         services.AddScoped<ICurriculumService, CurriculumService>();
         services.AddScoped<IStudentCurriculumService, StudentCurriculumService>();
         services.AddScoped<IAdvisorDashboardService, AdvisorDashboardService>();
+        services.AddScoped<IStudentDashboardService, StudentDashboardService>();
         services.AddScoped<IAvailabilityService, AvailabilityService>();
         services.AddScoped<IAppointmentService, AppointmentService>();
         services.AddScoped<IDocumentService, DocumentService>();

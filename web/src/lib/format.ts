@@ -77,6 +77,18 @@ export function advisorFullName(advisor: { title: string; firstName: string; las
 }
 
 /** Kullanıcının yerel saatine göre bugünün tarihi: "2026-11-18" (tarih alanlarının varsayılanı ve üst sınırı). */
+/**
+ * Türkçe ayrılma hâli eki: son ünlüye göre -den/-dan (büyük ünlü uyumu), sert ünsüzden sonra -ten/-tan.
+ * "öğrenci" → "öğrenciden", "randevu" → "randevudan", "talep" → "talepten", "not" → "nottan".
+ */
+export function withAblative(word: string): string {
+  const lower = word.toLocaleLowerCase('tr-TR')
+  const lastVowel = [...lower].reverse().find((c) => 'aeıioöuü'.includes(c))
+  const vowel = lastVowel !== undefined && 'aıou'.includes(lastVowel) ? 'a' : 'e'
+  const consonant = 'fstkçşhp'.includes(lower.at(-1) ?? '') ? 't' : 'd'
+  return `${word}${consonant}${vowel}n`
+}
+
 export function todayIsoDate(now: Date = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`

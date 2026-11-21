@@ -32,7 +32,7 @@ export const navigationByRole: Record<Role, NavItem[]> = {
     { path: '/raporlar', label: 'Raporlar', icon: ChartColumn, plannedStep: 'sonraki sürüm' },
   ],
   Student: [
-    { path: '/ana-sayfa', label: 'Ana sayfa', icon: House, plannedStep: '3.4' },
+    { path: '/ana-sayfa', label: 'Ana sayfa', icon: House },
     { path: '/randevularim', label: 'Randevularım', icon: Calendar },
     { path: '/belgelerim', label: 'Belgelerim', icon: FileText },
   ],

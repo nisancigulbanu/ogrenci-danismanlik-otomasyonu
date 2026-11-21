@@ -18,6 +18,8 @@ export function useAppointmentMutation<TVariables>(
         queryClient.invalidateQueries({ queryKey: ['appointments'] }),
         queryClient.invalidateQueries({ queryKey: ['appointment-slots'] }),
         queryClient.invalidateQueries({ queryKey: ['advisor-dashboard'] }),
+        // Öğrenci ana sayfası (yaklaşan randevu, yanıt bekleyen öneriler)
+        queryClient.invalidateQueries({ queryKey: ['student-dashboard'] }),
         // Menü rozetleri (bekleyen talepler) ve bildirimler
         queryClient.invalidateQueries({ queryKey: ['notifications'] }),
       ])

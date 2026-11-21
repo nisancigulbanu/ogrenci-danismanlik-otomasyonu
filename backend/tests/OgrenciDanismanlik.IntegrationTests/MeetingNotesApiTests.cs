@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using OgrenciDanismanlik.Application.AdvisorAssignments;
@@ -112,30 +113,80 @@ public class MeetingNotesApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Student_sees_only_shared_notes_without_follow_up_details()
+    public async Task Student_sees_only_own_shared_notes_without_advisor_internal_fields()
     {
-        await AddNoteAsync(_seed.Mehmet, _seed.A1, Today.AddDays(-3), shared: true, followUp: Today.AddDays(5));
+        // Takip işaretli, uyarıya bağlı ve paylaşılmış not: öğrenciye takip/uyarı bilgisi hiç gitmemeli
+        var sharedId = await AddNoteAsync(_seed.Mehmet, _seed.A1, Today.AddDays(-3), shared: true, followUp: Today.AddDays(5));
+        await LinkAlertAsync(_seed.Mehmet, sharedId);
         await AddNoteAsync(_seed.Mehmet, _seed.A1, Today.AddDays(-1), shared: false);
+        await AddNoteAsync(_seed.Zeynep, _seed.A2, Today.AddDays(-2), shared: true);     // başka öğrencinin notu
         var client = await TestUsers.ClientForAsync(fixture.Factory, StudentUser);
 
-        var list = await GetListAsync(client, NotesUrl(_seed.Mehmet));
+        var response = await client.GetAsync(SharedNotesUrl);
 
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var json = await response.Content.ReadAsStringAsync();
+        foreach (var hidden in new[] { "requiresFollowUp", "nextMeetingDate", "discussedAlertIds", "isSharedWithStudent", "canEdit", "canDelete", "canCreate" })
+        {
+            Assert.DoesNotContain($"\"{hidden}\"", json);                   // alan yapısal olarak yok (boş değer de dönmez)
+        }
+        var list = JsonSerializer.Deserialize<SharedNoteList>(json, TestUsers.Json)!;
         var note = Assert.Single(list.Items);
+        Assert.Equal(sharedId, note.Id);
         Assert.Equal(1, list.TotalCount);
-        Assert.True(note.IsSharedWithStudent);
-        Assert.False(note.RequiresFollowUp);                            // danışmanın iç bilgisi gizli
-        Assert.Null(note.NextMeetingDate);
-        Assert.False(list.CanCreate);
-        Assert.False(note.CanEdit);
-        Assert.False(note.CanDelete);
+        Assert.Equal("Dr. Öğr. Üyesi Test A1", note.AdvisorName);
     }
 
     [Fact]
-    public async Task Student_cannot_write_or_read_other_students_notes()
+    public async Task Student_shared_notes_include_former_advisor_notes_and_page()
+    {
+        await AddNoteAsync(_seed.Mehmet, _seed.A1, Today.AddDays(-10), shared: true);
+        await ReassignAsync(_seed.Mehmet, _seed.A2);
+        await AddNoteAsync(_seed.Mehmet, _seed.A2, Today.AddDays(-2), shared: true);
+        await AddNoteAsync(_seed.Mehmet, _seed.A2, Today.AddDays(-1), shared: true);
+        var client = await TestUsers.ClientForAsync(fixture.Factory, StudentUser);
+
+        var first = await GetSharedAsync(client, SharedNotesUrl + "?page=1&pageSize=2");
+        var second = await GetSharedAsync(client, SharedNotesUrl + "?page=2&pageSize=2");
+
+        Assert.Equal(3, first.TotalCount);
+        Assert.Equal([Today.AddDays(-1), Today.AddDays(-2)], first.Items.Select(n => n.MeetingDate));
+        var former = Assert.Single(second.Items);
+        Assert.Equal("Dr. Öğr. Üyesi Test A1", former.AdvisorName);   // eski danışmanın paylaşılan notu da görünür
+    }
+
+    [Fact]
+    public async Task Student_shared_notes_view_is_audited()
+    {
+        var client = await TestUsers.ClientForAsync(fixture.Factory, StudentUser);
+
+        await GetSharedAsync(client, SharedNotesUrl);
+
+        await using var db = fixture.CreateContext();
+        var log = await db.AuditLogs.SingleAsync(l => l.Action == AuditActions.StudentViewed);
+        Assert.Equal(_seed.Mehmet.Id.ToString(), log.EntityId);
+    }
+
+    [Theory]
+    [InlineData(AdvisorA1)]
+    [InlineData("bolum.admin")]
+    [InlineData("sistem.admin")]
+    public async Task Only_students_can_use_shared_notes_endpoint(string userName)
+    {
+        var client = await TestUsers.ClientForAsync(fixture.Factory, userName);
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(SharedNotesUrl)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await fixture.Factory.CreateClient().GetAsync(SharedNotesUrl)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Student_cannot_use_advisor_note_list_or_write_notes()
     {
         var noteId = await AddNoteAsync(_seed.Mehmet, _seed.A1, Today, shared: true);
         var client = await TestUsers.ClientForAsync(fixture.Factory, StudentUser);
 
+        // Tam liste (takip ve uyarı alanlarıyla) yalnızca danışmana; öğrenci kendi kaydı için bile alamaz
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(NotesUrl(_seed.Mehmet))).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync(NotesUrl(_seed.Mehmet), Request(), TestUsers.Json)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await client.PutAsJsonAsync($"/api/meeting-notes/{noteId}", Request(), TestUsers.Json)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await client.DeleteAsync($"/api/meeting-notes/{noteId}")).StatusCode);
@@ -320,6 +371,28 @@ public class MeetingNotesApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
     // ---- yardımcılar ----
 
     private static string NotesUrl(Student student) => $"/api/students/{student.Id}/meeting-notes";
+
+    private const string SharedNotesUrl = "/api/student/meeting-notes";
+
+    private static async Task<SharedNoteList> GetSharedAsync(HttpClient client, string url)
+    {
+        var response = await client.GetAsync(url);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<SharedNoteList>(TestUsers.Json))!;
+    }
+
+    /// <summary>Nota "bu görüşmede ele alındı" olarak bağlı bir uyarı ekler (dönem de oluşturulur).</summary>
+    private async Task LinkAlertAsync(Student student, int noteId)
+    {
+        await using var db = fixture.CreateContext();
+        var term = new Term { AcademicYear = "2026-2027", Season = TermSeason.Fall, StartDate = Today.AddDays(-60), EndDate = Today.AddDays(60) };
+        db.Alerts.Add(new Alert
+        {
+            StudentId = student.Id, Type = AlertType.LowGpa, Term = term, CreatedAt = DateTime.UtcNow,
+            DiscussedAt = DateTime.UtcNow, DiscussedInMeetingNoteId = noteId
+        });
+        await db.SaveChangesAsync();
+    }
 
     private static MeetingNoteRequest Request() => new(
         Today.AddDays(-1), MeetingType.InPerson, MeetingTopic.AcademicStatus, "Akademik durum konuşuldu.",

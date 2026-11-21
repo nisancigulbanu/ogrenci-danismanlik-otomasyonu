@@ -17,8 +17,11 @@ const post = (id: number, action: string, body: object = {}) =>
 export const appointmentsApi = {
   slots: (weekStart?: string) =>
     apiFetch<AppointmentSlots>(`/api/appointment-slots${weekStart ? `?weekStart=${weekStart}` : ''}`),
-  list: (view: AppointmentView, page = 1, pageSize = 20) =>
-    apiFetch<AppointmentPage>(`/api/appointments?view=${view}&page=${page}&pageSize=${pageSize}`),
+  /** studentId: danışman öğrenci detayında yalnızca o öğrencinin randevularını ister (yetki sunucuda). */
+  list: (view: AppointmentView, page = 1, pageSize = 20, studentId?: number) =>
+    apiFetch<AppointmentPage>(
+      `/api/appointments?view=${view}&page=${page}&pageSize=${pageSize}${studentId === undefined ? '' : `&studentId=${studentId}`}`,
+    ),
   create: (request: CreateAppointmentRequest) =>
     apiFetch<Appointment>('/api/appointments', { method: 'POST', body: JSON.stringify(request) }),
   approve: (id: number) => post(id, 'approve'),

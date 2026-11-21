@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import type { AlertSettings, StudentAlert, StudentAlerts, StudentDetail, StudentListItem } from '../../api/types'
-import { mockFetch, renderApp, session, user, emptyDocumentsHandler } from '../../test/utils'
+import { mockFetch, renderApp, session, user, emptyDocumentsHandler, emptyAppointmentsHandler } from '../../test/utils'
 
 const advisorSession = { 'POST /api/auth/refresh': () => ({ status: 200, body: session() }) }
 const adminSession = {
@@ -82,6 +82,7 @@ function renderDetail(extra: Parameters<typeof mockFetch>[0] = {}) {
     'GET /api/students/1/alerts': () => ({ status: 200, body: alerts }),
     'GET /api/students/1/curriculum-progress': () => ({ status: 200, body: { hasCurriculum: false, curriculumName: null, graduationEcts: 240, totalEcts: 0, mandatoryCount: 0, mandatoryPassed: 0, currentSemester: 5, missing: [] } }),
     ...emptyDocumentsHandler,
+    ...emptyAppointmentsHandler,
     ...extra,
   })
   renderApp('/ogrencilerim/1')

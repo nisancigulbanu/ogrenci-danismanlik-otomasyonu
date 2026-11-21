@@ -1,5 +1,8 @@
-import { fireEvent, screen, within } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, fireEvent, renderHook, screen, within } from '@testing-library/react'
+import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { useDocumentMutation } from './useDocumentMutation'
 import type { DocumentItem, DocumentList } from '../../api/types'
 import { checkFile, documentBadge, fileKindLabel, formatFileSize } from '../../lib/documents'
 import { mockFetch, mockXhrUpload, renderApp, session, user } from '../../test/utils'
@@ -354,6 +357,21 @@ describe('danışmanın belge ekranı', () => {
 
     await vi.waitFor(() => expect(tab.location.href).toBe('blob:sahte'))
     expect(calls.find((c) => c.key === 'GET /api/documents/5/file')!.query.get('inline')).toBe('true')
+  })
+})
+
+describe('useDocumentMutation', () => {
+  it('refreshes document lists, notifications and the student home after a change', async () => {
+    const queryClient = new QueryClient()
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
+    const { result } = renderHook(() => useDocumentMutation(() => Promise.resolve('ok')), {
+      wrapper: ({ children }: { children: ReactNode }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>,
+    })
+
+    await act(() => result.current.mutateAsync(undefined))
+
+    const keys = invalidate.mock.calls.map(([filters]) => filters?.queryKey)
+    expect(keys).toEqual(expect.arrayContaining([['documents'], ['notifications'], ['student-dashboard']]))
   })
 })
 

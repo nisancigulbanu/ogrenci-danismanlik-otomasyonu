@@ -84,6 +84,11 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 | K-69 | Uyarı ve atama bildirimleri danışmana gün içi özet | 3.3 | Rapordan |
 | K-70 | Eski danışman, öğrencinin bildirimlerini artık görmez | 3.3 | Raporda yoktu |
 | K-71 | Bildirimler audit log'a yazılmaz | 3.3 | Raporda yoktu |
+| K-72 | Öğrenci ana sayfası tek özet uç noktasından | 3.4 | Rapordan |
+| K-73 | Öğrenciye GANO nötr; yalnızca devamsızlık sınıra yakınsa vurgulanır | 3.4 | Raporda yoktu |
+| K-74 | Öğrencinin not listesi ayrı uç nokta ve ayrı tip; tam liste yalnızca danışmana | 3.4 | Raporda yoktu |
+| K-75 | Ana sayfada öneri kabul edilir; ret ve iptal Randevularım'da | 3.4 | Raporda yoktu |
+| K-76 | Öğrenci detayında randevular kartı | 3.4 | Rapordan |
 
 ---
 
@@ -619,14 +624,39 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 - **Karar:** `Notification` `IAuditedEntity` değildir; okundu işaretleri de loglanmaz.
 - **Neden:** Bildirim, zaten loglanan bir işlemin (randevu, belge, atama) türetilmiş kaydıdır; her okundu işaretini loglamak gürültü üretirdi.
 
+### K-72 · Öğrenci ana sayfası tek özet uç noktasından
+- **Durum:** Rapordan (Bölüm 4 ve 12: danışman bilgisi, yaklaşan randevu, akademik özet); uç nokta kullanıcı kararı.
+- **Karar:** `GET /api/student/dashboard` (yalnızca öğrenci, kendi verisi; `IStudentAccessPolicy`) danışman bilgisi, akademik özet, yaklaşan randevu ve yanıt bekleyen öneriler, belge durumu sayıları ve paylaşılan son 3 notu tek yanıtta döner. Çağrı başına tek `StudentViewed` audit kaydı yazılır.
+- **Neden:** Mevcut uç noktaları birleştirmek 6–7 istek ve her biri için ayrı audit kaydı demekti; mobil ana sayfa da aynı veriyi kullanacak (danışman paneli kalıbı, K-56).
+
+### K-73 · Öğrenciye GANO nötr; yalnızca devamsızlık sınıra yakınsa vurgulanır
+- **Durum:** Raporda yoktu.
+- **Karar:** GANO eşiği, uyarılar ve "Dikkat" durumu öğrenci yanıtında alan olarak hiç yoktur; GANO ve dönem ortalaması renksiz gösterilir. Devamsızlığı sınıra bir hafta (bölüm ayarı) kalan ders turuncu ve "Sınıra yakın" rozetlidir. Zorunlu derslerde yalnızca planlandığı yarıyılı geçmiş olanların sayısı nötr metinle yazılır.
+- **Neden:** K-34 ile aynı gerekçe ("risk" etiketi kaygı yaratır); devamsızlık ise öğrencinin derse gitmek için bilmesi gereken somut bir bilgidir.
+
+### K-74 · Öğrencinin not listesi ayrı uç nokta ve ayrı tip; tam liste yalnızca danışmana
+- **Durum:** Raporda yoktu (kullanıcı eklemesi, onay sırasında).
+- **Karar:** Öğrenci kendisiyle paylaşılan notları `GET /api/student/meeting-notes` ile `SharedNoteSummary` tipinde alır. Bu tipte takip işareti, sonraki görüşme tarihi, ele alınan uyarılar, paylaşım bayrağı ve düzenleme yetkileri alan olarak yoktur. `GET /api/students/{id}/meeting-notes` yalnızca danışmana açıktır (controller ve servis).
+- **Neden:** Önceki uç nokta bu değerleri öğrenciye boşaltarak dönüyordu; gizlilik "boşaltmayı unutmamaya" bağlıydı. Aynı uç noktada role göre iki tip OpenAPI'de `oneOf` üretip TS tiplerini bozacağı için ayrı uç nokta seçildi.
+
+### K-75 · Ana sayfada öneri kabul edilir; ret ve iptal Randevularım'da
+- **Durum:** Raporda yoktu.
+- **Karar:** Danışmanın önerdiği saat ana sayfadan "Kabul et" ile kabul edilebilir; reddetmek (iptal, açıklamalı) Randevularım'dadır. Belgeler ana sayfada yalnızca sayı olarak görünür (düzeltme istenen, incelemede).
+- **Neden:** Tek tıkla yapılan olumlu işlem ana sayfada kolaylık sağlar; açıklama isteyen işlemler kendi ekranında kalır.
+
+### K-76 · Öğrenci detayında randevular kartı
+- **Durum:** Rapordan (Bölüm 12: öğrenci detayında randevular).
+- **Karar:** Danışmanın öğrenci detayında, bu danışmanla olan randevular sayfalı bir kartta (tarih, konu, tür, durum) listelenir; tamamlanan randevuda "Görüşme notu yaz" bağlantısı vardır. Onay, öneri ve sonuç işaretleme Randevular ekranında kalır.
+- **Neden:** Uç nokta (`studentId` filtresi) 3.1'den beri hazırdı; görüşme öncesi geçmişi tek sayfada görmek danışmanın işini kolaylaştırır.
+
 ---
 
 ## Sonraki adımlara bırakılanlar
 
 | Konu | Adım |
 | --- | --- |
-| Öğrencinin web ekranları (paylaşılan notların API'si hazır) | 3.4 |
-| Öğrenci detayında randevular sekmesi (`GET /api/appointments?studentId=` hazır) | 3.4 |
+| Öğrencinin eksik ders listesini görmesi (ana sayfada yalnızca sayı; K-41) | ileride |
+| Mobil ana sayfa `GET /api/student/dashboard`'u kullanacak | 3.5 |
 | Müsaitlikte belirli bir günü kapatma (izin, toplantı) | ileride |
 | Sistem yöneticisine senkronizasyon hatası bildirimi; okunmuş bildirimlerin 90 gün sonra silinmesi | 4.2 |
 | E-posta ile bildirim | ileride |
