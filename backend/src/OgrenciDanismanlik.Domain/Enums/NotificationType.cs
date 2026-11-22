@@ -14,5 +14,6 @@ public enum NotificationType
     DocumentCorrectionRequested,
     AdvisorChanged,
     StudentsAssigned,
-    AlertsSummary
+    AlertsSummary,
+    SyncFailed
 }

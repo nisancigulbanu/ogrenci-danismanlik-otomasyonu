@@ -31,6 +31,14 @@ export function formatLocalDate(isoDateTime: string): string {
   return localDate.format(new Date(isoDateTime))
 }
 
+const localTime = new Intl.DateTimeFormat('tr-TR', { hour: '2-digit', minute: '2-digit' })
+
+/** UTC zaman → kullanıcının yerel saatiyle, yıllı: "22 Kas 2026, 02:00" */
+export function formatDateTimeWithYear(isoDateTime: string): string {
+  const date = new Date(isoDateTime)
+  return `${localDate.format(date)}, ${localTime.format(date)}`
+}
+
 /** UTC zaman → kullanıcının yerel saatiyle "17 Kas 03:00" */
 export function formatDateTime(isoDateTime: string): string {
   return shortDateTime.format(new Date(isoDateTime))

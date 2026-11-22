@@ -90,5 +90,9 @@ public static class DependencyInjection
         }
 
         services.AddScoped<IObisSyncService, ObisSyncService>();
+        services.AddSingleton<ObisSyncRunner>();
+        services.AddSingleton<ISyncRunner>(sp => sp.GetRequiredService<ObisSyncRunner>());
+        services.Configure<NotificationOptions>(configuration.GetSection(NotificationOptions.SectionName));
+        services.AddHostedService<ObisNightlySyncService>();
     }
 }

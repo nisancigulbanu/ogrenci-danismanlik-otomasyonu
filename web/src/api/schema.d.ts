@@ -4,6 +4,131 @@
  */
 
 export interface paths {
+    "/api/admin/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["SyncStatus"];
+                        "application/json": components["schemas"]["SyncStatus"];
+                        "text/json": components["schemas"]["SyncStatus"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/sync/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    page?: number;
+                    pageSize?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["PagedResultOfSyncRunItem"];
+                        "application/json": components["schemas"]["PagedResultOfSyncRunItem"];
+                        "text/json": components["schemas"]["PagedResultOfSyncRunItem"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/sync/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Accepted */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["SyncStatus"];
+                        "application/json": components["schemas"]["SyncStatus"];
+                        "text/json": components["schemas"]["SyncStatus"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/users/{userName}/reset-password": {
         parameters: {
             query?: never;
@@ -2805,7 +2930,7 @@ export interface components {
             pendingDocumentCount: number;
         };
         /** @enum {unknown} */
-        NotificationType: "AppointmentRequested" | "AppointmentApproved" | "AppointmentRejected" | "AppointmentProposed" | "AppointmentProposalAccepted" | "AppointmentCancelled" | "DocumentUploaded" | "DocumentReviewed" | "DocumentCorrectionRequested" | "AdvisorChanged" | "StudentsAssigned" | "AlertsSummary";
+        NotificationType: "AppointmentRequested" | "AppointmentApproved" | "AppointmentRejected" | "AppointmentProposed" | "AppointmentProposalAccepted" | "AppointmentCancelled" | "DocumentUploaded" | "DocumentReviewed" | "DocumentCorrectionRequested" | "AdvisorChanged" | "StudentsAssigned" | "AlertsSummary" | "SyncFailed";
         PagedResultOfAdvisorListItem: {
             items: components["schemas"]["AdvisorListItem"][];
             /** Format: int32 */
@@ -2826,6 +2951,15 @@ export interface components {
         };
         PagedResultOfStudentListItem: {
             items: components["schemas"]["StudentListItem"][];
+            /** Format: int32 */
+            totalCount: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+        };
+        PagedResultOfSyncRunItem: {
+            items: components["schemas"]["SyncRunItem"][];
             /** Format: int32 */
             totalCount: number;
             /** Format: int32 */
@@ -3070,6 +3204,37 @@ export interface components {
         };
         /** @enum {unknown} */
         StudentStatus: "Active" | "Frozen" | "Graduated" | "Withdrawn";
+        SyncRunItem: {
+            /** Format: int32 */
+            id: number;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            finishedAt: string;
+            trigger: components["schemas"]["SyncTrigger"];
+            succeeded: boolean;
+            /** Format: int32 */
+            inserted: number;
+            /** Format: int32 */
+            updated: number;
+            /** Format: int32 */
+            deactivated: number;
+            errorMessage: null | string;
+        };
+        SyncStatus: {
+            isRunning: boolean;
+            /** Format: date-time */
+            lastSucceededAt: null | string;
+            /** Format: date-time */
+            lastFinishedAt: null | string;
+            lastSucceeded: null | boolean;
+            scheduleEnabled: boolean;
+            /** Format: date-time */
+            nextScheduledAt: null | string;
+            source: string;
+        };
+        /** @enum {unknown} */
+        SyncTrigger: "Startup" | "Scheduled" | "Manual";
         TermResultItem: {
             academicYear: string;
             season: components["schemas"]["TermSeason"];

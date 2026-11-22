@@ -804,6 +804,31 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
   - Sonuçlar ve seçilmiş ekran görüntüleri sunum için `docs/senaryolar.md` ve `docs/senaryolar/`'da. Deneme betikleri repoya alınmadı.
 - **Neden:** Birim ve entegrasyon testleri kuralları korur, ama ekranların birlikte doğru akışı ancak uçtan uca görülür. Belge, sunumda "şunları denedik" kanıtıdır.
 
+### K-102 · Gece görevi: paketsiz BackgroundService, her gece 02:00 (İstanbul)
+- **Durum:** Rapor 8.6 adım 1, Senaryo 7.
+- **Karar:** `ObisNightlySyncService` (.NET `BackgroundService`) her gün `Obis:NightlySync:Time`'da (uygulamanın saat dilimi, varsayılan 02:00) senkronizasyonu çalıştırır, ardından eski bildirimleri temizler. Sonraki çalışma `SyncSchedule.NextRunUtc` ile hesaplanır (saat tam geçtiyse ertesi gün). Geliştirmede ve testlerde kapalıdır (`Enabled: false`); geliştirmedeki açılış senkronizasyonu (`Startup`) olduğu gibi kalır. Her çalışma `SyncRuns`'a tetikleyeniyle (`Startup` / `Scheduled` / `Manual`) yazılır.
+- **Neden:** Günde bir kez çalışan tek iş için Hangfire/Quartz gibi bir paket gereksiz bağımlılık olurdu. Gece 02:00 kullanıcı trafiğinin en az olduğu saat.
+
+### K-103 · Tek çalışma kilidi bellek içinde; "Şimdi çalıştır" 202 / 409
+- **Durum:** 4.2, sistem yöneticisi ekranı.
+- **Karar:** `ObisSyncRunner` (singleton) gece görevi ve elle çalıştırma için ortak `SemaphoreSlim` kilidi tutar. Elle çalıştırma arka planda başlar ve hemen 202 döner; zaten çalışıyorsa 409. Gece görevi kilit boşalana kadar bekler. Elle başlatma audit'e `SyncTriggered` olarak yazılır, kimin başlattığı (`TriggeredByUserId`) çalışma kaydında tutulur.
+- **Neden:** İki senkronizasyonun aynı anda yazması veriyi bozabilir. Uygulama tek sunucuda çalıştığı için bellek içi kilit yeterli; birden çok sunucuya geçilirse veritabanı kilidi gerekir ("Sonraki adımlar"a yazıldı). Senkronizasyon dakikalar sürebileceği için HTTP isteği beklemez.
+
+### K-104 · Veri yazmadan önce doğrulanır; mesajlar kişi bilgisi içermez
+- **Durum:** Rapor 8.6 adım 4.
+- **Karar:** `ObisSnapshotValidator` transaction'dan önce zorunlu alanları, tekrar eden kayıtları (harf duyarsız), aralıkları (sınıf 1–7, GANO 0–4, AKTS ve devamsızlık ≥ 0, dönem başlangıcı < bitişi, e-posta biçimi) ve kayıtlar arası referansları denetler. Hata varsa çalışma başarısız sayılır, hiçbir tabloya yazılmaz. Mesajlar kural başına kayıt sayısı söyler ("Öğrenci: 2 kayıtta sınıf 1–7 dışında"), öğrenci numarası veya ad içermez. Sınırı aşan devamsızlık geçerli veridir. Öğrenci numarasının biçimi (yalnızca rakam vb.) denetlenmez.
+- **Neden:** Hatalı bir dosya ya da yarım bir aktarım geçerli veriyi ezmemeli. Hata mesajları sistem yöneticisinin ekranında görünür ve sistem yöneticisi öğrenci verisi görmez (CLAUDE.md, rol kuralları). OBİS'in numara biçimi bilinmediği için o kural yanlış bir varsayımla bütün senkronizasyonu durdurabilirdi.
+
+### K-105 · Sistem yöneticisi bildirimi rol kutusunda; hata ayrıntısı bildirime girmez
+- **Durum:** Rapor 8.6 adım 8, K-66'nın tamamlanması.
+- **Karar:** `Notifications.RecipientRole` eklendi; öğrenci, danışman ve rol alıcılarından tam olarak biri dolu olur (check constraint). Senkronizasyon hatası `RecipientRole = SystemAdmin` ile, çalışma kaydıyla aynı kayıtta oluşturulur; tüm sistem yöneticileri ortak görür ve okundu bilgisi ortaktır. Okunmamış hata bildirimi varken yeni hata yeni bildirim açmaz, sayacı artırır ("3 çalışma üst üste başarısız"; veritabanında `UX_Notifications_OpenRoleGroup` ile de garanti). Metin yalnızca zamanı ve "mevcut veri korundu" bilgisini taşır; hata mesajı yalnızca senkronizasyon ekranında görünür. Diğer roller rol kutusunu göremez, okundu işaretleyemez.
+- **Neden:** Sistem yöneticisinin öğrenci ya da danışman gibi bir kişi kaydı yoktur; genelde tek teknik sorumlu olduğu için ortak kutu yeterli ve basit. Hata mesajı bağlantı ayrıntısı içerebilir (K-68 ile aynı ilke). Her gece tekrarlayan bir hata zili doldurmamalı.
+
+### K-106 · Okunmuş bildirimler 90 gün sonra silinir
+- **Durum:** K-65'te 4.2'ye bırakılmıştı.
+- **Karar:** Gece görevinden sonra `ReadAt` değeri `Notifications:RetentionDays` (90) günden eski olan bildirimler silinir; okunmamışlar hiç silinmez. Silme hatası senkronizasyonu etkilemez, ertesi gece yeniden denenir.
+- **Neden:** Bildirimler türetilmiş kayıtlardır (asıl işlem randevu, belge vb. tablolarında durur); süresiz saklamak hem tabloyu büyütür hem de gereğinden fazla kişisel veri tutmak olur (KVKK, en az veri).
+
 ---
 
 ## Sonraki adımlara bırakılanlar
@@ -812,11 +837,11 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 | --- | --- |
 | Öğrencinin eksik ders listesini görmesi (ana sayfada yalnızca sayı; K-41) | ileride |
 | Müsaitlikte belirli bir günü kapatma (izin, toplantı) | ileride |
-| Sistem yöneticisine senkronizasyon hatası bildirimi; okunmuş bildirimlerin 90 gün sonra silinmesi | 4.2 |
 | E-posta ile bildirim | ileride |
 | Belgelerde virüs taraması, saklama süresi ve arşivleme | ileride |
 | Öğrenciye/gruba müfredat ataması, ders eşdeğerlik (intibak) tablosu, CSV içe aktarma | ileride |
-| Gece senkronizasyon görevi, gerçek OBİS bağlantısı | 4.2 |
+| Gerçek OBİS bağlantısı: Bilgi İşlem erişimi gelince yeni bir `IObisDataSource` implementasyonu (`Obis:Source`) | ileride |
+| Birden çok sunucuda çalıştırılırsa senkronizasyon kilidinin veritabanına taşınması (K-103) | ileride |
 | Web öğrenci listesi arama testi, tam takım yük altında (emülatör yeni kapanmışken) 1 sn'lik `waitFor` sınırında zaman aşımına düşebiliyor; tek başına ve 2 işçiyle geçiyor | 4.3 |
 | Mobil "Randevularım": "Talebiniz iletildi" bilgisi, danışman yanıt verdikten sonra da ekranda kalıyor | ileride |
 | Uçtan uca API senaryo betiğinin repoya alınması (tekrar çalıştırılabilir kabul testi) | 4.3 |

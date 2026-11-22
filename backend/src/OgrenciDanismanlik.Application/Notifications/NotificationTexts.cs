@@ -20,6 +20,7 @@ public static class NotificationTexts
     public const string AdvisorDocumentsLink = "/belgeler";
     public const string AdvisorStudentsLink = "/ogrencilerim";
     public const string AttentionLink = "/ogrencilerim?durum=dikkat";
+    public const string SyncLink = "/senkronizasyon";
 
     private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
 
@@ -84,6 +85,21 @@ public static class NotificationTexts
     public static NotificationText AlertsSummary(int studentCount, IReadOnlyCollection<AlertType> types) =>
         new(NotificationType.AlertsSummary, "Yeni uyarılar",
             $"{studentCount} öğrencide yeni uyarı: {string.Join(", ", types.Order().Select(AlertWord))}", AttentionLink);
+
+    // --- Senkronizasyon (sistem yöneticisi) ---
+
+    /// <summary>
+    /// OBİS senkronizasyonu başarısız. Hata mesajı bilinçli olarak parametre değildir (bağlantı ayrıntısı içerebilir);
+    /// ayrıntı yalnızca senkronizasyon ekranında görünür.
+    /// </summary>
+    public static NotificationText SyncFailed(DateTime localStartedAt, int consecutiveFailures)
+    {
+        var when = When(DateOnly.FromDateTime(localStartedAt), TimeOnly.FromDateTime(localStartedAt));
+        var body = consecutiveFailures > 1
+            ? $"{consecutiveFailures} çalışma üst üste başarısız · son: {when} · mevcut veri korundu"
+            : $"Mevcut veri korundu · {when}";
+        return new(NotificationType.SyncFailed, "OBİS senkronizasyonu başarısız", body, SyncLink);
+    }
 
     private static string TopicLabel(MeetingTopic topic) => topic switch
     {

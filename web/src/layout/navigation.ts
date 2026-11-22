@@ -43,7 +43,7 @@ export const navigationByRole: Record<Role, NavItem[]> = {
   ],
   SystemAdmin: [
     { path: '/kullanicilar', label: 'Kullanıcılar', icon: Users, plannedStep: 'sonraki sürüm' },
-    { path: '/senkronizasyon', label: 'OBİS senkronizasyonu', icon: RefreshCw, plannedStep: '4.2' },
+    { path: '/senkronizasyon', label: 'OBİS senkronizasyonu', icon: RefreshCw },
     { path: '/islem-kayitlari', label: 'İşlem kayıtları', icon: ScrollText, plannedStep: 'sonraki sürüm' },
   ],
 }

@@ -16,6 +16,19 @@ public static class NotificationRules
     public const string AlertsGroup = "alerts";
     public const string AssignedGroup = "assigned";
 
+    /// <summary>Sistem yöneticisi rol kutusundaki okunmamış senkronizasyon hatası bildiriminin anahtarı (günlük değil).</summary>
+    public const string SyncFailedGroup = "sync-failed";
+
+    /// <summary>Okunmuş bildirimlerin silinme süresi (gün), varsayılan.</summary>
+    public const int DefaultRetentionDays = 90;
+
+    /// <summary>Bu andan önce okunmuş bildirimler silinir; okunmamışlar hiç silinmez.</summary>
+    public static DateTime RetentionCutoff(DateTime utcNow, int retentionDays) => utcNow.AddDays(-retentionDays);
+
+    /// <summary>Okunmamış hata bildirimindeki ardışık hata sayısı (Payload düz sayı tutar); geçersizse 0.</summary>
+    public static int ParseFailureCount(string? payload) =>
+        int.TryParse(payload, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n) && n > 0 ? n : 0;
+
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
         Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() }

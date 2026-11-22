@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using OgrenciDanismanlik.Application.Appointments;
 using OgrenciDanismanlik.Application.Common;
+using OgrenciDanismanlik.Domain;
 using OgrenciDanismanlik.Domain.Entities;
 using OgrenciDanismanlik.Domain.Enums;
 
@@ -30,6 +31,12 @@ public interface INotifier
 
     /// <summary>Değerlendirmede açılan / yeniden açılan uyarılar; aktif danışman başına gün içi özet.</summary>
     Task AlertsOpenedAsync(IReadOnlyCollection<(int StudentId, AlertType Type)> alerts, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Sistem yöneticisi rol kutusuna "senkronizasyon başarısız". Okunmamış hata bildirimi varsa yenisi açılmaz,
+    /// ardışık hata sayısıyla güncellenir; okunduysa yenisi açılır.
+    /// </summary>
+    Task SyncFailedAsync(DateTime startedAtUtc, CancellationToken cancellationToken = default);
 }
 
 public class Notifier(IApplicationDbContext db, IAppClock clock) : INotifier
@@ -143,6 +150,30 @@ public class Notifier(IApplicationDbContext db, IAppClock clock) : INotifier
             await UpsertSummaryAsync(group.Key, NotificationRules.AlertsGroup, group.Select(a => a.StudentId), group.Select(a => a.Type),
                 payload => NotificationTexts.AlertsSummary(payload.StudentIds.Count, payload.AlertTypes), cancellationToken);
         }
+    }
+
+    public async Task SyncFailedAsync(DateTime startedAtUtc, CancellationToken cancellationToken = default)
+    {
+        const string role = Roles.SystemAdmin;
+        const string key = NotificationRules.SyncFailedGroup;
+        var existing = db.Notifications.Local.FirstOrDefault(n => n.RecipientRole == role && n.GroupKey == key && n.ReadAt == null)
+            ?? await db.Notifications.FirstOrDefaultAsync(n => n.RecipientRole == role && n.GroupKey == key && n.ReadAt == null, cancellationToken);
+
+        var failures = NotificationRules.ParseFailureCount(existing?.Payload) + 1;
+        var content = NotificationTexts.SyncFailed(TimeZoneInfo.ConvertTimeFromUtc(startedAtUtc, clock.TimeZone), failures);
+        if (existing is null)
+        {
+            var created = Create(content, studentId: null, advisorId: null, relatedStudentId: null);
+            created.RecipientRole = role;
+            created.GroupKey = key;
+            created.Payload = failures.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            db.Notifications.Add(created);
+            return;
+        }
+        existing.Title = content.Title;
+        existing.Body = content.Body;
+        existing.Payload = failures.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        existing.UpdatedAt = clock.UtcNow;
     }
 
     /// <summary>

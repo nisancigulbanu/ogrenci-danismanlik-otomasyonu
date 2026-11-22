@@ -183,7 +183,10 @@ public class ObisSyncServiceTests(TestDatabaseFixture fixture) : IAsyncLifetime
         var result = await RunSyncAsync(snapshot);
 
         Assert.False(result.Succeeded);
-        Assert.Contains("YOK999", result.ErrorMessage);
+        // Doğrulayıcı yazmadan önce yakalar; mesaj kural ve sayı söyler, kayıt anahtarı (öğrenci no, ders kodu) içermez
+        Assert.Contains("Ders kaydı: 1 kayıtta ders bilinmiyor", result.ErrorMessage);
+        Assert.DoesNotContain("YOK999", result.ErrorMessage);
+        Assert.DoesNotContain("S1", result.ErrorMessage);
         await using var db = fixture.CreateContext();
         Assert.Equal("Yılmaz", (await db.Students.SingleAsync(s => s.StudentNumber == "S1")).LastName);
         var lastRun = await db.SyncRuns.OrderByDescending(r => r.Id).FirstAsync();

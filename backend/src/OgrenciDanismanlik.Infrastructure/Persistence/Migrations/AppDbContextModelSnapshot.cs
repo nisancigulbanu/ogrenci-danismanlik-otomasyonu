@@ -852,6 +852,10 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                     b.Property<int?>("RecipientAdvisorId")
                         .HasColumnType("int");
 
+                    b.Property<string>("RecipientRole")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
                     b.Property<int?>("RecipientStudentId")
                         .HasColumnType("int");
 
@@ -880,13 +884,20 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("UX_Notifications_OpenGroup")
                         .HasFilter("[GroupKey] IS NOT NULL AND [ReadAt] IS NULL");
 
+                    b.HasIndex("RecipientRole", "GroupKey")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Notifications_OpenRoleGroup")
+                        .HasFilter("[RecipientRole] IS NOT NULL AND [GroupKey] IS NOT NULL AND [ReadAt] IS NULL");
+
                     b.HasIndex("RecipientAdvisorId", "ReadAt", "CreatedAt");
+
+                    b.HasIndex("RecipientRole", "ReadAt", "CreatedAt");
 
                     b.HasIndex("RecipientStudentId", "ReadAt", "CreatedAt");
 
                     b.ToTable("Notifications", t =>
                         {
-                            t.HasCheckConstraint("CK_Notifications_OneRecipient", "([RecipientStudentId] IS NOT NULL AND [RecipientAdvisorId] IS NULL) OR ([RecipientStudentId] IS NULL AND [RecipientAdvisorId] IS NOT NULL)");
+                            t.HasCheckConstraint("CK_Notifications_OneRecipient", "(CASE WHEN [RecipientStudentId] IS NULL THEN 0 ELSE 1 END + CASE WHEN [RecipientAdvisorId] IS NULL THEN 0 ELSE 1 END + CASE WHEN [RecipientRole] IS NULL THEN 0 ELSE 1 END) = 1");
                         });
                 });
 
@@ -1084,6 +1095,15 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
 
                     b.Property<bool>("Succeeded")
                         .HasColumnType("bit");
+
+                    b.Property<string>("Trigger")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<string>("TriggeredByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
 
                     b.Property<int>("Updated")
                         .HasColumnType("int");

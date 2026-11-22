@@ -112,6 +112,11 @@ public class NotificationService(
             return db.Notifications.Where(n => n.RecipientAdvisorId == advisorId
                 && (n.RelatedStudentId == null || visible.Any(s => s.Id == n.RelatedStudentId)));
         }
+        if (currentUser.IsInRole(Roles.SystemAdmin))
+        {
+            // Rol kutusu: kişi kaydı olmayan sistem yöneticileri ortak görür (ör. senkronizasyon hatası)
+            return db.Notifications.Where(n => n.RecipientRole == Roles.SystemAdmin);
+        }
         return db.Notifications.Where(_ => false);
     }
 }

@@ -26,7 +26,9 @@ public class ObisSyncService(
     INotifier notifier,
     ILogger<ObisSyncService> logger) : IObisSyncService
 {
-    public async Task<ObisSyncResult> RunAsync(bool notify = true, CancellationToken cancellationToken = default)
+    public async Task<ObisSyncResult> RunAsync(
+        SyncTrigger trigger = SyncTrigger.Scheduled, string? triggeredByUserId = null, bool notify = true,
+        CancellationToken cancellationToken = default)
     {
         var startedAt = clock.UtcNow;
         var counter = new SyncCounter();
@@ -36,6 +38,13 @@ public class ObisSyncService(
         try
         {
             var snapshot = await source.GetSnapshotAsync(cancellationToken);
+
+            // Rapor 8.6 adım 4: yazmadan önce doğrula; geçersiz veri hiçbir tabloya dokunmaz
+            var validationErrors = ObisSnapshotValidator.Validate(snapshot);
+            if (validationErrors.Count > 0)
+            {
+                throw new ObisValidationException(ObisSnapshotValidator.Summarize(validationErrors));
+            }
 
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
 
@@ -48,7 +57,7 @@ public class ObisSyncService(
             await SyncEnrollmentsAsync(snapshot, students, courses, terms, counter, cancellationToken);
             await SyncAssignmentsAsync(snapshot, students, advisors, clock.Today, counter, notify, cancellationToken);
 
-            db.SyncRuns.Add(NewRun(startedAt, counter, succeeded: true, error: null));
+            db.SyncRuns.Add(NewRun(startedAt, counter, trigger, triggeredByUserId, succeeded: true, error: null));
             await db.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
 
@@ -65,7 +74,9 @@ public class ObisSyncService(
             db.ChangeTracker.Clear();
             logger.LogError(ex, "OBİS senkronizasyonu başarısız oldu; mevcut veri korundu.");
 
-            db.SyncRuns.Add(NewRun(startedAt, new SyncCounter(), succeeded: false, error: Truncate(ex.Message, 2000)));
+            db.SyncRuns.Add(NewRun(startedAt, new SyncCounter(), trigger, triggeredByUserId, succeeded: false, error: Truncate(ex.Message, 2000)));
+            // Rapor 8.6 adım 8: sistem yöneticisine bildirim (çalışma kaydıyla aynı kayıtta)
+            await notifier.SyncFailedAsync(startedAt, cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
             return new ObisSyncResult(false, 0, 0, 0, ex.Message);
         }
@@ -403,15 +414,20 @@ public class ObisSyncService(
     private static TValue Lookup<TKey, TValue>(Dictionary<TKey, TValue> map, TKey key, string kind) where TKey : notnull =>
         map.TryGetValue(key, out var value)
             ? value
-            : throw new InvalidOperationException($"OBİS verisi tutarsız: '{key}' {kind} kaydı bulunamadı.");
+            // Anahtar mesaja yazılmaz: öğrenci numarası olabilir ve mesaj sistem yöneticisinin ekranında görünür.
+            // Doğrulayıcı bu durumu önceden yakalar; bu yalnızca güvenlik ağıdır.
+            : throw new InvalidOperationException($"OBİS verisi tutarsız: bilinmeyen {kind} kaydı.");
 
     private static DateOnly Max(DateOnly a, DateOnly b) => a > b ? a : b;
 
     private static string Truncate(string value, int length) => value.Length <= length ? value : value[..length];
 
-    private SyncRun NewRun(DateTime startedAt, SyncCounter counter, bool succeeded, string? error) => new()
+    private SyncRun NewRun(
+        DateTime startedAt, SyncCounter counter, SyncTrigger trigger, string? triggeredByUserId, bool succeeded, string? error) => new()
     {
         Source = options.Value.Source,
+        Trigger = trigger,
+        TriggeredByUserId = triggeredByUserId,
         StartedAt = startedAt,
         FinishedAt = clock.UtcNow,
         Succeeded = succeeded,
@@ -431,3 +447,6 @@ public class ObisSyncService(
         public int ManualConflicts { get; set; }
     }
 }
+
+/// <summary>OBİS verisi doğrulamadan geçemedi; mesaj kişi bilgisi içermez (bkz. ObisSnapshotValidator).</summary>
+public sealed class ObisValidationException(string message) : Exception(message);

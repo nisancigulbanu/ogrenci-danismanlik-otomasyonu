@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using OgrenciDanismanlik.Application.Obis;
+using OgrenciDanismanlik.Domain.Enums;
 using OgrenciDanismanlik.Infrastructure.Persistence;
 
 namespace OgrenciDanismanlik.Infrastructure.Obis;
@@ -12,7 +13,7 @@ public static class ObisStartupSync
 {
     /// <summary>
     /// "Obis:SyncOnStartup" açıksa ve öğrenci tablosu boşsa senkronizasyonu bir kez çalıştırır.
-    /// Geliştirme ortamında boş veritabanını sahte veriyle doldurmak içindir; gece çalışan görev 4.2'de eklenecek.
+    /// Geliştirme ortamında boş veritabanını sahte veriyle doldurmak içindir; düzenli çalışma ObisNightlySyncService'tedir.
     /// </summary>
     public static async Task SyncObisOnStartupIfEmptyAsync(this IServiceProvider services)
     {
@@ -38,13 +39,12 @@ public static class ObisStartupSync
 
         logger.LogInformation("Öğrenci tablosu boş; OBİS ({Source}) senkronizasyonu başlatılıyor.", options.Source);
         // İlk kurulum: tüm atamalar "yeni" görünür; bildirim üretilmez
-        await scope.ServiceProvider.GetRequiredService<IObisSyncService>().RunAsync(notify: false);
+        await scope.ServiceProvider.GetRequiredService<IObisSyncService>().RunAsync(SyncTrigger.Startup, notify: false);
     }
 
     /// <summary>
     /// "Obis:SyncOnStartup" açıksa uyarıları bir kez değerlendirir. Demo verisi (kullanıcılar, notlar, müfredat)
     /// yüklendikten SONRA çağrılır; böylece müfredata bağlı eksik ders uyarıları da ilk açılışta oluşur.
-    /// Gece çalışan görev 4.2'de eklenecek.
     /// </summary>
     public static async Task EvaluateAlertsOnStartupAsync(this IServiceProvider services)
     {

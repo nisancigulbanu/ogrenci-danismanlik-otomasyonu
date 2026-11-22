@@ -20,9 +20,10 @@ import { AdvisorPanelPage } from './pages/panel/AdvisorPanelPage'
 import { SettingsPage } from './pages/settings/SettingsPage'
 import { StudentDetailPage } from './pages/students/StudentDetailPage'
 import { StudentListPage } from './pages/students/StudentListPage'
+import { SyncPage } from './pages/sync/SyncPage'
 
 /** Gerçek ekranı olan sayfalar; diğer menü sayfaları yol haritasına göre eklenene kadar yer tutucudur. */
-const implementedPaths = new Set(['/panel', '/ana-sayfa','/ogrencilerim', '/randevular', '/randevularim', '/belgeler', '/belgelerim', '/ogrenciler', '/danisman-atama', '/ayarlar'])
+const implementedPaths = new Set(['/panel', '/ana-sayfa','/ogrencilerim', '/randevular', '/randevularim', '/belgeler', '/belgelerim', '/ogrenciler', '/danisman-atama', '/ayarlar', '/senkronizasyon'])
 const placeholderPaths = [...new Set(Object.values(navigationByRole).flatMap((items) => items.map((i) => i.path)))].filter(
   (path) => !implementedPaths.has(path),
 )
@@ -151,6 +152,14 @@ export function App() {
           element={
             <RequireRole roles={['DepartmentAdmin']}>
               <SettingsPage />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/senkronizasyon"
+          element={
+            <RequireRole roles={['SystemAdmin']}>
+              <SyncPage />
             </RequireRole>
           }
         />

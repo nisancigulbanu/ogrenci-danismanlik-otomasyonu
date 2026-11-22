@@ -21,7 +21,7 @@ Rapor Bölüm 7'deki senaryoların web ve mobilde gerçekten çalıştığının
 | 4 | Öğrencinin belge iletmesi | ✔ | ✔ | Başarılı |
 | 5 | Yöneticinin danışman atamasını yapması | ✔ | yalnızca web (tasarım gereği) | Başarılı |
 | 6 | Riskli öğrencilerin otomatik tespiti | ✔ | panelde görüntüleme | Başarılı |
-| 7 | Verilerin Bilgi İşlem'den güncellenmesi | — | — | 4.2'de (gece senkronizasyonu) |
+| 7 | Verilerin Bilgi İşlem'den güncellenmesi | ✔ (sistem yöneticisi) | — (yönetim yalnızca web) | Başarılı (4.2; kaynak sahte veri) |
 
 ---
 
@@ -111,7 +111,21 @@ Rapor Bölüm 7'deki senaryoların web ve mobilde gerçekten çalıştığının
 **İlgili testler:** `AlertsApiTests.Changing_thresholds_reevaluates_only_own_department`, `Evaluation_creates_alerts_with_default_thresholds_and_is_idempotent`, birim testleri `AlertRulesTests`.
 
 ## Senaryo 7: Verilerin Bilgi İşlem'den güncellenmesi
-Gece senkronizasyon görevi ve hata bildirimi 4.2'nin konusu. Bugün senkronizasyon servisi (`ObisSyncService`) sahte kaynakla çalışıyor ve `ObisSyncServiceTests` (10 test) ile korunuyor.
+4.2'de denendi (22 Kasım 2026). Bilgi İşlem erişimi henüz olmadığı için kaynak sahte veridir; akışın geri kalanı gerçektir.
+
+| Adım | Gözlenen |
+|---|---|
+| Belirlenen aralıkla (her gece) çalışır | Gece görevi deneme için birkaç dakika sonrasına (18:13) ayarlandı; tam o anda kendiliğinden çalıştı ("Gece görevi"), sonraki çalışma ertesi güne kaydı. Normal ayar her gece 02:00 (İstanbul). |
+| Kayıtlar çekilir, doğrulanır, eklenir/güncellenir | Yazmadan önce doğrulama (zorunlu alan, tekrar eden kayıt, aralık, bilinmeyen referans). Geçersiz veri hiçbir tabloya dokunmaz. |
+| "Şimdi çalıştır" (sistem yöneticisi) | 202 ile arka planda başladı; çalışırken ikinci istek **409**. Kayıt "Elle", audit'te `SyncTriggered`. Diğer roller ekrana ve uç noktalara **403**. |
+| Hata log'lanır, sistem yöneticisine bildirilir, veri korunur | Kaynak hata verecek şekilde açıldı: çalışma "Başarısız" ve hata mesajıyla kaydedildi; danışmanın öğrenci sayısı değişmedi. Zilde "OBİS senkronizasyonu başarısız · Mevcut veri korundu"; ikinci hata aynı bildirimi "2 çalışma üst üste başarısız" olarak güncelledi. Hata ayrıntısı bildirime girmedi. Danışman, öğrenci ve bölüm yetkilisi bu bildirimi görmedi. |
+| Eski bildirimler | Gece görevinden sonra okunmuş ve 90 günü geçmiş bildirimler silinir (okunmamışlar kalır). |
+
+![Web: OBİS senkronizasyonu ekranı](senaryolar/web-s7-senkronizasyon-1440.png)
+![Web: sistem yöneticisinin zili](senaryolar/web-s7-bildirim-zili-1440.png)
+![Web (390 px): senkronizasyon ekranı](senaryolar/web-s7-senkronizasyon-390.png)
+
+**İlgili testler:** `SyncAdminApiTests` (8 test: yetki, elle çalıştırma ve 409, hata bildirimi ve ardışık sayaç, rol kutusunun gizliliği, 90 gün temizliği), `ObisSyncServiceTests` (10), birim testleri `ObisSnapshotValidatorTests`, `SyncScheduleTests`, `ObisSyncRunnerTests`.
 
 ## Denemede bulunup düzeltilenler
 - **Demo bildirimleri gerçek kayıtlarla uyuşmuyordu** (öneri bildirimi "27 Kas", randevu 25 Kas). Bildirimler artık demo randevu ve belgelerden üretiliyor (K-98).

@@ -1,0 +1,53 @@
+.layout {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  max-width: 1100px;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+/* Hata mesajı (yalnızca sistem yöneticisi görür); uzun mesajlar satıra sığacak şekilde kırılır */
+.error {
+  margin-top: 6px;
+  /* Dar ekranda sütun harf harf kırılmasın; tablo kendi içinde yatay kayar */
+  min-width: 220px;
+  max-width: 420px;
+  font-size: var(--font-size-md);
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.spin {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .tiles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

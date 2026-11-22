@@ -26,6 +26,9 @@ public static class AuditActions
     public const string StudentViewed = "StudentViewed";
     public const string StudentAccessDenied = "StudentAccessDenied";
 
+    /// <summary>Sistem yöneticisi OBİS senkronizasyonunu elle başlattı.</summary>
+    public const string SyncTriggered = "SyncTriggered";
+
     /// <summary>Öğrencinin yüklediği belgenin indirilmesi / görüntülenmesi (EntityId = belge Id).</summary>
     public const string DocumentDownloaded = "DocumentDownloaded";
 

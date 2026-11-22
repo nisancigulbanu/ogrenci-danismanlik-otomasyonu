@@ -94,3 +94,8 @@ export type NotificationItem = Schemas['NotificationItem']
 export type NotificationList = Schemas['NotificationList']
 export type NotificationSummary = Schemas['NotificationSummary']
 export type NotificationType = Schemas['NotificationType']
+
+export type SyncStatus = Schemas['SyncStatus']
+export type SyncRunItem = Schemas['SyncRunItem']
+export type SyncRunPage = Schemas['PagedResultOfSyncRunItem']
+export type SyncTrigger = Schemas['SyncTrigger']

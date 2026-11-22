@@ -1,4 +1,5 @@
 using System.Text;
+using Microsoft.Extensions.Options;
 using OgrenciDanismanlik.Application.Common;
 using OgrenciDanismanlik.Application.Obis;
 using OgrenciDanismanlik.Domain.Enums;
@@ -12,7 +13,7 @@ namespace OgrenciDanismanlik.Infrastructure.Obis.Fake;
 /// Uyarı ekranlarında gösterilecek veri olsun diye düşük ortalamalı, devamsızlık sınırına yakın
 /// ve ders tekrarı yapan öğrenciler bilerek eklenir.
 /// </summary>
-public sealed class FakeObisDataSource(IAppClock clock) : IObisDataSource
+public sealed class FakeObisDataSource(IAppClock clock, IOptionsMonitor<ObisOptions> options) : IObisDataSource
 {
     public const string DepartmentCode = "BM";
     public const string FixedAdvisorStaffCode = "P1001";      // Dr. Öğr. Üyesi Ayşe Kaya (tasarımlardaki danışman)
@@ -31,8 +32,15 @@ public sealed class FakeObisDataSource(IAppClock clock) : IObisDataSource
         ("DC", 1.5m, 0.40), ("DD", 1.0m, 0.33), ("FD", 0.5m, 0.26), ("FF", 0.0m, double.MinValue)
     ];
 
-    public Task<ObisSnapshot> GetSnapshotAsync(CancellationToken cancellationToken = default) =>
-        Task.FromResult(Generate(clock.Today));
+    public Task<ObisSnapshot> GetSnapshotAsync(CancellationToken cancellationToken = default)
+    {
+        // Yalnızca geliştirme/deneme: kaynağa ulaşılamamış gibi davran (Obis:Fake:FailWith)
+        if (options.CurrentValue.Fake.FailWith is { Length: > 0 } message)
+        {
+            throw new InvalidOperationException(message);
+        }
+        return Task.FromResult(Generate(clock.Today));
+    }
 
     public static ObisSnapshot Generate(DateOnly today)
     {
