@@ -1,6 +1,12 @@
 /* Testlerde kullanılan örnek API yanıtları (sahte veri; gerçek öğrenci verisi kullanılmaz). */
 import type {
+  AdvisorDashboard,
   Appointment,
+  CurriculumProgress,
+  MeetingNote,
+  StudentAlerts,
+  StudentDetail,
+  StudentListItem,
   AppointmentSlots,
   DocumentItem,
   DocumentList,
@@ -166,4 +172,240 @@ export function notificationList(items: NotificationItem[], unreadCount = items.
 export const studentHomeHandlers: Record<string, () => MockResult> = {
   'GET /api/student/dashboard': () => ok(dashboard()),
   'GET /api/notifications/summary': () => ok({ unreadCount: 0, pendingAppointmentCount: 0, pendingDocumentCount: 0 }),
+}
+
+// --- Danışman ekranları ---
+
+export function advisorDashboard(overrides: Partial<AdvisorDashboard> = {}): AdvisorDashboard {
+  return {
+    advisorFirstName: 'Ayşe',
+    today: '2026-11-20',
+    studentCount: 24,
+    minClassYear: 1,
+    maxClassYear: 4,
+    attentionCount: 2,
+    attentionAlertTypes: ['LowGpa', 'AbsenceNearLimit'],
+    followUpCount: 3,
+    overdueFollowUpCount: 1,
+    attentionStudents: [
+      {
+        id: 1,
+        studentNumber: '220201034',
+        firstName: 'Mehmet',
+        lastName: 'Yılmaz',
+        classYear: 4,
+        lastMeetingDate: '2026-10-18',
+        requiresFollowUp: true,
+        alerts: [
+          { type: 'LowGpa', count: 1, undiscussedCount: 1, gpa: 1.95, maxAttempt: null, missingCount: null },
+          { type: 'AbsenceNearLimit', count: 1, undiscussedCount: 0, gpa: null, maxAttempt: null, missingCount: null },
+        ],
+      },
+    ],
+    plannedCount: 1,
+    plannedMeetings: [
+      {
+        studentId: 1,
+        studentNumber: '220201034',
+        firstName: 'Mehmet',
+        lastName: 'Yılmaz',
+        nextMeetingDate: '2026-11-18',
+        isOverdue: true,
+        topic: 'AcademicStatus',
+      },
+    ],
+    pendingRequestCount: 1,
+    oldestPendingCreatedAt: '2026-11-19T09:00:00Z',
+    pendingRequests: [
+      {
+        id: 11,
+        studentId: 2,
+        studentNumber: '220201050',
+        firstName: 'Zeynep',
+        lastName: 'Demir',
+        date: '2026-11-25',
+        startTime: '14:00:00',
+        meetingType: 'Online',
+        topic: 'Career',
+        createdAt: '2026-11-19T09:00:00Z',
+      },
+    ],
+    upcomingCount: 1,
+    nextSevenDaysCount: 1,
+    upcomingAppointments: [
+      {
+        id: 12,
+        studentId: 1,
+        studentNumber: '220201034',
+        firstName: 'Mehmet',
+        lastName: 'Yılmaz',
+        date: '2026-11-23',
+        startTime: '10:40:00',
+        meetingType: 'InPerson',
+        topic: 'AcademicStatus',
+        createdAt: '2026-11-10T09:00:00Z',
+      },
+    ],
+    ...overrides,
+  }
+}
+
+export function studentListItem(overrides: Partial<StudentListItem> = {}): StudentListItem {
+  return {
+    id: 1,
+    studentNumber: '220201034',
+    firstName: 'Mehmet',
+    lastName: 'Yılmaz',
+    classYear: 4,
+    status: 'Active',
+    isActive: true,
+    gpa: 1.95,
+    totalEcts: 223,
+    advisorName: 'Dr. Öğr. Üyesi Ayşe Kaya',
+    lastMeetingDate: '2026-10-18',
+    requiresAttention: true,
+    gpaAtRisk: true,
+    graduationEcts: 240,
+    ...overrides,
+  }
+}
+
+export function studentDetail(overrides: Partial<StudentDetail> = {}): StudentDetail {
+  return {
+    id: 1,
+    studentNumber: '220201034',
+    firstName: 'Mehmet',
+    lastName: 'Yılmaz',
+    departmentName: 'Bilgisayar Mühendisliği',
+    facultyName: 'Mühendislik Fakültesi',
+    classYear: 4,
+    status: 'Active',
+    isActive: true,
+    email: 'mehmet.yilmaz@ornek.edu.tr',
+    enrolledOn: '2022-09-01',
+    gpa: 1.95,
+    lastTermGpa: 2.4,
+    gpaRiskThreshold: 2,
+    totalEcts: 223,
+    graduationEcts: 240,
+    currentTermEcts: 6,
+    currentTermLabel: '2026 Güz',
+    termResults: [
+      { academicYear: '2025-2026', season: 'Spring', label: '2025-2026 Bahar', termGpa: 1.87, ectsEarned: 24 },
+      { academicYear: '2025-2026', season: 'Fall', label: '2025-2026 Güz', termGpa: 2.4, ectsEarned: 30 },
+    ],
+    currentCourses: [
+      {
+        code: 'BM401',
+        name: 'Bitirme Projesi I',
+        ects: 6,
+        attemptNumber: 2,
+        isRepeat: true,
+        absenceCount: 3,
+        absenceLimit: 4,
+        letterGrade: null,
+        absenceNearLimit: true,
+      },
+    ],
+    advisor: null,
+    obisLastSyncedAt: '2026-11-20T00:30:00Z',
+    ...overrides,
+  } as StudentDetail
+}
+
+export function curriculumProgress(overrides: Partial<CurriculumProgress> = {}): CurriculumProgress {
+  return {
+    hasCurriculum: true,
+    curriculumName: 'BM 2022',
+    graduationEcts: 240,
+    totalEcts: 223,
+    mandatoryCount: 41,
+    mandatoryPassed: 39,
+    currentSemester: 7,
+    missing: [
+      { code: 'BM305', name: 'Veritabanı Yönetimi', ects: 6, semester: 5, status: 'Failed', isOverdue: true, isOfferedThisTerm: true },
+      { code: 'BM402', name: 'Bitirme Projesi II', ects: 6, semester: 8, status: 'NotTaken', isOverdue: false, isOfferedThisTerm: false },
+    ],
+    ...overrides,
+  }
+}
+
+export function studentAlerts(overrides: Partial<StudentAlerts> = {}): StudentAlerts {
+  return {
+    items: [
+      {
+        id: 21,
+        type: 'LowGpa',
+        courseCode: null,
+        courseName: null,
+        gpa: 1.95,
+        absenceCount: null,
+        absenceLimit: null,
+        attemptNumber: null,
+        createdAt: '2026-11-01T00:00:00Z',
+        discussedAt: null,
+        discussedMeetingDate: null,
+        missingCourseCodes: null,
+      },
+      {
+        id: 22,
+        type: 'AbsenceNearLimit',
+        courseCode: 'BM401',
+        courseName: 'Bitirme Projesi I',
+        gpa: null,
+        absenceCount: 3,
+        absenceLimit: 4,
+        attemptNumber: null,
+        createdAt: '2026-11-01T00:00:00Z',
+        discussedAt: '2026-11-05T10:00:00Z',
+        discussedMeetingDate: '2026-11-05',
+        missingCourseCodes: null,
+      },
+    ],
+    followUp: null,
+    gpaThreshold: 2,
+    ...overrides,
+  } as StudentAlerts
+}
+
+export function meetingNote(overrides: Partial<MeetingNote> = {}): MeetingNote {
+  return {
+    id: 31,
+    studentId: 1,
+    meetingDate: '2026-10-18',
+    meetingType: 'InPerson',
+    topic: 'AcademicStatus',
+    summary: 'GANO 2.00 altına düştüğü için çalışma planı konuşuldu.',
+    decision: 'Haftalık çalışma planı hazırlanacak.',
+    nextStep: null,
+    isSharedWithStudent: true,
+    requiresFollowUp: true,
+    nextMeetingDate: '2026-11-18',
+    advisorName: 'Dr. Öğr. Üyesi Ayşe Kaya',
+    isByFormerAdvisor: false,
+    createdAt: '2026-10-18T12:00:00Z',
+    updatedAt: null,
+    canEdit: true,
+    canDelete: true,
+    discussedAlertIds: [],
+    ...overrides,
+  }
+}
+
+/** Danışman sekmeleri açılınca yapılan istekler: panel ve bildirim özeti (rozetler). */
+export const advisorHomeHandlers: Record<string, () => MockResult> = {
+  'GET /api/advisor/dashboard': () => ok(advisorDashboard()),
+  'GET /api/notifications/summary': () => ok({ unreadCount: 0, pendingAppointmentCount: 1, pendingDocumentCount: 2 }),
+}
+
+/** Öğrenci detayının bölümleri: detay, müfredat, uyarılar, notlar, randevular, belgeler. */
+export function studentDetailHandlers(notes: MeetingNote[] = [meetingNote()], canCreate = true): Record<string, () => MockResult> {
+  return {
+    'GET /api/students/1': () => ok(studentDetail()),
+    'GET /api/students/1/curriculum-progress': () => ok(curriculumProgress()),
+    'GET /api/students/1/alerts': () => ok(studentAlerts()),
+    'GET /api/students/1/meeting-notes': () => ok({ ...page(notes), canCreate }),
+    'GET /api/appointments': () => ok(page([])),
+    'GET /api/documents': () => ok(documentList([])),
+  }
 }

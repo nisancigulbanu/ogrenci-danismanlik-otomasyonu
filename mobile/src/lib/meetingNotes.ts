@@ -1,0 +1,100 @@
+import type { MeetingNote, MeetingNoteRequest, MeetingTopic, MeetingType } from '../api/types'
+
+/*
+ * Görüşme notu formunun kuralları: web'deki web/src/pages/students/MeetingNoteDialog.tsx içindeki
+ * validateMeetingNote ve toRequest'in kopyası. Asıl kontrol sunucudadır (MeetingNoteRules).
+ */
+
+// Sunucudaki MeetingNoteRules ile aynı sınırlar
+export const SUMMARY_MAX = 4000
+export const DECISION_MAX = 2000
+export const NEXT_STEP_MAX = 1000
+
+export interface NoteFormState {
+  meetingDate: string
+  meetingType: MeetingType
+  topic: MeetingTopic
+  summary: string
+  decision: string
+  nextStep: string
+  isSharedWithStudent: boolean
+  requiresFollowUp: boolean
+  nextMeetingDate: string
+  /** Bu görüşmede ele alınan uyarılar ("görüşüldü" olarak bu nota bağlanır) */
+  discussedAlertIds: number[]
+}
+
+export type NoteFieldErrors = Partial<Record<'meetingDate' | 'summary' | 'nextMeetingDate', string>>
+
+/** Yeni not için ön doldurulan alanlar (ör. tamamlanan randevudan: tarih, tür, konu). */
+export type NoteInitialValues = Partial<Pick<NoteFormState, 'meetingDate' | 'meetingType' | 'topic'>>
+
+export function initialNoteState(today: string, note?: MeetingNote, initialValues?: NoteInitialValues): NoteFormState {
+  return {
+    meetingDate: note?.meetingDate ?? initialValues?.meetingDate ?? today,
+    meetingType: note?.meetingType ?? initialValues?.meetingType ?? 'InPerson',
+    topic: note?.topic ?? initialValues?.topic ?? 'AcademicStatus',
+    summary: note?.summary ?? '',
+    decision: note?.decision ?? '',
+    nextStep: note?.nextStep ?? '',
+    isSharedWithStudent: note?.isSharedWithStudent ?? false,
+    requiresFollowUp: note?.requiresFollowUp ?? false,
+    nextMeetingDate: note?.nextMeetingDate ?? '',
+    discussedAlertIds: note?.discussedAlertIds ?? [],
+  }
+}
+
+/**
+ * İstemci tarafı ön kontrol: kullanıcıya hızlı geri bildirim için. meetingDate boş string ise tarih girilmemiş ya da
+ * geçersiz yazılmıştır (DateField geçersiz yazımı boş değer olarak bildirir).
+ */
+export function validateMeetingNote(form: NoteFormState, today: string, originalDate?: string): NoteFieldErrors {
+  const errors: NoteFieldErrors = {}
+  if (!form.meetingDate) {
+    errors.meetingDate = 'Görüşme tarihini girin.'
+  } else if (form.meetingDate !== originalDate && form.meetingDate > today) {
+    errors.meetingDate = 'Görüşme tarihi ileri bir tarih olamaz.'
+  }
+  if (!form.summary.trim()) {
+    errors.summary = 'Görüşme özetini yazın.'
+  }
+  if (form.requiresFollowUp && form.nextMeetingDate && form.meetingDate && form.nextMeetingDate <= form.meetingDate) {
+    errors.nextMeetingDate = 'Sonraki görüşme tarihi, görüşme tarihinden sonra olmalıdır.'
+  }
+  return errors
+}
+
+export function toNoteRequest(form: NoteFormState): MeetingNoteRequest {
+  return {
+    meetingDate: form.meetingDate,
+    meetingType: form.meetingType,
+    topic: form.topic,
+    summary: form.summary.trim(),
+    decision: form.decision.trim() || null,
+    nextStep: form.nextStep.trim() || null,
+    isSharedWithStudent: form.isSharedWithStudent,
+    requiresFollowUp: form.requiresFollowUp,
+    nextMeetingDate: form.requiresFollowUp && form.nextMeetingDate ? form.nextMeetingDate : null,
+    discussedAlertIds: form.discussedAlertIds,
+  }
+}
+
+const meetingTypes: MeetingType[] = ['InPerson', 'Online', 'Phone']
+const meetingTopics: MeetingTopic[] = ['AcademicStatus', 'CourseSelection', 'Internship', 'Career', 'Personal', 'Other']
+
+/**
+ * Tamamlanan randevudan not formuna giden parametreler (web'deki newNotePath'in karşılığı) ve tersi: adresteki
+ * değerler yalnızca geçerliyse kullanılır.
+ */
+export function noteFormParams(item: { date: string; meetingType: MeetingType; topic: MeetingTopic }): Record<string, string> {
+  return { tarih: item.date.slice(0, 10), tur: item.meetingType, konu: item.topic }
+}
+
+export function noteInitialValuesFrom(params: { tarih?: string; tur?: string; konu?: string }): NoteInitialValues | undefined {
+  if (!params.tarih && !params.tur && !params.konu) return undefined
+  return {
+    meetingDate: params.tarih && /^\d{4}-\d{2}-\d{2}$/.test(params.tarih) ? params.tarih : undefined,
+    meetingType: meetingTypes.includes(params.tur as MeetingType) ? (params.tur as MeetingType) : undefined,
+    topic: meetingTopics.includes(params.konu as MeetingTopic) ? (params.konu as MeetingTopic) : undefined,
+  }
+}

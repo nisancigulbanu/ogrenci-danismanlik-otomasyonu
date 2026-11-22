@@ -1,8 +1,10 @@
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { router } from 'expo-router'
+import { router, type Href } from 'expo-router'
 import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { notificationsApi } from '../api/notifications'
+import { useAuth } from '../auth/AuthContext'
+import { areaFor } from '../auth/paths'
 import type { NotificationItem } from '../api/types'
 import { errorText } from '../hooks/mutations'
 import { useRefreshOnFocus } from '../hooks/useRefreshOnFocus'
@@ -22,6 +24,7 @@ const PAGE_SIZE = 20
 export function NotificationsScreen() {
   const [unreadOnly, setUnreadOnly] = useState(false)
   const queryClient = useQueryClient()
+  const { user } = useAuth()
   const query = useInfiniteQuery({
     queryKey: ['notifications', 'page', unreadOnly],
     queryFn: ({ pageParam }) => notificationsApi.list(unreadOnly, pageParam, PAGE_SIZE),
@@ -35,8 +38,9 @@ export function NotificationsScreen() {
 
   const open = (item: NotificationItem) => {
     if (!item.isRead) markRead.mutate(item.id)
-    const route = mobileRouteFor(item.link)
-    if (route) router.navigate(route)
+    const route = mobileRouteFor(item.link, user ? areaFor(user) : 'student')
+    // withAnchor: hedef başka sekmenin Stack'indeyse altına listesi eklenir (lib/nav.go ile aynı neden)
+    if (route) router.navigate(route as Href, { withAnchor: true })
   }
 
   if (query.isPending) return <Loading label="Bildirimler yükleniyor" />

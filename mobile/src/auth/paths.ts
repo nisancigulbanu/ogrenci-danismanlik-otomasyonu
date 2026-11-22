@@ -14,6 +14,11 @@ export const paths = {
   studentNotes: '/ogrenci/notlar',
   studentNotifications: '/ogrenci/bildirimler',
   advisorHome: '/danisman',
+  advisorStudents: '/danisman/ogrenciler',
+  advisorAppointments: '/danisman/randevular',
+  advisorPropose: '/danisman/randevular/oner',
+  advisorDocuments: '/danisman/belgeler',
+  advisorNotifications: '/danisman/bildirimler',
 } as const
 
 /** Uygulamanın rol grupları: öğrenci ve danışman mobil kullanır; yönetim rolleri yalnızca web'dedir (CLAUDE.md ilke 6). */

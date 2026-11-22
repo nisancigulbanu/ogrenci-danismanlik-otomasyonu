@@ -42,3 +42,29 @@ export type DocumentView = Schemas['DocumentView']
 export type NotificationItem = Schemas['NotificationItem']
 export type NotificationList = Schemas['NotificationList']
 export type NotificationSummary = Schemas['NotificationSummary']
+
+export type AlertType = Schemas['AlertType']
+export type AdvisorDashboard = Schemas['AdvisorDashboard']
+export type DashboardStudent = Schemas['DashboardStudent']
+export type DashboardAlertGroup = Schemas['DashboardAlertGroup']
+export type PlannedMeeting = Schemas['PlannedMeeting']
+export type DashboardAppointment = Schemas['DashboardAppointment']
+
+export type StudentListItem = Schemas['StudentListItem']
+export type StudentPage = Schemas['PagedResultOfStudentListItem']
+export type StudentDetail = Schemas['StudentDetail']
+export type CurrentCourse = Schemas['CurrentCourseItem']
+export type TermResult = Schemas['TermResultItem']
+
+export type MeetingNote = Schemas['MeetingNoteItem']
+export type MeetingNoteList = Schemas['MeetingNoteList']
+export type MeetingNoteRequest = Schemas['MeetingNoteRequest']
+
+export type StudentAlerts = Schemas['StudentAlerts']
+export type StudentAlert = Schemas['StudentAlertItem']
+
+export type CurriculumProgress = Schemas['CurriculumProgress']
+export type MissingCourse = Schemas['MissingCourse']
+
+export type ProposeAppointmentRequest = Schemas['ProposeAppointmentRequest']
+export type DocumentStatus = Schemas['DocumentStatus']

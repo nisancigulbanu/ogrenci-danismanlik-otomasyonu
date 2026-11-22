@@ -1,5 +1,5 @@
 import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library'
-import { studentHomeHandlers } from './fixtures'
+import { advisorHomeHandlers, studentHomeHandlers } from './fixtures'
 import { mockFetch, ok, resetMobileState, session, storedRefreshToken, user } from './utils'
 
 const advisor = user({ userName: 'ayse.kaya', displayName: 'Dr. Öğr. Üyesi Ayşe Kaya', roles: ['Advisor'], studentId: null, advisorId: 1 })
@@ -67,7 +67,7 @@ describe('açılış ve oturum geri yükleme', () => {
 describe('giriş ve rol yönlendirmesi', () => {
   async function loginAs(userInfo = user()) {
     resetMobileState()
-    mockFetch({ ...studentHomeHandlers, 'POST /api/auth/login': () => ok(session(userInfo)) })
+    mockFetch({ ...studentHomeHandlers, ...advisorHomeHandlers, 'POST /api/auth/login': () => ok(session(userInfo)) })
     const app = await renderApp('/giris')
     await fireEvent.changeText(await screen.findByLabelText('Kullanıcı adı'), userInfo.userName)
     await fireEvent.changeText(screen.getByLabelText('Şifre'), 'Demo123!')
@@ -112,7 +112,7 @@ describe('giriş ve rol yönlendirmesi', () => {
   it('sends an advisor to the advisor tabs', async () => {
     const app = await loginAs(advisor)
 
-    expect(await screen.findByText('Merhaba, Dr. Öğr. Üyesi Ayşe Kaya')).toBeTruthy()
+    expect(await screen.findByText('Hoş geldiniz, Ayşe Hoca')).toBeTruthy()
     expect(app.getPathname()).toBe('/danisman')
     expect(screen.getByText('Öğrencilerim')).toBeTruthy()
   })

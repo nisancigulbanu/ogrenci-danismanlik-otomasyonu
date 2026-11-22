@@ -18,6 +18,7 @@ export function useAppointmentMutation<TVariables>(
         queryClient.invalidateQueries({ queryKey: ['appointments'] }),
         queryClient.invalidateQueries({ queryKey: ['appointment-slots'] }),
         queryClient.invalidateQueries({ queryKey: ['student-dashboard'] }),
+        queryClient.invalidateQueries({ queryKey: ['advisor-dashboard'] }),
         queryClient.invalidateQueries({ queryKey: ['notifications'] }),
       ])
       onSuccess?.(appointment)
@@ -25,7 +26,7 @@ export function useAppointmentMutation<TVariables>(
   })
 }
 
-/** Belge listesini değiştiren istek (web'deki useDocumentMutation): belgeler, ana sayfadaki sayılar ve bildirimler yenilenir. */
+/** Belge listesini değiştiren istek (web'deki useDocumentMutation): belgeler, ana sayfa ve paneldeki sayılar, bildirimler yenilenir. */
 export function useDocumentMutation<TVariables, TResult>(mutationFn: (variables: TVariables) => Promise<TResult>, onSuccess?: () => void) {
   const queryClient = useQueryClient()
   return useMutation({
@@ -34,7 +35,32 @@ export function useDocumentMutation<TVariables, TResult>(mutationFn: (variables:
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['documents'] }),
         queryClient.invalidateQueries({ queryKey: ['student-dashboard'] }),
+        queryClient.invalidateQueries({ queryKey: ['advisor-dashboard'] }),
         queryClient.invalidateQueries({ queryKey: ['notifications'] }),
+      ])
+      onSuccess?.()
+    },
+  })
+}
+
+/**
+ * Görüşme notunu değiştiren istek (ekle, düzenle, sil): öğrencinin not listesi, öğrenci listesindeki "son görüşme",
+ * uyarıların "görüşüldü" durumu ve paneldeki takip sayıları yenilenir.
+ */
+export function useNoteMutation<TVariables, TResult>(
+  studentId: number,
+  mutationFn: (variables: TVariables) => Promise<TResult>,
+  onSuccess?: () => void,
+) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn,
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['meeting-notes', studentId] }),
+        queryClient.invalidateQueries({ queryKey: ['students'] }),
+        queryClient.invalidateQueries({ queryKey: ['alerts', studentId] }),
+        queryClient.invalidateQueries({ queryKey: ['advisor-dashboard'] }),
       ])
       onSuccess?.()
     },

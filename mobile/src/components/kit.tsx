@@ -1,7 +1,8 @@
-import { Lock } from 'lucide-react-native'
-import type { ReactNode } from 'react'
+import { Check, Lock } from 'lucide-react-native'
+import { useState, type ReactNode } from 'react'
 import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, TextInput, View, type TextInputProps } from 'react-native'
 import type { AppointmentAdvisorInfo } from '../api/types'
+import { formatTrDate, parseTrDate, type QuickDate } from '../lib/dateInput'
 import { advisorFullName, calendarBoxParts, formatDateTime } from '../lib/format'
 import { colors, fontSizes, fonts, radii, spacing } from '../theme'
 import { AppText, Button } from './ui'
@@ -72,15 +73,49 @@ export function Badge({ tone = 'neutral', children }: { tone?: BadgeTone; childr
   )
 }
 
-/** Küçük gösterge kutusu: "GANO 2.85", "AKTS 120 / 240". */
-export function StatTile({ label, value, suffix }: { label: string; value: ReactNode; suffix?: string }) {
+/**
+ * Küçük gösterge kutusu: "GANO 2.85", "AKTS 120 / 240". warning: değer turuncu ve yanında açıklama metni
+ * (renk tek başına anlam taşımaz). Öğrenciye gösterilen ekranlarda kullanılmaz (GANO öğrenciye nötr, K-34).
+ */
+export function StatTile({
+  label,
+  value,
+  suffix,
+  note,
+  warning = false,
+  warningText,
+  obs = false,
+}: {
+  label: string
+  value: ReactNode
+  suffix?: string
+  note?: string
+  warning?: boolean
+  warningText?: string
+  /** OBİS'ten gelen değer: gri zemin + kilitli OBS etiketi */
+  obs?: boolean
+}) {
+  const extra = warning && warningText ? `, ${warningText}` : ''
   return (
-    <View style={styles.tile} accessible accessibilityLabel={`${label}: ${String(value)}${suffix ? ` ${suffix}` : ''}`}>
-      <AppText style={styles.tileLabel}>{label}</AppText>
-      <AppText weight="semibold" style={styles.tileValue}>
+    <View
+      style={[styles.tile, obs && styles.tileObs]}
+      accessible
+      accessibilityLabel={`${label}: ${String(value)}${suffix ? ` ${suffix}` : ''}${extra}${obs ? ', OBS' : ''}`}
+    >
+      <View style={styles.tileTop}>
+        <AppText style={[styles.tileLabel, styles.flex]}>{label}</AppText>
+        {obs ? <ObsChip /> : null}
+      </View>
+      <AppText weight="semibold" style={[styles.tileValue, warning && styles.tileWarning]}>
         {value}
         {suffix ? <AppText style={styles.tileSuffix}> {suffix}</AppText> : null}
       </AppText>
+      {warning && warningText ? (
+        <AppText weight="medium" style={styles.tileWarningText}>
+          {warningText}
+        </AppText>
+      ) : null}
+      {note ? <AppText style={styles.tileNote}>{note}</AppText> : null}
     </View>
   )
 }
@@ -177,6 +212,105 @@ export function ChipGroup<T extends string>({
           )
         })}
       </View>
+    </View>
+  )
+}
+
+/** Onay kutusu; açıklama metni (help) kutunun altında. Ekran okuyucuya "checkbox" olarak okunur. */
+export function Checkbox({
+  label,
+  checked,
+  onChange,
+  help,
+  disabled = false,
+}: {
+  label: string
+  checked: boolean
+  onChange: (checked: boolean) => void
+  help?: string
+  disabled?: boolean
+}) {
+  return (
+    <Pressable
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked, disabled }}
+      accessibilityLabel={label}
+      accessibilityHint={help}
+      disabled={disabled}
+      onPress={() => onChange(!checked)}
+      style={[styles.checkRow, disabled && styles.inactive]}
+    >
+      <View style={[styles.checkBox, checked && styles.checkBoxOn]}>{checked ? <Check size={16} color={colors.textOnPrimary} /> : null}</View>
+      <View style={styles.flex}>
+        <AppText style={styles.checkLabel}>{label}</AppText>
+        {help ? <AppText style={styles.muted}>{help}</AppText> : null}
+      </View>
+    </Pressable>
+  )
+}
+
+/**
+ * Paketsiz tarih alanı (K-93): hızlı seçim chip'leri + "GG.AA.YYYY" yazımı. value ISO tarihtir ("2026-10-14");
+ * yazılan metin geçersizse alan kendi biçim uyarısını gösterir ve forma boş değer bildirir.
+ */
+export function DateField({
+  label,
+  value,
+  onChange,
+  quick,
+  error,
+}: {
+  label: string
+  value: string
+  onChange: (iso: string) => void
+  quick: QuickDate[]
+  error?: string
+}) {
+  const [text, setText] = useState(value ? formatTrDate(value) : '')
+  const formatError = text.trim() !== '' && parseTrDate(text) === null ? 'Tarihi GG.AA.YYYY biçiminde yazın (ör. 14.10.2026).' : undefined
+  const shownError = formatError ?? error
+  return (
+    <View style={styles.field}>
+      <AppText weight="medium" style={styles.fieldLabel}>
+        {label}
+      </AppText>
+      <View style={styles.chips}>
+        {quick.map((option) => {
+          const selected = option.value === value
+          return (
+            <Pressable
+              key={option.label}
+              accessibilityRole="button"
+              accessibilityState={{ selected }}
+              accessibilityLabel={`${label}: ${option.label}`}
+              onPress={() => {
+                setText(formatTrDate(option.value))
+                onChange(option.value)
+              }}
+              style={[styles.chip, selected && styles.chipSelected]}
+            >
+              <AppText weight={selected ? 'semibold' : 'regular'} style={selected ? styles.chipTextSelected : styles.chipText}>
+                {option.label}
+              </AppText>
+            </Pressable>
+          )
+        })}
+      </View>
+      <TextInput
+        accessibilityLabel={label}
+        accessibilityHint="Gün, ay, yıl: GG.AA.YYYY"
+        placeholder="GG.AA.YYYY"
+        placeholderTextColor={colors.textMuted}
+        keyboardType="numbers-and-punctuation"
+        maxLength={10}
+        value={text}
+        onChangeText={(next) => {
+          setText(next)
+          onChange(parseTrDate(next) ?? '')
+        }}
+        style={[styles.dateInput, shownError ? styles.inputError : null]}
+      />
+      {shownError ? <AppText style={styles.fieldError}>{shownError}</AppText> : null}
     </View>
   )
 }
@@ -355,6 +489,11 @@ const styles = StyleSheet.create({
   tileLabel: { fontSize: fontSizes.sm, color: colors.textMuted },
   tileValue: { fontSize: 22, color: colors.text },
   tileSuffix: { fontSize: fontSizes.md, color: colors.textMuted, fontFamily: fonts.regular },
+  tileWarning: { color: colors.warning },
+  tileObs: { backgroundColor: colors.surfaceObs },
+  tileTop: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.xs },
+  tileWarningText: { fontSize: fontSizes.sm, color: colors.warning },
+  tileNote: { fontSize: fontSizes.sm, color: colors.textMuted },
   advisor: {
     backgroundColor: colors.surfaceObs,
     borderWidth: 1,
@@ -404,6 +543,31 @@ const styles = StyleSheet.create({
   chipText: { color: colors.text, fontSize: fontSizes.md },
   chipTextSelected: { color: colors.primary, fontSize: fontSizes.md },
   inactive: { opacity: 0.55 },
+  checkRow: { flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start', minHeight: 44, paddingVertical: spacing.xs },
+  checkBox: {
+    width: 24,
+    height: 24,
+    marginTop: 1,
+    borderRadius: radii.sm,
+    borderWidth: 2,
+    borderColor: colors.borderInput,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  checkBoxOn: { backgroundColor: colors.primary, borderColor: colors.primary },
+  checkLabel: { fontSize: fontSizes.md, color: colors.text },
+  dateInput: {
+    minHeight: 48,
+    borderWidth: 1,
+    borderColor: colors.borderInput,
+    borderRadius: radii.md,
+    backgroundColor: colors.surface,
+    paddingHorizontal: spacing.md,
+    fontSize: fontSizes.lg,
+    fontFamily: fonts.regular,
+    color: colors.text,
+  },
   textArea: {
     minHeight: 96,
     borderWidth: 1,

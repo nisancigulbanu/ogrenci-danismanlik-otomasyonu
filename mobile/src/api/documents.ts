@@ -1,6 +1,6 @@
 import * as Sharing from 'expo-sharing'
 import { apiDownloadToCache, apiFetch, apiUpload, type UploadOptions } from './client'
-import type { DocumentItem, DocumentList, DocumentType, DocumentView } from './types'
+import type { DocumentItem, DocumentList, DocumentStatus, DocumentType, DocumentView } from './types'
 
 /** Telefonda seçilen dosya (expo-document-picker sonucu). */
 export interface PickedFile {
@@ -18,10 +18,11 @@ export interface DocumentUploadInput {
   replacesDocumentId: number | null
 }
 
-/** Web'deki web/src/api/documents.ts ile aynı uç noktalar (öğrencinin kullandığı kısım). */
+/** Web'deki web/src/api/documents.ts ile aynı uç noktalar. Yetki ve bayraklar sunucudadır. */
 export const documentsApi = {
-  list: (view: DocumentView, page = 1, pageSize = 20) =>
-    apiFetch<DocumentList>(`/api/documents?view=${view}&page=${page}&pageSize=${pageSize}`),
+  /** studentId: danışman öğrenci detayında yalnızca o öğrencinin belgelerini ister (yetki sunucuda). */
+  list: (view: DocumentView, page = 1, pageSize = 20, studentId?: number) =>
+    apiFetch<DocumentList>(`/api/documents?view=${view}&page=${page}&pageSize=${pageSize}${studentId ? `&studentId=${studentId}` : ''}`),
   upload: (input: DocumentUploadInput, options?: UploadOptions) => {
     const form = new FormData()
     // React Native'de dosya, içeriği yerine adresiyle eklenir; gövdeyi ağ katmanı okur
@@ -32,6 +33,9 @@ export const documentsApi = {
     return apiUpload<DocumentItem>('/api/documents', form, options)
   },
   remove: (id: number) => apiFetch<void>(`/api/documents/${id}`, { method: 'DELETE' }),
+  /** Danışman: "İncelendi" veya notlu "Düzeltme istendi" */
+  review: (id: number, status: Exclude<DocumentStatus, 'Pending'>, note: string | null) =>
+    apiFetch<DocumentItem>(`/api/documents/${id}/review`, { method: 'POST', body: JSON.stringify({ status, note }) }),
 }
 
 /**

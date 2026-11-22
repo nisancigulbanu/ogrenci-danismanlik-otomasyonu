@@ -1,0 +1,356 @@
+import { router } from 'expo-router'
+import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library'
+import { StyleSheet } from 'react-native'
+import { todayIsoDate } from '../lib/format'
+import { colors } from '../theme'
+import {
+  advisorHomeHandlers,
+  appointment,
+  documentItem,
+  documentList,
+  meetingNote,
+  notification,
+  notificationList,
+  page,
+  slots,
+  studentDetailHandlers,
+  studentListItem,
+} from './fixtures'
+import { mockFetch, ok, resetMobileState, session, user, type MockResult, type RecordedCall } from './utils'
+
+type Handlers = Record<string, (request: { body: unknown }) => MockResult>
+
+const advisor = user({ userName: 'ayse.kaya', displayName: 'Dr. Öğr. Üyesi Ayşe Kaya', roles: ['Advisor'], studentId: null, advisorId: 1 })
+
+/** Kayıtlı danışman oturumuyla verilen adresi açar. */
+async function openAs(url: string, handlers: Handlers = {}) {
+  resetMobileState('R0')
+  const calls = mockFetch({ ...advisorHomeHandlers, 'POST /api/auth/refresh': () => ok(session(advisor)), ...handlers })
+  const app = await renderRouter('./src/app', { initialUrl: url })
+  return { app, calls }
+}
+
+const count = (calls: RecordedCall[], key: string) => calls.filter((c) => c.key === key).length
+const last = (calls: RecordedCall[], key: string) => calls.filter((c) => c.key === key).at(-1)
+const colorOf = (element: { props: { style?: unknown } }) => (StyleSheet.flatten(element.props.style as object) as { color?: string } | undefined)?.color
+
+describe('danışman ana sayfası', () => {
+  it('shows the KPIs, the attention list with its badge and the documents waiting for review', async () => {
+    await openAs('/danisman')
+
+    expect(await screen.findByText('Hoş geldiniz, Ayşe Hoca')).toBeTruthy()
+    expect(
+      screen.getByText('Önümüzdeki 7 günde 1 randevunuz ve 1 bekleyen talebiniz var · 2 öğrenci dikkat gerektiriyor · 1 takip görüşmesi gecikti'),
+    ).toBeTruthy()
+    expect(screen.getByLabelText('Danışmanlıktaki öğrenci: 24, OBS')).toBeTruthy()
+    expect(screen.getByText('GANO 1.95')).toBeTruthy()
+    expect(screen.getByText('+2')).toBeTruthy()
+    expect(screen.getByText('Gecikti')).toBeTruthy()
+    expect(await screen.findByText('2 belge incelemenizi bekliyor.')).toBeTruthy()
+    // Sekme rozeti: bekleyen talep sayısı
+    expect(screen.getByLabelText('Randevular, 1 bekleyen talep')).toBeTruthy()
+  })
+
+  it('approves a request from the home screen and reloads the panel', async () => {
+    const { calls } = await openAs('/danisman', { 'POST /api/appointments/11/approve': () => ok(appointment({ id: 11 })) })
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Onayla: Zeynep Demir' }))
+
+    await waitFor(() => expect(count(calls, 'GET /api/advisor/dashboard')).toBe(2))
+    expect(count(calls, 'POST /api/appointments/11/approve')).toBe(1)
+  })
+
+  it('proposes another time: a slot is required, then the chosen slot and note are sent', async () => {
+    const { app, calls } = await openAs('/danisman', {
+      'GET /api/appointment-slots': () => ok(slots()),
+      'POST /api/appointments/11/propose': () => ok(appointment({ id: 11, status: 'Proposed' })),
+    })
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Başka saat öner: Zeynep Demir' }))
+    await waitFor(() => expect(app.getPathname()).toBe('/danisman/randevular/oner'))
+    expect(await screen.findByText(/Zeynep Demir · 25 Kas 2026, 14:00 için talep/)).toBeTruthy()
+    expect(last(calls, 'GET /api/appointment-slots')?.search).toBe('?weekStart=2026-11-25')
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Saati öner' }))
+    expect(screen.getByText('Önermek için bir saat seçin.')).toBeTruthy()
+    expect(count(calls, 'POST /api/appointments/11/propose')).toBe(0)
+
+    await fireEvent.press(screen.getByRole('button', { name: '10:20, müsait' }))
+    await fireEvent.changeText(screen.getByLabelText('Öğrenciye not (isteğe bağlı)'), ' Çarşamba doluyum ')
+    await fireEvent.press(screen.getByRole('button', { name: 'Saati öner' }))
+
+    await waitFor(() =>
+      expect(last(calls, 'POST /api/appointments/11/propose')?.body).toEqual({ date: '2026-11-23', startTime: '10:20:00', note: 'Çarşamba doluyum' }),
+    )
+    // Başka sekmeden açılan form gönderilince Randevular listesine dönülür; form sekmede açık kalmaz
+    await waitFor(() => expect(app.getPathname()).toBe('/danisman/randevular'))
+  })
+
+  it('opens the student detail from the attention list', async () => {
+    const { app } = await openAs('/danisman', studentDetailHandlers())
+
+    await fireEvent.press(await screen.findByRole('button', { name: /^Mehmet Yılmaz, GANO 1.95/ }))
+
+    await waitFor(() => expect(app.getPathname()).toBe('/danisman/ogrenciler/1'))
+    expect(await screen.findByText('220201034 · Bilgisayar Mühendisliği · 4. sınıf')).toBeTruthy()
+  })
+})
+
+describe('öğrencilerim', () => {
+  it('sends search and filters to the server and marks a GPA under the threshold', async () => {
+    const { calls } = await openAs('/danisman/ogrenciler?durum=dikkat', {
+      'GET /api/students': () => ok(page([studentListItem(), studentListItem({ id: 2, firstName: 'Zeynep', lastName: 'Demir', gpa: 3.1, gpaAtRisk: false, requiresAttention: false })])),
+    })
+
+    expect(await screen.findByText('2 öğrenci')).toBeTruthy()
+    expect(calls.find((c) => c.key === 'GET /api/students')?.search).toContain('status=attention')
+    const risky = screen.getByText('GANO 1.95')
+    expect(colorOf(risky)).toBe(colors.warning)
+    expect(screen.getByText('eşik altı')).toBeTruthy()
+    expect(colorOf(screen.getByText('GANO 3.10'))).not.toBe(colors.warning)
+
+    await fireEvent.press(screen.getByRole('radio', { name: '4. sınıf' }))
+    await fireEvent.changeText(screen.getByLabelText('Öğrenci ara'), 'Mehmet')
+    await waitFor(() => expect(last(calls, 'GET /api/students')?.search).toContain('search=Mehmet'))
+    const query = last(calls, 'GET /api/students')?.search ?? ''
+    expect(query).toContain('classYear=4')
+    expect(query).toContain('status=attention')
+  })
+})
+
+describe('öğrenci detayı', () => {
+  it('shows OBS data with the threshold warning, missing courses, alerts and notes with their badges', async () => {
+    await openAs(
+      '/danisman/ogrenciler/1',
+      studentDetailHandlers([
+        meetingNote(),
+        meetingNote({ id: 32, canEdit: false, canDelete: false, isSharedWithStudent: false, requiresFollowUp: false, meetingDate: '2026-09-27' }),
+        // Bayraklar ayrı ayrı uygulanır: silinebilir ama düzenlenemez
+        meetingNote({ id: 33, canEdit: false, canDelete: true, meetingDate: '2026-09-10', isSharedWithStudent: false, requiresFollowUp: false }),
+      ]),
+    )
+
+    expect(await screen.findByText('220201034 · Bilgisayar Mühendisliği · 4. sınıf')).toBeTruthy()
+    // GANO eşik altında: danışmana turuncu ve metinli (öğrenciye nötr, K-34)
+    expect(screen.getByLabelText('GANO: 1.95, 2.00 altı')).toBeTruthy()
+    expect(screen.getByLabelText('Son dönem: 2.40')).toBeTruthy()
+    expect(colorOf(screen.getByText('1.87'))).toBe(colors.warning)
+    expect(screen.getByText('Devamsızlık: 3 / 4')).toBeTruthy()
+    expect(await screen.findByText('BM305 Veritabanı Yönetimi')).toBeTruthy()
+    expect(screen.getByText('Geçemedi')).toBeTruthy()
+    expect(screen.getByText(/planlandığı yarıyıl geçti/)).toBeTruthy()
+
+    expect(await screen.findByText('GANO 2.00 altına düştü')).toBeTruthy()
+    expect(screen.getByText('Görüşülmedi')).toBeTruthy()
+    expect(screen.getByText('Görüşüldü (5 Kas 2026)')).toBeTruthy()
+
+    expect(await screen.findByText('Öğrenciyle paylaşıldı')).toBeTruthy()
+    expect(screen.getByText('Takip · 18 Kas 2026')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Düzenle: 18 Eki 2026 notu' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Düzenle: 27 Eyl 2026 notu' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Sil: 27 Eyl 2026 notu' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Sil: 10 Eyl 2026 notu' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Düzenle: 10 Eyl 2026 notu' })).toBeNull()
+  })
+
+  it('reloads every section when the screen is focused again (back from the note form without saving)', async () => {
+    const { app, calls } = await openAs('/danisman/ogrenciler/1', studentDetailHandlers())
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Not ekle' }))
+    await waitFor(() => expect(app.getPathname()).toBe('/danisman/ogrenciler/1/not'))
+    await act(async () => router.back())
+
+    await waitFor(() => expect(app.getPathname()).toBe('/danisman/ogrenciler/1'))
+    await waitFor(() => expect(count(calls, 'GET /api/students/1')).toBe(2))
+    expect(count(calls, 'GET /api/students/1/alerts')).toBeGreaterThanOrEqual(2)
+    expect(count(calls, 'POST /api/students/1/meeting-notes')).toBe(0)
+  })
+
+  it('deletes a note after confirmation', async () => {
+    const { calls } = await openAs('/danisman/ogrenciler/1', {
+      ...studentDetailHandlers(),
+      'DELETE /api/meeting-notes/31': () => ({ status: 204 }),
+    })
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Sil: 18 Eki 2026 notu' }))
+    expect(screen.getByText('18 Eki 2026 tarihli görüşme notu silinecek. Bu işlem geri alınamaz.')).toBeTruthy()
+    await fireEvent.press(screen.getByRole('button', { name: 'Sil' }))
+
+    await waitFor(() => expect(count(calls, 'DELETE /api/meeting-notes/31')).toBe(1))
+    await waitFor(() => expect(count(calls, 'GET /api/students/1/meeting-notes')).toBeGreaterThanOrEqual(2))
+  })
+
+  it('reviews documents: "İncelendi" directly, a correction only with a note', async () => {
+    const { calls } = await openAs('/danisman/ogrenciler/1', {
+      ...studentDetailHandlers(),
+      'GET /api/documents': () => ok(documentList([documentItem({ canReview: true, canDelete: false })])),
+      'POST /api/documents/5/review': () => ok(documentItem()),
+    })
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'İncelendi: staj-kabul.pdf' }))
+    await waitFor(() => expect(last(calls, 'POST /api/documents/5/review')?.body).toEqual({ status: 'Reviewed', note: null }))
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Düzeltme iste: staj-kabul.pdf' }))
+    await fireEvent.press(screen.getByRole('button', { name: 'Düzeltme iste' }))
+    expect(screen.getByText('Öğrenciye neyin düzeltileceğini yazın.')).toBeTruthy()
+    expect(count(calls, 'POST /api/documents/5/review')).toBe(1)
+
+    await fireEvent.changeText(screen.getByLabelText('Öğrenciye açıklama'), 'İmza eksik.')
+    await fireEvent.press(screen.getByRole('button', { name: 'Düzeltme iste' }))
+    await waitFor(() => expect(last(calls, 'POST /api/documents/5/review')?.body).toEqual({ status: 'CorrectionRequested', note: 'İmza eksik.' }))
+  })
+})
+
+describe('görüşme notu formu', () => {
+  it('validates, then sends a shared note with follow-up and the discussed alert', async () => {
+    const today = todayIsoDate()
+    const { app, calls } = await openAs('/danisman/ogrenciler/1', {
+      ...studentDetailHandlers(),
+      'POST /api/students/1/meeting-notes': () => ok(meetingNote({ id: 40 })),
+    })
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Not ekle' }))
+    await waitFor(() => expect(app.getPathname()).toBe('/danisman/ogrenciler/1/not'))
+
+    await fireEvent.changeText(await screen.findByLabelText('Görüşme tarihi'), '01.01.2099')
+    await fireEvent.press(screen.getByRole('button', { name: 'Notu kaydet' }))
+    expect(screen.getByText('Görüşme tarihi ileri bir tarih olamaz.')).toBeTruthy()
+    expect(screen.getByText('Görüşme özetini yazın.')).toBeTruthy()
+
+    await fireEvent.changeText(screen.getByLabelText('Görüşme tarihi'), '31.02.2026')
+    expect(screen.getByText('Tarihi GG.AA.YYYY biçiminde yazın (ör. 14.10.2026).')).toBeTruthy()
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Görüşme tarihi: Bugün' }))
+    await fireEvent.press(screen.getByRole('radio', { name: 'Online' }))
+    await fireEvent.changeText(screen.getByLabelText('Görüşme özeti'), ' Ders planı konuşuldu. ')
+    // Yalnızca görüşülmemiş uyarı seçilebilir
+    expect(screen.queryByRole('checkbox', { name: /Devamsızlık sınırına yakın/ })).toBeNull()
+    await fireEvent.press(await screen.findByRole('checkbox', { name: 'GANO 2.00 altına düştü — GANO 1.95' }))
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Öğrenciyle paylaş' }))
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Takip gerekiyor' }))
+    await fireEvent.press(screen.getByRole('button', { name: 'Sonraki görüşme tarihi (isteğe bağlı): 1 hafta sonra' }))
+    await fireEvent.press(screen.getByRole('button', { name: 'Notu kaydet' }))
+
+    await waitFor(() => expect(count(calls, 'POST /api/students/1/meeting-notes')).toBe(1))
+    const week = new Date(`${today}T00:00:00Z`)
+    week.setUTCDate(week.getUTCDate() + 7)
+    expect(last(calls, 'POST /api/students/1/meeting-notes')?.body).toEqual({
+      meetingDate: today,
+      meetingType: 'Online',
+      topic: 'AcademicStatus',
+      summary: 'Ders planı konuşuldu.',
+      decision: null,
+      nextStep: null,
+      isSharedWithStudent: true,
+      requiresFollowUp: true,
+      nextMeetingDate: week.toISOString().slice(0, 10),
+      discussedAlertIds: [21],
+    })
+    await waitFor(() => expect(app.getPathname()).toBe('/danisman/ogrenciler/1'))
+  })
+
+  it('edits an existing note with PUT, starting from its current values', async () => {
+    const { calls } = await openAs('/danisman/ogrenciler/1', {
+      ...studentDetailHandlers(),
+      'PUT /api/meeting-notes/31': () => ok(meetingNote()),
+    })
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Düzenle: 18 Eki 2026 notu' }))
+    expect(await screen.findByDisplayValue('18.10.2026')).toBeTruthy()
+    expect(screen.getByDisplayValue('GANO 2.00 altına düştüğü için çalışma planı konuşuldu.')).toBeTruthy()
+    await fireEvent.changeText(screen.getByLabelText('Sonraki adım (isteğe bağlı)'), 'Kasım sonunda tekrar görüşülecek.')
+    await fireEvent.press(screen.getByRole('button', { name: 'Değişiklikleri kaydet' }))
+
+    await waitFor(() => expect(count(calls, 'PUT /api/meeting-notes/31')).toBe(1))
+    expect(last(calls, 'PUT /api/meeting-notes/31')?.body).toMatchObject({
+      meetingDate: '2026-10-18',
+      nextStep: 'Kasım sonunda tekrar görüşülecek.',
+      isSharedWithStudent: true,
+      requiresFollowUp: true,
+      nextMeetingDate: '2026-11-18',
+    })
+  })
+
+  it('opens prefilled from a completed appointment', async () => {
+    await openAs('/danisman/ogrenciler/1/not?tarih=2026-11-18&tur=Online&konu=Career', studentDetailHandlers())
+
+    expect(await screen.findByDisplayValue('18.11.2026')).toBeTruthy()
+    expect(screen.getByRole('radio', { name: 'Online' })).toBeSelected()
+    expect(screen.getByRole('radio', { name: 'Kariyer' })).toBeSelected()
+  })
+})
+
+describe('randevular', () => {
+  const byView = (calls: RecordedCall[], items: Record<string, ReturnType<typeof appointment>[]>) => () => {
+    const view = /view=(\w+)/.exec(last(calls, 'GET /api/appointments')?.search ?? '')?.[1] ?? 'Pending'
+    return ok(page(items[view] ?? []))
+  }
+
+  it('lists the chosen view; buttons follow the server flags; cancelling needs a note, rejecting does not', async () => {
+    const pending = appointment({ id: 1, canApprove: true, canPropose: true, canReject: true, canCancel: false })
+    const upcoming = appointment({ id: 2, status: 'Approved', effectiveStatus: 'Approved', date: '2026-11-26', canCancel: true })
+    // Yanıt, son isteğin view parametresine göre seçilir (çağrı kaydı açıldıktan sonra bağlanır)
+    const holder: { calls: RecordedCall[] } = { calls: [] }
+    const opened = await openAs('/danisman/randevular', {
+      'GET /api/appointments': () => byView(holder.calls, { Pending: [pending], Upcoming: [upcoming] })(),
+      'POST /api/appointments/1/reject': () => ok(pending),
+      'POST /api/appointments/2/cancel': () => ok(upcoming),
+    })
+    holder.calls = opened.calls
+    const recorded = opened.calls
+
+    expect(await screen.findByRole('button', { name: 'Onayla: Mehmet Yılmaz, 25 Kas 2026, 14:00' })).toBeTruthy()
+    expect(last(recorded, 'GET /api/appointments')?.search).toContain('view=Pending')
+    expect(screen.queryByRole('button', { name: /^İptal et/ })).toBeNull()
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Reddet: Mehmet Yılmaz, 25 Kas 2026, 14:00' }))
+    await fireEvent.press(screen.getByRole('button', { name: 'Reddet' }))
+    await waitFor(() => expect(last(recorded, 'POST /api/appointments/1/reject')?.body).toEqual({ note: null }))
+
+    await fireEvent.press(screen.getByRole('radio', { name: 'Yaklaşan' }))
+    await fireEvent.press(await screen.findByRole('button', { name: 'İptal et: Mehmet Yılmaz, 26 Kas 2026, 14:00' }))
+    await fireEvent.press(screen.getByRole('button', { name: 'İptal et' }))
+    expect(screen.getByText('Öğrenciye bir açıklama yazın.')).toBeTruthy()
+    expect(count(recorded, 'POST /api/appointments/2/cancel')).toBe(0)
+    await fireEvent.changeText(screen.getByLabelText('Öğrenciye açıklama'), 'Toplantım çıktı.')
+    await fireEvent.press(screen.getByRole('button', { name: 'İptal et' }))
+    await waitFor(() => expect(last(recorded, 'POST /api/appointments/2/cancel')?.body).toEqual({ note: 'Toplantım çıktı.' }))
+  })
+
+  it('marks an appointment completed and offers the prefilled note form', async () => {
+    const outcome = appointment({ id: 3, studentId: 1, status: 'Approved', effectiveStatus: 'AwaitingOutcome', date: '2026-11-18', meetingType: 'Online', topic: 'Career', canCancel: false, canMarkOutcome: true })
+    const holder: { calls: RecordedCall[] } = { calls: [] }
+    const opened = await openAs('/danisman/randevular', {
+      ...studentDetailHandlers(),
+      'GET /api/appointments': () => byView(holder.calls, { Outcome: [outcome] })(),
+      'POST /api/appointments/3/complete': () => ok({ ...outcome, status: 'Completed', effectiveStatus: 'Completed' }),
+    })
+    holder.calls = opened.calls
+
+    await fireEvent.press(await screen.findByRole('radio', { name: 'Sonuç bekleyen' }))
+    await fireEvent.press(await screen.findByRole('button', { name: 'Tamamlandı: Mehmet Yılmaz, 18 Kas 2026, 14:00' }))
+    expect(await screen.findByText('Mehmet Yılmaz ile görüşme tamamlandı olarak işaretlendi. Görüşme notunu şimdi yazabilirsiniz.')).toBeTruthy()
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Görüşme notu yaz' }))
+    await waitFor(() => expect(opened.app.getPathname()).toBe('/danisman/ogrenciler/1/not'))
+    expect(await screen.findByDisplayValue('18.11.2026')).toBeTruthy()
+    expect(screen.getByRole('radio', { name: 'Kariyer' })).toBeSelected()
+  })
+})
+
+describe('danışman bildirimleri', () => {
+  it('opens the documents screen from a "document uploaded" notification', async () => {
+    const { app, calls } = await openAs('/danisman/bildirimler', {
+      'GET /api/notifications': () => ok(notificationList([notification({ id: 7, type: 'DocumentUploaded', title: 'Yeni belge', link: '/belgeler' })])),
+      'POST /api/notifications/7/read': () => ({ status: 204 }),
+      'GET /api/documents': () => ok(documentList([documentItem({ canReview: true })])),
+    })
+
+    await fireEvent.press(await screen.findByText('Yeni belge'))
+
+    await waitFor(() => expect(app.getPathname()).toBe('/danisman/belgeler'))
+    expect(count(calls, 'POST /api/notifications/7/read')).toBe(1)
+    expect(await screen.findByRole('button', { name: 'İncelendi: staj-kabul.pdf' })).toBeTruthy()
+    expect(calls.find((c) => c.key === 'GET /api/documents')?.search).toContain('view=Pending')
+  })
+})

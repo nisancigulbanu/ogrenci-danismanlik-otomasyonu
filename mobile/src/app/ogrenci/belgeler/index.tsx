@@ -1,18 +1,18 @@
 import { useInfiniteQuery, useMutation } from '@tanstack/react-query'
-import { router, useLocalSearchParams } from 'expo-router'
+import { useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { StyleSheet } from 'react-native'
 import { documentsApi, openDocument } from '../../../api/documents'
 import type { DocumentItem } from '../../../api/types'
 import { paths } from '../../../auth/paths'
-import { Badge, Card, Dialog, DialogActions, EmptyText, LoadMore } from '../../../components/kit'
+import { DocumentCard } from '../../../components/DocumentCard'
+import { Card, Dialog, DialogActions, EmptyText, LoadMore } from '../../../components/kit'
 import { Alert, AppText, Button, Loading, Screen } from '../../../components/ui'
 import { errorText, useDocumentMutation } from '../../../hooks/mutations'
 import { useRefreshOnFocus } from '../../../hooks/useRefreshOnFocus'
-import { documentBadge, documentTypeLabels, fileKindLabel, formatFileSize } from '../../../lib/documents'
-import { formatLocalDate } from '../../../lib/format'
 import { nextPageParam } from '../../../lib/paging'
-import { colors, fontSizes, radii, spacing } from '../../../theme'
+import { colors, fontSizes } from '../../../theme'
+import { go } from '../../../lib/nav'
 
 const PAGE_SIZE = 10
 
@@ -42,7 +42,7 @@ export default function StudentDocuments() {
       {query.isError ? <Alert>{errorText(query.error, 'Belgeler yüklenemedi.')}</Alert> : null}
       {first ? (
         <>
-          <Button title="Yeni belge yükle" onPress={() => router.push(paths.studentUpload)} disabled={!first.canUpload} />
+          <Button title="Yeni belge yükle" onPress={() => go(paths.studentUpload)} disabled={!first.canUpload} />
           {!first.canUpload ? (
             <Alert variant="info">
               İncelenmeyi bekleyen en fazla {first.maxPending} belgeniz olabilir. Danışmanınızın incelemesini bekleyin veya bekleyen bir
@@ -65,59 +65,32 @@ export default function StudentDocuments() {
           item={item}
           opening={open.isPending && open.variables?.id === item.id}
           onOpen={() => open.mutate(item)}
-          onDelete={() => setDeleting(item)}
+          actions={
+            <>
+              {item.canReplace ? (
+                <Button
+                  title="Düzeltilmiş sürümü yükle"
+                  small
+                  accessibilityLabel={`Düzeltilmiş sürümü yükle: ${item.fileName}`}
+                  onPress={() =>
+                    go({
+                      pathname: paths.studentUpload,
+                      params: { yerine: String(item.id), tur: item.type, ad: item.fileName, not: item.reviewNote ?? '' },
+                    })
+                  }
+                />
+              ) : null}
+              {item.canDelete ? (
+                <Button title="Geri çek" small variant="secondary" accessibilityLabel={`Geri çek: ${item.fileName}`} onPress={() => setDeleting(item)} />
+              ) : null}
+            </>
+          }
         />
       ))}
       <LoadMore shown={items.length} total={first?.totalCount ?? 0} loading={query.isFetchingNextPage} onPress={() => void query.fetchNextPage()} />
 
       {deleting ? <DeleteDialog item={deleting} onClose={() => setDeleting(null)} /> : null}
     </Screen>
-  )
-}
-
-function DocumentCard({ item, opening, onOpen, onDelete }: { item: DocumentItem; opening: boolean; onOpen: () => void; onDelete: () => void }) {
-  const badge = documentBadge(item)
-  return (
-    <Card>
-      <View style={styles.top}>
-        <View style={styles.kind} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-          <AppText weight="semibold" style={styles.kindText}>
-            {fileKindLabel(item.fileName)}
-          </AppText>
-        </View>
-        <View style={styles.flex}>
-          <AppText weight="semibold" numberOfLines={2}>
-            {item.fileName}
-          </AppText>
-          <AppText style={styles.muted}>
-            {documentTypeLabels[item.type]} · {formatFileSize(item.sizeBytes)} · {formatLocalDate(item.uploadedAt)}
-          </AppText>
-        </View>
-      </View>
-      {item.description ? <AppText style={styles.secondary}>{item.description}</AppText> : null}
-      <Badge tone={badge.tone}>{badge.label}</Badge>
-      {item.replacesFileName ? <AppText style={styles.muted}>Düzeltilmiş sürüm: "{item.replacesFileName}" yerine</AppText> : null}
-      {item.reviewNote ? <AppText style={styles.secondary}>Danışman notu: {item.reviewNote}</AppText> : null}
-      <View style={styles.actions}>
-        {item.canReplace ? (
-          <Button
-            title="Düzeltilmiş sürümü yükle"
-            small
-            accessibilityLabel={`Düzeltilmiş sürümü yükle: ${item.fileName}`}
-            onPress={() =>
-              router.push({
-                pathname: paths.studentUpload,
-                params: { yerine: String(item.id), tur: item.type, ad: item.fileName, not: item.reviewNote ?? '' },
-              })
-            }
-          />
-        ) : null}
-        <Button title="Aç" small variant="secondary" accessibilityLabel={`Aç: ${item.fileName}`} loading={opening} onPress={onOpen} />
-        {item.canDelete ? (
-          <Button title="Geri çek" small variant="secondary" accessibilityLabel={`Geri çek: ${item.fileName}`} onPress={onDelete} />
-        ) : null}
-      </View>
-    </Card>
   )
 }
 
@@ -133,18 +106,5 @@ function DeleteDialog({ item, onClose }: { item: DocumentItem; onClose: () => vo
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  top: { flexDirection: 'row', gap: spacing.md, alignItems: 'center' },
-  kind: {
-    width: 44,
-    height: 44,
-    borderRadius: radii.md,
-    backgroundColor: colors.primarySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  kindText: { fontSize: fontSizes.xs, color: colors.primary },
-  muted: { fontSize: fontSizes.sm, color: colors.textMuted },
   secondary: { fontSize: fontSizes.md, color: colors.textSecondary },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
 })

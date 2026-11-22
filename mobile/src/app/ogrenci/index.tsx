@@ -1,5 +1,4 @@
 import { useQuery } from '@tanstack/react-query'
-import { router } from 'expo-router'
 import { StyleSheet, View } from 'react-native'
 import { appointmentsApi } from '../../api/appointments'
 import { dashboardApi } from '../../api/dashboard'
@@ -14,6 +13,7 @@ import { appointmentSubtitle, formatDayLong, formatTime } from '../../lib/appoin
 import { formatGpa, formatLongDateWithWeekday } from '../../lib/format'
 import { absenceText, homeSummary, mandatoryNote } from '../../lib/studentHome'
 import { colors, fontSizes, spacing } from '../../theme'
+import { go } from '../../lib/nav'
 
 /**
  * Öğrenci ana sayfası (rapor Bölüm 12 mobil: danışman bilgisi, yaklaşan randevu, akademik özet; web'deki
@@ -56,7 +56,7 @@ function Home({ data }: { data: StudentDashboard }) {
       {data.advisor ? (
         <AdvisorCard
           advisor={data.advisor}
-          actions={<Button title="Randevu talep et" small onPress={() => router.push(paths.studentNewAppointment)} />}
+          actions={<Button title="Randevu talep et" small onPress={() => go(paths.studentNewAppointment)} />}
         />
       ) : (
         <Alert variant="info">Henüz atanmış bir danışmanınız yok. Danışmanınız atandığında bilgileri burada görünür.</Alert>
@@ -75,7 +75,7 @@ function AppointmentsCard({ data }: { data: StudentDashboard }) {
   const accept = useAppointmentMutation((id: number) => appointmentsApi.accept(id))
   const next = data.nextAppointment
   return (
-    <Card title="Randevularım" actions={<LinkButton title="Tümünü gör" onPress={() => router.push(paths.studentAppointments)} />}>
+    <Card title="Randevularım" actions={<LinkButton title="Tümünü gör" onPress={() => go(paths.studentAppointments)} />}>
       {accept.isError ? <Alert>{errorText(accept.error, 'Öneri kabul edilemedi.')}</Alert> : null}
 
       <SubTitle>Yaklaşan randevu</SubTitle>
@@ -99,12 +99,12 @@ function AppointmentsCard({ data }: { data: StudentDashboard }) {
                   loading={accept.isPending && accept.variables === p.id}
                   onPress={() => accept.mutate(p.id)}
                 />
-                <LinkButton title="Randevularım'da yanıtla" onPress={() => router.push(paths.studentAppointments)} />
+                <LinkButton title="Randevularım'da yanıtla" onPress={() => go(paths.studentAppointments)} />
               </View>
             </View>
           ))}
           {data.proposedCount > data.proposals.length ? (
-            <LinkButton title={`${data.proposedCount - data.proposals.length} öneri daha`} onPress={() => router.push(paths.studentAppointments)} />
+            <LinkButton title={`${data.proposedCount - data.proposals.length} öneri daha`} onPress={() => go(paths.studentAppointments)} />
           ) : null}
         </>
       ) : null}
@@ -132,7 +132,7 @@ function AppointmentRow({ appointment }: { appointment: StudentDashboardAppointm
 /** Belge durumu yalnızca sayı olarak; ayrıntı ve düzeltilmiş sürüm gönderme Belgelerim'dedir. */
 function DocumentsCard({ corrections, pending }: { corrections: number; pending: number }) {
   return (
-    <Card title="Belgelerim" actions={<LinkButton title="Belgelerime git" onPress={() => router.push(paths.studentDocuments)} />}>
+    <Card title="Belgelerim" actions={<LinkButton title="Belgelerime git" onPress={() => go(paths.studentDocuments)} />}>
       {corrections === 0 && pending === 0 ? <EmptyText>İşlem bekleyen belgeniz yok.</EmptyText> : null}
       {corrections > 0 ? (
         <View style={styles.status}>
@@ -197,7 +197,7 @@ function SharedNotesCard({ notes, total }: { notes: SharedNote[]; total: number 
   return (
     <Card
       title="Görüşme notları"
-      actions={total > 0 ? <LinkButton title={`Tüm notlar (${total})`} onPress={() => router.push(paths.studentNotes)} /> : undefined}
+      actions={total > 0 ? <LinkButton title={`Tüm notlar (${total})`} onPress={() => go(paths.studentNotes)} /> : undefined}
     >
       {notes.length === 0 ? <EmptyText>Danışmanınızın sizinle paylaştığı bir görüşme notu yok.</EmptyText> : null}
       {notes.map((note, i) => (

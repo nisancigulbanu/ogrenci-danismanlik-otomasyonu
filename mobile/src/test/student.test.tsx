@@ -1,6 +1,7 @@
 import * as DocumentPicker from 'expo-document-picker'
 import { File } from 'expo-file-system'
-import { fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library'
+import { router } from 'expo-router'
+import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library'
 import * as Sharing from 'expo-sharing'
 import { StyleSheet } from 'react-native'
 import { colors } from '../theme'
@@ -60,6 +61,20 @@ describe('ana sayfa', () => {
 
     await waitFor(() => expect(count(calls, 'GET /api/student/dashboard')).toBe(2))
     expect(count(calls, 'POST /api/appointments/9/accept')).toBe(1)
+  })
+
+  it('opens the request form from home with the list underneath (back returns to the list)', async () => {
+    const { app } = await openAs('/ogrenci', {
+      'GET /api/appointment-slots': () => ok(slots()),
+      'GET /api/appointments': () => ok(page([])),
+    })
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Randevu talep et' }))
+    await waitFor(() => expect(app.getPathname()).toBe('/ogrenci/randevular/yeni'))
+    await act(async () => router.back())
+
+    await waitFor(() => expect(app.getPathname()).toBe('/ogrenci/randevular'))
+    expect(await screen.findByText('Henüz randevu talebiniz yok.')).toBeTruthy()
   })
 
   it('explains when no advisor is assigned and shows server errors', async () => {

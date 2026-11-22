@@ -14,6 +14,8 @@ export interface TabItem {
   stack?: boolean
   /** Sekme rozeti (okunmamış sayısı); 0 veya boşsa gösterilmez. */
   badge?: string
+  /** Rozetin ekran okuyucudaki anlamı (varsayılan "okunmamış") */
+  badgeLabel?: string
 }
 
 /** Sekme çubuğunda görünmeyen ama sekmeli kabuk içinde açılan ekran (ör. tüm görüşme notları). */
@@ -41,7 +43,7 @@ export function RoleTabs({ homePath, tabs, hidden = [] }: { homePath: string; ta
           sceneStyle: { backgroundColor: colors.bgPage },
         }}
       >
-        {tabs.map(({ name, title, icon: Icon, stack, badge }) => (
+        {tabs.map(({ name, title, icon: Icon, stack, badge, badgeLabel = 'okunmamış' }) => (
           <Tabs.Screen
             key={name}
             name={name}
@@ -51,7 +53,7 @@ export function RoleTabs({ homePath, tabs, hidden = [] }: { homePath: string; ta
               // Sekmeye yeniden basılınca iç Stack listeye döner; başka sekmeye geçince form açık kalmaz
               popToTopOnBlur: stack,
               tabBarBadge: badge,
-              tabBarAccessibilityLabel: badge ? `${title}, ${badge} okunmamış` : title,
+              tabBarAccessibilityLabel: badge ? `${title}, ${badge} ${badgeLabel}` : title,
               tabBarIcon: ({ color, size }) => <Icon color={color} size={size} />,
             }}
           />

@@ -728,6 +728,53 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 - **Karar:** Sunucu iptal açıklamasını da danışman yanıtıyla aynı alanda (`responseNote`) tutar. Mobil, iptali öğrenci yaptıysa açıklamayı "Açıklamanız", diğer durumlarda "Danışman notu" etiketiyle gösterir. Web'de aynı hata var; düzeltilmesi ayrı bir iş.
 - **Neden:** Öğrencinin kendi yazdığı metnin danışmana atfedilmesi yanıltıcıdır.
 
+### K-92 · Mobilde danışmanın yapabildikleri; yönetim ve planlama işleri web'de
+- **Durum:** Rapor Bölüm 12 ve ilke 6'nın danışman tarafı (kullanıcı kararıyla genişletildi).
+- **Karar:**
+  - **Mobilde danışman şunları yapar:**
+    - panel;
+    - öğrenci listesi (arama, durum ve sınıf filtresi);
+    - öğrenci detayı (OBS bilgileri, eksik dersler, uyarılar, notlar, randevular, belgeler);
+    - görüşme notu ekleme, düzenleme, silme;
+    - randevu yönetimi (onay, başka saat önerme, ret, iptal, tamamlandı/gelmedi);
+    - belge açma ve inceleme;
+    - bildirimler.
+  - **Web'de kalanlar:** müsait saat düzenleme, tam transkript, dönem ortalaması grafiği, GANO aralığı filtresi. Mobil ekran bunları yeri geldiğinde "web uygulamasında" diye belirtir.
+- **Neden:** Not yazmak, talebe yanıt vermek ve belgeye bakmak görüşme sonrasında telefondan yapılan günlük işlerdir. Haftalık plan ve ayrıntılı inceleme ise büyük ekran ister.
+
+### K-93 · Mobilde tarih girişi paketsiz: hızlı seçim + GG.AA.YYYY
+- **Durum:** Raporda yoktu (kullanıcı kararı).
+- **Karar:**
+  - Görüşme tarihi "Bugün / Dün" chip'leriyle, sonraki görüşme tarihi "1 hafta / 2 hafta / 1 ay sonra" ile seçilir ya da "GG.AA.YYYY" olarak yazılır.
+  - Takvimde olmayan gün (31.04, artık olmayan yılda 29.02) reddedilir ve alan biçim uyarısı gösterir.
+  - Hesaplar UTC ile yapılır; "1 ay sonra" ay sonunu aşmaz.
+- **Neden:** Takvim seçici için yerel bir paket gerekirdi. Danışmanın girdiği tarihler çoğunlukla bugüne yakın olduğu için hızlı seçim daha az dokunuşla iş görür.
+
+### K-94 · Danışmanın belgeleri sekme değil gizli ekran; rozetler bildirim özetinden
+- **Durum:** Raporda yoktu.
+- **Karar:**
+  - Danışmanın sekmeleri Ana sayfa, Öğrencilerim, Randevular ve Bildirimler'dir.
+  - "Belgeler" (incelenecek / incelenmiş) sekme çubuğunda yoktur; ana sayfadaki "Belgeler" kartından ve "belge yüklendi" bildiriminden açılır. Öğrencinin belgeleri detayında da incelenir.
+  - Randevular sekmesinde bekleyen talep sayısı, Bildirimler'de okunmamış sayısı rozet olarak gösterilir. Belgeler kartındaki sayı da aynı özet uç noktasından gelir.
+- **Neden:** Alt sekme çubuğunda dört sekme rahat sığar. Belge incelemesi çoğunlukla bir bildirimle ya da öğrencinin detayından başlar.
+
+### K-95 · Başka sekmeye gidişte Stack'in kökü de eklenir
+- **Durum:** Raporda yoktu (3.5.3 uçtan uca denemesinde bulunan hata; 3.5.2 ekranlarını da etkiliyordu).
+- **Karar:**
+  - Uygulama içi gidişler `go(href)` ile yapılır: `router.push(href, { withAnchor: true })`. Bildirimden gidişte de `withAnchor` kullanılır.
+  - Stack'li sekmelerin düzeninde `unstable_settings.initialRouteName = 'index'` tanımlıdır.
+  - Böylece ana sayfadan ya da bildirimden açılan form/detay geri tuşuyla listeye döner; sekmeye sonra dönüldüğünde eski ekran açık kalmaz.
+- **Neden:** expo-router bu ayarı yalnızca `withAnchor` ile uygular. Aksi halde gönderilmiş bir form sekmede açık kalıyor ve yeniden gönderilebiliyordu.
+
+### K-96 · Görüşme notu formu ayrı ekran; kurallar web'le aynı
+- **Durum:** Rapor Senaryo 2.
+- **Karar:**
+  - Not formu öğrenci detayının Stack'inde ayrı bir ekrandır (`[id]/not`). Düzenlemede not, detayda yüklenmiş listeden alınır.
+  - Tamamlanan randevudan açılınca tarih, tür ve konu dolu gelir (`?tarih=&tur=&konu=`, yalnızca geçerli değerler).
+  - Doğrulama ve istek gövdesi web'deki formun kopyasıdır (`lib/meetingNotes.ts`): özet zorunlu, ileri tarih yok, takip tarihi görüşmeden sonra, ele alınan uyarılar.
+  - Silme, sunucunun 24 saatlik kuralına göre görünür (`canDelete`).
+- **Neden:** On alanlı form açılır pencereye sığmaz. Kuralların iki istemcide aynı olması, sunucunun reddedeceği bir isteğin baştan önlenmesini sağlar.
+
 ---
 
 ## Sonraki adımlara bırakılanlar

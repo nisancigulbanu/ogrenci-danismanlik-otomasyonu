@@ -1,7 +1,8 @@
 import { apiFetch } from './client'
-import type { StudentDashboard } from './types'
+import type { AdvisorDashboard, StudentDashboard } from './types'
 
-/** Öğrenci ana sayfası: tek istek (K-72). Danışman paneli 3.5.3'te eklenir. Yetki kontrolü sunucudadır. */
+/** Danışman paneli ve öğrenci ana sayfası (her biri yalnızca kendi rolü için; yetki kontrolü sunucudadır). */
 export const dashboardApi = {
+  advisor: () => apiFetch<AdvisorDashboard>('/api/advisor/dashboard'),
   student: () => apiFetch<StudentDashboard>('/api/student/dashboard'),
 }
