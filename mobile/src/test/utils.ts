@@ -9,6 +9,8 @@ type Handler = (request: { body: unknown; headers: Record<string, string> }) => 
 
 export interface RecordedCall {
   key: string
+  /** Sorgu dizesi ("?view=All&page=2...") */
+  search: string
   headers: Record<string, string>
   body: unknown
 }
@@ -25,7 +27,7 @@ export function mockFetch(handlers: Record<string, Handler>): RecordedCall[] {
     const key = `${init.method ?? 'GET'} ${url.pathname}`
     const headers = (init.headers ?? {}) as Record<string, string>
     const body = typeof init.body === 'string' ? JSON.parse(init.body) : undefined
-    calls.push({ key, headers, body })
+    calls.push({ key, search: url.search, headers, body })
     const handler = handlers[key]
     if (!handler) {
       throw new Error(`Beklenmeyen istek: ${key}`)
@@ -82,3 +84,74 @@ export function session(userInfo: UserInfo = user(), tokens: { access?: string; 
 }
 
 export const ok = (body?: unknown): MockResult => ({ status: 200, body })
+
+/** Yükleme (XMLHttpRequest) çağrısı: adres, başlıklar ve gönderilen FormData. */
+export interface UploadCall {
+  url: string
+  headers: Record<string, string>
+  body: FormData
+}
+
+/** Yükleme yanıtı: durum + gövde, "network" (bağlantı hatası) veya "hang" (yanıt gelmez; iptal testleri için). */
+export type UploadResult = { status: number; body?: unknown } | 'network' | 'hang'
+
+/**
+ * XMLHttpRequest'i sahteler (apiUpload). Her gönderimde respond çağrılır; ilerleme olarak önce %50, yanıtta %100
+ * bildirilir. Dönen dizi yapılan yüklemeleri içerir.
+ */
+export function mockUpload(respond: (call: UploadCall) => UploadResult): UploadCall[] {
+  const calls: UploadCall[] = []
+  class FakeXhr {
+    upload: { onprogress: ((e: { lengthComputable: boolean; loaded: number; total: number }) => void) | null } = { onprogress: null }
+    status = 0
+    responseText = ''
+    timeout = 0
+    onload: (() => void) | null = null
+    onerror: (() => void) | null = null
+    onabort: (() => void) | null = null
+    ontimeout: (() => void) | null = null
+    private url = ''
+    private headers: Record<string, string> = {}
+    private done = false
+    open(_method: string, url: string) {
+      this.url = url
+    }
+    setRequestHeader(name: string, value: string) {
+      this.headers[name] = value
+    }
+    abort() {
+      if (this.done) return
+      this.done = true
+      this.onabort?.()
+    }
+    send(body: FormData) {
+      const call = { url: this.url, headers: this.headers, body }
+      calls.push(call)
+      const result = respond(call)
+      this.upload.onprogress?.({ lengthComputable: true, loaded: 50, total: 100 })
+      if (result === 'hang') return
+      setTimeout(() => {
+        if (this.done) return
+        this.done = true
+        if (result === 'network') {
+          this.onerror?.()
+          return
+        }
+        this.upload.onprogress?.({ lengthComputable: true, loaded: 100, total: 100 })
+        this.status = result.status
+        this.responseText = result.body === undefined ? '' : JSON.stringify(result.body)
+        this.onload?.()
+      }, 0)
+    }
+  }
+  global.XMLHttpRequest = FakeXhr as unknown as typeof XMLHttpRequest
+  return calls
+}
+
+/** FormData'nın alanları (React Native FormData: getParts). Dosya alanı { uri, name, type } olarak döner. */
+export function formFields(form: FormData): Record<string, unknown> {
+  const parts = (form as unknown as { getParts: () => { fieldName: string; string?: string; uri?: string; name?: string; type?: string }[] }).getParts()
+  return Object.fromEntries(
+    parts.map((p) => [p.fieldName, p.uri !== undefined ? { uri: p.uri, name: p.name, type: p.type } : p.string]),
+  )
+}

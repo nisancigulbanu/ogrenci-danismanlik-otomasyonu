@@ -1,5 +1,5 @@
-import { PlaceholderScreen } from '../../components/PlaceholderScreen'
+import { NotificationsScreen } from '../../components/NotificationsScreen'
 
 export default function StudentNotifications() {
-  return <PlaceholderScreen title="Bildirimler" step="3.5.2" />
+  return <NotificationsScreen />
 }

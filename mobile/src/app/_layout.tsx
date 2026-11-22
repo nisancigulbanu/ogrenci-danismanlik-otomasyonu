@@ -10,7 +10,9 @@ import { StatusBar } from 'expo-status-bar'
 import { useEffect, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
+import { NetworkError } from '../api/client'
 import { AuthProvider, useAuth } from '../auth/AuthContext'
+import { useAppFocusManager } from '../hooks/notifications'
 import { AppText, Button, Loading, Screen } from '../components/ui'
 import { colors, fontSizes, spacing } from '../theme'
 
@@ -29,8 +31,13 @@ function useTimeout(ms: number): boolean {
 /** Kök düzen: yazı tipi, sorgu önbelleği ve oturum sağlayıcıları; oturum durumuna göre açılış ekranı. */
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({ IBMPlexSans_400Regular, IBMPlexSans_500Medium, IBMPlexSans_600SemiBold })
-  const [queryClient] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: 1 } } }))
+  // Yalnızca bağlantı hatası bir kez yeniden denenir; sunucunun 4xx yanıtı (yetki yok, bulunamadı) tekrar denemekle değişmez
+  const [queryClient] = useState(
+    () => new QueryClient({ defaultOptions: { queries: { retry: (failures, error) => error instanceof NetworkError && failures < 1 } } }),
+  )
   const fontWaitOver = useTimeout(FONT_WAIT_MS)
+  // Uygulama ön plana dönünce sorgular yenilenir; arka planda periyodik sorgu yapılmaz
+  useAppFocusManager()
 
   // Yazı tipi yüklenemezse ya da gecikirse sistem yazı tipiyle devam edilir (boş ekranda kalınmaz)
   if (!fontsLoaded && !fontError && !fontWaitOver) {

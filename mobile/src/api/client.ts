@@ -1,5 +1,6 @@
+import { Directory, File, Paths } from 'expo-file-system'
 import * as SecureStore from 'expo-secure-store'
-import { API_URL, REQUEST_TIMEOUT_MS } from '../config'
+import { API_URL, REQUEST_TIMEOUT_MS, TRANSFER_TIMEOUT_MS } from '../config'
 import type { AuthResponse } from './types'
 
 /**
@@ -36,6 +37,14 @@ export class NetworkError extends Error {
   constructor(message = 'Sunucuya bağlanılamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.') {
     super(message)
     this.name = 'NetworkError'
+  }
+}
+
+/** Kullanıcı yüklemeyi iptal etti (hata mesajı gösterilmez). */
+export class UploadAbortedError extends Error {
+  constructor() {
+    super('Yükleme iptal edildi.')
+    this.name = 'UploadAbortedError'
   }
 }
 
@@ -155,6 +164,124 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}, retryOnU
   return (await response.json()) as T
 }
 
+export interface UploadOptions {
+  /** Yükleme yüzdesi (0–100) */
+  onProgress?: (percent: number) => void
+  signal?: AbortSignal
+}
+
+/**
+ * Çok parçalı (multipart) yükleme. fetch yükleme ilerlemesi vermediği için XMLHttpRequest kullanılır. Kurallar
+ * apiFetch ile aynıdır: Bearer token, X-Auth-Client yok, 401'de bir kez yenileme, bağlantı sorununda token korunur.
+ * Dosya FormData'ya React Native biçiminde eklenir: { uri, name, type }.
+ */
+export async function apiUpload<T>(path: string, form: FormData, options: UploadOptions = {}, retryOnUnauthorized = true): Promise<T> {
+  const result = await new Promise<{ status: number; text: string }>((resolve, reject) => {
+    if (options.signal?.aborted) {
+      reject(new UploadAbortedError())
+      return
+    }
+    const xhr = new XMLHttpRequest()
+    xhr.open('POST', `${API_URL}${path}`)
+    for (const [name, value] of Object.entries(BASE_HEADERS)) {
+      xhr.setRequestHeader(name, value)
+    }
+    if (accessToken) {
+      xhr.setRequestHeader('Authorization', `Bearer ${accessToken}`)
+    }
+    xhr.timeout = TRANSFER_TIMEOUT_MS
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable && event.total > 0) {
+        options.onProgress?.(Math.round((event.loaded / event.total) * 100))
+      }
+    }
+    xhr.onload = () => resolve({ status: xhr.status, text: xhr.responseText })
+    xhr.onerror = () => reject(new NetworkError())
+    xhr.ontimeout = () => reject(new NetworkError())
+    xhr.onabort = () => reject(new UploadAbortedError())
+    options.signal?.addEventListener('abort', () => xhr.abort(), { once: true })
+    xhr.send(form)
+  })
+
+  if (result.status === 401 && retryOnUnauthorized) {
+    const refresh = await refreshSession()
+    if (refresh.status === 'ok') {
+      return apiUpload<T>(path, form, options, false)
+    }
+    if (refresh.status === 'unreachable') {
+      throw new NetworkError()
+    }
+  }
+  if (result.status >= 500) {
+    throw new NetworkError('Sunucuda geçici bir sorun oluştu. Lütfen biraz sonra tekrar deneyin.')
+  }
+  if (result.status < 200 || result.status >= 300) {
+    throw problemToApiError(result.status, result.text)
+  }
+  return JSON.parse(result.text) as T
+}
+
+/**
+ * Dosyayı Bearer token'la indirip uygulamanın önbellek klasörüne yazar; yerel dosya adresini döner.
+ * Ad sunucudan gelse de temizlenir (klasör dışına yazılamaz). 401'de oturum bir kez yenilenir.
+ */
+export async function apiDownloadToCache(path: string, fileName: string, retryOnUnauthorized = true): Promise<string> {
+  const folder = new Directory(Paths.cache, 'belgeler')
+  folder.create({ idempotent: true, intermediates: true })
+  const target = new File(folder, safeFileName(fileName))
+  const headers: Record<string, string> = { ...BASE_HEADERS, Accept: '*/*' }
+  if (accessToken) {
+    headers.Authorization = `Bearer ${accessToken}`
+  }
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), TRANSFER_TIMEOUT_MS)
+  try {
+    const file = await File.downloadFileAsync(`${API_URL}${path}`, target, { headers, idempotent: true, signal: controller.signal })
+    return file.uri
+  } catch (error) {
+    const status = downloadErrorStatus(error)
+    if (status === 401 && retryOnUnauthorized) {
+      const refresh = await refreshSession()
+      if (refresh.status === 'ok') {
+        return apiDownloadToCache(path, fileName, false)
+      }
+      if (refresh.status === 'unreachable') {
+        throw new NetworkError()
+      }
+    }
+    if (status === null || status >= 500) {
+      throw new NetworkError()
+    }
+    throw new ApiError(status, defaultMessage(status))
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/**
+ * expo-file-system başarısız HTTP yanıtında durum kodunu yalnızca mesajda verir
+ * (Android: "Unable to download a file: response has status: 401" veya "... HTTP 404"). Kod yoksa null (ağ hatası).
+ */
+export function downloadErrorStatus(error: unknown): number | null {
+  const message = error instanceof Error ? error.message : String(error)
+  const match = /(?:status:?|HTTP)\s*(\d{3})\b/.exec(message)
+  return match ? Number(match[1]) : null
+}
+
+/** Sunucudan gelen dosya adını güvenli yerel ada çevirir: klasör ayırıcıları ve özel karakterler atılır, uzantı korunur. */
+export function safeFileName(name: string): string {
+  const base = name.split(/[/\\]/).pop() ?? ''
+  const cleaned = base
+    .replace(/[^\p{L}\p{N}._ -]/gu, '_')
+    .replace(/^[.\s]+/, '')
+    .trim()
+  if (cleaned === '' || /^[._-]*$/.test(cleaned)) return 'belge'
+  if (cleaned.length <= 100) return cleaned
+  const dot = cleaned.lastIndexOf('.')
+  const extension = dot > 0 && cleaned.length - dot <= 6 ? cleaned.slice(dot) : ''
+  return cleaned.slice(0, 100 - extension.length) + extension
+}
+
 /** Kayıtlı refresh token'ı gövdede göndererek sunucudaki oturumu kapatır (en iyi çaba); yerel oturum her durumda silinir. */
 export async function logoutSession(): Promise<void> {
   try {
@@ -180,15 +307,27 @@ async function fetchWithTimeout(path: string, init: RequestInit): Promise<Respon
 }
 
 async function toApiError(response: Response): Promise<ApiError> {
+  let text = ''
   try {
-    const problem = (await response.json()) as { title?: string; detail?: string; code?: string }
-    return new ApiError(response.status, problem.detail ?? problem.title ?? defaultMessage(response.status), problem.code)
+    text = await response.text()
   } catch {
-    return new ApiError(response.status, defaultMessage(response.status))
+    // gövde okunamadı: genel mesaj
+  }
+  return problemToApiError(response.status, text)
+}
+
+/** Sunucunun ProblemDetails gövdesinden Türkçe mesaj; gövde yoksa genel mesaj. */
+function problemToApiError(status: number, text: string): ApiError {
+  try {
+    const problem = JSON.parse(text) as { title?: string; detail?: string; code?: string }
+    return new ApiError(status, problem.detail ?? problem.title ?? defaultMessage(status), problem.code)
+  } catch {
+    return new ApiError(status, defaultMessage(status))
   }
 }
 
 function defaultMessage(status: number): string {
+  if (status === 401) return 'Oturumunuz sona erdi. Lütfen yeniden giriş yapın.'
   if (status === 403) return 'Bu işlem için yetkiniz yok.'
   if (status === 404) return 'Aradığınız kayıt bulunamadı.'
   return 'İşlem tamamlanamadı. Lütfen tekrar deneyin.'

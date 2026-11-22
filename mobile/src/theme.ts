@@ -25,6 +25,9 @@ export const colors = {
   textMuted: '#5b6573',
   textOnPrimary: '#ffffff',
 
+  // Açılır pencerenin arkasındaki karartma
+  overlay: 'rgba(24, 32, 43, 0.45)',
+
   // Turuncu = dikkat/risk (kırmızı kullanılmaz), yeşil = olumlu
   warning: '#a9480f',
   warningSoft: '#fcefe6',

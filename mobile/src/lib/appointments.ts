@@ -1,0 +1,120 @@
+// Web'deki web/src/lib/appointments.ts dosyasının kopyası (mobilde kullanılan kısım). Biri değişirse diğeri de güncellenir.
+import type { Appointment, DayOfWeek, MeetingTopic, MeetingType } from '../api/types'
+import { formatDate, meetingTopicLabels, meetingTypeLabels } from './format'
+
+/*
+ * Randevu tarih ve saatleri sunucudan Türkiye duvar saati olarak gelir ("2026-10-28", "14:00:00").
+ * Saat dilimi dönüşümü yapılmaz; tarihler UTC olarak yorumlanıp öyle biçimlenir (gün kaymasın diye).
+ */
+
+const utcDay = (isoDate: string) => new Date(`${isoDate.slice(0, 10)}T00:00:00Z`)
+const weekdayLong = new Intl.DateTimeFormat('tr-TR', { weekday: 'long', timeZone: 'UTC' })
+const dayMonthLong = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', timeZone: 'UTC' })
+const dayMonthShort = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+const monthYear = new Intl.DateTimeFormat('tr-TR', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+
+/** "14:00:00" → "14:00" */
+export function formatTime(time: string): string {
+  return time.slice(0, 5)
+}
+
+/** "2026-10-26" + 2 → "2026-10-28" */
+export function addDays(isoDate: string, days: number): string {
+  const date = utcDay(isoDate)
+  date.setUTCDate(date.getUTCDate() + days)
+  return date.toISOString().slice(0, 10)
+}
+
+/** "Çarşamba 28 Ekim" */
+export function formatDayLong(date: string): string {
+  const weekday = weekdayLong.format(utcDay(date))
+  return `${weekday.charAt(0).toLocaleUpperCase('tr-TR')}${weekday.slice(1)} ${dayMonthLong.format(utcDay(date))}`
+}
+
+/** Seçilen saat kutusu: "Çarşamba 28 Ekim, 14:00–14:20" (tasarım 13). */
+export function formatSlotLong(date: string, startTime: string, endTime: string): string {
+  return `${formatDayLong(date)}, ${formatTime(startTime)}–${formatTime(endTime)}`
+}
+
+/** Tablodaki tarih: "28 Eki 2026, 11:00" */
+export function formatAppointmentDateTime(date: string, startTime: string): string {
+  return `${formatDate(date)}, ${formatTime(startTime)}`
+}
+
+/** "23 Eyl" (rozetlerde kısa gün) */
+export function formatDayMonth(date: string): string {
+  return dayMonthShort.format(utcDay(date))
+}
+
+/** Hafta başlığı, pazartesi–cuma: "26 – 30 Ekim 2026", ay değişirse "30 Kasım – 4 Aralık 2026". */
+export function weekRangeLabel(weekStart: string): string {
+  const start = utcDay(weekStart)
+  const end = utcDay(addDays(weekStart, 4))
+  if (start.getUTCMonth() === end.getUTCMonth()) {
+    return `${start.getUTCDate()} – ${end.getUTCDate()} ${monthYear.format(end)}`
+  }
+  const startText = start.getUTCFullYear() === end.getUTCFullYear() ? dayMonthLong.format(start) : `${dayMonthLong.format(start)} ${start.getUTCFullYear()}`
+  return `${startText} – ${dayMonthLong.format(end)} ${end.getUTCFullYear()}`
+}
+
+/** Randevuda seçilebilen görüşme türleri (telefon yok; tasarım 13). */
+export const appointmentMeetingTypes: MeetingType[] = ['InPerson', 'Online']
+
+export const workDays: DayOfWeek[] = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']
+
+export const dayOfWeekLabels: Record<DayOfWeek, string> = {
+  Monday: 'Pazartesi',
+  Tuesday: 'Salı',
+  Wednesday: 'Çarşamba',
+  Thursday: 'Perşembe',
+  Friday: 'Cuma',
+  Saturday: 'Cumartesi',
+  Sunday: 'Pazar',
+}
+
+export interface AppointmentBadge {
+  label: string
+  tone: 'warning' | 'success' | 'neutral' | 'info'
+}
+
+/**
+ * Durum rozeti. Yeşil = onaylandı; turuncu = dikkat (saat değişti, süresi doldu, sonuç bekliyor, gelmedi, reddedildi).
+ * Renk tek başına anlam taşımaz; durum her zaman metinle yazılır.
+ */
+export function appointmentBadge(item: Pick<Appointment, 'effectiveStatus' | 'timeChanged' | 'date' | 'cancelledByRole'>): AppointmentBadge {
+  switch (item.effectiveStatus) {
+    case 'Pending':
+      return { label: 'Onay bekliyor', tone: 'neutral' }
+    case 'Proposed':
+      return { label: `Saat değişti → ${formatDayMonth(item.date)}`, tone: 'warning' }
+    case 'Approved':
+      return { label: item.timeChanged ? `Onaylandı (${formatDayMonth(item.date)})` : 'Onaylandı', tone: 'success' }
+    case 'Rejected':
+      return { label: 'Reddedildi', tone: 'warning' }
+    case 'Cancelled':
+      return { label: item.cancelledByRole === 'System' ? 'İptal (danışman değişti)' : 'İptal edildi', tone: 'neutral' }
+    case 'Completed':
+      return { label: 'Tamamlandı', tone: 'neutral' }
+    case 'NoShow':
+      return { label: 'Gelmedi', tone: 'warning' }
+    case 'Expired':
+      return { label: 'Süresi doldu', tone: 'warning' }
+    case 'AwaitingOutcome':
+      return { label: 'Sonuç bekliyor', tone: 'warning' }
+  }
+}
+
+/** "Ders seçimi · Yüz yüze" */
+export function appointmentSubtitle(item: { topic: MeetingTopic; meetingType: MeetingType }): string {
+  return `${meetingTopicLabels[item.topic]} · ${meetingTypeLabels[item.meetingType]}`
+}
+
+// --- Yalnızca mobilde (web'de henüz yok) ---
+
+/**
+ * Randevudaki açıklamanın öğrenciye gösterilen etiketi. Sunucu, iptal açıklamasını da danışman yanıtıyla aynı alanda
+ * (responseNote) tutar; öğrencinin kendi iptal açıklaması "Danışman notu" diye gösterilmemelidir.
+ */
+export function responseNoteLabel(item: Pick<Appointment, 'status' | 'cancelledByRole'>): string {
+  return item.status === 'Cancelled' && item.cancelledByRole === 'Student' ? 'Açıklamanız' : 'Danışman notu'
+}

@@ -1,68 +1,75 @@
-import { LogOut, type LucideIcon } from 'lucide-react-native'
+import type { LucideIcon } from 'lucide-react-native'
+import { router } from 'expo-router'
 import { Tabs } from 'expo-router/js-tabs'
-import { Pressable, StyleSheet } from 'react-native'
-import { useAuth } from '../auth/AuthContext'
 import { Guard } from '../auth/Guard'
-import { colors, fontSizes, fonts, spacing } from '../theme'
-import { AppText } from './ui'
+import { colors, fontSizes, fonts } from '../theme'
+import { BackButton, headerStyleOptions, LogoutButton } from './header'
 
 export interface TabItem {
-  /** Dosya adı (expo-router rotası): "index", "randevular" ... */
+  /** Dosya veya klasör adı (expo-router rotası): "index", "randevular" ... */
   name: string
   title: string
   icon: LucideIcon
+  /** Sekme kendi içinde Stack ise (liste → form) başlığı Stack çizer. */
+  stack?: boolean
+  /** Sekme rozeti (okunmamış sayısı); 0 veya boşsa gösterilmez. */
+  badge?: string
+}
+
+/** Sekme çubuğunda görünmeyen ama sekmeli kabuk içinde açılan ekran (ör. tüm görüşme notları). */
+export interface HiddenRoute {
+  name: string
+  title: string
 }
 
 /**
  * Rolün sekmeli kabuğu: yalnızca o rolün ana ekranı beklenen yer olduğunda açılır (Guard). Üst başlıkta çıkış düğmesi.
- * Öğrenci ve danışman aynı kabuğu farklı sekmelerle kullanır.
+ * Öğrenci ve danışman aynı kabuğu farklı sekmelerle kullanır. Geri tuşu ziyaret sırasına göre önceki sekmeye döner.
  */
-export function RoleTabs({ homePath, tabs }: { homePath: string; tabs: TabItem[] }) {
+export function RoleTabs({ homePath, tabs, hidden = [] }: { homePath: string; tabs: TabItem[]; hidden?: HiddenRoute[] }) {
   return (
     <Guard path={homePath}>
       <Tabs
+        backBehavior="history"
         screenOptions={{
-          headerStyle: { backgroundColor: colors.navy },
-          headerTintColor: colors.textOnPrimary,
-          headerTitleStyle: { fontFamily: fonts.semibold, fontSize: fontSizes.title },
+          ...headerStyleOptions,
           headerRight: () => <LogoutButton />,
           tabBarActiveTintColor: colors.primary,
           tabBarInactiveTintColor: colors.textMuted,
           tabBarLabelStyle: { fontFamily: fonts.medium, fontSize: fontSizes.xs },
+          tabBarBadgeStyle: { backgroundColor: colors.warning, color: colors.textOnPrimary, fontFamily: fonts.semibold },
           sceneStyle: { backgroundColor: colors.bgPage },
         }}
       >
-        {tabs.map(({ name, title, icon: Icon }) => (
+        {tabs.map(({ name, title, icon: Icon, stack, badge }) => (
           <Tabs.Screen
             key={name}
             name={name}
-            options={{ title, tabBarIcon: ({ color, size }) => <Icon color={color} size={size} /> }}
+            options={{
+              title,
+              headerShown: !stack,
+              // Sekmeye yeniden basılınca iç Stack listeye döner; başka sekmeye geçince form açık kalmaz
+              popToTopOnBlur: stack,
+              tabBarBadge: badge,
+              tabBarAccessibilityLabel: badge ? `${title}, ${badge} okunmamış` : title,
+              tabBarIcon: ({ color, size }) => <Icon color={color} size={size} />,
+            }}
+          />
+        ))}
+        {hidden.map(({ name, title }) => (
+          <Tabs.Screen
+            key={name}
+            name={name}
+            options={{
+              title,
+              // Sekme çubuğunda düğmesi çizilmez. (href: null js-tabs'te rotayı gezinilemez yapıyor; bu yüzden kullanılmadı.)
+              tabBarButton: () => null,
+              tabBarItemStyle: { display: 'none' },
+              headerLeft: () => <BackButton onPress={() => router.back()} />,
+            }}
           />
         ))}
       </Tabs>
     </Guard>
   )
 }
-
-function LogoutButton() {
-  const { logout } = useAuth()
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel="Çıkış yap"
-      onPress={() => void logout()}
-      style={styles.logout}
-      hitSlop={8}
-    >
-      <LogOut size={18} color={colors.textOnPrimary} />
-      <AppText weight="medium" style={styles.logoutText}>
-        Çıkış
-      </AppText>
-    </Pressable>
-  )
-}
-
-const styles = StyleSheet.create({
-  logout: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.lg },
-  logoutText: { color: colors.textOnPrimary, fontSize: fontSizes.md },
-})

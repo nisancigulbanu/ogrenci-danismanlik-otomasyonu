@@ -689,6 +689,45 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 - **Karar:** IBM Plex Sans yüklenirken `Loading` gösterilir. 4 sn içinde yüklenmezse uygulama sistem yazı tipiyle açılır.
 - **Neden:** Kök düzen yazı tipini sonsuza kadar beklediği için yükleme takılınca uygulama boş ekranda kalıyordu.
 
+### K-85 · Mobilde formlar ayrı ekran; sayfalama "Daha fazla göster"
+- **Durum:** Raporda yoktu.
+- **Karar:** Randevularım ve Belgelerim sekmeleri kendi içinde Stack'tir: liste → talep formu (`randevular/yeni`) ve liste → yükleme (`belgeler/yukle`, düzeltilmiş sürümde `?yerine=`). Geri tuşu listeye döner. "Tüm notlar" sekme çubuğunda görünmeyen ayrı bir ekrandır. Listeler sunucunun `page`/`pageSize` sayfalamasıyla, "Daha fazla göster" düğmesi ve aşağı çekip yenilemeyle gösterilir.
+- **Neden:** Dar ekranda form ile listeyi aynı sayfada tutmak kaydırmayı zorlaştırır. Sayfa numaralı gezinme mobilde alışılmış değildir.
+
+### K-86 · Öğrenci belgesini telefonda açar: indir + paylaş sayfası
+- **Durum:** Raporda yoktu (kullanıcı kararı).
+- **Karar:** "Aç", dosyayı Bearer token'la uygulamanın önbellek klasörüne indirir (`expo-file-system`), sonra telefonun "Birlikte aç / Paylaş" sayfasını açar (`expo-sharing`). Sunucudan gelen dosya adı temizlenir; böylece klasör dışına yazılamaz. İndirme sunucuda zaten audit'lidir.
+- **Neden:** Öğrenci gönderdiği belgeyi kontrol edebilmeli. Uygulamaya PDF görüntüleyici gömmek yerine telefonun kendi uygulamaları kullanılır.
+
+### K-87 · Mobilde dosya yalnızca dosya seçiciden seçilir
+- **Durum:** Raporda yoktu (kullanıcı kararı).
+- **Karar:** Belge `expo-document-picker` ile seçilir (PDF/JPG/PNG). Kamerayla çekme yoktur. Uzantı, boş dosya ve 10 MB istemcide ön kontrol edilir; asıl denetim (dosya imzası dahil) sunucudadır. Yükleme `XMLHttpRequest` ile yapılır (ilerleme çubuğu, iptal); 401'de oturum bir kez yenilenir, bağlantı hatasında token korunur (K-81).
+- **Neden:** Tek paket yeterli ve web'deki akışla aynı. Kamera izni ve görüntü işleme ileride gerekirse eklenir.
+
+### K-88 · Bildirim bağlantıları mobil ekranlara eşlenir
+- **Durum:** Raporda yoktu.
+- **Karar:** Sunucu bildirim bağlantısını web adresi olarak üretir (`/randevularim`). Mobil bunu kendi rotasına çevirir (`lib/notificationLinks.ts`). Karşılığı olmayan adreste kullanıcı bildirimler ekranında kalır. Sunucu değişmez; danışman adresleri 3.5.3'te eklenir.
+- **Neden:** Bildirim kaydına istemciye özel adres yazmak, sunucuyu istemcilerin ekran yapısına bağlardı.
+
+### K-89 · Mobilde veri tazeliği: rozet 60 sn'de bir, ekranlar odakta yenilenir
+- **Durum:** Raporda yoktu (uçtan uca denemede bulunan hata üzerine genişletildi).
+- **Karar:**
+  - Okunmamış bildirim sayısı sekme rozetinde gösterilir ("9+" sınırı).
+  - Özet uygulama ön plandayken 60 sn'de bir sorgulanır; ön plana dönünce hemen yenilenir (react-query `focusManager` + `AppState`). Arka planda sorgu yapılmaz.
+  - Ana sayfa, Randevularım, Belgelerim ve Bildirimler, ekran yeniden odağa gelince (sekme değişimi, bildirimden gelme, geri tuşu) verisini yeniler.
+  - Sorgular yalnızca bağlantı hatasında bir kez yeniden denenir; 4xx yeniden denenmez.
+- **Neden:** Sekme ekranları bellekte kaldığı için, danışmanın bu arada yaptığı değişiklik (saat önerisi, belge incelemesi) aksi halde görünmüyordu.
+
+### K-90 · Mobil `lib` dosyaları web'den kopyalanır
+- **Durum:** Raporda yoktu.
+- **Karar:** Biçim ve rozet fonksiyonları (`format`, `appointments`, `documents`, `notifications`, `studentHome`) web'deki dosyalardan kopyalanır, başlarında kopya oldukları yazar. Tarayıcıya bağlı olanlar alınmaz. Yalnız mobilde olanlar dosyanın sonunda ayrı işaretlidir (`responseNoteLabel`).
+- **Neden:** Ortak paket (monorepo workspace) kurmak bu aşamada mimari değişiklik olurdu. Kopyalar küçük ve iki tarafta da birim testli; Hermes'te `Intl` (tr-TR) doğru çalıştığı için biçimler birebir aynı.
+
+### K-91 · Öğrencinin kendi iptal açıklaması "Açıklamanız" olarak gösterilir
+- **Durum:** Raporda yoktu (uçtan uca denemede bulunan hata).
+- **Karar:** Sunucu iptal açıklamasını da danışman yanıtıyla aynı alanda (`responseNote`) tutar. Mobil, iptali öğrenci yaptıysa açıklamayı "Açıklamanız", diğer durumlarda "Danışman notu" etiketiyle gösterir. Web'de aynı hata var; düzeltilmesi ayrı bir iş.
+- **Neden:** Öğrencinin kendi yazdığı metnin danışmana atfedilmesi yanıltıcıdır.
+
 ---
 
 ## Sonraki adımlara bırakılanlar
@@ -696,10 +735,11 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 | Konu | Adım |
 | --- | --- |
 | Öğrencinin eksik ders listesini görmesi (ana sayfada yalnızca sayı; K-41) | ileride |
-| Mobil ana sayfa `GET /api/student/dashboard`'u kullanacak | 3.5.2 |
 | Müsaitlikte belirli bir günü kapatma (izin, toplantı) | ileride |
 | Sistem yöneticisine senkronizasyon hatası bildirimi; okunmuş bildirimlerin 90 gün sonra silinmesi | 4.2 |
 | E-posta ile bildirim | ileride |
 | Belgelerde virüs taraması, saklama süresi ve arşivleme | ileride |
 | Öğrenciye/gruba müfredat ataması, ders eşdeğerlik (intibak) tablosu, CSV içe aktarma | ileride |
+| Web "Taleplerim": öğrencinin iptal açıklaması "Danışman notu" olarak görünüyor (mobilde düzeltildi, K-91) | 4.1 |
+| Demo seed: önerilen randevu bildirimi ile randevunun saati tutarsız (27 Kas / 25 Kas) | 4.1 |
 | Gece senkronizasyon görevi, gerçek OBİS bağlantısı | 4.2 |

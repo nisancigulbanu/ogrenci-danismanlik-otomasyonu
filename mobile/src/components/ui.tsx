@@ -5,6 +5,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -25,9 +26,28 @@ export function AppText({ style, weight = 'regular', ...props }: TextProps & { w
  * Ekran zemini: güvenli alan + kaydırma; klavye açılınca alanlar görünür kalır.
  * inTabs: sekmeli kabuk içinde üst başlık ve alt sekme çubuğu güvenli alanı zaten karşılar.
  */
-export function Screen({ children, scroll = true, inTabs = false }: { children: ReactNode; scroll?: boolean; inTabs?: boolean }) {
+export function Screen({
+  children,
+  scroll = true,
+  inTabs = false,
+  refreshing,
+  onRefresh,
+}: {
+  children: ReactNode
+  scroll?: boolean
+  inTabs?: boolean
+  /** Aşağı çekip yenileme (listeler): onRefresh verilirse etkin olur. */
+  refreshing?: boolean
+  onRefresh?: () => void
+}) {
   const content = scroll ? (
-    <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+    <ScrollView
+      contentContainerStyle={styles.scrollContent}
+      keyboardShouldPersistTaps="handled"
+      refreshControl={
+        onRefresh ? <RefreshControl refreshing={refreshing ?? false} onRefresh={onRefresh} colors={[colors.primary]} /> : undefined
+      }
+    >
       {children}
     </ScrollView>
   ) : (
@@ -49,6 +69,8 @@ export function Button({
   disabled = false,
   variant = 'primary',
   accessibilityHint,
+  accessibilityLabel,
+  small = false,
 }: {
   title: string
   onPress: () => void
@@ -56,6 +78,10 @@ export function Button({
   disabled?: boolean
   variant?: 'primary' | 'secondary'
   accessibilityHint?: string
+  /** Aynı metinli birden çok düğme varsa ekran okuyucu için ayırt edici ad (ör. "Aç: rapor.pdf") */
+  accessibilityLabel?: string
+  /** Kart içi küçük düğme (yine en az 44 pt dokunma alanı) */
+  small?: boolean
 }) {
   const inactive = disabled || loading
   const primary = variant === 'primary'
@@ -64,10 +90,12 @@ export function Button({
       accessibilityRole="button"
       accessibilityState={{ disabled: inactive, busy: loading }}
       accessibilityHint={accessibilityHint}
+      accessibilityLabel={accessibilityLabel}
       disabled={inactive}
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
+        small && styles.buttonSmall,
         primary ? styles.buttonPrimary : styles.buttonSecondary,
         pressed && primary && styles.buttonPrimaryPressed,
         inactive && styles.buttonInactive,
@@ -76,7 +104,10 @@ export function Button({
       {loading ? (
         <ActivityIndicator color={primary ? colors.textOnPrimary : colors.primary} />
       ) : (
-        <AppText weight="semibold" style={primary ? styles.buttonTextPrimary : styles.buttonTextSecondary}>
+        <AppText
+          weight="semibold"
+          style={[primary ? styles.buttonTextPrimary : styles.buttonTextSecondary, small && styles.buttonTextSmall]}
+        >
           {title}
         </AppText>
       )}
@@ -138,6 +169,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: spacing.lg,
   },
+  buttonSmall: { minHeight: 44, paddingHorizontal: spacing.md },
+  buttonTextSmall: { fontSize: fontSizes.md },
   buttonPrimary: { backgroundColor: colors.primary },
   buttonPrimaryPressed: { backgroundColor: colors.primaryPressed },
   buttonSecondary: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.borderInput },

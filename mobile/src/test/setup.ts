@@ -28,3 +28,37 @@ jest.mock('@expo-google-fonts/ibm-plex-sans', () => ({
   IBMPlexSans_500Medium: 0,
   IBMPlexSans_600SemiBold: 0,
 }))
+
+// Dosya sistemi: indirme testlerde sahtelenir (File.downloadFileAsync); klasör oluşturma hiçbir şey yapmaz
+jest.mock('expo-file-system', () => {
+  const join = (parts: unknown[]) => parts.map((p) => (typeof p === 'string' ? p : (p as { uri: string }).uri)).join('/')
+  class Directory {
+    uri: string
+    constructor(...parts: unknown[]) {
+      this.uri = join(parts)
+    }
+    create() {}
+  }
+  class File {
+    uri: string
+    constructor(...parts: unknown[]) {
+      this.uri = join(parts)
+    }
+    static downloadFileAsync = jest.fn(async (_url: string, target: { uri: string }) => ({ uri: target.uri }))
+  }
+  return { Directory, File, Paths: { cache: { uri: 'file:///cache' } } }
+})
+
+// Paylaş / birlikte aç sayfası
+jest.mock('expo-sharing', () => ({
+  isAvailableAsync: jest.fn(async () => true),
+  shareAsync: jest.fn(async () => undefined),
+}))
+
+// Dosya seçici: her test kendi sonucunu verir
+jest.mock('expo-document-picker', () => ({
+  getDocumentAsync: jest.fn(async () => ({ canceled: true, assets: null })),
+}))
+
+// Node'un FormData'sı dosya nesnesini metne çevirir; cihazdaki gibi React Native FormData kullanılır ({ uri, name, type })
+global.FormData = jest.requireActual('react-native/Libraries/Network/FormData').default

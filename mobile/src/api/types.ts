@@ -11,3 +11,34 @@ export type ChangePasswordRequest = Schemas['ChangePasswordRequest']
 export type KvkkNotice = Schemas['KvkkNotice']
 
 export type Role = 'Student' | 'Advisor' | 'DepartmentAdmin' | 'SystemAdmin'
+
+export type MeetingType = Schemas['MeetingType']
+export type MeetingTopic = Schemas['MeetingTopic']
+export type StudentStatus = Schemas['StudentStatus']
+export type AssignmentSource = Schemas['AssignmentSource']
+export type MissingCourseStatus = Schemas['MissingCourseStatus']
+
+export type StudentDashboard = Schemas['StudentDashboard']
+export type StudentAcademicSummary = Schemas['StudentAcademicSummary']
+export type StudentCourseSummary = Schemas['StudentCourseSummary']
+export type StudentDashboardAppointment = Schemas['StudentDashboardAppointment']
+export type SharedNote = Schemas['SharedNoteSummary']
+export type SharedNoteList = Schemas['SharedNoteList']
+
+export type DayOfWeek = Schemas['DayOfWeek']
+export type AppointmentSlots = Schemas['AppointmentSlots']
+export type AppointmentSlot = Schemas['SlotItem']
+export type AppointmentAdvisorInfo = Schemas['AppointmentAdvisorInfo']
+export type Appointment = Schemas['AppointmentItem']
+export type AppointmentPage = Schemas['PagedResultOfAppointmentItem']
+export type AppointmentView = Schemas['AppointmentView']
+export type CreateAppointmentRequest = Schemas['CreateAppointmentRequest']
+
+export type DocumentItem = Schemas['DocumentItem']
+export type DocumentList = Schemas['DocumentList']
+export type DocumentType = Schemas['DocumentType']
+export type DocumentView = Schemas['DocumentView']
+
+export type NotificationItem = Schemas['NotificationItem']
+export type NotificationList = Schemas['NotificationList']
+export type NotificationSummary = Schemas['NotificationSummary']

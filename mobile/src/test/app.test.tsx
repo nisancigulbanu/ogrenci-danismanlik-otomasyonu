@@ -1,4 +1,5 @@
 import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library'
+import { studentHomeHandlers } from './fixtures'
 import { mockFetch, ok, resetMobileState, session, storedRefreshToken, user } from './utils'
 
 const advisor = user({ userName: 'ayse.kaya', displayName: 'Dr. Öğr. Üyesi Ayşe Kaya', roles: ['Advisor'], studentId: null, advisorId: 1 })
@@ -21,11 +22,11 @@ describe('açılış ve oturum geri yükleme', () => {
 
   it('restores the stored session and opens the student tabs', async () => {
     resetMobileState('R0')
-    mockFetch({ 'POST /api/auth/refresh': () => ok(session(user(), { refresh: 'R1' })) })
+    mockFetch({ ...studentHomeHandlers, 'POST /api/auth/refresh': () => ok(session(user(), { refresh: 'R1' })) })
 
     const app = await renderApp()
 
-    expect(await screen.findByText('Merhaba, Mehmet Yılmaz')).toBeTruthy()
+    expect(await screen.findByText('Hoş geldiniz, Mehmet')).toBeTruthy()
     expect(app.getPathname()).toBe('/ogrenci')
     expect(storedRefreshToken()).toBe('R1')
   })
@@ -45,6 +46,7 @@ describe('açılış ve oturum geri yükleme', () => {
     resetMobileState('R-kalsin')
     let online = false
     const calls = mockFetch({
+      ...studentHomeHandlers,
       'POST /api/auth/refresh': () => (online ? ok(session(user(), { refresh: 'R-yeni' })) : { network: true }),
     })
 
@@ -56,7 +58,7 @@ describe('açılış ve oturum geri yükleme', () => {
     online = true
     await fireEvent.press(screen.getByRole('button', { name: 'Tekrar dene' }))
 
-    expect(await screen.findByText('Merhaba, Mehmet Yılmaz')).toBeTruthy()
+    expect(await screen.findByText('Hoş geldiniz, Mehmet')).toBeTruthy()
     expect(app.getPathname()).toBe('/ogrenci')
     expect(calls.filter((c) => c.key === 'POST /api/auth/refresh')).toHaveLength(2)
   })
@@ -65,7 +67,7 @@ describe('açılış ve oturum geri yükleme', () => {
 describe('giriş ve rol yönlendirmesi', () => {
   async function loginAs(userInfo = user()) {
     resetMobileState()
-    mockFetch({ 'POST /api/auth/login': () => ok(session(userInfo)) })
+    mockFetch({ ...studentHomeHandlers, 'POST /api/auth/login': () => ok(session(userInfo)) })
     const app = await renderApp('/giris')
     await fireEvent.changeText(await screen.findByLabelText('Kullanıcı adı'), userInfo.userName)
     await fireEvent.changeText(screen.getByLabelText('Şifre'), 'Demo123!')
@@ -100,9 +102,11 @@ describe('giriş ve rol yönlendirmesi', () => {
   it('sends a student to the student tabs', async () => {
     const app = await loginAs()
 
-    expect(await screen.findByText('Merhaba, Mehmet Yılmaz')).toBeTruthy()
+    expect(await screen.findByText('Hoş geldiniz, Mehmet')).toBeTruthy()
     expect(app.getPathname()).toBe('/ogrenci')
-    expect(screen.getByText('Randevularım')).toBeTruthy()
+    // Öğrenci sekme çubuğu ("Randevularım" ana sayfada kart başlığı olarak da geçer)
+    expect(screen.getByText('Bildirimler')).toBeTruthy()
+    expect(screen.queryByText('Öğrencilerim')).toBeNull()
   })
 
   it('sends an advisor to the advisor tabs', async () => {
@@ -122,11 +126,11 @@ describe('giriş ve rol yönlendirmesi', () => {
 
   it('does not let a student open the advisor area', async () => {
     resetMobileState('R0')
-    mockFetch({ 'POST /api/auth/refresh': () => ok(session(user())) })
+    mockFetch({ ...studentHomeHandlers, 'POST /api/auth/refresh': () => ok(session(user())) })
 
     const app = await renderApp('/danisman')
 
-    expect(await screen.findByText('Merhaba, Mehmet Yılmaz')).toBeTruthy()
+    expect(await screen.findByText('Hoş geldiniz, Mehmet')).toBeTruthy()
     expect(app.getPathname()).toBe('/ogrenci')
   })
 
@@ -164,6 +168,7 @@ describe('hesap kurulumu: önce şifre, sonra KVKK', () => {
       'POST /api/auth/change-password': () => ok(session(user({ kvkkConsentRequired: true }), { refresh: 'R-pw' })),
       'GET /api/kvkk/notice': () => ok(kvkkNotice),
       'POST /api/kvkk/consent': () => ok(session(user(), { refresh: 'R-kvkk' })),
+      ...studentHomeHandlers,
     })
     const app = await renderApp()
 
@@ -190,7 +195,7 @@ describe('hesap kurulumu: önce şifre, sonra KVKK', () => {
 
     await fireEvent.press(screen.getByRole('button', { name: 'Okudum, onaylıyorum' }))
 
-    expect(await screen.findByText('Merhaba, Mehmet Yılmaz')).toBeTruthy()
+    expect(await screen.findByText('Hoş geldiniz, Mehmet')).toBeTruthy()
     expect(app.getPathname()).toBe('/ogrenci')
     expect(storedRefreshToken()).toBe('R-kvkk')
   })

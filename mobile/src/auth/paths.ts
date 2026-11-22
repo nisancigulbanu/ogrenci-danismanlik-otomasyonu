@@ -7,6 +7,12 @@ export const paths = {
   kvkk: '/kvkk',
   webOnly: '/web-gerekli',
   studentHome: '/ogrenci',
+  studentAppointments: '/ogrenci/randevular',
+  studentNewAppointment: '/ogrenci/randevular/yeni',
+  studentDocuments: '/ogrenci/belgeler',
+  studentUpload: '/ogrenci/belgeler/yukle',
+  studentNotes: '/ogrenci/notlar',
+  studentNotifications: '/ogrenci/bildirimler',
   advisorHome: '/danisman',
 } as const
 
