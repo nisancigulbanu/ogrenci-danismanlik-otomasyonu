@@ -1,0 +1,8 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["react", "typescript", "oxc", "jest"],
+  "rules": {
+    "react/rules-of-hooks": "error"
+  },
+  "ignorePatterns": ["src/api/schema.d.ts"]
+}

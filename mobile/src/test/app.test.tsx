@@ -1,0 +1,219 @@
+import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library'
+import { mockFetch, ok, resetMobileState, session, storedRefreshToken, user } from './utils'
+
+const advisor = user({ userName: 'ayse.kaya', displayName: 'Dr. Öğr. Üyesi Ayşe Kaya', roles: ['Advisor'], studentId: null, advisorId: 1 })
+const deptAdmin = user({ userName: 'bolum.admin', displayName: 'Bölüm Yetkilisi', roles: ['DepartmentAdmin'], studentId: null, departmentId: 1 })
+const kvkkNotice = { version: '1.0', content: '# Aydınlatma metni\n\nVerileriniz **yalnızca** danışmanlık için işlenir.\n\n- Madde bir' }
+
+/** Uygulamayı gerçek rota klasörüyle çizer (src/app). */
+const renderApp = (initialUrl = '/') => renderRouter('./src/app', { initialUrl })
+
+describe('açılış ve oturum geri yükleme', () => {
+  it('shows the login screen when nothing is stored', async () => {
+    resetMobileState()
+    mockFetch({})
+
+    const app = await renderApp()
+
+    expect(await screen.findByText('Danışmanlık Sistemi')).toBeTruthy()
+    expect(app.getPathname()).toBe('/giris')
+  })
+
+  it('restores the stored session and opens the student tabs', async () => {
+    resetMobileState('R0')
+    mockFetch({ 'POST /api/auth/refresh': () => ok(session(user(), { refresh: 'R1' })) })
+
+    const app = await renderApp()
+
+    expect(await screen.findByText('Merhaba, Mehmet Yılmaz')).toBeTruthy()
+    expect(app.getPathname()).toBe('/ogrenci')
+    expect(storedRefreshToken()).toBe('R1')
+  })
+
+  it('goes to login and deletes the token when the server rejects it', async () => {
+    resetMobileState('R-iptal')
+    mockFetch({ 'POST /api/auth/refresh': () => ({ status: 401 }) })
+
+    const app = await renderApp()
+
+    expect(await screen.findByText('Danışmanlık Sistemi')).toBeTruthy()
+    expect(app.getPathname()).toBe('/giris')
+    expect(storedRefreshToken()).toBeNull()
+  })
+
+  it('keeps the token and offers a retry when the server cannot be reached', async () => {
+    resetMobileState('R-kalsin')
+    let online = false
+    const calls = mockFetch({
+      'POST /api/auth/refresh': () => (online ? ok(session(user(), { refresh: 'R-yeni' })) : { network: true }),
+    })
+
+    const app = await renderApp()
+
+    expect(await screen.findByText('Sunucuya bağlanılamadı')).toBeTruthy()
+    expect(storedRefreshToken()).toBe('R-kalsin')
+
+    online = true
+    await fireEvent.press(screen.getByRole('button', { name: 'Tekrar dene' }))
+
+    expect(await screen.findByText('Merhaba, Mehmet Yılmaz')).toBeTruthy()
+    expect(app.getPathname()).toBe('/ogrenci')
+    expect(calls.filter((c) => c.key === 'POST /api/auth/refresh')).toHaveLength(2)
+  })
+})
+
+describe('giriş ve rol yönlendirmesi', () => {
+  async function loginAs(userInfo = user()) {
+    resetMobileState()
+    mockFetch({ 'POST /api/auth/login': () => ok(session(userInfo)) })
+    const app = await renderApp('/giris')
+    await fireEvent.changeText(await screen.findByLabelText('Kullanıcı adı'), userInfo.userName)
+    await fireEvent.changeText(screen.getByLabelText('Şifre'), 'Demo123!')
+    await fireEvent.press(screen.getByRole('button', { name: 'Giriş yap' }))
+    return app
+  }
+
+  it('validates empty fields without calling the server', async () => {
+    resetMobileState()
+    const calls = mockFetch({})
+    await renderApp('/giris')
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Giriş yap' }))
+
+    expect(screen.getByText('Kullanıcı adınızı yazın.')).toBeTruthy()
+    expect(screen.getByText('Şifrenizi yazın.')).toBeTruthy()
+    expect(calls).toHaveLength(0)
+  })
+
+  it('shows the server message when the login fails', async () => {
+    resetMobileState()
+    mockFetch({ 'POST /api/auth/login': () => ({ status: 401, body: { title: 'Kullanıcı adı veya şifre hatalı.' } }) })
+    await renderApp('/giris')
+
+    await fireEvent.changeText(await screen.findByLabelText('Kullanıcı adı'), 'x')
+    await fireEvent.changeText(screen.getByLabelText('Şifre'), 'y')
+    await fireEvent.press(screen.getByRole('button', { name: 'Giriş yap' }))
+
+    expect(await screen.findByText('Kullanıcı adı veya şifre hatalı.')).toBeTruthy()
+  })
+
+  it('sends a student to the student tabs', async () => {
+    const app = await loginAs()
+
+    expect(await screen.findByText('Merhaba, Mehmet Yılmaz')).toBeTruthy()
+    expect(app.getPathname()).toBe('/ogrenci')
+    expect(screen.getByText('Randevularım')).toBeTruthy()
+  })
+
+  it('sends an advisor to the advisor tabs', async () => {
+    const app = await loginAs(advisor)
+
+    expect(await screen.findByText('Merhaba, Dr. Öğr. Üyesi Ayşe Kaya')).toBeTruthy()
+    expect(app.getPathname()).toBe('/danisman')
+    expect(screen.getByText('Öğrencilerim')).toBeTruthy()
+  })
+
+  it('tells department admins that management screens are on the web', async () => {
+    const app = await loginAs(deptAdmin)
+
+    expect(await screen.findByText("Yönetim ekranları web'de")).toBeTruthy()
+    expect(app.getPathname()).toBe('/web-gerekli')
+  })
+
+  it('does not let a student open the advisor area', async () => {
+    resetMobileState('R0')
+    mockFetch({ 'POST /api/auth/refresh': () => ok(session(user())) })
+
+    const app = await renderApp('/danisman')
+
+    expect(await screen.findByText('Merhaba, Mehmet Yılmaz')).toBeTruthy()
+    expect(app.getPathname()).toBe('/ogrenci')
+  })
+
+  it('logs out from the tab header', async () => {
+    resetMobileState('R0')
+    const calls = mockFetch({
+      'POST /api/auth/refresh': () => ok(session(user(), { refresh: 'R1' })),
+      'POST /api/auth/logout': () => ({ status: 204 }),
+    })
+    const app = await renderApp()
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Çıkış yap' }))
+
+    expect(await screen.findByText('Danışmanlık Sistemi')).toBeTruthy()
+    expect(app.getPathname()).toBe('/giris')
+    expect(calls.find((c) => c.key === 'POST /api/auth/logout')!.body).toEqual({ refreshToken: 'R1' })
+    expect(storedRefreshToken()).toBeNull()
+  })
+})
+
+describe('rota klasörü', () => {
+  it('contains only screens: test files under src/app would be bundled as routes', () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const fs = require('fs') as typeof import('fs')
+    const files = fs.readdirSync('src/app', { recursive: true }).map(String)
+    expect(files.filter((f) => /\.test\.|__tests__/.test(f))).toEqual([])
+  })
+})
+
+describe('hesap kurulumu: önce şifre, sonra KVKK', () => {
+  it('walks through password change and KVKK consent in order', async () => {
+    resetMobileState('R0')
+    const calls = mockFetch({
+      'POST /api/auth/refresh': () => ok(session(user({ mustChangePassword: true, kvkkConsentRequired: true }))),
+      'POST /api/auth/change-password': () => ok(session(user({ kvkkConsentRequired: true }), { refresh: 'R-pw' })),
+      'GET /api/kvkk/notice': () => ok(kvkkNotice),
+      'POST /api/kvkk/consent': () => ok(session(user(), { refresh: 'R-kvkk' })),
+    })
+    const app = await renderApp()
+
+    // 1. adım: şifre (KVKK'ya atlanamaz)
+    expect(await screen.findByText('Yeni şifrenizi belirleyin')).toBeTruthy()
+    expect(app.getPathname()).toBe('/sifre-degistir')
+
+    await fireEvent.changeText(screen.getByLabelText('Geçici şifre'), 'Gecici1!')
+    await fireEvent.changeText(screen.getByLabelText('Yeni şifre'), 'yenisifre')
+    await fireEvent.changeText(screen.getByLabelText('Yeni şifre (tekrar)'), 'yenisifre')
+    await fireEvent.press(screen.getByRole('button', { name: 'Şifremi değiştir' }))
+    expect(screen.getByText('Şifre en az bir rakam içermelidir.')).toBeTruthy()
+    expect(calls.some((c) => c.key === 'POST /api/auth/change-password')).toBe(false)
+
+    await fireEvent.changeText(screen.getByLabelText('Yeni şifre'), 'YeniSifre1')
+    await fireEvent.changeText(screen.getByLabelText('Yeni şifre (tekrar)'), 'YeniSifre1')
+    await fireEvent.press(screen.getByRole('button', { name: 'Şifremi değiştir' }))
+
+    // 2. adım: KVKK
+    expect(await screen.findByText('Kişisel verilerin korunması')).toBeTruthy()
+    expect(app.getPathname()).toBe('/kvkk')
+    expect(storedRefreshToken()).toBe('R-pw')
+    expect(await screen.findByText('Verileriniz yalnızca danışmanlık için işlenir.')).toBeTruthy()
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Okudum, onaylıyorum' }))
+
+    expect(await screen.findByText('Merhaba, Mehmet Yılmaz')).toBeTruthy()
+    expect(app.getPathname()).toBe('/ogrenci')
+    expect(storedRefreshToken()).toBe('R-kvkk')
+  })
+
+  it('opens KVKK directly when only consent is missing and blocks the tabs until then', async () => {
+    resetMobileState('R0')
+    mockFetch({
+      'POST /api/auth/refresh': () => ok(session(user({ kvkkConsentRequired: true }))),
+      'GET /api/kvkk/notice': () => ok(kvkkNotice),
+    })
+
+    const app = await renderApp('/ogrenci')
+
+    expect(await screen.findByText('Kişisel verilerin korunması')).toBeTruthy()
+    expect(app.getPathname()).toBe('/kvkk')
+  })
+
+  it('does not show the password screen once the password is set', async () => {
+    resetMobileState('R0')
+    mockFetch({ 'POST /api/auth/refresh': () => ok(session(user())) })
+
+    const app = await renderApp('/sifre-degistir')
+
+    await waitFor(() => expect(app.getPathname()).toBe('/ogrenci'))
+  })
+})

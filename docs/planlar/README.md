@@ -13,5 +13,6 @@ Her alt adımdan önce hazırlanıp onaylanan ayrıntılı planlar. Genel plan: 
 | 3.2 Belge yükleme | [3.2-belge-yukleme.md](3.2-belge-yukleme.md) |
 | 3.3 Sistem içi bildirimler | [3.3-bildirimler.md](3.3-bildirimler.md) |
 | 3.4 Öğrenci ana sayfası | [3.4-ogrenci-ana-sayfasi.md](3.4-ogrenci-ana-sayfasi.md) |
+| 3.5.1 Mobil iskelet | [3.5.1-mobil-iskelet.md](3.5.1-mobil-iskelet.md) |
 
 Yeni adımın planı onaylanınca buraya `<adım>-<kısa-ad>.md` adıyla eklenir.

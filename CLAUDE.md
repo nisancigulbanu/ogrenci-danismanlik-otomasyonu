@@ -71,10 +71,12 @@ npm test                                   # Vitest + Testing Library
 npm run lint && npm run build              # oxlint + tsc (strict) + vite build
 npm run api:types                          # backend API değişince TS tiplerini yeniden üret (src/api/schema.d.ts, elle düzenlenmez)
 
-# Mobil (mobile/ içinde)
+# Mobil (mobile/ içinde) — emülatörde: adb reverse tcp:8081 tcp:8081, API http://10.0.2.2:5249
 npm install
-npx expo start
+npx expo start --localhost                 # Expo Go'da exp://localhost:8081
 npm test                                   # Jest
+npm run lint && npm run typecheck          # oxlint + tsc
+npm run api:types                          # web'deki openapi-typescript ile src/api/schema.d.ts
 ```
 
 ## Test beklentileri

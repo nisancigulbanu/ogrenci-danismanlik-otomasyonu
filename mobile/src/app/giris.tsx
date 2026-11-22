@@ -1,0 +1,120 @@
+import { useState } from 'react'
+import { StyleSheet, View } from 'react-native'
+import { ApiError, NetworkError } from '../api/client'
+import { useAuth } from '../auth/AuthContext'
+import { Guard } from '../auth/Guard'
+import { paths } from '../auth/paths'
+import { Alert, AppText, Button, Screen, TextField } from '../components/ui'
+import { colors, fontSizes, radii, spacing } from '../theme'
+
+/** Giriş (tasarım "1 · Giriş.png"in mobil karşılığı). Kurumsal giriş (SSO) Bilgi İşlem bilgisi gelince açılacak. */
+export default function LoginScreen() {
+  return (
+    <Guard path={paths.login}>
+      <LoginForm />
+    </Guard>
+  )
+}
+
+function LoginForm() {
+  const { login } = useAuth()
+  const [userName, setUserName] = useState('')
+  const [password, setPassword] = useState('')
+  const [errors, setErrors] = useState<{ userName?: string; password?: string }>({})
+  const [serverError, setServerError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  async function submit() {
+    const next = {
+      userName: userName.trim() ? undefined : 'Kullanıcı adınızı yazın.',
+      password: password ? undefined : 'Şifrenizi yazın.',
+    }
+    setErrors(next)
+    setServerError(null)
+    if (next.userName || next.password) return
+
+    setBusy(true)
+    try {
+      await login({ userName: userName.trim(), password, rememberMe: false })
+      // Yönlendirmeyi Guard yapar (oturum değişince beklenen ekran değişir)
+    } catch (error) {
+      setServerError(
+        error instanceof ApiError || error instanceof NetworkError ? error.message : 'Giriş yapılamadı. Lütfen tekrar deneyin.',
+      )
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Screen>
+      <View style={styles.brand}>
+        <View style={styles.logo}>
+          <AppText weight="semibold" style={styles.logoText}>
+            ÖD
+          </AppText>
+        </View>
+        <AppText weight="semibold" style={styles.title} accessibilityRole="header">
+          Danışmanlık Sistemi
+        </AppText>
+        <AppText style={styles.subtitle}>Öğrenci numaranız veya kullanıcı adınızla giriş yapın.</AppText>
+      </View>
+
+      <View style={styles.card}>
+        {serverError ? <Alert>{serverError}</Alert> : null}
+        <TextField
+          label="Kullanıcı adı"
+          value={userName}
+          onChangeText={setUserName}
+          autoCapitalize="none"
+          autoCorrect={false}
+          autoComplete="username"
+          textContentType="username"
+          error={errors.userName}
+        />
+        <TextField
+          label="Şifre"
+          value={password}
+          onChangeText={setPassword}
+          secureTextEntry
+          autoComplete="password"
+          textContentType="password"
+          onSubmitEditing={submit}
+          error={errors.password}
+        />
+        <Button title="Giriş yap" onPress={submit} loading={busy} />
+        <Button
+          title="Okul hesabıyla giriş"
+          variant="secondary"
+          disabled
+          onPress={() => undefined}
+          accessibilityHint="Bilgi İşlem entegrasyonundan sonra kullanılabilir olacak"
+        />
+        <AppText style={styles.note}>Okul hesabıyla giriş, Bilgi İşlem entegrasyonundan sonra açılacak.</AppText>
+      </View>
+    </Screen>
+  )
+}
+
+const styles = StyleSheet.create({
+  brand: { alignItems: 'center', gap: spacing.sm, marginTop: spacing.xl },
+  logo: {
+    width: 56,
+    height: 56,
+    borderRadius: radii.lg,
+    backgroundColor: colors.navy,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  logoText: { color: colors.textOnPrimary, fontSize: fontSizes.title },
+  title: { fontSize: fontSizes.page, color: colors.text },
+  subtitle: { fontSize: fontSizes.md, color: colors.textMuted, textAlign: 'center' },
+  card: {
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radii.lg,
+    padding: spacing.lg,
+    gap: spacing.lg,
+  },
+  note: { fontSize: fontSizes.sm, color: colors.textMuted, textAlign: 'center' },
+})

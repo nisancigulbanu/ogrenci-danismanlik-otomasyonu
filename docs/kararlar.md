@@ -649,6 +649,46 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 - **Karar:** Danışmanın öğrenci detayında, bu danışmanla olan randevular sayfalı bir kartta (tarih, konu, tür, durum) listelenir; tamamlanan randevuda "Görüşme notu yaz" bağlantısı vardır. Onay, öneri ve sonuç işaretleme Randevular ekranında kalır.
 - **Neden:** Uç nokta (`studentId` filtresi) 3.1'den beri hazırdı; görüşme öncesi geçmişi tek sayfada görmek danışmanın işini kolaylaştırır.
 
+### K-77 · Mobil uygulama üç alt adımda
+- **Durum:** Raporda yoktu (yol haritası 3.5 tek adımdı).
+- **Karar:** 3.5 üç alt adıma bölündü: 3.5.1 iskelet, giriş ve kurulum, rol bazlı sekmeler; 3.5.2 öğrenci ekranları; 3.5.3 danışman ekranları. Her birinin ayrı planı, onayı ve commit'i var.
+- **Neden:** Tek adım çok büyük olurdu. Oturum altyapısı önce kendi testleriyle oturursa ekran adımları onun üzerine güvenle kurulur.
+
+### K-78 · Doğrulama Android emülatöründe, API 10.0.2.2 üzerinden
+- **Durum:** Raporda yoktu.
+- **Karar:** Mobil, `Pixel_6_API_34` emülatöründe Expo Go ile denenir. API adresi `EXPO_PUBLIC_API_URL`'den okunur; varsayılanı `http://10.0.2.2:5249`. Bu adres emülatörün bilgisayardaki localhost'a ulaştığı adrestir. Metro `adb reverse tcp:8081 tcp:8081` + `npx expo start --localhost` ile bağlanır.
+- **Neden:** Kurulu emülatör var, fiziksel cihaz ve aynı ağ gerekmez. `--android` bayrağı yavaş emülatörde adb sorgusunda zaman aşımına uğruyordu.
+
+### K-79 · Gezinme expo-router ile
+- **Durum:** Raporda yoktu.
+- **Karar:** Dosya tabanlı gezinme için `expo-router` kullanıldı. Rotalar `src/app/` altında; rol sekmeleri `ogrenci/` ve `danisman/` bölümlerinde. Test dosyaları `src/app`'e konmaz, çünkü expo-router onları rota sayar. Bunu bir test denetler.
+- **Neden:** Expo'nun önerdiği ve web'deki dosya düzenine benzeyen çözüm; rol grupları ve yönlendirme `_layout` dosyalarında kolayca kurulur.
+
+### K-80 · Mobilde token saklama: access bellekte, refresh SecureStore'da
+- **Durum:** K-5 ve K-6'nın mobil tarafı.
+- **Karar:** Access token yalnızca bellekte tutulur, refresh token `expo-secure-store`'da. Mobil `X-Auth-Client` başlığı göndermez; refresh token'ı yenileme ve çıkışta istek gövdesinde gönderir. Giriş, yenileme, şifre değişikliği ve KVKK onayından dönen `AuthResponse` ile yeni token yazılır. Eşzamanlı 401'ler tek yenilemeyi bekler (single-flight). Backend'de değişiklik yapılmadı.
+- **Neden:** Mobilde çerez yok. SecureStore cihazın şifreli deposudur (Android Keystore). Başlık gönderilirse sunucu token'ı çerezde arar ve yenileme bozulur.
+
+### K-81 · Refresh token yalnızca sunucu açıkça reddedince silinir
+- **Durum:** Raporda yoktu (kullanıcı eklemesi, onay sırasında).
+- **Karar:** Yenileme sonucu üç türdür: `ok`, `rejected` (400/401), `unreachable` (ağ hatası, 15 sn zaman aşımı, 5xx). Token yalnızca `rejected`'da silinir. Açılışta `unreachable` olursa "Sunucuya bağlanılamadı" ve "Tekrar dene" gösterilir. Oturum içinde bağlantı koparsa istek `NetworkError` ile düşer, kullanıcı çıkış yaptırılmaz.
+- **Neden:** Mobil ağ sık kopar. Her bağlantı sorununda token silinseydi kullanıcı sürekli yeniden giriş yapmak zorunda kalırdı.
+
+### K-82 · Yönetici rolleri mobilde "web gerekli" ekranına düşer
+- **Durum:** CLAUDE.md ilke 6'nın uygulaması.
+- **Karar:** Giriş sonrası sıra önce şifre değişikliği, sonra KVKK onayı, sonra role göre yönlendirme. `Advisor` `/danisman`'a, `Student` `/ogrenci`'ye gider. `DepartmentAdmin` ve `SystemAdmin` `/web-gerekli`'ye düşer: "Yönetim ekranları web'de" mesajı ve çıkış. Her grubun `_layout`'u yanlış rolü yönlendirir. Bu yalnızca arayüz içindir; yetki kontrolü sunucudadır.
+- **Neden:** Mobil, öğrenci ve danışmanın günlük işlerine odaklanır. Yöneticiye boş ya da yarım ekran göstermek yerine açık bir yönlendirme verilir.
+
+### K-83 · API tipleri web'deki openapi-typescript ile üretilir
+- **Durum:** Raporda yoktu.
+- **Karar:** Mobilde `openapi-typescript` kurulmadı. `npm run api:types` web'deki paketi (`../web/node_modules`) kullanıyor; üretilen `schema.d.ts` web'dekiyle aynı. Test kütüphanelerinin peer çakışması için ayrıca `react-dom` eklendi.
+- **Neden:** Paket, mobilin TypeScript 6 sürümüyle peer çakışması veriyor. Zorla kurmak yerine zaten kurulu olanı kullanmak daha güvenli.
+
+### K-84 · Yazı tipi yüklemesi için 4 saniye üst sınır
+- **Durum:** Raporda yoktu (emülatör denemesinde bulunan hata).
+- **Karar:** IBM Plex Sans yüklenirken `Loading` gösterilir. 4 sn içinde yüklenmezse uygulama sistem yazı tipiyle açılır.
+- **Neden:** Kök düzen yazı tipini sonsuza kadar beklediği için yükleme takılınca uygulama boş ekranda kalıyordu.
+
 ---
 
 ## Sonraki adımlara bırakılanlar
@@ -656,7 +696,7 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 | Konu | Adım |
 | --- | --- |
 | Öğrencinin eksik ders listesini görmesi (ana sayfada yalnızca sayı; K-41) | ileride |
-| Mobil ana sayfa `GET /api/student/dashboard`'u kullanacak | 3.5 |
+| Mobil ana sayfa `GET /api/student/dashboard`'u kullanacak | 3.5.2 |
 | Müsaitlikte belirli bir günü kapatma (izin, toplantı) | ileride |
 | Sistem yöneticisine senkronizasyon hatası bildirimi; okunmuş bildirimlerin 90 gün sonra silinmesi | 4.2 |
 | E-posta ile bildirim | ileride |
