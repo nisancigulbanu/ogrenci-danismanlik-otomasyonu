@@ -99,7 +99,8 @@ describe('Öğrencilerim listesi', () => {
       expect(last.get('search')).toBe('ışık')
       expect(last.get('classYear')).toBe('3')
       expect(last.get('gpaMax')).toBe('1.99')
-    })
+      // Yazma + bekleme (debounce) tam takım yük altındayken 1 sn'yi aşabiliyor
+    }, { timeout: 3000 })
     // Her tuşta değil, yazma bitince istek atılır
     expect(calls.filter((c) => c.query.get('search') === 'ı')).toHaveLength(0)
   })

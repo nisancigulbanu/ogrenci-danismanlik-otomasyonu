@@ -829,6 +829,21 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 - **Karar:** Gece görevinden sonra `ReadAt` değeri `Notifications:RetentionDays` (90) günden eski olan bildirimler silinir; okunmamışlar hiç silinmez. Silme hatası senkronizasyonu etkilemez, ertesi gece yeniden denenir.
 - **Neden:** Bildirimler türetilmiş kayıtlardır (asıl işlem randevu, belge vb. tablolarında durur); süresiz saklamak hem tabloyu büyütür hem de gereğinden fazla kişisel veri tutmak olur (KVKK, en az veri).
 
+### K-107 · Kabul betiği repoda; yalnızca yeni demo veritabanında
+- **Durum:** 4.1'de denemeler için yazılan API betiği, 4.3'te repoya alındı (kullanıcı kararı).
+- **Karar:** `tools/kabul-testi/senaryolar.py` Senaryo 1–7'yi çalışan API'ye karşı demo hesaplarla yürütür (56 kontrol; çıkış kodu 0/1). Yalnızca Python standart kütüphanesi; projeye bağımlılık eklemez ve isteğe bağlıdır. Veriyi değiştirdiği için yalnızca yeni kurulmuş demo veritabanında çalıştırılır. Veritabanına doğrudan bakan (audit) kontroller yoktur; onları entegrasyon testleri kapsar. Test belgeleri bellekte üretilir.
+- **Neden:** Senaryoların uçtan uca doğrulanması tekrar edilebilir olmalı (sunumda ve sonraki geliştirmelerde). xUnit'e taşımak, gerçek sunucuya karşı çalışan bir kabul testinin amacını değiştirirdi.
+
+### K-108 · Belgelerin yapısı
+- **Durum:** 4.3.
+- **Karar:** Kök `README.md` geliştiriciye (özellikler, ilkeler, mimari, kurulum, testler, yapılandırma, sorun giderme); `docs/yayina-alma.md` üretim ortamına ve gerçek OBİS'e geçişe; `docs/sunum.md` canlı demo akışına ve olası sorulara; `docs/senaryolar.md` uçtan uca deneme kanıtlarına. Alt klasör README'leri kısa ve köke bağlanır. Slayt destesi repoda değil, claude.ai'dedir (.pptx/PDF indirilebilir).
+- **Neden:** Okuyucuya göre ayrılan belgeler kısa kalır; kurulum ve demo adımları tek yerde güncellenir.
+
+### K-109 · Açık eksik: üretimde kullanıcı hesaplarının açılması
+- **Durum:** 4.3'teki belge çalışmasında fark edildi.
+- **Karar:** Kod yazılmadı. Eksik `docs/yayina-alma.md`, sunum ve "Sonraki adımlar" tablosunda açıkça yazıldı. Canlıya geçmeden önce ya kurumsal giriş (öğrenci ve danışman hesapları OBİS kaydıyla eşleşerek ilk girişte oluşur) ya da sistem yöneticisi için hesap açma / toplu hesap oluşturma gerekir.
+- **Neden:** Hesaplar bugün yalnızca demo verisiyle oluşuyor; SSO'nun biçimi Bilgi İşlem'den gelmeden kalıcı bir hesap akışı tasarlamak iki kez iş yapmak olabilir. Eksikliği gizlemek yerine görünür kılmak tercih edildi.
+
 ---
 
 ## Sonraki adımlara bırakılanlar
@@ -842,6 +857,5 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 | Öğrenciye/gruba müfredat ataması, ders eşdeğerlik (intibak) tablosu, CSV içe aktarma | ileride |
 | Gerçek OBİS bağlantısı: Bilgi İşlem erişimi gelince yeni bir `IObisDataSource` implementasyonu (`Obis:Source`) | ileride |
 | Birden çok sunucuda çalıştırılırsa senkronizasyon kilidinin veritabanına taşınması (K-103) | ileride |
-| Web öğrenci listesi arama testi, tam takım yük altında (emülatör yeni kapanmışken) 1 sn'lik `waitFor` sınırında zaman aşımına düşebiliyor; tek başına ve 2 işçiyle geçiyor | 4.3 |
 | Mobil "Randevularım": "Talebiniz iletildi" bilgisi, danışman yanıt verdikten sonra da ekranda kalıyor | ileride |
-| Uçtan uca API senaryo betiğinin repoya alınması (tekrar çalıştırılabilir kabul testi) | 4.3 |
+| **Canlıdan önce:** üretimde kullanıcı hesaplarının açılması — SSO ya da sistem yöneticisi ekranı / toplu hesap oluşturma (K-109) | ileride |

@@ -27,3 +27,7 @@ uploads/
 *.swp
 Thumbs.db
 .DS_Store
+
+# Python (tools/kabul-testi)
+__pycache__/
+*.pyc

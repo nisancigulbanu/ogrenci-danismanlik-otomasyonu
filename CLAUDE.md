@@ -77,6 +77,9 @@ npx expo start --localhost                 # Expo Go'da exp://localhost:8081
 npm test                                   # Jest
 npm run lint && npm run typecheck          # oxlint + tsc
 npm run api:types                          # web'deki openapi-typescript ile src/api/schema.d.ts
+
+# Kabul testi (depo kökünden; API çalışırken, YENİ demo veritabanında — veriyi değiştirir)
+python tools/kabul-testi/senaryolar.py    # Senaryo 1–7, 56 kontrol
 ```
 
 ## Test beklentileri

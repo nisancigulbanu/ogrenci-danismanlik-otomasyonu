@@ -18,5 +18,6 @@ Her alt adımdan önce hazırlanıp onaylanan ayrıntılı planlar. Genel plan: 
 | 3.5.3 Mobil danışman ekranları | [3.5.3-mobil-danisman.md](3.5.3-mobil-danisman.md) |
 | 4.1 Eksik testler, senaryoların uçtan uca denenmesi ([sonuçlar](../senaryolar.md)) | [4.1-testler-senaryolar.md](4.1-testler-senaryolar.md) |
 | 4.2 Gece senkronizasyonu, hata bildirimi, senkronizasyon ekranı | [4.2-gece-senkronizasyonu.md](4.2-gece-senkronizasyonu.md) |
+| 4.3 Dokümantasyon ve sunum hazırlığı | [4.3-dokumantasyon-sunum.md](4.3-dokumantasyon-sunum.md) |
 
 Yeni adımın planı onaylanınca buraya `<adım>-<kısa-ad>.md` adıyla eklenir.
