@@ -105,6 +105,36 @@ describe('zil menüsü', () => {
     expect(bell).toHaveFocus()
   })
 
+  it('refreshes the bell count when the notifications page loads new items', async () => {
+    // Liste yeni bildirimi getirirken rozet 60 sn'lik döngüyü beklememeli
+    let summaryCalls = 0
+    mockFetch({
+      ...advisorSession,
+      'GET /api/notifications/summary': () => summary(++summaryCalls === 1 ? 1 : 2),
+      'GET /api/notifications': () => list([item({ id: 1 }), item({ id: 2 })], 2),
+    })
+
+    renderApp('/bildirimler')
+
+    expect(await screen.findByRole('heading', { name: 'Bildirimler' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Bildirimler, 2 okunmamış' })).toBeInTheDocument()
+  })
+
+  it('refreshes the bell count when the bell menu loads its list', async () => {
+    let summaryCalls = 0
+    mockFetch({
+      ...advisorSession,
+      ...emptyDashboardHandler,
+      'GET /api/notifications/summary': () => summary(++summaryCalls === 1 ? 1 : 3),
+      'GET /api/notifications': () => list([item({ id: 1 })], 3),
+    })
+
+    renderApp('/panel')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Bildirimler, 1 okunmamış' }))
+    expect(await screen.findByRole('button', { name: 'Bildirimler, 3 okunmamış' })).toBeInTheDocument()
+  })
+
   it('shows an empty state', async () => {
     mockFetch({ ...advisorSession, ...emptyDashboardHandler, 'GET /api/notifications': () => list([]) })
 

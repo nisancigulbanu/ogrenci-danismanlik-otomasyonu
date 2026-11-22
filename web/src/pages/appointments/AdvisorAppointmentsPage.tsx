@@ -17,6 +17,7 @@ import {
   formatAppointmentDateTime,
   formatTime,
   newNotePath,
+  responseNoteLabel,
 } from '../../lib/appointments'
 import { calendarBoxParts, formatLocalDate } from '../../lib/format'
 import { NoteActionDialog, ProposeDialog } from './AppointmentDialogs'
@@ -264,7 +265,7 @@ function AppointmentRow({ item, meta, actions, showBadge }: { item: Appointment;
           {meta ? ` · ${meta}` : ''}
         </div>
         {item.description ? <div className={styles.rowDescription}>{item.description}</div> : null}
-        {item.responseNote ? <div className={styles.rowDescription}>Not: {item.responseNote}</div> : null}
+        {item.responseNote ? <div className={styles.rowDescription}>{responseNoteLabel(item, 'advisor')}: {item.responseNote}</div> : null}
       </div>
       {showBadge || item.effectiveStatus === 'Proposed' ? (
         <div className={styles.badges}>

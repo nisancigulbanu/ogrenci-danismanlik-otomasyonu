@@ -775,6 +775,35 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
   - Silme, sunucunun 24 saatlik kuralına göre görünür (`canDelete`).
 - **Neden:** On alanlı form açılır pencereye sığmaz. Kuralların iki istemcide aynı olması, sunucunun reddedeceği bir isteğin baştan önlenmesini sağlar.
 
+### K-97 · Randevu açıklamasının etiketi yazana göre; tek fonksiyon, iki istemci
+- **Durum:** 4.1. Web "Taleplerim"de öğrencinin kendi iptal açıklaması "Danışman notu" görünüyordu (mobilde K-91 ile düzeltilmişti).
+- **Karar:**
+  - `responseNoteLabel(item, viewer)` web'de `lib/appointments.ts`'e taşındı; mobil kopyası aynı imzayla (K-90).
+  - Öğrenci görünümü: kendi iptalinde "Açıklamanız", diğerlerinde "Danışman notu". Danışman görünümü: "Öğrencinin açıklaması" / "Notunuz" (web'deki düz "Not:" kalktı).
+- **Neden:** Sunucu iptal açıklamasını da danışman yanıtıyla aynı alanda (`responseNote`) tutar; yazanı `cancelledByRole` belirler. Kuralın tek yerde olması iki istemcinin ayrışmasını önler.
+
+### K-98 · Demo bildirimleri demo kayıtlarından üretilir
+- **Durum:** 4.1. Demo bildirimleri sabit tarih kullanıyordu ("27 Kas 14:40"), randevu ise müsait dilimden seçiliyordu (25 Kas); danışmana var olmayan randevuları anlatan bildirimler gidiyordu.
+- **Karar:** `DemoNotificationSeeder` randevu ve belge seed'inden sonra çalışır, bekleyen talepleri, öneriyi, onaylı randevuyu ve belge durumlarını veritabanından okur. Metinler gerçek akıştaki `NotificationTexts` fonksiyonlarıyla yazılır; serbest açıklama ve notlar bildirime girmez. Kaynak kaydı olmayan bildirim eklenmez ("önerdiğiniz saat kabul edildi" kaldırıldı).
+- **Neden:** Demo, sunumda gerçek akışın birebir örneği olmalı; aynı metin fonksiyonları biçimin de aynı kalmasını sağlar. Seed yalnızca geliştirme kodu olduğundan otomatik test yazılmadı; uçtan uca veritabanında doğrulandı.
+
+### K-99 · Yetki testlerinde 403'ün nedeni yalnızca yetki olmalı
+- **Durum:** 4.1. Başka danışmanın randevusunda yalnızca "onayla" deneniyordu; öğrencinin başka öğrencinin eksik ders ilerlemesini açması hiç denenmiyordu.
+- **Karar:** `Other_advisor_cannot_act_on_appointment` her işlemi (ret, öneri, iptal, tamamlandı, gelmedi), gerçek danışman için geçerli olacağı durumda ve geçerli gövdeyle dener; 403'ten sonra durumun, notun değişmediği ve bildirim üretilmediği de doğrulanır. Müfredat ilerlemesi testine ikinci bir öğrenci eklendi.
+- **Neden:** Geçersiz durum ya da eksik gövdeyle alınan 403/409/400, yetki denetimi silinse de geçebilir. Mutasyonla doğrulandı: "erişim yalnızca onayda denetlenir" hatası yeni testte 5 işlemin hepsinde yakalandı.
+
+### K-100 · Bildirim listesi yenilenince rozet de yenilenir
+- **Durum:** 4.1 mobil denemesi. Bildirimler ekranı "Okunmamış (5)" gösterirken sekme rozeti "4"te kalıyordu; özet yalnızca 60 sn'de bir sorgulandığı için (K-65, K-89).
+- **Karar:** `useSyncSummaryWithList(dataUpdatedAt)`: liste her yeni veri aldığında `['notifications','summary']` geçersiz kılınır. Web'de bildirimler sayfası ve zil menüsü, mobilde bildirimler ekranı kullanır.
+- **Neden:** Kullanıcının aynı anda gördüğü iki sayı çelişmemeli. Periyodik sorgu kararı değişmedi; yalnızca liste açıldığında bir özet isteği eklenir.
+
+### K-101 · Senaryoların uçtan uca denenmesi: API betiği + web + mobil, sonuç belgesi
+- **Durum:** 4.1, rapor Bölüm 7.
+- **Karar:**
+  - Senaryo 1–6, boş bir deneme veritabanında üç katmanda denendi: rol hesaplarıyla API betiği (57 kontrol), headless Edge ile web (1440 ve 390 px), emülatörde mobil. Senaryo 7 4.2'ye kaldı.
+  - Sonuçlar ve seçilmiş ekran görüntüleri sunum için `docs/senaryolar.md` ve `docs/senaryolar/`'da. Deneme betikleri repoya alınmadı.
+- **Neden:** Birim ve entegrasyon testleri kuralları korur, ama ekranların birlikte doğru akışı ancak uçtan uca görülür. Belge, sunumda "şunları denedik" kanıtıdır.
+
 ---
 
 ## Sonraki adımlara bırakılanlar
@@ -787,6 +816,7 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 | E-posta ile bildirim | ileride |
 | Belgelerde virüs taraması, saklama süresi ve arşivleme | ileride |
 | Öğrenciye/gruba müfredat ataması, ders eşdeğerlik (intibak) tablosu, CSV içe aktarma | ileride |
-| Web "Taleplerim": öğrencinin iptal açıklaması "Danışman notu" olarak görünüyor (mobilde düzeltildi, K-91) | 4.1 |
-| Demo seed: önerilen randevu bildirimi ile randevunun saati tutarsız (27 Kas / 25 Kas) | 4.1 |
 | Gece senkronizasyon görevi, gerçek OBİS bağlantısı | 4.2 |
+| Web öğrenci listesi arama testi, tam takım yük altında (emülatör yeni kapanmışken) 1 sn'lik `waitFor` sınırında zaman aşımına düşebiliyor; tek başına ve 2 işçiyle geçiyor | 4.3 |
+| Mobil "Randevularım": "Talebiniz iletildi" bilgisi, danışman yanıt verdikten sonra da ekranda kalıyor | ileride |
+| Uçtan uca API senaryo betiğinin repoya alınması (tekrar çalıştırılabilir kabul testi) | 4.3 |

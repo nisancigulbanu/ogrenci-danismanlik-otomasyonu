@@ -109,12 +109,13 @@ export function appointmentSubtitle(item: { topic: MeetingTopic; meetingType: Me
   return `${meetingTopicLabels[item.topic]} · ${meetingTypeLabels[item.meetingType]}`
 }
 
-// --- Yalnızca mobilde (web'de henüz yok) ---
-
 /**
- * Randevudaki açıklamanın öğrenciye gösterilen etiketi. Sunucu, iptal açıklamasını da danışman yanıtıyla aynı alanda
- * (responseNote) tutar; öğrencinin kendi iptal açıklaması "Danışman notu" diye gösterilmemelidir.
+ * Randevudaki açıklamanın etiketi. Sunucu, iptal açıklamasını da danışman yanıtıyla aynı alanda (responseNote) tutar;
+ * bu yüzden açıklamayı kimin yazdığı iptal edenin rolünden anlaşılır. Öğrencinin kendi iptal açıklaması
+ * "Danışman notu" diye gösterilmemelidir.
  */
-export function responseNoteLabel(item: Pick<Appointment, 'status' | 'cancelledByRole'>): string {
-  return item.status === 'Cancelled' && item.cancelledByRole === 'Student' ? 'Açıklamanız' : 'Danışman notu'
+export function responseNoteLabel(item: Pick<Appointment, 'status' | 'cancelledByRole'>, viewer: 'student' | 'advisor'): string {
+  const byStudent = item.status === 'Cancelled' && item.cancelledByRole === 'Student'
+  if (viewer === 'student') return byStudent ? 'Açıklamanız' : 'Danışman notu'
+  return byStudent ? 'Öğrencinin açıklaması' : 'Notunuz'
 }

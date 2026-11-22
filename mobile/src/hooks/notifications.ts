@@ -1,4 +1,4 @@
-import { focusManager, useQuery } from '@tanstack/react-query'
+import { focusManager, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { AppState, Platform } from 'react-native'
 import { notificationsApi } from '../api/notifications'
@@ -18,6 +18,17 @@ export function useNotificationSummary(enabled = true) {
     refetchOnWindowFocus: true,
     enabled,
   })
+}
+
+/**
+ * Bildirim listesi her yeni veri aldığında (açılış, odağa dönüş, çekip yenileme) özeti de yeniler; yoksa liste yeni
+ * bildirimi gösterirken sekme rozeti 60 saniyelik döngüye kadar eski sayıda kalır. Web'deki aynı adlı hook'un karşılığı.
+ */
+export function useSyncSummaryWithList(dataUpdatedAt: number) {
+  const queryClient = useQueryClient()
+  useEffect(() => {
+    if (dataUpdatedAt > 0) void queryClient.invalidateQueries({ queryKey: ['notifications', 'summary'], exact: true })
+  }, [dataUpdatedAt, queryClient])
 }
 
 /** React Native'de "pencere odağı" uygulamanın ön planda olmasıdır; react-query'ye AppState üzerinden bildirilir. */

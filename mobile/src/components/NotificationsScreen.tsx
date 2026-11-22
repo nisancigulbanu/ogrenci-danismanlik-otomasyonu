@@ -7,6 +7,7 @@ import { useAuth } from '../auth/AuthContext'
 import { areaFor } from '../auth/paths'
 import type { NotificationItem } from '../api/types'
 import { errorText } from '../hooks/mutations'
+import { useSyncSummaryWithList } from '../hooks/notifications'
 import { useRefreshOnFocus } from '../hooks/useRefreshOnFocus'
 import { mobileRouteFor } from '../lib/notificationLinks'
 import { formatNotificationTime } from '../lib/notifications'
@@ -33,6 +34,7 @@ export function NotificationsScreen() {
   })
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['notifications'] })
   useRefreshOnFocus(query.refetch)
+  useSyncSummaryWithList(query.dataUpdatedAt)
   const markRead = useMutation({ mutationFn: notificationsApi.markRead, onSuccess: refresh })
   const markAllRead = useMutation({ mutationFn: notificationsApi.markAllRead, onSuccess: refresh })
 

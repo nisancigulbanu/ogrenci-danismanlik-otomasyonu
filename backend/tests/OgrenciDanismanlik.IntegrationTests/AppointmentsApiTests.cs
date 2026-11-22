@@ -305,6 +305,34 @@ public class AppointmentsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Forbidden, (await a2.GetAsync($"/api/appointments?studentId={_seed.Mehmet.Id}")).StatusCode);
     }
 
+    /// <summary>
+    /// Başka danışmanın öğrencisinin randevusunda hiçbir danışman işlemi yapılamaz. Randevu, kendi danışmanı (A1) için
+    /// işlemin geçerli olacağı durumda ve gövde geçerli olarak hazırlanır; böylece 403'ün nedeni yalnızca yetkidir.
+    /// </summary>
+    [Theory]
+    [InlineData("reject", AppointmentStatus.Pending, false)]
+    [InlineData("propose", AppointmentStatus.Pending, false)]
+    [InlineData("cancel", AppointmentStatus.Approved, false)]
+    [InlineData("complete", AppointmentStatus.Approved, true)]
+    [InlineData("no-show", AppointmentStatus.Approved, true)]
+    public async Task Other_advisor_cannot_act_on_appointment(string action, AppointmentStatus status, bool started)
+    {
+        var id = await AddAsync(_seed.Mehmet, started ? PastSlot(daysAgo: 1) : Future[0], status);
+        var a2 = await TestUsers.ClientForAsync(fixture.Factory, AdvisorA2);
+        object body = action == "propose"
+            ? new ProposeAppointmentRequest(Future[1].Date, Future[1].StartTime, "Bu saat uygun mu?")
+            : new AppointmentNoteRequest("Açıklama");
+
+        var response = await a2.PostAsJsonAsync($"/api/appointments/{id}/{action}", body, TestUsers.Json);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        await using var db = fixture.CreateContext();
+        var unchanged = await db.Appointments.AsNoTracking().SingleAsync(a => a.Id == id);
+        Assert.Equal(status, unchanged.Status);
+        Assert.Null(unchanged.ResponseNote);
+        Assert.False(await db.Notifications.AnyAsync(n => n.RelatedStudentId == _seed.Mehmet.Id));
+    }
+
     [Fact]
     public async Task Former_advisor_loses_access_to_old_appointments()
     {

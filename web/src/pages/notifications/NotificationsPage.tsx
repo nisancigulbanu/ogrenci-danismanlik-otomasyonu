@@ -9,6 +9,7 @@ import { Card } from '../../components/Card'
 import { PageHeader } from '../../components/PageHeader'
 import { Pagination } from '../../components/Pagination'
 import { Spinner } from '../../components/Spinner'
+import { useSyncSummaryWithList } from '../../layout/useNotificationSummary'
 import { formatNotificationTime } from '../../lib/notifications'
 import { errorText } from '../appointments/useAppointmentMutation'
 import styles from './NotificationsPage.module.css'
@@ -25,6 +26,7 @@ export function NotificationsPage() {
     queryKey: ['notifications', 'page', unreadOnly, page],
     queryFn: () => notificationsApi.list(unreadOnly, page, PAGE_SIZE),
   })
+  useSyncSummaryWithList(query.dataUpdatedAt)
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['notifications'] })
   const markRead = useMutation({ mutationFn: notificationsApi.markRead, onSuccess: refresh })
   const markAllRead = useMutation({ mutationFn: notificationsApi.markAllRead, onSuccess: refresh })

@@ -6,6 +6,7 @@ import {
   formatSlotLong,
   newNotePath,
   newNoteValuesFrom,
+  responseNoteLabel,
   weekRangeLabel,
 } from '../../lib/appointments'
 import { mockFetch, renderApp, session, user } from '../../test/utils'
@@ -99,6 +100,13 @@ describe('öğrencinin randevu ekranı', () => {
             canAccept: true,
             canCancel: true,
           }),
+          appointment({
+            id: 4,
+            status: 'Cancelled',
+            effectiveStatus: 'Cancelled',
+            cancelledByRole: 'Student',
+            responseNote: 'Sınavım aynı saate denk geldi.',
+          }),
         ]),
     })
 
@@ -124,6 +132,9 @@ describe('öğrencinin randevu ekranı', () => {
     expect(rows[2]).toHaveTextContent('Saat değişti → 23 Eyl')
     expect(rows[2]).toHaveTextContent('İstediğiniz: 22 Eyl 15:00 · Önerilen: 10:00')
     expect(rows[2]).toHaveTextContent('Danışman notu: O saatte dersim var.')
+    // Öğrencinin kendi iptal açıklaması danışmanın notu gibi gösterilmez
+    expect(rows[3]).toHaveTextContent('Açıklamanız: Sınavım aynı saate denk geldi.')
+    expect(rows[3]).not.toHaveTextContent('Danışman notu')
     expect(within(rows[1]!).queryByRole('button')).not.toBeInTheDocument()
     expect(within(rows[2]!).getByRole('button', { name: 'Kabul et' })).toBeInTheDocument()
   })
@@ -310,6 +321,31 @@ describe('danışmanın randevu ekranı', () => {
     expect(await screen.findByText('Geçmiş randevu yok.')).toBeInTheDocument()
   })
 
+  it('labels notes by who wrote them in past appointments', async () => {
+    mockFetch({
+      ...advisorSession,
+      'GET /api/appointments': ({ query }: { query: URLSearchParams }) =>
+        query.get('view') === 'Past'
+          ? page([
+              appointment({
+                id: 6,
+                status: 'Cancelled',
+                effectiveStatus: 'Cancelled',
+                cancelledByRole: 'Student',
+                responseNote: 'Sınavım aynı saate denk geldi.',
+              }),
+              appointment({ id: 7, status: 'Rejected', effectiveStatus: 'Rejected', responseNote: 'O gün izinliyim.' }),
+            ])
+          : page([]),
+    })
+
+    renderApp('/randevular')
+
+    const past = (await screen.findByRole('heading', { name: 'Geçmiş' })).closest('section')!
+    expect(await within(past).findByText('Öğrencinin açıklaması: Sınavım aynı saate denk geldi.')).toBeInTheDocument()
+    expect(within(past).getByText('Notunuz: O gün izinliyim.')).toBeInTheDocument()
+  })
+
   it('marks completed and links to a prefilled meeting note', async () => {
     mockFetch({
       ...advisorSession,
@@ -442,6 +478,18 @@ describe('randevu metinleri', () => {
     expect(appointmentBadge({ ...base, effectiveStatus: 'AwaitingOutcome' }).label).toBe('Sonuç bekliyor')
     expect(appointmentBadge({ ...base, effectiveStatus: 'Cancelled', cancelledByRole: 'System' }).label).toBe('İptal (danışman değişti)')
     expect(appointmentBadge({ ...base, effectiveStatus: 'Completed' }).tone).toBe('neutral')
+  })
+
+  it('labels the response note by its author', () => {
+    const byStudent = { status: 'Cancelled', cancelledByRole: 'Student' } as const
+    const byAdvisor = { status: 'Cancelled', cancelledByRole: 'Advisor' } as const
+    const rejected = { status: 'Rejected', cancelledByRole: null } as const
+    expect(responseNoteLabel(byStudent, 'student')).toBe('Açıklamanız')
+    expect(responseNoteLabel(byAdvisor, 'student')).toBe('Danışman notu')
+    expect(responseNoteLabel(rejected, 'student')).toBe('Danışman notu')
+    expect(responseNoteLabel(byStudent, 'advisor')).toBe('Öğrencinin açıklaması')
+    expect(responseNoteLabel(byAdvisor, 'advisor')).toBe('Notunuz')
+    expect(responseNoteLabel(rejected, 'advisor')).toBe('Notunuz')
   })
 
   it('round-trips the meeting note link and ignores invalid values', () => {

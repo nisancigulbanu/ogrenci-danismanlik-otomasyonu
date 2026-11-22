@@ -7,7 +7,7 @@ import type { NotificationItem } from '../api/types'
 import { Spinner } from '../components/Spinner'
 import { badgeCount, formatNotificationTime } from '../lib/notifications'
 import styles from './NotificationMenu.module.css'
-import { useNotificationSummary } from './useNotificationSummary'
+import { useNotificationSummary, useSyncSummaryWithList } from './useNotificationSummary'
 
 /**
  * Üst bardaki zil: okunmamış sayısı rozeti ve son 10 bildirimin açılır listesi.
@@ -22,6 +22,7 @@ export function NotificationMenu() {
   const queryClient = useQueryClient()
   const summary = useNotificationSummary()
   const list = useQuery({ queryKey: ['notifications', 'menu'], queryFn: () => notificationsApi.list(false, 1, 10), enabled: open })
+  useSyncSummaryWithList(list.dataUpdatedAt)
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['notifications'] })
   const markRead = useMutation({ mutationFn: notificationsApi.markRead, onSuccess: refresh })

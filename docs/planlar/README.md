@@ -16,5 +16,6 @@ Her alt adımdan önce hazırlanıp onaylanan ayrıntılı planlar. Genel plan: 
 | 3.5.1 Mobil iskelet | [3.5.1-mobil-iskelet.md](3.5.1-mobil-iskelet.md) |
 | 3.5.2 Mobil öğrenci ekranları | [3.5.2-mobil-ogrenci.md](3.5.2-mobil-ogrenci.md) |
 | 3.5.3 Mobil danışman ekranları | [3.5.3-mobil-danisman.md](3.5.3-mobil-danisman.md) |
+| 4.1 Eksik testler, senaryoların uçtan uca denenmesi ([sonuçlar](../senaryolar.md)) | [4.1-testler-senaryolar.md](4.1-testler-senaryolar.md) |
 
 Yeni adımın planı onaylanınca buraya `<adım>-<kısa-ad>.md` adıyla eklenir.

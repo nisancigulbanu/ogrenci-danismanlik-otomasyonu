@@ -98,7 +98,7 @@ function AppointmentCard({
       ) : null}
       {item.responseNote ? (
         <AppText style={styles.note}>
-          {responseNoteLabel(item)}: {item.responseNote}
+          {responseNoteLabel(item, 'student')}: {item.responseNote}
         </AppText>
       ) : null}
       {item.canAccept || item.canCancel ? (

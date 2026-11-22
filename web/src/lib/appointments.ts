@@ -108,6 +108,17 @@ export function appointmentSubtitle(item: { topic: MeetingTopic; meetingType: Me
   return `${meetingTopicLabels[item.topic]} · ${meetingTypeLabels[item.meetingType]}`
 }
 
+/**
+ * Randevudaki açıklamanın etiketi. Sunucu, iptal açıklamasını da danışman yanıtıyla aynı alanda (responseNote) tutar;
+ * bu yüzden açıklamayı kimin yazdığı iptal edenin rolünden anlaşılır. Öğrencinin kendi iptal açıklaması
+ * "Danışman notu" diye gösterilmemelidir.
+ */
+export function responseNoteLabel(item: Pick<Appointment, 'status' | 'cancelledByRole'>, viewer: 'student' | 'advisor'): string {
+  const byStudent = item.status === 'Cancelled' && item.cancelledByRole === 'Student'
+  if (viewer === 'student') return byStudent ? 'Açıklamanız' : 'Danışman notu'
+  return byStudent ? 'Öğrencinin açıklaması' : 'Notunuz'
+}
+
 /** Tamamlanan randevudan görüşme notu formuna giden adres (tarih, tür ve konu dolu açılır). */
 export function newNotePath(item: Pick<Appointment, 'studentId' | 'date' | 'meetingType' | 'topic'>): string {
   const params = new URLSearchParams({ not: 'yeni', tarih: item.date, tur: item.meetingType, konu: item.topic })

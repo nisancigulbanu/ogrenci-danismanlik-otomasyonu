@@ -8,8 +8,11 @@ using OgrenciDanismanlik.Infrastructure.Persistence;
 namespace OgrenciDanismanlik.Infrastructure.Identity;
 
 /// <summary>
-/// YALNIZCA GELİŞTİRME İÇİN: demo danışman (ayse.kaya) ve demo öğrenci (220201034) için birkaç SAHTE bildirim ekler;
-/// zil ilk açılışta boş görünmesin. Demo randevu ve belgeler doğrudan eklendiği için kendi bildirimlerini üretmez.
+/// YALNIZCA GELİŞTİRME İÇİN: demo danışman (ayse.kaya) ve demo öğrenci (220201034) için SAHTE bildirimler ekler;
+/// zil ilk açılışta boş görünmesin. Demo randevu ve belgeler Notifier'dan geçmeden doğrudan eklendiği için bildirimler
+/// burada, o kayıtlardan üretilir: tarih, saat ve ad gerçek kayıtla aynıdır; metinler gerçek akıştaki NotificationTexts
+/// fonksiyonlarıyla yazılır (serbest açıklama ve notlar bildirime girmez). Bu yüzden randevu ve belge seed'inden SONRA çalışır.
+/// Kaynak kaydı olmayan bildirim eklenmez.
 /// </summary>
 internal static class DemoNotificationSeeder
 {
@@ -29,34 +32,79 @@ internal static class DemoNotificationSeeder
             return 0;
         }
 
-        var now = clock.UtcNow;
         var today = clock.Today;
-        var studentName = $"{student.FirstName} {student.LastName}";
-        Notification New(NotificationText text, int? studentId, int? advisorId, int hoursAgo, bool read) => new()
+        var advisorName = $"{advisor.Title} {advisor.FirstName} {advisor.LastName}";
+        Notification New(NotificationText text, int relatedStudentId, int? studentId, int? advisorId, DateTime createdAt, bool read) => new()
         {
             RecipientStudentId = studentId,
             RecipientAdvisorId = advisorId,
-            RelatedStudentId = student.Id,
+            RelatedStudentId = relatedStudentId,
             Type = text.Type,
             Title = text.Title,
             Body = text.Body,
             Link = text.Link,
-            CreatedAt = now.AddHours(-hoursAgo),
-            UpdatedAt = now.AddHours(-hoursAgo),
-            ReadAt = read ? now.AddHours(-hoursAgo + 1) : null
+            CreatedAt = createdAt,
+            UpdatedAt = createdAt,
+            ReadAt = read ? createdAt.AddHours(1) : null
         };
 
-        var notifications = new List<Notification>
+        var notifications = new List<Notification>();
+
+        // Danışmana: bekleyen her talep (yalnızca en yenisi okunmamış)
+        var pending = await db.Appointments.AsNoTracking()
+            .Where(a => a.AdvisorId == advisor.Id && a.Status == AppointmentStatus.Pending)
+            .OrderByDescending(a => a.CreatedAt)
+            .Select(a => new { a.StudentId, a.Date, a.StartTime, a.Topic, a.CreatedAt, Name = a.Student.FirstName + " " + a.Student.LastName })
+            .ToListAsync();
+        notifications.AddRange(pending.Select((a, i) => New(NotificationTexts.AppointmentRequested(a.Name, a.Date, a.StartTime, a.Topic),
+            a.StudentId, null, advisor.Id, a.CreatedAt, read: i > 0)));
+
+        // Danışmana: öğrencilerinin en yeni bekleyen belgesi
+        var upload = await db.Documents.AsNoTracking()
+            .Where(d => d.Status == DocumentStatus.Pending
+                && d.Student.AdvisorAssignments.Any(x => x.AdvisorId == advisor.Id && x.EndDate == null))
+            .OrderByDescending(d => d.UploadedAt)
+            .Select(d => new { d.StudentId, d.Type, IsCorrected = d.ReplacesDocumentId != null, d.UploadedAt, Name = d.Student.FirstName + " " + d.Student.LastName })
+            .FirstOrDefaultAsync();
+        if (upload is not null)
         {
-            // Danışmana
-            New(NotificationTexts.AppointmentRequested(studentName, today.AddDays(3), new TimeOnly(10, 40), MeetingTopic.AcademicStatus),
-                null, advisor.Id, 2, read: false),
-            New(NotificationTexts.DocumentUploaded(studentName, DocumentType.Other, isCorrectedVersion: false), null, advisor.Id, 20, read: false),
-            New(NotificationTexts.AppointmentProposalAccepted(studentName, today.AddDays(4), new TimeOnly(14, 0)), null, advisor.Id, 50, read: true),
-            // Öğrenciye
-            New(NotificationTexts.AppointmentProposed(today.AddDays(5), new TimeOnly(14, 40)), student.Id, null, 6, read: false),
-            New(NotificationTexts.DocumentCorrectionRequested(DocumentType.CourseExemption), student.Id, null, 72, read: true)
-        };
+            notifications.Add(New(NotificationTexts.DocumentUploaded(upload.Name, upload.Type, upload.IsCorrected),
+                upload.StudentId, null, advisor.Id, upload.UploadedAt, read: false));
+        }
+
+        // Öğrenciye: danışmanın önerdiği saat (onay bekliyor)
+        var proposed = await db.Appointments.AsNoTracking()
+            .Where(a => a.StudentId == student.Id && a.Status == AppointmentStatus.Proposed)
+            .OrderByDescending(a => a.RespondedAt)
+            .FirstOrDefaultAsync();
+        if (proposed is not null)
+        {
+            notifications.Add(New(NotificationTexts.AppointmentProposed(proposed.Date, proposed.StartTime),
+                student.Id, student.Id, null, proposed.RespondedAt ?? proposed.CreatedAt, read: false));
+        }
+
+        // Öğrenciye: onaylanan en yakın randevu (okunmuş)
+        var approved = await db.Appointments.AsNoTracking()
+            .Where(a => a.StudentId == student.Id && a.Status == AppointmentStatus.Approved && a.Date >= today)
+            .OrderBy(a => a.Date).ThenBy(a => a.StartTime)
+            .FirstOrDefaultAsync();
+        if (approved is not null)
+        {
+            notifications.Add(New(NotificationTexts.AppointmentApproved(approved.Date, approved.StartTime, advisorName),
+                student.Id, student.Id, null, approved.RespondedAt ?? approved.CreatedAt, read: true));
+        }
+
+        // Öğrenciye: düzeltme istenen belge (okunmuş)
+        var correction = await db.Documents.AsNoTracking()
+            .Where(d => d.StudentId == student.Id && d.Status == DocumentStatus.CorrectionRequested)
+            .OrderByDescending(d => d.ReviewedAt)
+            .FirstOrDefaultAsync();
+        if (correction is not null)
+        {
+            notifications.Add(New(NotificationTexts.DocumentCorrectionRequested(correction.Type),
+                student.Id, student.Id, null, correction.ReviewedAt ?? correction.UploadedAt, read: true));
+        }
+
         db.Notifications.AddRange(notifications);
         await db.SaveChangesAsync();
         return notifications.Count;

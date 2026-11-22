@@ -21,6 +21,7 @@ import {
   formatDayMonth,
   formatSlotLong,
   formatTime,
+  responseNoteLabel,
 } from '../../lib/appointments'
 import { meetingTopicLabels, meetingTypeLabels } from '../../lib/format'
 import { NoteActionDialog } from './AppointmentDialogs'
@@ -213,7 +214,7 @@ function MyRequests() {
                             {formatTime(item.startTime)}
                           </div>
                         ) : null}
-                        {item.responseNote ? <div className={styles.cellNote}>Danışman notu: {item.responseNote}</div> : null}
+                        {item.responseNote ? <div className={styles.cellNote}>{responseNoteLabel(item, 'student')}: {item.responseNote}</div> : null}
                       </td>
                       <td>
                         <div className={styles.rowActions}>

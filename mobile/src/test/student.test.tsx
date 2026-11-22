@@ -381,6 +381,18 @@ describe('bildirimler', () => {
     await waitFor(() => expect(count(calls, 'POST /api/notifications/read-all')).toBe(1))
   })
 
+  it('refreshes the tab count when the list loads new notifications', async () => {
+    // Liste yeni bildirimi getirirken sekme rozeti 60 sn'lik döngüyü beklememeli
+    let summaryCalls = 0
+    await openAs('/ogrenci/bildirimler', {
+      'GET /api/notifications/summary': () =>
+        ok({ unreadCount: ++summaryCalls === 1 ? 1 : 2, pendingAppointmentCount: 0, pendingDocumentCount: 0 }),
+      'GET /api/notifications': () => ok(notificationList([notification({ id: 1 }), notification({ id: 2 })])),
+    })
+
+    expect(await screen.findByLabelText('Bildirimler, 2 okunmamış')).toBeTruthy()
+  })
+
   it('shows the unread count on the tab, capped at 9+', async () => {
     await openAs('/ogrenci', {
       'GET /api/notifications/summary': () => ok({ unreadCount: 12, pendingAppointmentCount: 0, pendingDocumentCount: 0 }),

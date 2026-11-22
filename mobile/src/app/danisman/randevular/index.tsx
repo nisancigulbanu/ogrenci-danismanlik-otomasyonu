@@ -9,7 +9,7 @@ import { Alert, AppText, Button, Loading, Screen } from '../../../components/ui'
 import { errorText, useAppointmentMutation } from '../../../hooks/mutations'
 import { useRefreshOnFocus } from '../../../hooks/useRefreshOnFocus'
 import { notePath, openPropose, studentPath } from '../../../lib/advisorNav'
-import { appointmentBadge, appointmentSubtitle, formatAppointmentDateTime, formatDayMonth, formatTime } from '../../../lib/appointments'
+import { appointmentBadge, appointmentSubtitle, formatAppointmentDateTime, formatDayMonth, formatTime, responseNoteLabel } from '../../../lib/appointments'
 import { formatLocalDate } from '../../../lib/format'
 import { noteFormParams } from '../../../lib/meetingNotes'
 import { nextPageParam } from '../../../lib/paging'
@@ -178,7 +178,7 @@ function AppointmentCard({ item, actions, showBadge }: { item: Appointment; acti
       {item.description ? <AppText style={styles.secondary}>Öğrencinin açıklaması: {item.description}</AppText> : null}
       {item.responseNote ? (
         <AppText style={styles.muted}>
-          {item.status === 'Cancelled' && item.cancelledByRole === 'Student' ? 'Öğrencinin açıklaması' : 'Notunuz'}: {item.responseNote}
+          {responseNoteLabel(item, 'advisor')}: {item.responseNote}
         </AppText>
       ) : null}
       <View style={styles.actions}>{actions}</View>

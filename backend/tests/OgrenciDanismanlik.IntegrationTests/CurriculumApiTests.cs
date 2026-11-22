@@ -19,6 +19,7 @@ public class CurriculumApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
     private const string AdvisorA1 = "ayse.kaya";
     private const string AdvisorA2 = "veli.demir";
     private const string StudentUser = "220201034";
+    private const string NewcomerUser = "260201041";
     private const string BmAdmin = "bolum.admin";
     private const string EeAdmin = "ee.admin";
 
@@ -110,7 +111,8 @@ public class CurriculumApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
                 m => Assert.Equal(("BM305", MissingCourseStatus.EnrolledNow, false), (m.Code, m.Status, m.IsOverdue)));
         }
 
-        foreach (var user in new[] { AdvisorA2, BmAdmin })
+        // Başka danışman, bölüm yetkilisi ve başka bir öğrenci Mehmet'in eksik derslerini göremez
+        foreach (var user in new[] { AdvisorA2, BmAdmin, NewcomerUser })
         {
             var client = await TestUsers.ClientForAsync(fixture.Factory, user);
             Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(ProgressUrl(_seed.Mehmet))).StatusCode);
@@ -270,7 +272,7 @@ public class CurriculumApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
         var mehmet = TestData.Student(StudentUser, bm);
         mehmet.ClassYear = 3;
         mehmet.Gpa = 1.50m;
-        var newcomer = TestData.Student("260201041", bm);
+        var newcomer = TestData.Student(NewcomerUser, bm);
         newcomer.ClassYear = 1;
 
         db.AddRange(bm, ee, previous, current, math, digital, databases, mobile, a1, a2, mehmet, newcomer);
@@ -297,6 +299,7 @@ public class CurriculumApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
         await TestUsers.CreateAsync(fixture.Factory, AdvisorA1, Roles.Advisor, advisorId: a1.Id);
         await TestUsers.CreateAsync(fixture.Factory, AdvisorA2, Roles.Advisor, advisorId: a2.Id);
         await TestUsers.CreateAsync(fixture.Factory, StudentUser, Roles.Student, studentId: mehmet.Id);
+        await TestUsers.CreateAsync(fixture.Factory, NewcomerUser, Roles.Student, studentId: newcomer.Id);
         await TestUsers.CreateAsync(fixture.Factory, BmAdmin, Roles.DepartmentAdmin, departmentId: bm.Id);
         await TestUsers.CreateAsync(fixture.Factory, EeAdmin, Roles.DepartmentAdmin, departmentId: ee.Id);
         await TestUsers.CreateAsync(fixture.Factory, "sistem.admin", Roles.SystemAdmin);

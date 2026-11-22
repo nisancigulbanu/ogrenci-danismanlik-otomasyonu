@@ -33,10 +33,12 @@ describe('randevu ve belge rozetleri', () => {
 
 describe('randevu açıklaması etiketi', () => {
   it('labels the student’s own cancellation note as theirs, not the advisor’s', () => {
-    expect(responseNoteLabel({ status: 'Cancelled', cancelledByRole: 'Student' })).toBe('Açıklamanız')
-    expect(responseNoteLabel({ status: 'Cancelled', cancelledByRole: 'Advisor' })).toBe('Danışman notu')
-    expect(responseNoteLabel({ status: 'Rejected', cancelledByRole: null })).toBe('Danışman notu')
-    expect(responseNoteLabel({ status: 'Proposed', cancelledByRole: null })).toBe('Danışman notu')
+    expect(responseNoteLabel({ status: 'Cancelled', cancelledByRole: 'Student' }, 'student')).toBe('Açıklamanız')
+    expect(responseNoteLabel({ status: 'Cancelled', cancelledByRole: 'Advisor' }, 'student')).toBe('Danışman notu')
+    expect(responseNoteLabel({ status: 'Rejected', cancelledByRole: null }, 'student')).toBe('Danışman notu')
+    expect(responseNoteLabel({ status: 'Proposed', cancelledByRole: null }, 'student')).toBe('Danışman notu')
+    expect(responseNoteLabel({ status: 'Cancelled', cancelledByRole: 'Student' }, 'advisor')).toBe('Öğrencinin açıklaması')
+    expect(responseNoteLabel({ status: 'Cancelled', cancelledByRole: 'Advisor' }, 'advisor')).toBe('Notunuz')
   })
 })
 
