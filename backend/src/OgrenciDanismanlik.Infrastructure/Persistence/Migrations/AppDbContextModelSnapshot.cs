@@ -765,6 +765,16 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                     b.Property<int>("AdvisorId")
                         .HasColumnType("int");
 
+                    b.Property<string>("AuthorFullName")
+                        .IsRequired()
+                        .HasMaxLength(201)
+                        .HasColumnType("nvarchar(201)");
+
+                    b.Property<string>("AuthorTitle")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 

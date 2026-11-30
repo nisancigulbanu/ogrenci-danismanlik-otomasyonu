@@ -12,9 +12,12 @@ namespace OgrenciDanismanlik.Api.Controllers;
 /// </summary>
 public class MeetingNotesController(IMeetingNoteService notes) : ApiControllerBase
 {
-    /// <summary>Öğrencinin tüm görüşme notları, en yeni önce (yalnızca öğrencinin aktif danışmanı).</summary>
+    /// <summary>
+    /// Öğrencinin tüm görüşme notları (eski danışmanlarınınkiler dahil), en yeni önce. Öğrencinin aktif danışmanı ve
+    /// bölüm yetkilisi (kendi bölümü, salt okunur) görebilir.
+    /// </summary>
     [HttpGet("api/students/{studentId:int}/meeting-notes")]
-    [Authorize(Roles = Roles.Advisor)]
+    [Authorize(Roles = $"{Roles.Advisor},{Roles.DepartmentAdmin}")]
     public async Task<ActionResult<MeetingNoteList>> List(
         int studentId, CancellationToken cancellationToken, [FromQuery] int page = 1, [FromQuery] int pageSize = 20) =>
         FromResult(await notes.ListAsync(studentId, page, pageSize, cancellationToken));

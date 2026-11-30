@@ -1,6 +1,7 @@
+/* Arama + 5 filtre: geniş ekranda 3 sütunlu iki satır */
 .filters {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
   padding: 20px 24px;
   background: var(--surface);
@@ -26,13 +27,15 @@
   color: var(--text-muted);
 }
 
-.advisorFilters {
-  grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
+/* Öğrenim durumu ve "mezun olabilir" rozetleri yan yana, sığmazsa alt satıra */
+.badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
 }
 
 @media (max-width: 900px) {
-  .filters,
-  .advisorFilters {
+  .filters {
     grid-template-columns: minmax(0, 1fr);
   }
 }

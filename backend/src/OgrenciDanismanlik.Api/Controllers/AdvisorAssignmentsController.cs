@@ -31,9 +31,12 @@ public class AdvisorAssignmentsController(IAdvisorAssignmentService assignments)
     public async Task<ActionResult<AssignAdvisorResult>> Assign(AssignAdvisorRequest request, CancellationToken cancellationToken) =>
         FromResult(await assignments.AssignAsync(request, cancellationToken));
 
-    /// <summary>Öğrencinin danışman atama geçmişi (aktif atama önce, sonra en yeniden eskiye).</summary>
+    /// <summary>
+    /// Öğrencinin danışman atama geçmişi (aktif atama önce, sonra en yeniden eskiye). Bölüm yetkilisi (kendi bölümü) ve
+    /// öğrencinin aktif danışmanı görebilir.
+    /// </summary>
     [HttpGet("api/students/{studentId:int}/advisor-assignments")]
-    [Authorize(Roles = Roles.DepartmentAdmin)]
+    [Authorize(Roles = $"{Roles.DepartmentAdmin},{Roles.Advisor}")]
     public async Task<ActionResult<AssignmentHistory>> History(int studentId, CancellationToken cancellationToken) =>
         FromResult(await assignments.GetHistoryAsync(studentId, cancellationToken));
 

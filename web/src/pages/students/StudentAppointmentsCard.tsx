@@ -18,8 +18,9 @@ const PAGE_SIZE = 5
 /**
  * Öğrenci detayındaki randevular (danışman). Yalnızca bu danışmanla olan randevular gelir (yetki sunucuda); en yeni önce.
  * Onay, öneri ve sonuç işaretleme Randevular ekranındadır; tamamlanan randevudan görüşme notu buradan da yazılabilir.
+ * readOnly (bölüm başkanı): öğrencinin tüm randevuları, işlem bağlantısı olmadan.
  */
-export function StudentAppointmentsCard({ studentId }: { studentId: number }) {
+export function StudentAppointmentsCard({ studentId, readOnly = false }: { studentId: number; readOnly?: boolean }) {
   const [page, setPage] = useState(1)
   // Anahtar 'appointments' ile başlar: randevu işlemleri (useAppointmentMutation) bu listeyi de yeniler
   const query = useQuery({
@@ -28,7 +29,10 @@ export function StudentAppointmentsCard({ studentId }: { studentId: number }) {
   })
 
   return (
-    <Card title="Randevular" actions={<Link to="/randevular" className={styles.textLink}>Randevular ekranı</Link>}>
+    <Card
+      title="Randevular"
+      actions={readOnly ? undefined : <Link to="/randevular" className={styles.textLink}>Randevular ekranı</Link>}
+    >
       {query.isError ? (
         <Alert>{errorText(query.error, 'Randevular yüklenemedi.')}</Alert>
       ) : query.isPending ? (
@@ -62,7 +66,7 @@ export function StudentAppointmentsCard({ studentId }: { studentId: number }) {
                         <Badge tone={badge.tone}>{badge.label}</Badge>
                       </td>
                       <td>
-                        {item.status === 'Completed' ? (
+                        {item.status === 'Completed' && !readOnly ? (
                           <Link to={newNotePath(item)} className={styles.textLink}>
                             Görüşme notu yaz
                           </Link>

@@ -20,5 +20,5 @@ public static class SharedNoteQueries
                 n.Summary,
                 n.Decision,
                 n.NextStep,
-                n.Advisor.Title + " " + n.Advisor.FirstName + " " + n.Advisor.LastName));
+                n.AuthorTitle + " " + n.AuthorFullName));
 }

@@ -1,5 +1,5 @@
 import { apiFetch } from './client'
-import type { CurrentTerm, StudentDetail, StudentPage, Transcript } from './types'
+import type { CurrentTerm, StudentDetail, StudentPage, StudentStatus, Transcript } from './types'
 
 export interface StudentListParams {
   search?: string
@@ -9,8 +9,12 @@ export interface StudentListParams {
   page?: number
   pageSize?: number
   sort?: 'name' | 'number' | 'gpa' | 'classYear'
-  /** Yalnızca danışman: uyarısı/takip işareti olanlar veya olmayanlar */
+  /** Takip durumu (danışman ve bölüm yetkilisi): uyarısı/takip işareti olanlar veya olmayanlar */
   status?: 'attention' | 'normal'
+  /** OBİS'teki öğrenim durumu (aktif, kayıt dondurmuş, Erasmus ...) */
+  obisStatus?: StudentStatus
+  /** OBİS "mezun olabilir" işareti; öğrenim durumundan bağımsızdır */
+  canGraduate?: boolean
 }
 
 function toQuery(params: StudentListParams): string {

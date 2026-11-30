@@ -180,7 +180,8 @@ public class StudentDashboardApiTests(TestDatabaseFixture fixture) : IAsyncLifet
 
     private static MeetingNote Note(Student student, Advisor advisor, DateOnly date, bool shared, string summary = "Paylaşılan not") => new()
     {
-        Student = student, Advisor = advisor, MeetingDate = date, MeetingType = MeetingType.Online, Topic = MeetingTopic.Other,
+        Student = student, Advisor = advisor, AuthorTitle = advisor.Title,
+        AuthorFullName = $"{advisor.FirstName} {advisor.LastName}", MeetingDate = date, MeetingType = MeetingType.Online, Topic = MeetingTopic.Other,
         Summary = summary, IsSharedWithStudent = shared, CreatedAt = DateTime.UtcNow
     };
 

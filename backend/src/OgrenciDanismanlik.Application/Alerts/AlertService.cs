@@ -31,9 +31,10 @@ public class AlertService(
 {
     public async Task<ServiceResult<StudentAlerts>> GetStudentAlertsAsync(int studentId, CancellationToken cancellationToken = default)
     {
-        if (!currentUser.IsInRole(Roles.Advisor))
+        // Danışman aktif öğrencisinin, bölüm yetkilisi kendi bölümündeki öğrencinin uyarılarını görür (sınır erişim politikasında)
+        if (!currentUser.IsInRole(Roles.Advisor) && !currentUser.IsInRole(Roles.DepartmentAdmin))
         {
-            return Fail<StudentAlerts>(ServiceError.Forbidden, "Uyarıları yalnızca öğrencinin danışmanı görebilir.");
+            return Fail<StudentAlerts>(ServiceError.Forbidden, "Uyarıları yalnızca öğrencinin danışmanı ve bölüm yetkilisi görebilir.");
         }
         switch (await accessPolicy.CheckDetailAccessAsync(studentId, cancellationToken))
         {

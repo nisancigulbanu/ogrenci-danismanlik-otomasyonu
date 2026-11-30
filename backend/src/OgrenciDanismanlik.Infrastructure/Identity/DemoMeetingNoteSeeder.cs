@@ -48,6 +48,8 @@ internal static class DemoMeetingNoteSeeder
         {
             StudentId = studentId,
             AdvisorId = advisor.Id,
+            AuthorTitle = advisor.Title,
+            AuthorFullName = $"{advisor.FirstName} {advisor.LastName}",
             MeetingDate = today.AddDays(-daysAgo),
             MeetingType = type,
             Topic = topic,

@@ -22,6 +22,7 @@ function item(overrides: Partial<StudentListItem> = {}): StudentListItem {
     classYear: 3,
     status: 'Active',
     isActive: true,
+    canGraduate: false,
     gpa: 1.84,
     totalEcts: 128,
     advisorName: 'Dr. Öğr. Üyesi Ayşe Kaya',
@@ -109,6 +110,39 @@ describe('Öğrencilerim listesi', () => {
     expect(calls.filter((c) => c.query.get('search') === 'ı')).toHaveLength(0)
   })
 
+  it('filters by OBS education status and "can graduate" together and keeps them in the address bar', async () => {
+    const calls = mockFetch({
+      ...advisorSession,
+      'GET /api/students': () => ({ status: 200, body: page([item({ status: 'Erasmus', canGraduate: true })]) }),
+    })
+    renderApp('/ogrencilerim')
+    await screen.findByText('Danışmanlığınızdaki 1 öğrenci')
+
+    await userEvent.selectOptions(screen.getByLabelText('Öğrenim durumu (OBS)'), 'erasmus')
+    await userEvent.selectOptions(screen.getByLabelText('Mezun olabilir (OBS)'), 'evet')
+
+    await waitFor(() => {
+      const last = calls.filter((c) => c.key === 'GET /api/students').at(-1)!.query
+      expect(last.get('obisStatus')).toBe('Erasmus')
+      expect(last.get('canGraduate')).toBe('true')
+      expect(last.get('status')).toBeNull()                     // takip filtresinden bağımsız
+    })
+    const row = screen.getByText('Mehmet Yılmaz').closest('tr')!
+    expect(within(row).getByText('Erasmus')).toBeInTheDocument()
+    expect(within(row).getByText('Mezun olabilir')).toBeInTheDocument()
+  })
+
+  it('reads OBS filters from the address bar and ignores unknown values', async () => {
+    const calls = mockFetch({ ...advisorSession, 'GET /api/students': () => ({ status: 200, body: page([item()]) }) })
+
+    renderApp('/ogrencilerim?ogrenimDurumu=dondurmus&mezunOlabilir=bilinmeyen')
+
+    await screen.findByText('Danışmanlığınızdaki 1 öğrenci')
+    const last = calls.filter((c) => c.key === 'GET /api/students').at(-1)!.query
+    expect(last.get('obisStatus')).toBe('Frozen')
+    expect(last.get('canGraduate')).toBeNull()
+  })
+
   it('requests the selected page', async () => {
     const calls = mockFetch({
       ...advisorSession,
@@ -131,28 +165,98 @@ describe('Öğrencilerim listesi', () => {
   })
 })
 
-describe('Bölüm yetkilisi listesi', () => {
-  it('shows basic list without academic data', async () => {
-    mockFetch({
-      'POST /api/auth/refresh': () => ({
-        status: 200,
-        body: session(user({ roles: ['DepartmentAdmin'], displayName: 'Bölüm Yetkilisi', advisorId: null, departmentId: 1 })),
-      }),
+const departmentSession = {
+  'POST /api/auth/refresh': () => ({
+    status: 200,
+    body: session(user({ roles: ['DepartmentAdmin'], displayName: 'Bölüm Başkanı', advisorId: null, departmentId: 1 })),
+  }),
+}
+
+describe('Bölüm başkanı listesi', () => {
+  it('shows the same data as advisors plus the advisor column and links to the detail page', async () => {
+    const calls = mockFetch({
+      ...departmentSession,
       'GET /api/students': () => ({
         status: 200,
-        body: page([item({ gpa: null, totalEcts: null }), item({ id: 2, gpa: null, totalEcts: null, advisorName: null, status: 'Graduated' })]),
+        body: page([item(), item({ id: 2, firstName: 'Can', lastName: 'Öztürk', advisorName: null, status: 'Graduated', gpaAtRisk: false })]),
       }),
     })
 
     renderApp('/ogrenciler')
 
     const table = await screen.findByRole('table')
-    expect(within(table).queryByText('GANO')).not.toBeInTheDocument()
+    expect(within(table).getByText('GANO')).toBeInTheDocument()
     expect(within(table).getByText('Danışman')).toBeInTheDocument()
     expect(within(table).getByText('Atanmamış')).toBeInTheDocument()
     expect(within(table).getByText('Mezun')).toBeInTheDocument()
-    expect(screen.queryByLabelText('GANO aralığı')).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: /Detay/ })).not.toBeInTheDocument()
+    expect(within(table).getAllByText('Dikkat').length).toBeGreaterThan(0)
+    expect(screen.getByRole('link', { name: 'Detay: Can Öztürk' })).toHaveAttribute('href', '/ogrenciler/2')
+
+    await userEvent.selectOptions(screen.getByLabelText('Öğrenim durumu (OBS)'), 'mezun')
+    await waitFor(() => expect(calls.filter((c) => c.key === 'GET /api/students').at(-1)!.query.get('obisStatus')).toBe('Graduated'))
+  })
+})
+
+describe('Bölüm başkanı öğrenci detayı', () => {
+  it('shows everything the advisor sees, read only', async () => {
+    const calls = mockFetch({
+      ...departmentSession,
+      'GET /api/students/1': () => ({
+        status: 200,
+        body: { ...detail, status: 'Erasmus', educationType: 'Evening', canGraduate: true, hasDisciplinaryPenalty: true, exceedsNormalDuration: true },
+      }),
+      ...emptyDocumentsHandler,
+      ...emptyAppointmentsHandler,
+      'GET /api/students/1/alerts': () => ({ status: 200, body: { items: [], followUp: null, gpaThreshold: 2 } }),
+      'GET /api/students/1/meeting-notes': () => ({
+        status: 200,
+        body: {
+          items: [{
+            id: 5, studentId: 1, meetingDate: '2026-11-20', meetingType: 'InPerson', topic: 'AcademicStatus',
+            summary: 'Eski danışmanın notu.', decision: null, nextStep: null, isSharedWithStudent: false, requiresFollowUp: false,
+            nextMeetingDate: null, advisorName: 'Prof. Dr. Eski Danışman', isByFormerAdvisor: true,
+            createdAt: '2026-11-20T10:00:00Z', updatedAt: null, canEdit: false, canDelete: false, discussedAlertIds: [],
+          }],
+          totalCount: 1, page: 1, pageSize: 10, canCreate: false,
+        },
+      }),
+      'GET /api/students/1/advisor-assignments': () => ({
+        status: 200,
+        body: {
+          studentId: 1, studentNumber: '220201034', fullName: 'Mehmet Yılmaz',
+          items: [
+            { id: 2, advisorId: 1, advisorName: 'Dr. Öğr. Üyesi Ayşe Kaya', startDate: '2026-09-01', endDate: null, source: 'Manual', note: null, isActive: true },
+            { id: 1, advisorId: 9, advisorName: 'Prof. Dr. Önceki Danışman', startDate: '2022-09-01', endDate: '2026-08-31', source: 'Obis', note: null, isActive: false },
+          ],
+        },
+      }),
+    })
+
+    renderApp('/ogrenciler/1')
+
+    expect(await screen.findByRole('heading', { name: 'Mehmet Yılmaz' })).toBeInTheDocument()
+    expect(within(screen.getByRole('navigation', { name: 'Konum' })).getByRole('link', { name: 'Öğrenciler' })).toHaveAttribute('href', '/ogrenciler')
+    expect(screen.getByText('Danışman: Dr. Öğr. Üyesi Ayşe Kaya')).toBeInTheDocument()
+    // Yeni OBİS alanları: renk tek başına anlam taşımaz, rozetlerin metni var
+    const flags = screen.getByRole('list', { name: 'OBS durum bilgileri' })
+    for (const text of ['Erasmus', 'Mezun olabilir', 'Disiplin cezası var', 'Normal öğrenim süresini aştı']) {
+      expect(within(flags).getByText(text)).toBeInTheDocument()
+    }
+    expect(screen.getByText(/II\. öğretim/)).toBeInTheDocument()
+
+    // Görüşme notları ve yazarın unvanı/adı görünür, yazma butonları yok
+    expect(await screen.findByText('Eski danışmanın notu.')).toBeInTheDocument()
+    expect(screen.getByText('Önceki danışman: Prof. Dr. Eski Danışman')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Not ekle/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Düzenle/ })).not.toBeInTheDocument()
+
+    // Danışman geçmişi kartı
+    expect(await screen.findByText('Prof. Dr. Önceki Danışman')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Danışman geçmişi' })).toBeInTheDocument()
+
+    // Randevu işlem bağlantıları ve müfredat (ders) kartı bölüm başkanına gösterilmez
+    expect(screen.queryByRole('link', { name: 'Randevular ekranı' })).not.toBeInTheDocument()
+    expect(calls.some((c) => c.key.endsWith('/curriculum-progress'))).toBe(false)
   })
 })
 
@@ -167,6 +271,10 @@ describe('Öğrenci detay', () => {
     expect(screen.getByText('GANO').parentElement).toHaveTextContent('1.84 (2.00 altı)')
     expect(screen.getByText('128')).toHaveTextContent('128 / 240')
     expect(screen.getByText('Kayıt: Eylül 2022', { exact: false })).toBeInTheDocument()
+    expect(screen.getByText(/I\. öğretim/)).toBeInTheDocument()
+    expect(within(screen.getByRole('list', { name: 'OBS durum bilgileri' })).getByText('Aktif')).toBeInTheDocument()
+    expect(screen.queryByText('Mezun olabilir')).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Danışman geçmişi' })).toBeInTheDocument()
 
     const courses = screen.getByRole('table')
     expect(within(courses).getByText('Tekrar')).toBeInTheDocument()

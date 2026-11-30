@@ -20,9 +20,10 @@ public interface IMeetingNoteService
 /// Görüşme notları (rapor F6). Yetki kuralları:
 /// - Öğrenciye erişim her zaman IStudentAccessPolicy'den geçer (öğrenci → kendisi, danışman → aktif atanmış öğrencileri).
 /// - Öğrenci yalnızca kendisiyle paylaşılan notları, ayrı bir uç noktadan ve takip/uyarı alanları olmayan ayrı bir tiple
-///   (SharedNoteSummary) görür. Tam not listesi (ListAsync) yalnızca danışmana döner.
+///   (SharedNoteSummary) görür. Tam not listesi (ListAsync) danışmana ve bölüm yetkilisine (kendi bölümü, salt okunur) döner.
 /// - Aktif danışman, önceki danışmanların notları dahil tüm geçmişi görür.
 /// - Notu yalnızca yazan danışman, öğrencinin hâlâ aktif danışmanıysa düzenler; silme ayrıca ilk 24 saatle sınırlıdır.
+/// - Yazarın unvanı ve adı not yazılırken nota kopyalanır (AuthorTitle/AuthorFullName); ekranda bu kopya gösterilir.
 /// </summary>
 public class MeetingNoteService(
     IApplicationDbContext db,
@@ -36,10 +37,13 @@ public class MeetingNoteService(
     public async Task<ServiceResult<MeetingNoteList>> ListAsync(
         int studentId, int page, int pageSize, CancellationToken cancellationToken = default)
     {
-        // Öğrenci kendi notlarını ListSharedForCurrentStudentAsync ile alır (takip ve uyarı alanları yapısal olarak yok)
-        if (!currentUser.IsInRole(Roles.Advisor))
+        // Öğrenci kendi notlarını ListSharedForCurrentStudentAsync ile alır (takip ve uyarı alanları yapısal olarak yok).
+        // Bölüm yetkilisi kendi bölümündeki öğrencilerin notlarını salt okunur görür (bölüm sınırı erişim politikasında).
+        var isAdvisor = currentUser.IsInRole(Roles.Advisor);
+        if (!isAdvisor && !currentUser.IsInRole(Roles.DepartmentAdmin))
         {
-            return Fail<MeetingNoteList>(ServiceError.Forbidden, "Tam görüşme notu listesini yalnızca öğrencinin danışmanı görebilir.");
+            return Fail<MeetingNoteList>(ServiceError.Forbidden,
+                "Tam görüşme notu listesini yalnızca öğrencinin danışmanı ve bölüm yetkilisi görebilir.");
         }
         var denied = await CheckStudentAccessAsync<MeetingNoteList>(studentId, cancellationToken);
         if (denied is not null)
@@ -53,7 +57,6 @@ public class MeetingNoteService(
         pageSize = Math.Clamp(pageSize, 1, MaxPageSize);
         var totalCount = await notes.CountAsync(cancellationToken);
         var entities = await notes
-            .Include(n => n.Advisor)
             .OrderByDescending(n => n.MeetingDate).ThenByDescending(n => n.Id)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
@@ -66,8 +69,8 @@ public class MeetingNoteService(
         await audit.LogAsync(AuditActions.StudentViewed, currentUser.UserId, nameof(Student), studentId.ToString(),
             details: "Görüşme notları", cancellationToken: cancellationToken);
 
-        // Erişim kontrolünden geçen danışman zaten aktif danışmandır
-        return ServiceResult<MeetingNoteList>.Ok(new MeetingNoteList(items, totalCount, page, pageSize, CanCreate: true));
+        // Erişim kontrolünden geçen danışman zaten aktif danışmandır; bölüm yetkilisi not yazamaz
+        return ServiceResult<MeetingNoteList>.Ok(new MeetingNoteList(items, totalCount, page, pageSize, CanCreate: isAdvisor));
     }
 
     public async Task<ServiceResult<SharedNoteList>> ListSharedForCurrentStudentAsync(
@@ -117,10 +120,17 @@ public class MeetingNoteService(
             return Fail<MeetingNoteItem>(ServiceError.Validation, alertError);
         }
 
+        // Yazarın o anki unvanı ve adı nota kopyalanır (danışman ayrılsa/unvanı değişse de notu kimin yazdığı korunur)
+        var author = await db.Advisors.AsNoTracking()
+            .Where(a => a.Id == advisorId)
+            .Select(a => new { a.Title, a.FirstName, a.LastName })
+            .SingleAsync(cancellationToken);
         var note = new MeetingNote
         {
             StudentId = studentId,
             AdvisorId = advisorId,
+            AuthorTitle = author.Title,
+            AuthorFullName = $"{author.FirstName} {author.LastName}",
             Summary = "",
             CreatedAt = clock.UtcNow
         };
@@ -224,7 +234,7 @@ public class MeetingNoteService(
 
     private async Task<ServiceResult<MeetingNoteItem>> LoadItemAsync(int noteId, CancellationToken cancellationToken)
     {
-        var note = await db.MeetingNotes.AsNoTracking().Include(n => n.Advisor).SingleAsync(n => n.Id == noteId, cancellationToken);
+        var note = await db.MeetingNotes.AsNoTracking().SingleAsync(n => n.Id == noteId, cancellationToken);
         var activeAdvisorId = await ActiveAdvisorIdAsync(note.StudentId, cancellationToken);
         var discussed = await DiscussedAlertIdsAsync([note.Id], cancellationToken);
         return ServiceResult<MeetingNoteItem>.Ok(ToItem(note, activeAdvisorId, discussed));
@@ -245,7 +255,7 @@ public class MeetingNoteService(
             n.IsSharedWithStudent,
             n.RequiresFollowUp,
             n.NextMeetingDate,
-            $"{n.Advisor.Title} {n.Advisor.FirstName} {n.Advisor.LastName}",
+            MeetingNote.FormatAuthor(n.AuthorTitle, n.AuthorFullName),
             n.AdvisorId != activeAdvisorId,
             n.CreatedAt,
             n.UpdatedAt,

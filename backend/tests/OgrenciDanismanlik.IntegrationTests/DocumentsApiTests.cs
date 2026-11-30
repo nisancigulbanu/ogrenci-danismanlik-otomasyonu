@@ -198,16 +198,33 @@ public class DocumentsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, (await ReviewAsync(newAdvisor, pending, DocumentStatus.Reviewed)).StatusCode);
     }
 
-    [Theory]
-    [InlineData("bolum.admin")]
-    [InlineData("sistem.admin")]
-    public async Task Admins_have_no_access(string userName)
+    [Fact]
+    public async Task System_admin_has_no_access()
     {
         var id = await AddAsync(_seed.Mehmet, DocumentStatus.Pending);
-        var client = await TestUsers.ClientForAsync(fixture.Factory, userName);
+        var client = await TestUsers.ClientForAsync(fixture.Factory, "sistem.admin");
 
         Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/documents")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync($"/api/documents/{id}/file")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await UploadAsync(client, "a.pdf", PdfBytes)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await ReviewAsync(client, id, DocumentStatus.Reviewed)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.DeleteAsync($"/api/documents/{id}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Department_admin_views_documents_of_a_department_student_read_only()
+    {
+        var id = await AddAsync(_seed.Mehmet, DocumentStatus.Pending);
+        await AddAsync(_seed.Zeynep, DocumentStatus.Pending);
+        var client = await TestUsers.ClientForAsync(fixture.Factory, "bolum.admin");
+
+        // Yalnızca öğrenci detayından (studentId ile); bölüm genelinde belge kuyruğu yok
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/documents")).StatusCode);
+        var list = await GetListAsync(client, $"/api/documents?studentId={_seed.Mehmet.Id}");
+        var item = Assert.Single(list.Items);
+        Assert.Equal((false, false, false), (item.CanReview, item.CanDelete, item.CanReplace));
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync($"/api/documents/{id}/file")).StatusCode);
+
         Assert.Equal(HttpStatusCode.Forbidden, (await UploadAsync(client, "a.pdf", PdfBytes)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await ReviewAsync(client, id, DocumentStatus.Reviewed)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await client.DeleteAsync($"/api/documents/{id}")).StatusCode);

@@ -29,9 +29,12 @@ public class DocumentsController(IDocumentService documents) : ApiControllerBase
 {
     private const string StudentOrAdvisor = $"{Roles.Student},{Roles.Advisor}";
 
-    /// <summary>Belgeler: öğrenci kendisininkileri, danışman aktif öğrencilerininkileri görür. studentId yalnızca danışman içindir.</summary>
+    /// <summary>
+    /// Belgeler: öğrenci kendisininkileri, danışman aktif öğrencilerininkileri görür. studentId danışman ve bölüm yetkilisi
+    /// içindir; bölüm yetkilisi yalnızca studentId ile, kendi bölümündeki öğrenci için salt okunur görür.
+    /// </summary>
     [HttpGet("api/documents")]
-    [Authorize(Roles = StudentOrAdvisor)]
+    [Authorize(Roles = $"{StudentOrAdvisor},{Roles.DepartmentAdmin}")]
     public async Task<ActionResult<DocumentList>> List(
         CancellationToken cancellationToken,
         [FromQuery] DocumentView view = DocumentView.All,
@@ -62,9 +65,12 @@ public class DocumentsController(IDocumentService documents) : ApiControllerBase
         return FromCreatedResult(result, d => $"/api/documents/{d.Id}/file");
     }
 
-    /// <summary>Belgenin dosyası. inline=true tarayıcıda görüntülemek, aksi halde indirmek içindir. İndirme audit log'a yazılır.</summary>
+    /// <summary>
+    /// Belgenin dosyası. inline=true tarayıcıda görüntülemek, aksi halde indirmek içindir. İndirme audit log'a yazılır.
+    /// Bölüm yetkilisi kendi bölümündeki öğrencinin belgesini görüntüleyebilir.
+    /// </summary>
     [HttpGet("api/documents/{id:int}/file")]
-    [Authorize(Roles = StudentOrAdvisor)]
+    [Authorize(Roles = $"{StudentOrAdvisor},{Roles.DepartmentAdmin}")]
     [ProducesResponseType<FileStreamResult>(StatusCodes.Status200OK, "application/octet-stream")]
     public async Task<ActionResult> Download(int id, CancellationToken cancellationToken, [FromQuery] bool inline = false)
     {

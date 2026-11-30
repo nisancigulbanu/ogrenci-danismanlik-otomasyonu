@@ -74,7 +74,7 @@ public class StudentAccessPolicyTests(TestDatabaseFixture fixture) : IAsyncLifet
     }
 
     [Fact]
-    public async Task Department_admin_lists_own_department_but_cannot_open_details()
+    public async Task Department_admin_opens_every_student_of_own_department_only()
     {
         await using var db = fixture.CreateContext();
         var policy = Policy(db, FakeCurrentUser.DepartmentAdmin(_seed.Bm.Id));
@@ -82,7 +82,10 @@ public class StudentAccessPolicyTests(TestDatabaseFixture fixture) : IAsyncLifet
         var visible = await policy.VisibleStudents().Select(s => s.StudentNumber).OrderBy(n => n).ToListAsync();
 
         Assert.Equal(["S1", "S2"], visible);                                   // EE bölümündeki S3 yok
-        Assert.Equal(StudentAccessResult.Forbidden, await policy.CheckDetailAccessAsync(_seed.S1.Id));
+        // Danışmanı kim olursa olsun kendi bölümündeki öğrencinin detayı açılır (bölüm başkanı danışmanın gördüğünü görür)
+        Assert.Equal(StudentAccessResult.Allowed, await policy.CheckDetailAccessAsync(_seed.S1.Id));
+        Assert.Equal(StudentAccessResult.Allowed, await policy.CheckDetailAccessAsync(_seed.S2.Id));
+        Assert.Equal(StudentAccessResult.Forbidden, await policy.CheckDetailAccessAsync(_seed.S3.Id));
     }
 
     [Fact]

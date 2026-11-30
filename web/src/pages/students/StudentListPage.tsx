@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { ApiError } from '../../api/client'
 import { studentsApi, type StudentListParams } from '../../api/students'
-import type { StudentListItem } from '../../api/types'
+import type { StudentListItem, StudentStatus } from '../../api/types'
 import { Alert } from '../../components/Alert'
 import { Badge } from '../../components/Badge'
 import { PageHeader } from '../../components/PageHeader'
@@ -28,11 +28,32 @@ const gpaRanges: Record<string, { label: string; min?: number; max?: number }> =
   gte3: { label: '3.00 ve üzeri', min: 3.0 },
 }
 
-/** "Durum" filtresi: adres çubuğundaki Türkçe değer → API değeri. */
-const statusFilters: Record<string, { label: string; value?: 'attention' | 'normal' }> = {
+/** "Takip" filtresi (uyarı / takip işareti): adres çubuğundaki Türkçe değer → API değeri. */
+const followUpFilters: Record<string, { label: string; value?: 'attention' | 'normal' }> = {
   '': { label: 'Tümü' },
   dikkat: { label: 'Dikkat', value: 'attention' },
   normal: { label: 'Normal', value: 'normal' },
+}
+
+/** "Öğrenim durumu" filtresi (OBİS): adres çubuğundaki Türkçe değer → API değeri. Sıra: en sık kullanılandan. */
+const obisStatusFilters: Record<string, { label: string; value?: StudentStatus }> = {
+  '': { label: 'Tümü' },
+  aktif: { label: studentStatusLabels.Active, value: 'Active' },
+  dondurmus: { label: studentStatusLabels.Frozen, value: 'Frozen' },
+  erasmus: { label: studentStatusLabels.Erasmus, value: 'Erasmus' },
+  farabi: { label: studentStatusLabels.Farabi, value: 'Farabi' },
+  mevlana: { label: studentStatusLabels.Mevlana, value: 'Mevlana' },
+  mezun: { label: studentStatusLabels.Graduated, value: 'Graduated' },
+  'kaydi-silinmis': { label: studentStatusLabels.Withdrawn, value: 'Withdrawn' },
+  'yatay-gecis': { label: studentStatusLabels.TransferredOut, value: 'TransferredOut' },
+  disiplin: { label: studentStatusLabels.DisciplinarySuspension, value: 'DisciplinarySuspension' },
+}
+
+/** "Mezun olabilir" filtresi (OBİS işareti, durumdan bağımsız). */
+const canGraduateFilters: Record<string, { label: string; value?: boolean }> = {
+  '': { label: 'Tümü' },
+  evet: { label: 'Evet', value: true },
+  hayir: { label: 'Hayır', value: false },
 }
 
 const classOptions = [
@@ -40,10 +61,15 @@ const classOptions = [
   ...[1, 2, 3, 4].map((year) => ({ value: String(year), label: `${year}. sınıf` })),
 ]
 
+/** Adres çubuğundaki değer seçeneklerden biri değilse filtre uygulanmaz. */
+function pick<T>(options: Record<string, T>, value: string | null): string {
+  return value && value in options ? value : ''
+}
+
 /**
  * Öğrenci listesi (tasarım: "5 · Öğrenci listesi.png").
- * mode="advisor": danışmanın öğrencileri, OBS sütunları + detay bağlantısı.
- * mode="department": bölüm yetkilisi için temel liste (GANO/AKTS yok, detay yok; sunucu da bu bilgileri vermez).
+ * mode="advisor": danışmanın aktif öğrencileri. mode="department": bölüm başkanı, bölümün tüm öğrencileri; danışmanın
+ * gördüğü bilgilerin aynısı + danışman sütunu (yetki sunucuda: IStudentAccessPolicy).
  * Filtreler adres çubuğunda tutulur: geri dönünce kaybolmaz, bağlantı paylaşılabilir.
  */
 export function StudentListPage({ mode }: { mode: 'advisor' | 'department' }) {
@@ -51,8 +77,10 @@ export function StudentListPage({ mode }: { mode: 'advisor' | 'department' }) {
   const [searchParams, setSearchParams] = useSearchParams()
   const page = Math.max(1, Number(searchParams.get('sayfa')) || 1)
   const classYear = searchParams.get('sinif') ?? ''
-  const gpaRange = isAdvisor ? (searchParams.get('gano') ?? '') : ''
-  const statusKey = isAdvisor && statusFilters[searchParams.get('durum') ?? ''] ? (searchParams.get('durum') ?? '') : ''
+  const gpaRange = pick(gpaRanges, searchParams.get('gano'))
+  const followUpKey = pick(followUpFilters, searchParams.get('durum'))
+  const obisStatusKey = pick(obisStatusFilters, searchParams.get('ogrenimDurumu'))
+  const canGraduateKey = pick(canGraduateFilters, searchParams.get('mezunOlabilir'))
 
   // Arama kutusu anında güncellenir, istek 300 ms bekledikten sonra gider
   const [searchText, setSearchText] = useState(searchParams.get('ara') ?? '')
@@ -81,13 +109,15 @@ export function StudentListPage({ mode }: { mode: 'advisor' | 'department' }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- yalnızca gecikmeli arama metni değişince
   }, [debouncedSearch])
 
-  const range = gpaRanges[gpaRange] ?? gpaRanges['']
+  const range = gpaRanges[gpaRange]
   const params: StudentListParams = {
     search: searchParams.get('ara') ?? undefined,
     classYear: classYear ? Number(classYear) : undefined,
     gpaMin: range.min,
     gpaMax: range.max,
-    status: statusFilters[statusKey].value,
+    status: followUpFilters[followUpKey].value,
+    obisStatus: obisStatusFilters[obisStatusKey].value,
+    canGraduate: canGraduateFilters[canGraduateKey].value,
     page,
     pageSize: PAGE_SIZE,
   }
@@ -100,12 +130,13 @@ export function StudentListPage({ mode }: { mode: 'advisor' | 'department' }) {
   const total = query.data?.totalCount
   const description =
     total === undefined ? undefined : isAdvisor ? `Danışmanlığınızdaki ${total} öğrenci` : `Bölümünüzdeki ${total} öğrenci`
+  const filtered = Boolean(params.search || params.classYear || gpaRange || followUpKey || obisStatusKey || canGraduateKey)
 
   return (
     <>
       <PageHeader title={isAdvisor ? 'Öğrencilerim' : 'Öğrenciler'} description={description} />
 
-      <section className={`${styles.filters} ${isAdvisor ? styles.advisorFilters : ''}`} aria-label="Filtreler">
+      <section className={styles.filters} aria-label="Filtreler">
         <div className={styles.searchCell}>
           <SearchInput
             label="Ara"
@@ -115,22 +146,30 @@ export function StudentListPage({ mode }: { mode: 'advisor' | 'department' }) {
           />
         </div>
         <Select label="Sınıf" options={classOptions} value={classYear} onChange={(e) => updateParams({ sinif: e.target.value })} />
-        {isAdvisor ? (
-          <Select
-            label="Durum"
-            options={Object.entries(statusFilters).map(([value, f]) => ({ value, label: f.label }))}
-            value={statusKey}
-            onChange={(e) => updateParams({ durum: e.target.value })}
-          />
-        ) : null}
-        {isAdvisor ? (
-          <Select
-            label="GANO aralığı"
-            options={Object.entries(gpaRanges).map(([value, r]) => ({ value, label: r.label }))}
-            value={gpaRange}
-            onChange={(e) => updateParams({ gano: e.target.value })}
-          />
-        ) : null}
+        <Select
+          label="Öğrenim durumu (OBS)"
+          options={Object.entries(obisStatusFilters).map(([value, f]) => ({ value, label: f.label }))}
+          value={obisStatusKey}
+          onChange={(e) => updateParams({ ogrenimDurumu: e.target.value })}
+        />
+        <Select
+          label="Mezun olabilir (OBS)"
+          options={Object.entries(canGraduateFilters).map(([value, f]) => ({ value, label: f.label }))}
+          value={canGraduateKey}
+          onChange={(e) => updateParams({ mezunOlabilir: e.target.value })}
+        />
+        <Select
+          label="GANO aralığı"
+          options={Object.entries(gpaRanges).map(([value, r]) => ({ value, label: r.label }))}
+          value={gpaRange}
+          onChange={(e) => updateParams({ gano: e.target.value })}
+        />
+        <Select
+          label="Takip"
+          options={Object.entries(followUpFilters).map(([value, f]) => ({ value, label: f.label }))}
+          value={followUpKey}
+          onChange={(e) => updateParams({ durum: e.target.value })}
+        />
       </section>
 
       <section className={styles.tableCard}>
@@ -141,13 +180,11 @@ export function StudentListPage({ mode }: { mode: 'advisor' | 'department' }) {
         ) : query.isPending ? (
           <Spinner label="Öğrenciler yükleniyor" />
         ) : query.data.items.length === 0 ? (
-          <p className={styles.message}>
-            {params.search || params.classYear || gpaRange || statusKey ? 'Aramanızla eşleşen öğrenci yok.' : 'Listelenecek öğrenci yok.'}
-          </p>
+          <p className={styles.message}>{filtered ? 'Aramanızla eşleşen öğrenci yok.' : 'Listelenecek öğrenci yok.'}</p>
         ) : (
           <>
             <div className={tableStyles.scroll}>
-              {isAdvisor ? <AdvisorTable rows={query.data.items} /> : <DepartmentTable rows={query.data.items} />}
+              <StudentTable rows={query.data.items} mode={mode} />
             </div>
             <Pagination
               page={query.data.page}
@@ -163,19 +200,24 @@ export function StudentListPage({ mode }: { mode: 'advisor' | 'department' }) {
   )
 }
 
-/** Danışman tablosu: OBS sütunları (gri başlık) + danışmanlık kayıtları sütunları. */
-function AdvisorTable({ rows }: { rows: StudentListItem[] }) {
+/**
+ * Öğrenci tablosu: OBS sütunları (gri başlık) + danışmanlık kayıtları sütunları.
+ * Bölüm başkanı görünümünde danışmanlık grubunda "Danışman" sütunu da vardır.
+ */
+function StudentTable({ rows, mode }: { rows: StudentListItem[]; mode: 'advisor' | 'department' }) {
   const [searchParams] = useSearchParams()
+  const showAdvisor = mode === 'department'
+  const detailBase = mode === 'advisor' ? '/ogrencilerim' : '/ogrenciler'
   return (
     <table className={tableStyles.table}>
       <thead>
         <tr className={tableStyles.groupHeader}>
-          <th colSpan={5} className={tableStyles.groupObs} scope="colgroup">
+          <th colSpan={6} className={tableStyles.groupObs} scope="colgroup">
             <span className={tableStyles.groupLabel}>
               <Lock size={13} aria-hidden="true" /> OBS'den gelen bilgiler
             </span>
           </th>
-          <th colSpan={3} className={`${tableStyles.groupAdvising} ${tableStyles.divider}`} scope="colgroup">
+          <th colSpan={showAdvisor ? 4 : 3} className={`${tableStyles.groupAdvising} ${tableStyles.divider}`} scope="colgroup">
             Danışmanlık kayıtları
           </th>
         </tr>
@@ -183,10 +225,16 @@ function AdvisorTable({ rows }: { rows: StudentListItem[] }) {
           <th scope="col">Öğrenci no</th>
           <th scope="col">Ad soyad</th>
           <th scope="col">Sınıf</th>
+          <th scope="col">Öğrenim durumu</th>
           <th scope="col">GANO</th>
           <th scope="col">AKTS</th>
-          <th scope="col" className={tableStyles.divider}>
-            Durum
+          {showAdvisor ? (
+            <th scope="col" className={tableStyles.divider}>
+              Danışman
+            </th>
+          ) : null}
+          <th scope="col" className={showAdvisor ? undefined : tableStyles.divider}>
+            Takip
           </th>
           <th scope="col">Son görüşme</th>
           <th scope="col">
@@ -203,14 +251,14 @@ function AdvisorTable({ rows }: { rows: StudentListItem[] }) {
               <td className={tableStyles.numeric}>{student.studentNumber}</td>
               <td className={tableStyles.strong}>
                 {student.firstName} {student.lastName}
-                {student.status !== 'Active' ? (
-                  <>
-                    {' '}
-                    <Badge>{studentStatusLabels[student.status]}</Badge>
-                  </>
-                ) : null}
               </td>
               <td>{student.classYear}</td>
+              <td>
+                <span className={styles.badges}>
+                  <Badge tone={student.status === 'Active' ? 'success' : 'neutral'}>{studentStatusLabels[student.status]}</Badge>
+                  {student.canGraduate ? <Badge tone="success">Mezun olabilir</Badge> : null}
+                </span>
+              </td>
               <td className={`${tableStyles.numeric} ${atRisk ? tableStyles.warningText : ''}`}>
                 {formatGpa(student.gpa)}
                 {atRisk ? <span className="visually-hidden"> (risk eşiğinin altında)</span> : null}
@@ -218,53 +266,24 @@ function AdvisorTable({ rows }: { rows: StudentListItem[] }) {
               <td className={tableStyles.numeric}>
                 {student.totalEcts ?? '—'} / {student.graduationEcts}
               </td>
-              <td className={tableStyles.divider}>
+              {showAdvisor ? (
+                <td className={tableStyles.divider}>{student.advisorName ?? <span className={styles.muted}>Atanmamış</span>}</td>
+              ) : null}
+              <td className={showAdvisor ? undefined : tableStyles.divider}>
                 {student.requiresAttention ? <Badge tone="warning">Dikkat</Badge> : <Badge tone="success">Normal</Badge>}
               </td>
               <td>
                 {student.lastMeetingDate ? formatDate(student.lastMeetingDate) : <span className={styles.muted}>Görüşme yok</span>}
               </td>
               <td>
-                {/* Liste filtreleri detay sayfasından "Öğrencilerim"e dönüşte korunur */}
-                <Link to={`/ogrencilerim/${student.id}`} state={{ listSearch: searchParams.toString() }}>
+                {/* Liste filtreleri detay sayfasından listeye dönüşte korunur */}
+                <Link to={`${detailBase}/${student.id}`} state={{ listSearch: searchParams.toString() }}>
                   Detay<span className="visually-hidden">: {student.firstName} {student.lastName}</span>
                 </Link>
               </td>
             </tr>
           )
         })}
-      </tbody>
-    </table>
-  )
-}
-
-/** Bölüm yetkilisi tablosu: yalnızca temel bilgiler ve danışman. */
-function DepartmentTable({ rows }: { rows: StudentListItem[] }) {
-  return (
-    <table className={tableStyles.table}>
-      <thead>
-        <tr>
-          <th scope="col">Öğrenci no</th>
-          <th scope="col">Ad soyad</th>
-          <th scope="col">Sınıf</th>
-          <th scope="col">Durum</th>
-          <th scope="col">Danışman</th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((student) => (
-          <tr key={student.id}>
-            <td className={tableStyles.numeric}>{student.studentNumber}</td>
-            <td className={tableStyles.strong}>
-              {student.firstName} {student.lastName}
-            </td>
-            <td>{student.classYear}</td>
-            <td>
-              <Badge tone={student.status === 'Active' ? 'success' : 'neutral'}>{studentStatusLabels[student.status]}</Badge>
-            </td>
-            <td>{student.advisorName ?? <span className={styles.muted}>Atanmamış</span>}</td>
-          </tr>
-        ))}
       </tbody>
     </table>
   )

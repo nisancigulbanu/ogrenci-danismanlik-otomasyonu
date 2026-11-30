@@ -131,6 +131,14 @@ export function App() {
           }
         />
         <Route
+          path="/ogrenciler/:id"
+          element={
+            <RequireRole roles={['DepartmentAdmin']}>
+              <StudentDetailPage mode="department" />
+            </RequireRole>
+          }
+        />
+        <Route
           path="/danisman-atama"
           element={
             <RequireRole roles={['DepartmentAdmin']}>

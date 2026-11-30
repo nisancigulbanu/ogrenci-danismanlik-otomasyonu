@@ -16,7 +16,7 @@ public enum StudentAccessResult
 /// <summary>Kimin hangi öğrenciyi görebileceği (en az yetki ilkesi). Öğrenci verisi sunan her servis bunu kullanmalıdır.</summary>
 public interface IStudentAccessPolicy
 {
-    /// <summary>Kullanıcının listede görebileceği öğrenciler. Bölüm yetkilisi için yalnızca temel bilgiler gösterilmelidir.</summary>
+    /// <summary>Kullanıcının listede görebileceği öğrenciler.</summary>
     IQueryable<Student> VisibleStudents();
 
     /// <summary>Öğrenci detayına (akademik bilgiler, danışmanlık kayıtları) erişim kontrolü. Ret durumu audit log'a yazılır.</summary>
@@ -27,7 +27,9 @@ public interface IStudentAccessPolicy
 /// Erişim kuralları:
 /// - Öğrenci: yalnızca kendisi (liste + detay)
 /// - Danışman: kendisine AKTİF olarak atanmış öğrenciler (liste + detay); danışman değişince erişim yeni danışmana geçer
-/// - Bölüm yetkilisi: kendi bölümünün öğrencileri, yalnızca temel liste; detay yok
+/// - Bölüm yetkilisi (bölüm başkanı): kendi bölümünün tüm öğrencileri (liste + detay); danışmanın gördüğü her şeyi
+///   salt okunur görür (detay, görüşme notları, danışman geçmişi, uyarılar, randevular, belgeler). Yazma işlemleri danışmandadır.
+///   Bölüm başkanı "danışman" görünümüne geçtiğinde yalnızca kendi aktif öğrencilerini görür (token'da tek aktif rol).
 /// - Sistem yöneticisi: öğrenci verisi yok
 /// </summary>
 public class StudentAccessPolicy(IApplicationDbContext db, ICurrentUser currentUser, IAuditLogger audit) : IStudentAccessPolicy
@@ -51,7 +53,11 @@ public class StudentAccessPolicy(IApplicationDbContext db, ICurrentUser currentU
 
     public async Task<StudentAccessResult> CheckDetailAccessAsync(int studentId, CancellationToken cancellationToken = default)
     {
-        if (!await db.Students.AnyAsync(s => s.Id == studentId, cancellationToken))
+        var studentDepartmentId = await db.Students
+            .Where(s => s.Id == studentId)
+            .Select(s => (int?)s.DepartmentId)
+            .SingleOrDefaultAsync(cancellationToken);
+        if (studentDepartmentId is null)
         {
             return StudentAccessResult.NotFound;
         }
@@ -65,6 +71,11 @@ public class StudentAccessPolicy(IApplicationDbContext db, ICurrentUser currentU
         {
             allowed = await db.AdvisorAssignments.AnyAsync(
                 a => a.StudentId == studentId && a.AdvisorId == advisorId && a.EndDate == null, cancellationToken);
+        }
+        else if (currentUser.IsInRole(Roles.DepartmentAdmin) && currentUser.DepartmentId is { } departmentId)
+        {
+            // Bölüm başkanı, danışmanların gördüğü her şeyi görür; ama yalnızca kendi bölümünde
+            allowed = studentDepartmentId == departmentId;
         }
 
         if (!allowed)

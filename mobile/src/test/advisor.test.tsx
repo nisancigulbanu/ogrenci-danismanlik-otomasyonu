@@ -1,5 +1,5 @@
 import { router } from 'expo-router'
-import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library'
+import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library'
 import { StyleSheet } from 'react-native'
 import { todayIsoDate } from '../lib/format'
 import { colors } from '../theme'
@@ -13,6 +13,7 @@ import {
   notificationList,
   page,
   slots,
+  studentDetail,
   studentDetailHandlers,
   studentListItem,
 } from './fixtures'
@@ -92,7 +93,7 @@ describe('danışman ana sayfası', () => {
     await fireEvent.press(await screen.findByRole('button', { name: /^Mehmet Yılmaz, GANO 1.95/ }))
 
     await waitFor(() => expect(app.getPathname()).toBe('/danisman/ogrenciler/1'))
-    expect(await screen.findByText('220201034 · Bilgisayar Mühendisliği · 4. sınıf')).toBeTruthy()
+    expect(await screen.findByText('220201034 · Bilgisayar Mühendisliği · 4. sınıf · I. öğretim')).toBeTruthy()
   })
 })
 
@@ -130,7 +131,7 @@ describe('öğrenci detayı', () => {
       ]),
     )
 
-    expect(await screen.findByText('220201034 · Bilgisayar Mühendisliği · 4. sınıf')).toBeTruthy()
+    expect(await screen.findByText('220201034 · Bilgisayar Mühendisliği · 4. sınıf · I. öğretim')).toBeTruthy()
     // GANO eşik altında: danışmana turuncu ve metinli (öğrenciye nötr, K-34)
     expect(screen.getByLabelText('GANO: 1.95, 2.00 altı')).toBeTruthy()
     expect(screen.getByLabelText('Son dönem: 2.40')).toBeTruthy()
@@ -151,6 +152,29 @@ describe('öğrenci detayı', () => {
     expect(screen.queryByRole('button', { name: 'Sil: 27 Eyl 2026 notu' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Sil: 10 Eyl 2026 notu' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Düzenle: 10 Eyl 2026 notu' })).toBeNull()
+  })
+
+  it('shows the new OBS fields (education type, education status, can graduate, discipline, over duration) as text badges', async () => {
+    await openAs('/danisman/ogrenciler/1', {
+      ...studentDetailHandlers(),
+      'GET /api/students/1': () =>
+        ok(studentDetail({ status: 'Erasmus', educationType: 'Evening', canGraduate: true, hasDisciplinaryPenalty: true, exceedsNormalDuration: true })),
+    })
+
+    expect(await screen.findByText(/II\. öğretim/)).toBeTruthy()
+    const flags = screen.getByTestId('obs-flags')
+    for (const text of ['Erasmus', 'Mezun olabilir', 'Disiplin cezası var', 'Normal öğrenim süresini aştı']) {
+      expect(within(flags).getByText(text)).toBeTruthy()
+    }
+  })
+
+  it('shows only the education status badge for an ordinary active student', async () => {
+    await openAs('/danisman/ogrenciler/1', studentDetailHandlers())
+
+    expect(await screen.findByText(/I\. öğretim/)).toBeTruthy()
+    expect(within(screen.getByTestId('obs-flags')).getByText('Aktif')).toBeTruthy()
+    expect(screen.queryByText('Mezun olabilir')).toBeNull()
+    expect(screen.queryByText('Disiplin cezası var')).toBeNull()
   })
 
   it('reloads every section when the screen is focused again (back from the note form without saving)', async () => {

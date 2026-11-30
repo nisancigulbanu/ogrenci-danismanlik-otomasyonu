@@ -13,8 +13,17 @@ public class MeetingNote : IAuditedEntity
     public int Id { get; set; }
     public int StudentId { get; set; }
 
-    /// <summary>Notu yazan danışman.</summary>
+    /// <summary>Notu yazan danışman (yetki kontrolü: notu yalnızca yazan düzenler/siler).</summary>
     public int AdvisorId { get; set; }
+
+    /// <summary>
+    /// Notu yazan danışmanın not yazıldığı andaki unvanı (ör. "Dr. Öğr. Üyesi"). Bilinçli bir kopyadır: danışman sistemden
+    /// ayrılsa ya da unvanı değişse bile notun kimin tarafından, hangi unvanla yazıldığı kaybolmaz.
+    /// </summary>
+    public required string AuthorTitle { get; set; }
+
+    /// <summary>Notu yazan danışmanın not yazıldığı andaki adı ve soyadı (kopya; bkz. AuthorTitle).</summary>
+    public required string AuthorFullName { get; set; }
 
     /// <summary>Görüşmenin yapıldığı gün.</summary>
     public DateOnly MeetingDate { get; set; }
@@ -45,4 +54,7 @@ public class MeetingNote : IAuditedEntity
 
     public Student Student { get; set; } = null!;
     public Advisor Advisor { get; set; } = null!;
+
+    /// <summary>Ekranda gösterilen yazar: "Unvan Ad Soyad".</summary>
+    public static string FormatAuthor(string title, string fullName) => $"{title} {fullName}".Trim();
 }

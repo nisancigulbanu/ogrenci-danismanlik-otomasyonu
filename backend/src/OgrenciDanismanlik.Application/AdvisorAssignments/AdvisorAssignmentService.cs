@@ -266,19 +266,23 @@ public class AdvisorAssignmentService(
 
     public async Task<ServiceResult<AssignmentHistory>> GetHistoryAsync(int studentId, CancellationToken cancellationToken = default)
     {
-        if (DepartmentId() is null)
+        // Geçmişi bölüm yetkilisi (kendi bölümü) ve öğrencinin aktif danışmanı görür; sınır erişim politikasındadır
+        if (DepartmentId() is null && !currentUser.IsInRole(Roles.Advisor))
         {
             return Forbidden<AssignmentHistory>();
         }
+        switch (await accessPolicy.CheckDetailAccessAsync(studentId, cancellationToken))
+        {
+            case StudentAccessResult.NotFound:
+                return Fail<AssignmentHistory>(ServiceError.NotFound, "Öğrenci bulunamadı.");
+            case StudentAccessResult.Forbidden:
+                return Fail<AssignmentHistory>(ServiceError.Forbidden, "Bu öğrencinin danışman geçmişini görme yetkiniz yok.");
+        }
 
-        var student = await accessPolicy.VisibleStudents().AsNoTracking()
+        var student = await db.Students.AsNoTracking()
             .Where(s => s.Id == studentId)
             .Select(s => new { s.Id, s.StudentNumber, s.FirstName, s.LastName })
-            .SingleOrDefaultAsync(cancellationToken);
-        if (student is null)
-        {
-            return Fail<AssignmentHistory>(ServiceError.NotFound, "Öğrenci bulunamadı.");
-        }
+            .SingleAsync(cancellationToken);
 
         var items = await db.AdvisorAssignments.AsNoTracking()
             .Where(a => a.StudentId == studentId)

@@ -2126,6 +2126,8 @@ export interface paths {
                     GpaMin?: number;
                     GpaMax?: number;
                     Status?: string;
+                    ObisStatus?: components["schemas"]["StudentStatus"];
+                    CanGraduate?: boolean;
                     IncludeInactive?: boolean;
                     Sort?: string;
                     Page?: number;
@@ -3149,6 +3151,7 @@ export interface components {
             classYear: number;
             status: components["schemas"]["StudentStatus"];
             isActive: boolean;
+            canGraduate: boolean;
             /** Format: double */
             gpa: null | number;
             /** Format: int32 */

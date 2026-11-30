@@ -24,9 +24,12 @@ public class AppointmentsController(IAppointmentService appointments) : ApiContr
     public async Task<ActionResult<AppointmentSlots>> Slots([FromQuery] DateOnly? weekStart, CancellationToken cancellationToken) =>
         FromResult(await appointments.GetSlotsAsync(weekStart, cancellationToken));
 
-    /// <summary>Kullanıcının görebileceği randevular (öğrenci: kendisi; danışman: aktif öğrencileri). studentId yalnızca danışman içindir.</summary>
+    /// <summary>
+    /// Kullanıcının görebileceği randevular (öğrenci: kendisi; danışman: aktif öğrencileri). studentId danışman ve
+    /// bölüm yetkilisi içindir; bölüm yetkilisi yalnızca studentId ile, kendi bölümündeki öğrenci için salt okunur görür.
+    /// </summary>
     [HttpGet("api/appointments")]
-    [Authorize(Roles = StudentOrAdvisor)]
+    [Authorize(Roles = $"{StudentOrAdvisor},{Roles.DepartmentAdmin}")]
     public async Task<ActionResult<PagedResult<AppointmentItem>>> List(
         CancellationToken cancellationToken,
         [FromQuery] AppointmentView view = AppointmentView.All,

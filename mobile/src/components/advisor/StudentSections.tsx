@@ -19,6 +19,7 @@ import {
   meetingTopicLabels,
   meetingTypeLabels,
   missingCourseStatusLabels,
+  educationTypeLabels,
   studentStatusLabels,
 } from '../../lib/format'
 import { noteFormParams } from '../../lib/meetingNotes'
@@ -40,18 +41,23 @@ export function ObsSection({ student }: { student: StudentDetail }) {
   return (
     <ObsPanel title="Öğrenci bilgileri" lastSyncedAt={student.obisLastSyncedAt}>
       <View style={styles.identity}>
-        <View style={styles.row}>
-          <AppText weight="semibold" style={styles.name} accessibilityRole="header">
-            {student.firstName} {student.lastName}
-          </AppText>
-          {student.status !== 'Active' ? <Badge>{studentStatusLabels[student.status]}</Badge> : null}
-        </View>
+        <AppText weight="semibold" style={styles.name} accessibilityRole="header">
+          {student.firstName} {student.lastName}
+        </AppText>
         <AppText style={styles.secondary}>
-          {student.studentNumber} · {student.departmentName} · {student.classYear}. sınıf
+          {student.studentNumber} · {student.departmentName} · {student.classYear}. sınıf ·{' '}
+          {educationTypeLabels[student.educationType]}
         </AppText>
         <AppText style={styles.secondary}>
           {student.email} · Kayıt: {formatMonthYear(student.enrolledOn)}
         </AppText>
+        {/* OBİS durum ve işaretleri: renk tek başına anlam taşımaz, her rozetin metni var */}
+        <View style={[styles.row, styles.flags]} testID="obs-flags">
+          <Badge tone={student.status === 'Active' ? 'success' : 'neutral'}>{studentStatusLabels[student.status]}</Badge>
+          {student.canGraduate ? <Badge tone="success">Mezun olabilir</Badge> : null}
+          {student.hasDisciplinaryPenalty ? <Badge tone="warning">Disiplin cezası var</Badge> : null}
+          {student.exceedsNormalDuration ? <Badge tone="warning">Normal öğrenim süresini aştı</Badge> : null}
+        </View>
       </View>
       <View style={styles.tiles}>
         <StatTile label="GANO" value={formatGpa(student.gpa)} warning={isGpaBelow(student.gpa, threshold)} warningText={thresholdText} />
@@ -351,6 +357,7 @@ const styles = StyleSheet.create({
   identity: { gap: 2 },
   name: { fontSize: fontSizes.page },
   row: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
+  flags: { marginTop: spacing.xs, gap: spacing.xs },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   item: { gap: 2, paddingVertical: spacing.sm, borderTopWidth: 1, borderTopColor: colors.border },
   termRow: { paddingVertical: spacing.xs },

@@ -15,7 +15,8 @@ import tableStyles from '../../components/Table.module.css'
 import { TermGpaChart } from '../../components/TermGpaChart'
 import { newNoteValuesFrom } from '../../lib/appointments'
 import { DocumentsTable } from '../documents/AdvisorDocumentsPage'
-import { formatGpa, formatMonthYear, isGpaBelow, studentStatusLabels } from '../../lib/format'
+import { educationTypeLabels, formatGpa, formatMonthYear, isGpaBelow, studentStatusLabels } from '../../lib/format'
+import { AdvisorHistoryCard } from './AdvisorHistoryCard'
 import { AlertsCard } from './AlertsCard'
 import { CurriculumProgressCard } from './CurriculumProgressCard'
 import styles from './StudentDetailPage.module.css'
@@ -23,15 +24,20 @@ import { MeetingNotesCard } from './MeetingNotesTimeline'
 import { StudentAppointmentsCard } from './StudentAppointmentsCard'
 import { TranscriptDialog } from './TranscriptDialog'
 
+type DetailMode = 'advisor' | 'department'
+
 /**
  * Öğrenci detay (tasarım: "6 · Öğrenci detay.png").
  * Üstte OBS'den gelen salt okunur bilgiler (gri çerçeve), altta danışmanlık kayıtları (görüşme notları) ve uyarılar.
+ * mode="department": bölüm başkanı danışmanın gördüğü her şeyi salt okunur görür. Hangi butonların görüneceğine
+ * sunucu karar verir (canCreate / canEdit / canReview ...); bu ekran yalnızca sunucunun izin verdiğini gösterir.
  */
-export function StudentDetailPage() {
+export function StudentDetailPage({ mode = 'advisor' }: { mode?: DetailMode }) {
   const id = Number(useParams().id)
   const location = useLocation()
   const listSearch = (location.state as { listSearch?: string } | null)?.listSearch
-  const listPath = `/ogrencilerim${listSearch ? `?${listSearch}` : ''}`
+  const listBase = mode === 'advisor' ? '/ogrencilerim' : '/ogrenciler'
+  const listPath = `${listBase}${listSearch ? `?${listSearch}` : ''}`
 
   const query = useQuery({
     queryKey: ['student', id],
@@ -44,7 +50,7 @@ export function StudentDetailPage() {
   return (
     <>
       <nav className={styles.breadcrumb} aria-label="Konum">
-        <Link to={listPath}>Öğrencilerim</Link>
+        <Link to={listPath}>{mode === 'advisor' ? 'Öğrencilerim' : 'Öğrenciler'}</Link>
         <span aria-hidden="true">/</span>
         <span aria-current="page">{name || 'Öğrenci'}</span>
       </nav>
@@ -54,16 +60,17 @@ export function StudentDetailPage() {
       ) : query.isPending ? (
         <Spinner label="Öğrenci bilgileri yükleniyor" />
       ) : (
-        <StudentDetailView student={query.data} />
+        <StudentDetailView student={query.data} mode={mode} />
       )}
     </>
   )
 }
 
-function StudentDetailView({ student }: { student: StudentDetail }) {
+function StudentDetailView({ student, mode }: { student: StudentDetail; mode: DetailMode }) {
+  const isAdvisor = mode === 'advisor'
   const [searchParams, setSearchParams] = useSearchParams()
-  // Tamamlanan randevudan "Görüşme notu yaz" ile gelindiyse not formu tarih, tür ve konu dolu açılır
-  const newNoteValues = newNoteValuesFrom(searchParams)
+  // Tamamlanan randevudan "Görüşme notu yaz" ile gelindiyse not formu tarih, tür ve konu dolu açılır (yalnızca danışman)
+  const newNoteValues = isAdvisor ? newNoteValuesFrom(searchParams) : undefined
   const [showTranscript, setShowTranscript] = useState(false)
   const name = `${student.firstName} ${student.lastName}`
   // Eşik bölüm ayarından gelir (sunucu)
@@ -78,21 +85,38 @@ function StudentDetailView({ student }: { student: StudentDetail }) {
           <div className={styles.identity}>
             <Avatar name={name} size={72} />
             <div className={styles.identityText}>
-              <h1 className={styles.name}>
-                {name}
-                {student.status !== 'Active' ? (
-                  <>
-                    {' '}
-                    <Badge>{studentStatusLabels[student.status]}</Badge>
-                  </>
-                ) : null}
-              </h1>
+              <h1 className={styles.name}>{name}</h1>
               <p>
-                {student.studentNumber} · {student.departmentName} · {student.classYear}. sınıf
+                {student.studentNumber} · {student.departmentName} · {student.classYear}. sınıf ·{' '}
+                {educationTypeLabels[student.educationType]}
               </p>
               <p>
                 {student.email} · Kayıt: {formatMonthYear(student.enrolledOn)}
               </p>
+              {!isAdvisor ? (
+                <p>Danışman: {student.advisor ? `${student.advisor.title} ${student.advisor.firstName} ${student.advisor.lastName}` : 'atanmamış'}</p>
+              ) : null}
+              {/* OBİS durum ve işaretleri: renk tek başına anlam taşımaz, her rozetin metni var */}
+              <ul className={styles.flags} aria-label="OBS durum bilgileri">
+                <li>
+                  <Badge tone={student.status === 'Active' ? 'success' : 'neutral'}>{studentStatusLabels[student.status]}</Badge>
+                </li>
+                {student.canGraduate ? (
+                  <li>
+                    <Badge tone="success">Mezun olabilir</Badge>
+                  </li>
+                ) : null}
+                {student.hasDisciplinaryPenalty ? (
+                  <li>
+                    <Badge tone="warning">Disiplin cezası var</Badge>
+                  </li>
+                ) : null}
+                {student.exceedsNormalDuration ? (
+                  <li>
+                    <Badge tone="warning">Normal öğrenim süresini aştı</Badge>
+                  </li>
+                ) : null}
+              </ul>
             </div>
           </div>
           <div className={styles.tiles}>
@@ -114,10 +138,13 @@ function StudentDetailView({ student }: { student: StudentDetail }) {
             <TermGpaChart results={student.termResults} threshold={threshold} />
           </Card>
         </div>
-        {/* OBS ders kayıtları + bölüm müfredatı karşılaştırması (rapor F8, Senaryo 1 adım 2) */}
-        <div className={styles.fullWidth}>
-          <CurriculumProgressCard studentId={student.id} />
-        </div>
+        {/* OBS ders kayıtları + bölüm müfredatı karşılaştırması (rapor F8). Ders ekranları 5.9'da kaldırılacağı için
+            bölüm başkanına açılmadı. */}
+        {isAdvisor ? (
+          <div className={styles.fullWidth}>
+            <CurriculumProgressCard studentId={student.id} />
+          </div>
+        ) : null}
       </ObsPanel>
 
       {/* Danışmanlık verileri: beyaz kartlar, OBS çerçevesinin dışında */}
@@ -130,10 +157,13 @@ function StudentDetailView({ student }: { student: StudentDetail }) {
         <AlertsCard studentId={student.id} />
       </div>
 
-      {/* Bu danışmanla olan randevular (3.4) */}
-      <StudentAppointmentsCard studentId={student.id} />
+      {/* Randevular (3.4): danışman kendisiyle olanları, bölüm başkanı tümünü salt okunur görür */}
+      <StudentAppointmentsCard studentId={student.id} readOnly={!isAdvisor} />
 
-      {/* Öğrencinin ilettiği belgeler (3.2); danışman buradan da inceler */}
+      {/* Hangi danışman hangi tarihler arasında (danışman değişince notlar öğrencide kalır) */}
+      <AdvisorHistoryCard studentId={student.id} />
+
+      {/* Öğrencinin ilettiği belgeler (3.2); danışman buradan da inceler, bölüm başkanı yalnızca görüntüler */}
       <DocumentsTable title="Belgeler" view="All" empty="Öğrenci henüz belge iletmedi." studentId={student.id} />
 
       {showTranscript ? <TranscriptDialog studentId={student.id} studentName={name} onClose={() => setShowTranscript(false)} /> : null}

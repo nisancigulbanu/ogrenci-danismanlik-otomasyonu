@@ -11,8 +11,17 @@ public class StudentListQuery
     public decimal? GpaMin { get; set; }
     public decimal? GpaMax { get; set; }
 
-    /// <summary>attention: uyarısı veya takip işareti olanlar; normal: olmayanlar (yalnızca danışman).</summary>
+    /// <summary>
+    /// Takip durumu: attention = uyarısı veya takip işareti olanlar; normal = olmayanlar (danışman ve bölüm yetkilisi).
+    /// OBİS'teki öğrenim durumundan ayrıdır (bkz. ObisStatus).
+    /// </summary>
     public string? Status { get; set; }
+
+    /// <summary>OBİS'teki öğrenim durumu (Active, Frozen, Erasmus ...).</summary>
+    public StudentStatus? ObisStatus { get; set; }
+
+    /// <summary>OBİS'e göre "mezun olabilir" işareti; durumdan bağımsızdır, durum filtresiyle birlikte kullanılabilir.</summary>
+    public bool? CanGraduate { get; set; }
 
     /// <summary>Mezun / ilişiği kesilmiş (OBİS'te pasif) öğrencileri de getirir.</summary>
     public bool IncludeInactive { get; set; }
@@ -24,10 +33,10 @@ public class StudentListQuery
 }
 
 /// <summary>
-/// Liste satırı. Bölüm yetkilisi için Gpa, TotalEcts ve LastMeetingDate boş döner (yalnızca temel bilgi).
+/// Liste satırı. Bölüm yetkilisi danışmanla aynı bilgileri görür.
 /// LastMeetingDate: en son görüşme notunun tarihi (öğrenci için yalnızca paylaşılan notlardan); sorguda hesaplanır, saklanmaz.
 /// RequiresAttention ("Dikkat"): kapanmamış uyarı veya en son notta takip işareti var. GpaAtRisk: GANO bölüm eşiğinin altında.
-/// Bu ikisi yalnızca danışmana döner; öğrenci ve bölüm yetkilisi için boştur.
+/// Bu ikisi danışmana ve bölüm yetkilisine döner; öğrenci için boştur.
 /// GraduationEcts: öğrencinin müfredatına göre mezuniyet AKTS'si ("x / 240").
 /// </summary>
 public sealed record StudentListItem(
@@ -38,6 +47,7 @@ public sealed record StudentListItem(
     int ClassYear,
     StudentStatus Status,
     bool IsActive,
+    bool CanGraduate,
     decimal? Gpa,
     int? TotalEcts,
     string? AdvisorName,

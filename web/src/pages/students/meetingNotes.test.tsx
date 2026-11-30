@@ -79,7 +79,13 @@ function renderDetail(notes: MeetingNoteList, extra: Parameters<typeof mockFetch
   return calls
 }
 
-const timeline = async () => (await screen.findAllByRole('listitem')).filter((li) => li.closest('ol'))
+// Zaman çizelgesi (ol) öğeleri; sayfadaki diğer listeler (OBS durum rozetleri) önce yüklenebildiği için ol öğeleri beklenir
+const timeline = () =>
+  waitFor(() => {
+    const items = screen.getAllByRole('listitem').filter((li) => li.closest('ol'))
+    if (items.length === 0) throw new Error('Zaman çizelgesi henüz yüklenmedi')
+    return items
+  })
 
 describe('Görüşme notları zaman çizelgesi', () => {
   it('shows notes like the design with badges and text for colour meaning', async () => {
@@ -112,6 +118,7 @@ describe('Görüşme notları zaman çizelgesi', () => {
     expect(within(first).getByRole('button', { name: /Düzenle/ })).toBeInTheDocument()
     expect(within(first).getByRole('button', { name: /Sil/ })).toBeInTheDocument()
     expect(within(second).getByText('Online')).toBeInTheDocument()
+    expect(within(first).getByText(/^Yazan: /)).toBeInTheDocument()     // her notta yazarın unvanı ve adı
     expect(within(second).getByRole('button', { name: /Düzenle/ })).toBeInTheDocument()
     expect(within(second).queryByRole('button', { name: /Sil/ })).not.toBeInTheDocument()
     expect(within(third).getByText('Önceki danışman: Dr. Ali Veli')).toBeInTheDocument()

@@ -899,6 +899,26 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 - **Karar:** Yetki testleri `TestUsers.ClientForAsync` ile hesaptaki rol ve kimliklerden doğrudan access token üretir. Giriş akışı `AuthTests` ve `WebCookieAuthTests`'te OBİS kayıtlarıyla (bölüm, danışman, başkan, öğrenci) ve uygulama içi sahte doğrulamayla (`Obis:Fake:Password`) uçtan uca sınanır; OBİS'e sorulmadığını ve servis kesintisini sınamak için doğrulayıcı test içinde değiştirilir.
 - **Neden:** Yetki testlerinin konusu giriş değil; her biri için OBİS kaydı ve e-posta kurmak yüzlerce satır gereksiz değişiklik olurdu. Giriş kuralları kendi testlerinde ayrıntılı sınanıyor.
 
+### K-121 · Bölüm başkanı danışmanın gördüğü her şeyi salt okunur görür
+- **Durum:** 5.3 (hoca gereksinimi; önceki "yalnızca temel liste" kuralının yerine).
+- **Karar:** `StudentAccessPolicy` bölüm yetkilisine kendi bölümündeki her öğrencinin detayını açar; başka bölüm 403 ve audit. Görüşme notları, uyarılar, danışman geçmişi, randevular ve belgeler (yalnızca `studentId` ile) okunabilir; yazma işlemleri (not, belge inceleme, randevu) servislerde rolle ayrıca reddedilir ve yanıt bayrakları (`CanCreate`, `CanEdit`, `CanReview` …) false döner. Bölüm başkanı danışman görünümünde yalnızca kendi aktif öğrencilerini görür.
+- **Neden:** Hoca, bölüm başkanının danışmanın gördüğü her şeyi görmesini istedi; arkadaşın projesinde başkanın notları görememesi bilinen hata. Belgeler ve randevular kullanıcı onayıyla eklendi. Bölüm genelinde belge/randevu kuyruğu açılmadı; yalnızca öğrenci detayından erişilir (en az yetki).
+
+### K-122 · Öğrenim durumu filtresi "takip" filtresinden ayrı
+- **Durum:** 5.3.
+- **Karar:** Öğrenci listesine `obisStatus` (OBİS `StudentStatus`) ve `canGraduate` parametreleri eklendi; mevcut `status` (attention/normal) olduğu gibi kaldı. Web'de iki filtre "Öğrenim durumu (OBS)" ve "Takip" adıyla ayrıldı; takip filtresinin adres anahtarı (`durum`) değiştirilmedi. "Mezun olabilir" durum değil ayrı işaret olduğu için (K-111) ayrı filtredir ve durumla birlikte kullanılabilir.
+- **Neden:** "Kim hangi durumda" sorusu OBİS'in gerçek verisiyle cevaplanmalı; uyarı tabanlı "dikkat" ile karışmamalı. Parametre adını korumak mobil ve bildirim bağlantılarını bozmadı.
+
+### K-123 · Notta yazarın unvanı ve adı kopyalanır
+- **Durum:** 5.3 (migration `AddMeetingNoteAuthorSnapshot`, kullanıcı onaylı).
+- **Karar:** `MeetingNote.AuthorTitle` ve `AuthorFullName` not yazılırken danışmandan kopyalanır ve ekranda bu kopya gösterilir; `AdvisorId` yetki için kalır. Mevcut notlar migration'da danışmanın bugünkü bilgileriyle dolduruldu. Web'de her notta "Yazan: …" (önceki danışmanınkilerde "Önceki danışman: …") gösterilir.
+- **Neden:** Hoca, danışman ayrılsa bile notun kimin tarafından yazıldığının kaybolmamasını istedi. Normalize şemadan bilinçli bir sapma: değer "notun yazıldığı andaki" unvandır, sonradan değişen unvan eski notları değiştirmemeli.
+
+### K-124 · Not düzenleme/silme kuralı değişmedi; danışman geçmişi danışmana açıldı
+- **Durum:** 5.3 (kullanıcı kararı).
+- **Karar:** Notu yalnızca yazan danışman, öğrencinin hâlâ aktif danışmanıyken düzenler; silme ilk 24 saatle sınırlı kalır. Danışman geçmişi uç noktası danışmana da açıldı (yalnızca aktif öğrencisi) ve öğrenci detayına "Danışman geçmişi" kartı eklendi.
+- **Neden:** Mevcut kural hocanın "yalnızca yazan düzenler/siler" maddesini sağlıyor, yalnızca daha sıkı. Hoca danışman geçmişini danışmanın gördükleri arasında saydı.
+
 ---
 
 ## Sonraki adımlara bırakılanlar

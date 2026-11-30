@@ -14,6 +14,7 @@ export type Role = 'Student' | 'Advisor' | 'DepartmentAdmin' | 'SystemAdmin'
 export type MeetingType = Schemas['MeetingType']
 export type MeetingTopic = Schemas['MeetingTopic']
 export type StudentStatus = Schemas['StudentStatus']
+export type EducationType = Schemas['EducationType']
 export type AssignmentSource = Schemas['AssignmentSource']
 export type MissingCourseStatus = Schemas['MissingCourseStatus']
 

@@ -268,7 +268,8 @@ public class AdvisorDashboardApiTests(TestDatabaseFixture fixture) : IAsyncLifet
 
     private static MeetingNote Note(Student student, Advisor advisor, DateOnly date, DateOnly? followUp = null) => new()
     {
-        StudentId = student.Id, AdvisorId = advisor.Id, MeetingDate = date, MeetingType = MeetingType.InPerson,
+        StudentId = student.Id, AdvisorId = advisor.Id, AuthorTitle = advisor.Title,
+        AuthorFullName = $"{advisor.FirstName} {advisor.LastName}", MeetingDate = date, MeetingType = MeetingType.InPerson,
         Topic = MeetingTopic.AcademicStatus, Summary = $"Not {date}", RequiresFollowUp = followUp is not null,
         NextMeetingDate = followUp, CreatedAt = DateTime.UtcNow
     };

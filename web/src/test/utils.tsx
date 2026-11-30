@@ -17,6 +17,13 @@ const defaultHandlers: Record<string, Handler> = {
   'GET /api/terms/current': () => ({ status: 204 }),
   // Üst bardaki zil ve menü rozetleri her sayfada sorulur (3.3)
   'GET /api/notifications/summary': () => ({ status: 200, body: { unreadCount: 0, pendingAppointmentCount: 0, pendingDocumentCount: 0 } }),
+  // Öğrenci detayındaki danışman geçmişi kartı (5.3); testlerde kullanılan öğrenci id'leri için boş geçmiş
+  ...Object.fromEntries(
+    Array.from({ length: 10 }, (_, i) => i + 1).map((id): [string, Handler] => [
+      `GET /api/students/${id}/advisor-assignments`,
+      () => ({ status: 200, body: { studentId: id, studentNumber: '', fullName: '', items: [] } }),
+    ]),
+  ),
 }
 
 /**

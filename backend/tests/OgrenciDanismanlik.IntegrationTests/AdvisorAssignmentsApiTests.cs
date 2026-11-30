@@ -150,7 +150,10 @@ public class AdvisorAssignmentsApiTests(TestDatabaseFixture fixture) : IAsyncLif
 
         Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(StudentsUrl)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/advisors")).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(HistoryUrl(_seed.Mehmet))).StatusCode);
+        if (userName != "ayse.kaya")   // danışman kendi öğrencisinin geçmişini görür (ayrı testte)
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(HistoryUrl(_seed.Mehmet))).StatusCode);
+        }
         var post = await client.PostAsJsonAsync(AssignUrl, new AssignAdvisorRequest([_seed.New1.Id], _seed.A1.Id, null), TestUsers.Json);
         Assert.Equal(HttpStatusCode.Forbidden, post.StatusCode);
         await AssertNoAssignmentChangeAsync();
@@ -200,9 +203,25 @@ public class AdvisorAssignmentsApiTests(TestDatabaseFixture fixture) : IAsyncLif
     }
 
     [Fact]
-    public async Task History_of_other_department_student_is_not_found()
+    public async Task History_of_other_department_student_is_forbidden_and_unknown_is_not_found()
     {
-        Assert.Equal(HttpStatusCode.NotFound, (await _admin.GetAsync(HistoryUrl(_seed.OtherDeptStudent))).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await _admin.GetAsync(HistoryUrl(_seed.OtherDeptStudent))).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await _admin.GetAsync("/api/students/999999/advisor-assignments")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Advisor_sees_history_of_own_active_student_only()
+    {
+        await AssignOkAsync([_seed.Elif.Id], _seed.A2, null);   // Elif artık A2'de; geçmişinde A1 de var
+        var a1 = await TestUsers.ClientForAsync(fixture.Factory, "ayse.kaya");
+
+        var history = (await a1.GetFromJsonAsync<AssignmentHistory>(HistoryUrl(_seed.Mehmet), TestUsers.Json))!;
+        var current = Assert.Single(history.Items);
+        Assert.Equal((_seed.A1.Id, true), (current.AdvisorId, current.IsActive));
+
+        // Eski öğrencisi ve başka danışmanın öğrencisi: URL'deki id değiştirilerek açılamaz
+        Assert.Equal(HttpStatusCode.Forbidden, (await a1.GetAsync(HistoryUrl(_seed.Elif))).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await a1.GetAsync(HistoryUrl(_seed.Zeynep))).StatusCode);
     }
 
     [Fact]

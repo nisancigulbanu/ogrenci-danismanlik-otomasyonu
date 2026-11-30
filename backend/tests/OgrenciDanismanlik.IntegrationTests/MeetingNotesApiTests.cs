@@ -209,17 +209,105 @@ public class MeetingNotesApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
         Assert.Equal(1, await db.MeetingNotes.CountAsync());
     }
 
-    [Theory]
-    [InlineData("bolum.admin")]
-    [InlineData("sistem.admin")]
-    public async Task Admins_cannot_access_meeting_notes(string userName)
+    [Fact]
+    public async Task System_admin_cannot_access_meeting_notes()
     {
         var noteId = await AddNoteAsync(_seed.Mehmet, _seed.A1, Today, shared: true);
-        var client = await TestUsers.ClientForAsync(fixture.Factory, userName);
+        var client = await TestUsers.ClientForAsync(fixture.Factory, "sistem.admin");
 
         Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(NotesUrl(_seed.Mehmet))).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync(NotesUrl(_seed.Mehmet), Request(), TestUsers.Json)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await client.PutAsJsonAsync($"/api/meeting-notes/{noteId}", Request(), TestUsers.Json)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Department_admin_reads_all_notes_of_department_but_cannot_write()
+    {
+        // Mehmet'in notu (A1, paylaşılmamış dahil) ve Zeynep'in notu (A2): bölüm başkanı ikisini de görür
+        var noteId = await AddNoteAsync(_seed.Mehmet, _seed.A1, Today, shared: false);
+        await AddNoteAsync(_seed.Zeynep, _seed.A2, Today.AddDays(-2));
+        var client = await TestUsers.ClientForAsync(fixture.Factory, "bolum.admin");
+
+        var mehmetNotes = await GetListAsync(client, NotesUrl(_seed.Mehmet));
+        var item = Assert.Single(mehmetNotes.Items);
+        Assert.False(mehmetNotes.CanCreate);
+        Assert.False(item.CanEdit);
+        Assert.False(item.CanDelete);
+        Assert.Equal("Dr. Öğr. Üyesi Test A1", item.AdvisorName);
+        Assert.Single((await GetListAsync(client, NotesUrl(_seed.Zeynep))).Items);
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync(NotesUrl(_seed.Mehmet), Request(), TestUsers.Json)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PutAsJsonAsync($"/api/meeting-notes/{noteId}", Request(), TestUsers.Json)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.DeleteAsync($"/api/meeting-notes/{noteId}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Department_admin_of_other_department_cannot_read_notes()
+    {
+        await AddNoteAsync(_seed.Mehmet, _seed.A1, Today);
+        await using (var db = fixture.CreateContext())
+        {
+            var ee = new Department { Code = "EE", Name = "Elektrik-Elektronik Mühendisliği", FacultyName = "Mühendislik Fakültesi" };
+            db.Departments.Add(ee);
+            await db.SaveChangesAsync();
+            await TestUsers.CreateAsync(fixture.Factory, "ee.admin", Roles.DepartmentAdmin, departmentId: ee.Id);
+        }
+        var client = await TestUsers.ClientForAsync(fixture.Factory, "ee.admin");
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(NotesUrl(_seed.Mehmet))).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync($"/api/students/{_seed.Mehmet.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync($"/api/students/{_seed.Mehmet.Id}/advisor-assignments")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Advisor_cannot_open_any_data_of_other_advisors_student_by_changing_the_id()
+    {
+        // Zeynep A2'nin öğrencisi; A1 adres çubuğundaki id'yi Zeynep'inkiyle değiştirir
+        await AddNoteAsync(_seed.Zeynep, _seed.A2, Today);
+        var client = await TestUsers.ClientForAsync(fixture.Factory, AdvisorA1);
+        var id = _seed.Zeynep.Id;
+
+        string[] urls =
+        [
+            $"/api/students/{id}",
+            $"/api/students/{id}/transcript",
+            $"/api/students/{id}/meeting-notes",
+            $"/api/students/{id}/advisor-assignments",
+            $"/api/students/{id}/alerts",
+            $"/api/appointments?studentId={id}",
+            $"/api/documents?studentId={id}"
+        ];
+        foreach (var url in urls)
+        {
+            var status = (await client.GetAsync(url)).StatusCode;
+            Assert.True(status is HttpStatusCode.Forbidden or HttpStatusCode.NotFound, $"{url} → {(int)status}");
+        }
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync(NotesUrl(_seed.Zeynep), Request(), TestUsers.Json)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Note_keeps_author_title_and_name_even_if_advisor_changes_or_leaves()
+    {
+        var a1Client = await TestUsers.ClientForAsync(fixture.Factory, AdvisorA1);
+        var created = await CreateAsync(a1Client, Request());
+        Assert.Equal("Dr. Öğr. Üyesi Test A1", created.AdvisorName);
+
+        await using (var db = fixture.CreateContext())
+        {
+            var stored = await db.MeetingNotes.SingleAsync(n => n.Id == created.Id);
+            Assert.Equal(("Dr. Öğr. Üyesi", "Test A1"), (stored.AuthorTitle, stored.AuthorFullName));
+
+            // Danışmanın unvanı değişir ve OBİS'ten artık gelmez (sistemden ayrılır)
+            var advisor = await db.Advisors.SingleAsync(a => a.Id == _seed.A1.Id);
+            (advisor.Title, advisor.LastName, advisor.IsActive) = ("Doç. Dr.", "Değişti", false);
+            await db.SaveChangesAsync();
+        }
+
+        await ReassignAsync(_seed.Mehmet, to: _seed.A2);
+        var a2Client = await TestUsers.ClientForAsync(fixture.Factory, AdvisorA2);
+        var seen = Assert.Single((await GetListAsync(a2Client, NotesUrl(_seed.Mehmet))).Items);
+        Assert.Equal("Dr. Öğr. Üyesi Test A1", seen.AdvisorName);
+        Assert.True(seen.IsByFormerAdvisor);
     }
 
     [Fact]
@@ -365,7 +453,8 @@ public class MeetingNotesApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
         Assert.Null(advisorView.Single(s => s.Id == _seed.Elif.Id).LastMeetingDate);          // görüşme yok
 
         Assert.Equal(Today.AddDays(-20), Assert.Single(await ListFor(StudentUser)).LastMeetingDate);   // yalnızca paylaşılan
-        Assert.All(await ListFor("bolum.admin"), s => Assert.Null(s.LastMeetingDate));         // temel liste
+        // Bölüm başkanı danışmanın gördüğünü görür: paylaşılmamışlar dahil en son görüşme
+        Assert.Equal(Today.AddDays(-5), (await ListFor("bolum.admin")).Single(s => s.Id == _seed.Mehmet.Id).LastMeetingDate);
     }
 
     // ---- yardımcılar ----
@@ -419,7 +508,8 @@ public class MeetingNotesApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
         await using var db = fixture.CreateContext();
         var note = new MeetingNote
         {
-            StudentId = student.Id, AdvisorId = advisor.Id, MeetingDate = date, MeetingType = MeetingType.Online,
+            StudentId = student.Id, AdvisorId = advisor.Id, AuthorTitle = advisor.Title,
+            AuthorFullName = $"{advisor.FirstName} {advisor.LastName}", MeetingDate = date, MeetingType = MeetingType.Online,
             Topic = MeetingTopic.Other, Summary = $"Not {date}", IsSharedWithStudent = shared,
             RequiresFollowUp = followUp is not null, NextMeetingDate = followUp, CreatedAt = DateTime.UtcNow
         };

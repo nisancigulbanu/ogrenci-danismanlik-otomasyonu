@@ -398,6 +398,19 @@ public class AppointmentsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
         }
     }
 
+    [Fact]
+    public async Task Department_admin_sees_a_department_students_appointments_read_only()
+    {
+        await AddAsync(_seed.Mehmet, Future[0], AppointmentStatus.Pending);
+        await AddAsync(_seed.Zeynep, Future[1], AppointmentStatus.Approved, advisor: _seed.A2);
+        var client = await TestUsers.ClientForAsync(fixture.Factory, "bolum.admin");
+
+        var mehmet = await GetListAsync(client, $"/api/appointments?studentId={_seed.Mehmet.Id}");
+        var item = Assert.Single(mehmet.Items);
+        Assert.False(item.CanApprove || item.CanReject || item.CanPropose || item.CanAccept || item.CanCancel || item.CanMarkOutcome);
+        Assert.Single((await GetListAsync(client, $"/api/appointments?studentId={_seed.Zeynep.Id}")).Items);
+    }
+
     // --- Yanıtlar ve durum geçişleri ---
 
     [Fact]

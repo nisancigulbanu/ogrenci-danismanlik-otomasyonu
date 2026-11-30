@@ -11,9 +11,9 @@ namespace OgrenciDanismanlik.Api.Controllers;
 /// </summary>
 public class AlertsController(IAlertService alerts) : ApiControllerBase
 {
-    /// <summary>Öğrencinin kapanmamış uyarıları ve elle takip bilgisi (yalnızca aktif danışman).</summary>
+    /// <summary>Öğrencinin kapanmamış uyarıları ve elle takip bilgisi (aktif danışman; bölüm yetkilisi salt okunur).</summary>
     [HttpGet("api/students/{studentId:int}/alerts")]
-    [Authorize(Roles = Roles.Advisor)]
+    [Authorize(Roles = $"{Roles.Advisor},{Roles.DepartmentAdmin}")]
     public async Task<ActionResult<StudentAlerts>> StudentAlerts(int studentId, CancellationToken cancellationToken) =>
         FromResult(await alerts.GetStudentAlertsAsync(studentId, cancellationToken));
 

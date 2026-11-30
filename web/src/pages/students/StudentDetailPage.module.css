@@ -47,6 +47,16 @@
   margin-bottom: 4px;
 }
 
+/* OBİS durum rozetleri (öğrenim durumu, mezun olabilir, disiplin, süre aşımı) */
+.flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
 .tiles {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

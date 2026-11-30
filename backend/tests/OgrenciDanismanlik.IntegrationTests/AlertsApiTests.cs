@@ -77,7 +77,6 @@ public class AlertsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
     [Theory]
     [InlineData(AdvisorA2)]       // başka danışmanın öğrencisi
     [InlineData(StudentUser)]     // öğrenci kendi uyarılarını da görmez
-    [InlineData(BmAdmin)]         // bölüm yetkilisi akademik veri görmez
     [InlineData("sistem.admin")]
     public async Task Only_active_advisor_can_see_alerts(string userName)
     {
@@ -233,15 +232,22 @@ public class AlertsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Department_admin_gets_no_attention_data_and_cannot_filter_by_it()
+    public async Task Department_admin_sees_alerts_and_attention_data_of_own_department_like_advisors()
     {
         await EvaluateAsync();
         var admin = await TestUsers.ClientForAsync(fixture.Factory, BmAdmin);
+        var advisor = await TestUsers.ClientForAsync(fixture.Factory, AdvisorA1);
 
         var list = (await admin.GetFromJsonAsync<PagedResult<StudentListItem>>("/api/students", TestUsers.Json))!;
+        Assert.All(list.Items, i => Assert.NotNull(i.RequiresAttention));
+        Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync("/api/students?status=attention")).StatusCode);
 
-        Assert.All(list.Items, i => Assert.Equal((null, null), (i.RequiresAttention, i.GpaAtRisk)));
-        Assert.Equal(HttpStatusCode.Forbidden, (await admin.GetAsync("/api/students?status=attention")).StatusCode);
+        // Uyarılar danışmanın gördüğüyle aynı; başka bölümün öğrencisi açılmaz
+        var adminAlerts = (await admin.GetFromJsonAsync<StudentAlerts>(AlertsUrl(_seed.Mehmet), TestUsers.Json))!;
+        var advisorAlerts = (await advisor.GetFromJsonAsync<StudentAlerts>(AlertsUrl(_seed.Mehmet), TestUsers.Json))!;
+        Assert.NotEmpty(adminAlerts.Items);
+        Assert.Equal(advisorAlerts.Items.Select(i => i.Id), adminAlerts.Items.Select(i => i.Id));
+        Assert.Equal(HttpStatusCode.Forbidden, (await admin.GetAsync(AlertsUrl(_seed.EeStudent))).StatusCode);
     }
 
     [Fact]

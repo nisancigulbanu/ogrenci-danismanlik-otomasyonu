@@ -33,23 +33,21 @@ public class StudentQueryService(
     public async Task<ServiceResult<PagedResult<StudentListItem>>> ListAsync(
         StudentListQuery query, CancellationToken cancellationToken = default)
     {
-        // Bölüm yetkilisi akademik bilgiyi göremez; GANO ile filtreleme/sıralama dolaylı yoldan ortalamayı açığa çıkarırdı
-        var includeAcademic = !currentUser.IsInRole(Roles.DepartmentAdmin);
-        var usesGpa = query.GpaMin is not null || query.GpaMax is not null || query.Sort == "gpa";
-        if (!includeAcademic && usesGpa)
-        {
-            return Fail<PagedResult<StudentListItem>>(ServiceError.Forbidden, "GANO bilgisine göre filtreleme yetkiniz yok.");
-        }
         if (query.GpaMin > query.GpaMax)
         {
             return Fail<PagedResult<StudentListItem>>(ServiceError.Validation, "GANO alt sınırı üst sınırdan büyük olamaz.");
         }
 
-        // Uyarı bilgisi ("Dikkat", GANO riski) yalnızca danışmana gösterilir
-        var includeAlerts = currentUser.IsInRole(Roles.Advisor);
+        // Uyarı bilgisi ("Dikkat", GANO riski) danışmana ve bölüm yetkilisine gösterilir (bölüm başkanı danışmanın gördüğünü görür)
+        var includeAlerts = currentUser.IsInRole(Roles.Advisor) || currentUser.IsInRole(Roles.DepartmentAdmin);
         if (!string.IsNullOrWhiteSpace(query.Status) && !includeAlerts)
         {
-            return Fail<PagedResult<StudentListItem>>(ServiceError.Forbidden, "Duruma göre filtreleme yalnızca danışmanlar içindir.");
+            return Fail<PagedResult<StudentListItem>>(ServiceError.Forbidden,
+                "Takip durumuna göre filtreleme yalnızca danışmanlar ve bölüm yetkilisi içindir.");
+        }
+        if (query.ObisStatus is { } obisStatusValue && !Enum.IsDefined(obisStatusValue))
+        {
+            return Fail<PagedResult<StudentListItem>>(ServiceError.Validation, "Geçersiz öğrenim durumu.");
         }
 
         // Öğrenci kendi listesinde yalnızca kendisiyle paylaşılan görüşmeleri "son görüşme" olarak görür
@@ -70,6 +68,15 @@ public class StudentQueryService(
         if (query.ClassYear is { } classYear)
         {
             students = students.Where(s => s.ClassYear == classYear);
+        }
+        // Öğrenim durumu ve "mezun olabilir" OBİS'ten gelen gerçek veriye dayanır (tahmin yok); birlikte kullanılabilir
+        if (query.ObisStatus is { } obisStatus)
+        {
+            students = students.Where(s => s.Status == obisStatus);
+        }
+        if (query.CanGraduate is { } canGraduate)
+        {
+            students = students.Where(s => s.CanGraduate == canGraduate);
         }
         if (query.GpaMin is { } gpaMin)
         {
@@ -126,17 +133,16 @@ public class StudentQueryService(
                 s.ClassYear,
                 s.Status,
                 s.IsActive,
-                includeAcademic ? s.Gpa : null,
-                includeAcademic ? s.TotalEcts : null,
+                s.CanGraduate,
+                s.Gpa,
+                s.TotalEcts,
                 s.AdvisorAssignments
                     .Where(a => a.EndDate == null)
                     .Select(a => a.Advisor.Title + " " + a.Advisor.FirstName + " " + a.Advisor.LastName)
                     .FirstOrDefault(),
-                includeAcademic
-                    ? db.MeetingNotes
-                        .Where(n => n.StudentId == s.Id && (!sharedNotesOnly || n.IsSharedWithStudent))
-                        .Max(n => (DateOnly?)n.MeetingDate)
-                    : null,
+                db.MeetingNotes
+                    .Where(n => n.StudentId == s.Id && (!sharedNotesOnly || n.IsSharedWithStudent))
+                    .Max(n => (DateOnly?)n.MeetingDate),
                 null,   // RequiresAttention: aşağıda tek noktadaki ifadeyle (StudentAttention) doldurulur
                 includeAlerts
                     ? s.Gpa != null && s.Gpa < (db.DepartmentAlertSettings
@@ -149,7 +155,7 @@ public class StudentQueryService(
 
         // Mezuniyet AKTS'si öğrencinin müfredatından (müfredat seçimi tek noktada: ICurriculumResolver)
         var graduationEcts = await curriculumProgress.GetGraduationEctsAsync(items.Select(i => i.Id).ToList(), cancellationToken);
-        // "Dikkat" yalnızca danışmana; sayfadaki öğrenciler için panelle aynı tanımla (StudentAttention)
+        // "Dikkat" yalnızca danışmana ve bölüm yetkilisine; sayfadaki öğrenciler için panelle aynı tanımla (StudentAttention)
         HashSet<int>? attentionIds = null;
         if (includeAlerts && items.Count > 0)
         {

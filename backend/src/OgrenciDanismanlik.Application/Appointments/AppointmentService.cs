@@ -374,6 +374,11 @@ public class AppointmentService(
             var visible = accessPolicy.VisibleStudents();
             scope = db.Appointments.AsNoTracking().Where(a => a.AdvisorId == advisorId && visible.Any(s => s.Id == a.StudentId));
         }
+        else if (currentUser.IsInRole(Roles.DepartmentAdmin) && studentId is not null)
+        {
+            // Bölüm yetkilisi yalnızca öğrenci detayından, tek öğrencinin randevularını salt okunur görür (bölüm sınırı aşağıda)
+            scope = db.Appointments.AsNoTracking();
+        }
         else
         {
             return (null, Fail<PagedResult<AppointmentItem>>(ServiceError.Forbidden, "Randevuları yalnızca öğrenciler ve danışmanlar görebilir."));
@@ -466,7 +471,9 @@ public class AppointmentService(
     {
         var start = a.Date.ToDateTime(a.StartTime);
         var actor = currentUser.IsInRole(Roles.Advisor) ? AppointmentActor.Advisor : AppointmentActor.Student;
-        bool Can(AppointmentAction action) => AppointmentRules.CanTransition(a.Status, action, actor, start, now);
+        // Bölüm yetkilisi randevuları salt okunur görür; hiçbir işlem butonu açılmaz
+        var readOnly = !currentUser.IsInRole(Roles.Advisor) && !currentUser.IsInRole(Roles.Student);
+        bool Can(AppointmentAction action) => !readOnly && AppointmentRules.CanTransition(a.Status, action, actor, start, now);
 
         return new AppointmentItem(
             a.Id,

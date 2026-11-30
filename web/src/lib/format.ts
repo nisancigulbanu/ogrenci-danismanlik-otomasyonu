@@ -1,4 +1,4 @@
-import type { AssignmentSource, MeetingTopic, MeetingType, MissingCourseStatus, StudentStatus } from '../api/types'
+import type { AssignmentSource, EducationType, MeetingTopic, MeetingType, MissingCourseStatus, StudentStatus } from '../api/types'
 
 /** GANO bölümün risk eşiğinin altında mı? Eşik sunucudan gelir (bölüm ayarı); eşitlik risk değildir. */
 export function isGpaBelow(gpa: number | null | undefined, threshold: number): boolean {
@@ -54,6 +54,12 @@ export const studentStatusLabels: Record<StudentStatus, string> = {
   Mevlana: 'Mevlana',
   TransferredOut: 'Yatay geçiş',
   DisciplinarySuspension: 'Disiplin uzaklaştırması',
+}
+
+/** OBİS öğretim türü. */
+export const educationTypeLabels: Record<EducationType, string> = {
+  Day: 'I. öğretim',
+  Evening: 'II. öğretim',
 }
 
 export const meetingTypeLabels: Record<MeetingType, string> = {

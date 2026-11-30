@@ -150,6 +150,7 @@ describe('Öğrencilerim listesi durum sütunu', () => {
       classYear: 3,
       status: 'Active',
       isActive: true,
+      canGraduate: false,
       gpa: 1.84,
       totalEcts: 128,
       advisorName: null,
@@ -174,7 +175,7 @@ describe('Öğrencilerim listesi durum sütunu', () => {
     expect(within((await screen.findByText('Mehmet Yılmaz')).closest('tr')!).getByText('Dikkat')).toBeInTheDocument()
     expect(within(screen.getByText('Elif Işık').closest('tr')!).getByText('Normal')).toBeInTheDocument()
 
-    await userEvent.selectOptions(screen.getByLabelText('Durum'), 'dikkat')
+    await userEvent.selectOptions(screen.getByLabelText('Takip'), 'dikkat')
     await waitFor(() => expect(calls.filter((c) => c.key === 'GET /api/students').at(-1)!.query.get('status')).toBe('attention'))
   })
 })

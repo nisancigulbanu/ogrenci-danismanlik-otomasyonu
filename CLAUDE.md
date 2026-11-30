@@ -25,7 +25,7 @@
 
 `Student`, `Advisor`, `DepartmentAdmin` (bölüm yetkilisi), `SystemAdmin`. Yetki tablosu raporun Bölüm 4'ündedir.
 
-Öğrenci verisine erişim (`IStudentAccessPolicy`; öğrenci verisi sunan her servis bunu kullanır): öğrenci yalnızca kendisi; danışman yalnızca **aktif** atanmış öğrencileri; bölüm yetkilisi kendi bölümünün yalnızca temel listesi (ad, no, sınıf, danışman; detay/not yok); sistem yöneticisi öğrenci verisi görmez.
+Öğrenci verisine erişim (`IStudentAccessPolicy`; öğrenci verisi sunan her servis bunu kullanır): öğrenci yalnızca kendisi; danışman yalnızca **aktif** atanmış öğrencileri; bölüm yetkilisi (bölüm başkanı) kendi bölümünün tüm öğrencileri için danışmanın gördüğü her şeyi **salt okunur** görür (liste, detay, görüşme notları, danışman geçmişi, uyarılar, randevular, belgeler; yazma işlemleri danışmanda); sistem yöneticisi öğrenci verisi görmez.
 
 ## Teknoloji ve klasör yapısı
 

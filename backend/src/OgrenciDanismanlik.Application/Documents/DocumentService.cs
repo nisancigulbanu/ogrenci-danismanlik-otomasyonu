@@ -55,6 +55,11 @@ public class DocumentService(
             var visible = accessPolicy.VisibleStudents();
             scope = db.Documents.AsNoTracking().Where(d => visible.Any(s => s.Id == d.StudentId));
         }
+        else if (IsDepartmentAdmin() && studentId is not null)
+        {
+            // Bölüm yetkilisi yalnızca öğrenci detayından, tek öğrencinin belgelerini salt okunur görür (bölüm sınırı aşağıda)
+            scope = db.Documents.AsNoTracking();
+        }
         else
         {
             return Fail<DocumentList>(ServiceError.Forbidden, "Belgeleri yalnızca öğrenciler ve danışmanlar görebilir.");
@@ -278,11 +283,14 @@ public class DocumentService(
         return ServiceResult<bool>.Ok(true);
     }
 
-    /// <summary>Belgeyi bulur; öğrenci yalnızca kendisininkine, danışman yalnızca aktif öğrencisininkine erişir.</summary>
+    /// <summary>
+    /// Belgeyi bulur; öğrenci yalnızca kendisininkine, danışman yalnızca aktif öğrencisininkine, bölüm yetkilisi kendi
+    /// bölümündekine erişir. İnceleme ve silme ayrıca rolü kendisi denetler (bölüm yetkilisi yalnızca görüntüler).
+    /// </summary>
     private async Task<(Document? Document, ServiceResult<T>? Failure)> FindAccessibleAsync<T>(
         int id, CancellationToken cancellationToken, bool tracking = false)
     {
-        if (!IsStudent(out _) && !IsAdvisor(out _))
+        if (!IsStudent(out _) && !IsAdvisor(out _) && !IsDepartmentAdmin())
         {
             return (null, Fail<T>(ServiceError.Forbidden, "Belgeleri yalnızca öğrenciler ve danışmanlar görebilir."));
         }
@@ -350,6 +358,8 @@ public class DocumentService(
         advisorId = currentUser.AdvisorId ?? 0;
         return currentUser.IsInRole(Roles.Advisor) && currentUser.AdvisorId is not null;
     }
+
+    private bool IsDepartmentAdmin() => currentUser.IsInRole(Roles.DepartmentAdmin) && currentUser.DepartmentId is not null;
 
     private static ServiceResult<T> Fail<T>(ServiceError error, string message) => ServiceResult<T>.Fail(error, message);
 

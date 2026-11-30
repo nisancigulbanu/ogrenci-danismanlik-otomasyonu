@@ -161,7 +161,10 @@ function MeetingNoteEntry({
           </p>
         ) : null}
 
-        {note.isByFormerAdvisor ? <p className={styles.author}>Önceki danışman: {note.advisorName}</p> : null}
+        {/* Yazarın unvanı ve adı not yazılırken kaydedilir (danışman ayrılsa da kaybolmaz) */}
+        <p className={styles.author}>
+          {note.isByFormerAdvisor ? 'Önceki danışman' : 'Yazan'}: {note.advisorName}
+        </p>
       </div>
     </li>
   )

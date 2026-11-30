@@ -64,9 +64,29 @@ public class StudentsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
         Assert.Equal(["Yılmaz"], secondPage.Items.Select(s => s.LastName));
     }
 
+    [Fact]
+    public async Task Obis_status_and_can_graduate_filters_use_obis_data_and_combine()
+    {
+        var client = await TestUsers.ClientForAsync(fixture.Factory, "ayse.kaya");
+
+        Assert.Equal(["Işık"], (await GetListAsync(client, "/api/students?obisStatus=Erasmus")).Items.Select(s => s.LastName));
+        Assert.Equal(["Şen"], (await GetListAsync(client, "/api/students?obisStatus=frozen")).Items.Select(s => s.LastName));
+        Assert.Equal(["Işık", "Sezer"], (await GetListAsync(client, "/api/students?canGraduate=true")).Items.Select(s => s.LastName));
+        // Durum ve "mezun olabilir" birlikte: aktif ve mezun olabilir yalnızca Sezer
+        Assert.Equal(["Sezer"], (await GetListAsync(client, "/api/students?obisStatus=Active&canGraduate=true")).Items.Select(s => s.LastName));
+        // Takip filtresi (attention/normal) öğrenim durumundan bağımsız çalışmaya devam eder
+        Assert.Equal(4, (await GetListAsync(client, "/api/students?status=normal")).TotalCount
+            + (await GetListAsync(client, "/api/students?status=attention")).TotalCount);
+
+        var item = (await GetListAsync(client, "/api/students?obisStatus=Erasmus")).Items.Single();
+        Assert.Equal((StudentStatus.Erasmus, true), (item.Status, item.CanGraduate));
+    }
+
     [Theory]
     [InlineData("/api/students?sort=bilinmeyen")]
     [InlineData("/api/students?gpaMin=3&gpaMax=2")]
+    [InlineData("/api/students?obisStatus=Bilinmeyen")]
+    [InlineData("/api/students?obisStatus=99")]
     public async Task Invalid_list_parameters_return_400(string url)
     {
         var client = await TestUsers.ClientForAsync(fixture.Factory, "ayse.kaya");
@@ -131,19 +151,26 @@ public class StudentsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Department_admin_gets_basic_list_without_academic_data()
+    public async Task Department_admin_sees_whole_department_with_the_same_data_as_advisors()
     {
         var client = await TestUsers.ClientForAsync(fixture.Factory, "bolum.admin");
 
         var page = await GetListAsync(client, "/api/students");
 
-        Assert.Equal(5, page.TotalCount);                                   // BM'nin tüm aktif öğrencileri, EE yok
-        Assert.All(page.Items, s => Assert.Null(s.Gpa));
-        Assert.All(page.Items, s => Assert.Null(s.TotalEcts));
+        Assert.Equal(5, page.TotalCount);                                   // BM'nin tüm aktif öğrencileri (her danışmanın), EE yok
+        Assert.All(page.Items, s => Assert.NotNull(s.Gpa));
+        Assert.All(page.Items, s => Assert.NotNull(s.TotalEcts));
         Assert.All(page.Items, s => Assert.NotNull(s.AdvisorName));
-        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/students?gpaMax=2")).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/students?sort=gpa")).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync($"/api/students/{_seed.Mehmet.Id}")).StatusCode);
+        Assert.All(page.Items, s => Assert.NotNull(s.RequiresAttention));
+        Assert.Equal(["Yılmaz"], (await GetListAsync(client, "/api/students?gpaMax=1.99")).Items.Select(s => s.LastName));
+        Assert.Equal(["Işık"], (await GetListAsync(client, "/api/students?obisStatus=Erasmus")).Items.Select(s => s.LastName));
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/students?sort=gpa&status=attention")).StatusCode);
+
+        // Detay: kendi bölümündeki her öğrenci (başka danışmanınki dahil) açılır, başka bölümünki açılmaz
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync($"/api/students/{_seed.Mehmet.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync($"/api/students/{_seed.OtherAdvisorsStudent.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync($"/api/students/{_seed.OtherDepartmentStudent.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/api/students/999999")).StatusCode);
     }
 
     [Fact]
@@ -176,10 +203,11 @@ public class StudentsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
         return (await response.Content.ReadFromJsonAsync<PagedResult<StudentListItem>>(TestUsers.Json))!;
     }
 
-    private sealed record Seed(Student Mehmet, Student OtherAdvisorsStudent, string AdvisorUserId);
+    private sealed record Seed(Student Mehmet, Student OtherAdvisorsStudent, Student OtherDepartmentStudent, string AdvisorUserId);
 
     /// <summary>
-    /// BM: A1'in öğrencileri Yılmaz (GANO 1.84), Işık, Şen, Sezer + pasif Öztürk; A2'nin öğrencisi Arslan. EE: bir öğrenci.
+    /// BM: A1'in öğrencileri Yılmaz (GANO 1.84), Işık (Erasmus, mezun olabilir), Şen (kayıt dondurmuş),
+    /// Sezer (aktif, mezun olabilir) + pasif Öztürk; A2'nin öğrencisi Arslan. EE: bir öğrenci.
     /// Dönemler bugünün tarihine göre kurulur (son dönem bugünü içerir).
     /// </summary>
     private async Task<Seed> SeedAsync()
@@ -206,6 +234,9 @@ public class StudentsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
             NewStudent("220201077", "Burak", "Sezer", 3, 2.75m, bm),
             NewStudent("200201003", "Can", "Öztürk", 4, 2.90m, bm, active: false)
         };
+        (students[1].Status, students[1].CanGraduate) = (StudentStatus.Erasmus, true);
+        students[2].Status = StudentStatus.Frozen;
+        students[3].CanGraduate = true;
         var other = NewStudent("220201112", "Zeynep", "Arslan", 3, 2.90m, bm);
         var eeStudent = NewStudent("220301001", "Ali", "Kara", 3, 3.00m, ee);
 
@@ -237,6 +268,6 @@ public class StudentsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
         await TestUsers.CreateAsync(fixture.Factory, "bolum.admin", Roles.DepartmentAdmin, departmentId: bm.Id);
         await TestUsers.CreateAsync(fixture.Factory, "sistem.admin", Roles.SystemAdmin);
 
-        return new Seed(mehmet, other, advisorUser.Id);
+        return new Seed(mehmet, other, eeStudent, advisorUser.Id);
     }
 }
