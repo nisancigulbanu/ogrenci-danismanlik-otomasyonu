@@ -56,6 +56,7 @@ export function filledForm(studentId: number, canEdit: boolean): InfoFormRespons
     submittedAt: '2026-11-20T09:00:00Z',
     updatedAt: null,
     canEdit,
+    photoUploadedAt: null,
     scholarships: [
       { id: 1, type: 'KykLoan', name: 'KYK Öğrenim Kredisi', monthlyAmount: 3000, isRepayable: true },
       { id: 2, type: 'Other', name: 'Türkiye Diyanet Vakfı', monthlyAmount: 1500, isRepayable: false },

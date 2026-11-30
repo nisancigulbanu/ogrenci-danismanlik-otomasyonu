@@ -22,6 +22,7 @@ import {
 } from '../../lib/infoForm'
 import { errorText } from '../appointments/useAppointmentMutation'
 import styles from './InfoForm.module.css'
+import { StudentPhotoView } from './PhotoCard'
 import { ScholarshipList } from './ScholarshipsEditor'
 
 /**
@@ -89,7 +90,12 @@ function ParentItems({ parent }: { parent: ParentInfo | null | undefined }) {
 export function InfoFormView({ form }: { form: InfoFormResponse }) {
   const f = form.fields
   if (!f) {
-    return <p className={styles.empty}>Öğrenci formu henüz doldurmadı.</p>
+    return (
+      <div className={styles.view}>
+        {form.photoUploadedAt ? <StudentPhotoView studentId={form.studentId} uploadedAt={form.photoUploadedAt} name="Öğrencinin" /> : null}
+        <p className={styles.empty}>Öğrenci formu henüz doldurmadı.</p>
+      </div>
+    )
   }
   const priority = [
     f.isMartyrOrVeteranRelative && 'Şehit/gazi yakını',
@@ -100,6 +106,7 @@ export function InfoFormView({ form }: { form: InfoFormResponse }) {
 
   return (
     <div className={styles.view}>
+      <StudentPhotoView studentId={form.studentId} uploadedAt={form.photoUploadedAt} name="Öğrencinin" />
       <p className={styles.meta}>
         İlk gönderim {formatDateTimeWithYear(form.submittedAt!)}
         {form.updatedAt ? ` · son güncelleme ${formatDateTimeWithYear(form.updatedAt)}` : ''}

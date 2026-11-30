@@ -1,0 +1,83 @@
+/* Öğrenci fotoğrafı (5.6) */
+.photo {
+  flex-shrink: 0;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--surface-muted, var(--border));
+}
+
+.card {
+  display: flex;
+  gap: 20px;
+  align-items: flex-start;
+}
+
+.large {
+  flex-shrink: 0;
+  width: 120px;
+  height: 150px;
+  border-radius: var(--radius-md);
+  object-fit: cover;
+  border: 1px solid var(--border);
+}
+
+.placeholder {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 120px;
+  height: 150px;
+  border: 1px dashed var(--border-input);
+  border-radius: var(--radius-md);
+  color: var(--text-muted);
+  font-size: var(--font-size-sm);
+  text-align: center;
+  padding: 8px;
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.note {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--text-muted);
+}
+
+.camera {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.video {
+  width: 100%;
+  max-height: 360px;
+  border-radius: var(--radius-md);
+  background: var(--text);
+  object-fit: contain;
+}
+
+.cameraActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+@media (max-width: 720px) {
+  .card {
+    flex-direction: column;
+  }
+}

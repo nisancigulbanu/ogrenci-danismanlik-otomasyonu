@@ -14,7 +14,7 @@ type Handler = (request: { body: unknown; headers: Record<string, string>; query
 
 /** Henüz doldurulmamış bilgi formu yanıtı. */
 export function emptyInfoForm(studentId: number, canEdit: boolean): InfoFormResponse {
-  return { studentId, fields: null, birthProvinceName: null, familyProvinceName: null, submittedAt: null, updatedAt: null, canEdit, scholarships: [] }
+  return { studentId, fields: null, birthProvinceName: null, familyProvinceName: null, submittedAt: null, updatedAt: null, canEdit, scholarships: [], photoUploadedAt: null }
 }
 
 /** Her testte tanımlanmasına gerek olmayan istekler (üst bardaki dönem rozeti). Test kendi yanıtını verebilir. */
@@ -51,7 +51,9 @@ export function mockFetch(handlers: Record<string, Handler>) {
       if (!handler) {
         throw new Error(`Beklenmeyen istek: ${key}`)
       }
-      const result = handler({ body: init.body ? JSON.parse(String(init.body)) : undefined, headers, query: url.searchParams })
+      // FormData (dosya yükleme) olduğu gibi verilir; diğer gövdeler JSON'dur
+      const body = init.body instanceof FormData ? init.body : init.body ? JSON.parse(String(init.body)) : undefined
+      const result = handler({ body, headers, query: url.searchParams })
       return new Response(result.body === undefined ? null : JSON.stringify(result.body), {
         status: result.status,
         headers: { 'Content-Type': 'application/json' },

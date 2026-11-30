@@ -13,6 +13,7 @@
 - **Danışmanlık kayıtları:** görüşme notları, randevular, yüklenen belgeler.
 - **İşlem kayıtları:** sisteme giriş zamanları, IP adresi, hangi kayda ne zaman erişildiği.
 - **Öğrenci bilgi formu (yalnızca öğrenciler; formu öğrencinin kendisi doldurur):**
+  - **fotoğraf** (vesikalık; dosyadan ya da kameradan yüklenir);
   - kişisel bilgiler: doğum tarihi ve yeri, cinsiyet, medeni hâl, kan grubu, cep telefonu, kişisel e-posta, kalınan yer ve adres, mezun olunan lise, yabancı dil, hobiler;
   - **sağlık ve özel durumlar (özel nitelikli kişisel veri):** raporlu engel ve oranı, raporu olmayan sağlık sorunu, kronik hastalık; şehit/gazi yakınlığı, devlet korumasında yetişme, milli sporculuk, afetzedelik;
   - anne-baba bilgileri: ad soyad, hayatta olup olmadığı, telefon, öğrenim ve çalışma durumu, meslek, gelir;
@@ -27,7 +28,7 @@ Akademik danışmanlık hizmetinin yürütülmesi, akademik risk taşıyan öğr
 Bilgi formundaki sağlık verileri gibi özel nitelikli kişisel veriler, bu metni onaylayarak verdiğiniz **açık rızaya** dayanılarak ve yalnızca yukarıdaki amaçlarla işlenir. Formdaki alanların bir kısmı isteğe bağlıdır; burs değerlendirmesinde kullanılan alanlar zorunludur.
 
 ## Erişim
-Öğrenci verilerine yalnızca öğrencinin kendisi, atanmış danışmanı ve yetkili bölüm personeli (bölüm başkanı) erişebilir. Bilgi formunu yalnızca öğrenci doldurur ve değiştirir; danışman ve bölüm başkanı salt okunur görür. Sistem yöneticisi formu göremez. Tüm erişimler kayıt altına alınır; işlem kayıtlarında formdaki değerler tutulmaz, yalnızca hangi alanın değiştiği tutulur.
+Öğrenci verilerine yalnızca öğrencinin kendisi, atanmış danışmanı ve yetkili bölüm personeli (bölüm başkanı) erişebilir. Bilgi formunu yalnızca öğrenci doldurur ve değiştirir; danışman ve bölüm başkanı salt okunur görür. Fotoğraf herkese açık bir adresten sunulmaz; yalnızca bu kişiler, giriş yapmış olarak görebilir. Sistem yöneticisi formu ve fotoğrafı göremez. Tüm erişimler kayıt altına alınır; işlem kayıtlarında formdaki değerler tutulmaz, yalnızca hangi alanın değiştiği tutulur.
 
 ## Haklarınız
 KVKK'nın 11. maddesi kapsamındaki haklarınız (bilgi talep etme, düzeltme, silme vb.) için üniversitenin KVKK başvuru kanallarını kullanabilirsiniz.

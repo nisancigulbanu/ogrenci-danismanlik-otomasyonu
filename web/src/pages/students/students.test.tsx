@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { Appointment, StudentDetail, StudentListItem, StudentPage } from '../../api/types'
 import { filledForm } from '../../test/infoFormFixtures'
 import { mockFetch, renderApp, session, user, emptyDocumentsHandler, emptyAppointmentsHandler } from '../../test/utils'
@@ -316,6 +316,25 @@ describe('Öğrenci detay', () => {
     expect(within(income).getByText('Türkiye Diyanet Vakfı')).toBeInTheDocument()
     expect(within(income).getByText('Kredi')).toBeInTheDocument()
     expect(within(card).queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('shows the student photo from the protected endpoint only when there is one', async () => {
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:sahte-foto'), revokeObjectURL: vi.fn() }))
+    const calls = mockFetch({
+      ...advisorSession,
+      'GET /api/students/1': () => ({ status: 200, body: detail }),
+      ...noNotes,
+      'GET /api/students/1/info-form': () => ({ status: 200, body: { ...filledForm(1, false), photoUploadedAt: '2026-12-01T10:00:00Z' } }),
+      'GET /api/students/1/photo': () => ({ status: 200, body: 'jpeg' }),
+    })
+
+    renderApp('/ogrencilerim/1')
+
+    expect(await screen.findByRole('img', { name: 'Mehmet Yılmaz fotoğrafı' })).toHaveAttribute('src', 'blob:sahte-foto')
+    expect(await screen.findByRole('img', { name: 'Öğrencinin fotoğrafı' })).toBeInTheDocument()
+    // Bilgi formu ve fotoğraf, başlık ve kart için birer kez istenir
+    expect(calls.filter((c) => c.key === 'GET /api/students/1/photo')).toHaveLength(1)
+    expect(calls.filter((c) => c.key === 'GET /api/students/1/info-form')).toHaveLength(1)
   })
 
   it('opens and closes the transcript', async () => {

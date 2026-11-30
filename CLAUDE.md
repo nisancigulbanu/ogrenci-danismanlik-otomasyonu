@@ -15,11 +15,11 @@
 1. **OBİS salt okunurdur.** Resmi öğrenci verisinin sahibi OBİS'tir. Sistem OBİS'e hiçbir zaman veri yazmaz. OBİS kaynaklı tablolar (Students, Advisors, Courses, StudentCourseEnrollments, devamsızlık) uygulama tarafından düzenlenmez; yalnızca senkronizasyon servisi günceller.
 2. **Veri kaynağı soyutlanmıştır.** OBİS erişimi `IObisDataSource` arayüzü (Application) arkasındadır; implementasyonlar Infrastructure'da. Geliştirmede `HttpObisDataSource`, OBİS'i taklit eden ayrı servisten (`*.ObisMock`) veri çeker; testlerde aynı sahte veri uygulama içinde üretilir (`FakeObisDataSource`). Gerçek servis gelince yalnızca adres ve sözleşme uyarlanır. OBİS verisi veritabanına yalnızca `ObisSyncService` üzerinden girer.
 3. **Yetki kontrolü sunucuda yapılır.** "Danışman yalnızca kendisine aktif olarak atanmış öğrencileri görür" gibi kurallar backend'de (Application katmanı / policy) uygulanır; web ve mobil sadece arayüzü gizler, güvenliğe güvenmez.
-4. **En az yetki & KVKK.** TC kimlik no modele eklenmez. Öğrenci bilgi formundaki kişisel ve sağlık verileri (adres, telefon, engel, aile ve gelir) yalnızca danışmanlık ve burs değerlendirmesi için, KVKK metnindeki açık rızayla tutulur. Bu verileri yalnızca öğrencinin kendisi, aktif danışmanı ve bölüm başkanı görür (K-125). Kritik işlemler (giriş, öğrenci kaydı görüntüleme, kayıt değişikliği) `AuditLogs` tablosuna yazılır; formun değerleri log'a yazılmaz.
+4. **En az yetki & KVKK.** TC kimlik no modele eklenmez. Öğrenci bilgi formundaki kişisel ve sağlık verileri (fotoğraf, adres, telefon, engel, aile ve gelir) yalnızca danışmanlık ve burs değerlendirmesi için, KVKK metnindeki açık rızayla tutulur. Bu verileri yalnızca öğrencinin kendisi, aktif danışmanı ve bölüm başkanı görür (K-125). Kritik işlemler (giriş, öğrenci kaydı görüntüleme, kayıt değişikliği) `AuditLogs` tablosuna yazılır; formun değerleri log'a yazılmaz.
 5. **Gerçek öğrenci verisi kullanılmaz.** Seed ve test verisi her zaman sahte üretilir (`FakeObisDataSource`).
 6. **Yönetim ekranları sadece web'de.** Mobil uygulama öğrenci ve danışmanın günlük işlerine (randevu, belge, bildirim, öğrenci detayı) odaklanır.
 7. **Normalize şema.** Veri kopyalanmaz; tek bilinçli istisna OBİS verisinin yerel kopyasıdır (gece senkronizasyonu ile güncellenir).
-8. **Dosyalar diskte.** Yüklenen belgeler (PDF/JPG/PNG, boyut sınırlı) sunucu dosya sisteminde tutulur; veritabanında yalnızca meta bilgi saklanır.
+8. **Dosyalar diskte.** Yüklenen belgeler ve fotoğraflar (türü içerikten denetlenir, boyut sınırlı) sunucu dosya sisteminde tutulur; veritabanında yalnızca meta bilgi saklanır. Dosyalar hiçbir zaman statik/herkese açık adresten sunulmaz, yalnızca yetki denetimli uçlardan.
 
 ## Roller
 

@@ -30,6 +30,7 @@ public interface IApplicationDbContext
     DbSet<SyncRun> SyncRuns { get; }
     DbSet<StudentInfoForm> StudentInfoForms { get; }
     DbSet<StudentScholarship> StudentScholarships { get; }
+    DbSet<StudentPhoto> StudentPhotos { get; }
 
     /// <summary>Birden fazla SaveChanges'ı tek transaction'da toplamak için (ör. eski atamayı kapat + yenisini aç).</summary>
     DatabaseFacade Database { get; }

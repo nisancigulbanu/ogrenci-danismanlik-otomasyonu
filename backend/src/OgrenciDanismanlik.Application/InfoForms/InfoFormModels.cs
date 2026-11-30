@@ -81,6 +81,7 @@ public sealed record InfoFormRequest(InfoFormFields Fields, bool DeclarationAcce
 /// <summary>
 /// Formun görüntülenmesi. Form henüz doldurulmadıysa Fields boştur (null); burs satırları formdan bağımsız olduğu için
 /// her zaman döner. İl adları ekranda kolaylık olsun diye ayrıca döner. CanEdit yalnızca öğrencinin kendisi için true'dur.
+/// PhotoUploadedAt: fotoğraf varsa yüklenme zamanı (5.6); fotoğrafın kendisi ayrı, yetkili uçtan okunur.
 /// </summary>
 public sealed record InfoFormResponse(
     int StudentId,
@@ -90,7 +91,8 @@ public sealed record InfoFormResponse(
     DateTime? SubmittedAt,
     DateTime? UpdatedAt,
     bool CanEdit,
-    IReadOnlyList<ScholarshipItem> Scholarships);
+    IReadOnlyList<ScholarshipItem> Scholarships,
+    DateTime? PhotoUploadedAt);
 
 /// <summary>Burs satırı. Name: KYK için sabit ad, "Diğer" için öğrencinin yazdığı kurum adı.</summary>
 public sealed record ScholarshipItem(int Id, ScholarshipType Type, string Name, decimal MonthlyAmount, bool IsRepayable);

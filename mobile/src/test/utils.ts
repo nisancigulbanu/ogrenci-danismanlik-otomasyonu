@@ -88,6 +88,7 @@ export const ok = (body?: unknown): MockResult => ({ status: 200, body })
 
 /** Yükleme (XMLHttpRequest) çağrısı: adres, başlıklar ve gönderilen FormData. */
 export interface UploadCall {
+  method: string
   url: string
   headers: Record<string, string>
   body: FormData
@@ -111,10 +112,12 @@ export function mockUpload(respond: (call: UploadCall) => UploadResult): UploadC
     onerror: (() => void) | null = null
     onabort: (() => void) | null = null
     ontimeout: (() => void) | null = null
+    private method = ''
     private url = ''
     private headers: Record<string, string> = {}
     private done = false
-    open(_method: string, url: string) {
+    open(method: string, url: string) {
+      this.method = method
       this.url = url
     }
     setRequestHeader(name: string, value: string) {
@@ -126,7 +129,7 @@ export function mockUpload(respond: (call: UploadCall) => UploadResult): UploadC
       this.onabort?.()
     }
     send(body: FormData) {
-      const call = { url: this.url, headers: this.headers, body }
+      const call = { method: this.method, url: this.url, headers: this.headers, body }
       calls.push(call)
       const result = respond(call)
       this.upload.onprogress?.({ lengthComputable: true, loaded: 50, total: 100 })

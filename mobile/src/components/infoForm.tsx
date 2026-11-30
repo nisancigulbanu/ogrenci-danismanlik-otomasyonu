@@ -19,6 +19,7 @@ import {
 } from '../lib/infoForm'
 import { colors, controlHeight, fontSizes, radii, spacing } from '../theme'
 import { Badge, ChipGroup, Dialog, EmptyText } from './kit'
+import { StudentPhotoView } from './photo'
 import { AppText, Button, TextField } from './ui'
 
 /*
@@ -208,7 +209,14 @@ export function ScholarshipList({ items }: { items: ScholarshipItem[] }) {
 
 export function InfoFormView({ form }: { form: InfoFormResponse }) {
   const f = form.fields
-  if (!f) return <EmptyText>Öğrenci formu henüz doldurmadı.</EmptyText>
+  if (!f) {
+    return (
+      <View>
+        <StudentPhotoView studentId={form.studentId} uploadedAt={form.photoUploadedAt} />
+        <EmptyText>Öğrenci formu henüz doldurmadı.</EmptyText>
+      </View>
+    )
+  }
   const priority = [
     f.isMartyrOrVeteranRelative && 'Şehit/gazi yakını',
     f.grewUpInStateCare && 'Devlet korumasında büyüdü',
@@ -217,6 +225,7 @@ export function InfoFormView({ form }: { form: InfoFormResponse }) {
   ].filter((x): x is string => Boolean(x))
   return (
     <View testID="info-form-view">
+      <StudentPhotoView studentId={form.studentId} uploadedAt={form.photoUploadedAt} />
       <AppText style={styles.meta}>
         İlk gönderim {formatLocalDate(form.submittedAt!)}
         {form.updatedAt ? ` · son güncelleme ${formatLocalDate(form.updatedAt)}` : ''}

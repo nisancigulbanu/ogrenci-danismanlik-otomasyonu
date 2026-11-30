@@ -171,6 +171,8 @@ export interface UploadOptions {
   /** Yükleme yüzdesi (0–100) */
   onProgress?: (percent: number) => void
   signal?: AbortSignal
+  /** Varsayılan POST; fotoğraf gibi "yerine koy" işlemleri PUT kullanır (5.6). */
+  method?: 'POST' | 'PUT'
 }
 
 /**
@@ -185,7 +187,7 @@ export async function apiUpload<T>(path: string, form: FormData, options: Upload
       return
     }
     const xhr = new XMLHttpRequest()
-    xhr.open('POST', `${API_URL}${path}`)
+    xhr.open(options.method ?? 'POST', `${API_URL}${path}`)
     for (const [name, value] of Object.entries(BASE_HEADERS)) {
       xhr.setRequestHeader(name, value)
     }

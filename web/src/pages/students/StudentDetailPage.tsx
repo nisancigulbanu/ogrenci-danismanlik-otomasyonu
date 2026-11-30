@@ -5,7 +5,6 @@ import { ApiError } from '../../api/client'
 import { studentsApi } from '../../api/students'
 import type { CurrentCourse, StudentDetail } from '../../api/types'
 import { Alert } from '../../components/Alert'
-import { Avatar } from '../../components/Avatar'
 import { Badge } from '../../components/Badge'
 import { Card } from '../../components/Card'
 import { ObsPanel } from '../../components/ObsPanel'
@@ -16,7 +15,9 @@ import { TermGpaChart } from '../../components/TermGpaChart'
 import { newNoteValuesFrom } from '../../lib/appointments'
 import { DocumentsTable } from '../documents/AdvisorDocumentsPage'
 import { educationTypeLabels, formatGpa, formatMonthYear, isGpaBelow, studentStatusLabels } from '../../lib/format'
+import { infoFormsApi } from '../../api/infoForms'
 import { InfoFormCard } from '../infoForm/InfoFormCard'
+import { PhotoOrAvatar } from '../infoForm/PhotoCard'
 import { AdvisorHistoryCard } from './AdvisorHistoryCard'
 import { AlertsCard } from './AlertsCard'
 import { CurriculumProgressCard } from './CurriculumProgressCard'
@@ -74,6 +75,8 @@ function StudentDetailView({ student, mode }: { student: StudentDetail; mode: De
   const newNoteValues = isAdvisor ? newNoteValuesFrom(searchParams) : undefined
   const [showTranscript, setShowTranscript] = useState(false)
   const name = `${student.firstName} ${student.lastName}`
+  // Fotoğraf bilgisi bilgi formu yanıtında (InfoFormCard ile aynı sorgu anahtarı: tek istek atılır)
+  const infoForm = useQuery({ queryKey: ['info-form', student.id], queryFn: () => infoFormsApi.getForStudent(student.id) })
   // Eşik bölüm ayarından gelir (sunucu)
   const threshold = student.gpaRiskThreshold
   const gpaAtRisk = isGpaBelow(student.gpa, threshold)
@@ -84,7 +87,7 @@ function StudentDetailView({ student, mode }: { student: StudentDetail; mode: De
       <ObsPanel title="Öğrenci bilgileri" lastSyncedAt={student.obisLastSyncedAt}>
         <div className={styles.identityCard}>
           <div className={styles.identity}>
-            <Avatar name={name} size={72} />
+            <PhotoOrAvatar path={`/api/students/${student.id}/photo`} uploadedAt={infoForm.data?.photoUploadedAt} name={name} size={72} />
             <div className={styles.identityText}>
               <h1 className={styles.name}>{name}</h1>
               <p>

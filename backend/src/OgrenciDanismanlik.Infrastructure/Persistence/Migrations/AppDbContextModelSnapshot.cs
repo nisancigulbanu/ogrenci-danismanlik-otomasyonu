@@ -1291,6 +1291,35 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.StudentPhoto", b =>
+                {
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("StoredName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime>("UploadedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("StudentId");
+
+                    b.HasIndex("StoredName")
+                        .IsUnique();
+
+                    b.ToTable("StudentPhotos");
+                });
+
             modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.StudentScholarship", b =>
                 {
                     b.Property<int>("Id")
@@ -1907,6 +1936,17 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                     b.HasOne("OgrenciDanismanlik.Domain.Entities.Student", "Student")
                         .WithOne()
                         .HasForeignKey("OgrenciDanismanlik.Domain.Entities.StudentInfoForm", "StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Student");
+                });
+
+            modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.StudentPhoto", b =>
+                {
+                    b.HasOne("OgrenciDanismanlik.Domain.Entities.Student", "Student")
+                        .WithOne()
+                        .HasForeignKey("OgrenciDanismanlik.Domain.Entities.StudentPhoto", "StudentId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 

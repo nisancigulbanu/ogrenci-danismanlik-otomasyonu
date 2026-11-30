@@ -958,6 +958,16 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 - **Karar:** "Diğer" satırlarında öğrenci burs (karşılıksız) ya da kredi (geri ödemeli) seçer (`IsRepayable`). KYK'da tür seçilen seçenekten gelir. Forma zorunlu "Burs veya kredi alıyor musunuz?" sorusu (`ReceivesScholarship`) eklendi: "Evet" ise en az bir satır, "Hayır" ise hiç satır olmamalıdır (form kaydında denetlenir).
 - **Neden:** Burs puanlamasının E kategorisi karşılıksız burs ile krediyi ayırıyor. Açık soru, "hiç girmemiş" ile "almıyor" durumlarını birbirinden ayırır.
 
+### K-131 · Fotoğraf korumalı uçlardan sunulur
+- **Durum:** 5.6 (migration `AddStudentPhotos`, kullanıcı onaylı; KVKK metni 2.1).
+- **Karar:** Fotoğraf belgelerle aynı korumalı depoda tutulur ve hiçbir statik adresten sunulmaz. Yalnızca öğrencinin kendisi (`/api/student/photo`), aktif danışmanı ve bölüm başkanı (`/api/students/{id}/photo`) görür; danışman ve başkan görüntülemesi kayda geçer, yanıtlar `private, no-store` başlığıyla döner. Tür dosya içeriğinden denetlenir (JPG/PNG), boyut en fazla 2 MB. Web'de fotoğraf yetkili istekle indirilip `blob:` adresiyle, mobilde uygulama önbelleğine indirilip gösterilir. KVKK metnine fotoğraf eklendi (2.1, herkes yeniden onaylar).
+- **Neden:** Hocanın KVKK şartı. Access token yalnızca bellekte olduğu için `<img src>` ile doğrudan istek atılamaz; adresin tahmin edilmesi de bir işe yaramaz.
+
+### K-132 · Kamera: web'de tarayıcı API'si, mobilde expo-image-picker
+- **Durum:** 5.6 (yeni paket kullanıcı onaylı).
+- **Karar:** Web'de kamera `getUserMedia` ile açılır, görüntü en fazla 800 px'e küçültülüp JPEG'e çevrilir; paket eklenmedi. Mobilde `expo-image-picker` ile galeri ve kamera kullanılır, fotoğraf 3:4 oranında kırpılır; izin metinleri Türkçe, mikrofon izni istenmez. Fotoğraf formun "Kaydet"inden bağımsız, seçildiği anda yüklenir.
+- **Neden:** Expo'nun resmi paketi kamerayı ve galeriyi tek API'de, izin yönetimiyle birlikte veriyor. Web'de tarayıcının kendi API'si yeterli.
+
 ---
 
 ## Sonraki adımlara bırakılanlar
@@ -971,6 +981,7 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 | Öğrenciye/gruba müfredat ataması, ders eşdeğerlik (intibak) tablosu, CSV içe aktarma | ileride |
 | Gerçek OBİS bağlantısı: Bilgi İşlem erişimi gelince `HttpObisDataSource`'un adresi/sözleşmesi uyarlanır ya da yeni bir `IObisDataSource` yazılır (`Obis:Source`) | ileride |
 | Öğrenci listesinde "formu doldurmuş / doldurmamış" bilgisi ve filtresi (5.4'te yalnızca form uçları ve detay kartı yapıldı) | 5.8 |
+| Web'de fotoğraf kırpma; mobil kamera akışının emülatörde denenmesi (5.6) | ileride |
 | Burs satırında düzenleme (şimdilik sil + yeniden ekle) | ileride |
 | Mock'taki geçici ders/not uçları (`/api/legacy`) ve ilgili ekranlar (K-111) | 5.9 |
 | Web testlerinde ara sıra düşen `students` / `notifications` testleri (zamanlamaya bağlı, 5.1 öncesinde de var) | ileride |

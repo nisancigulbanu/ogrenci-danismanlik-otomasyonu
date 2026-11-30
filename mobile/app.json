@@ -25,7 +25,15 @@
       "expo-router",
       "expo-secure-store",
       "expo-font",
-      "expo-sharing"
+      "expo-sharing",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Bilgi formunuza fotoğraf eklemek için galerinize erişim izni gerekiyor.",
+          "cameraPermission": "Bilgi formunuz için fotoğraf çekmek amacıyla kamera izni gerekiyor.",
+          "microphonePermission": false
+        }
+      ]
     ],
     "scheme": "ogrencidanismanlik"
   }

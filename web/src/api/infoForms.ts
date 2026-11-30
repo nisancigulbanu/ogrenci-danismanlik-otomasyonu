@@ -1,5 +1,5 @@
 import { apiFetch } from './client'
-import type { InfoFormRequest, InfoFormResponse, ProvinceItem, ScholarshipItem, ScholarshipRequest } from './types'
+import type { InfoFormRequest, InfoFormResponse, PhotoInfo, ProvinceItem, ScholarshipItem, ScholarshipRequest } from './types'
 
 export const infoFormsApi = {
   /** Giriş yapmış öğrencinin formu (henüz doldurulmadıysa fields boş). */
@@ -12,5 +12,12 @@ export const infoFormsApi = {
   addScholarship: (request: ScholarshipRequest) =>
     apiFetch<ScholarshipItem>('/api/student/scholarships', { method: 'POST', body: JSON.stringify(request) }),
   removeScholarship: (id: number) => apiFetch<void>(`/api/student/scholarships/${id}`, { method: 'DELETE' }),
+  /** Fotoğraf (5.6): seçildiği anda yüklenir; eskisinin yerine geçer. Okuma apiDownload ile (herkese açık adres yok). */
+  uploadPhoto: (file: Blob) => {
+    const body = new FormData()
+    body.append('File', file, file instanceof File ? file.name : 'kamera.jpg')
+    return apiFetch<PhotoInfo>('/api/student/photo', { method: 'PUT', body })
+  },
+  removePhoto: () => apiFetch<void>('/api/student/photo', { method: 'DELETE' }),
   provinces: () => apiFetch<ProvinceItem[]>('/api/reference/provinces'),
 }

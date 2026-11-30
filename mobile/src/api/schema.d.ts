@@ -2292,6 +2292,122 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/student/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "image/jpeg": components["schemas"]["FileStreamResult"];
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": {
+                        File?: components["schemas"]["IFormFile"];
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["PhotoInfo"];
+                        "application/json": components["schemas"]["PhotoInfo"];
+                        "text/json": components["schemas"]["PhotoInfo"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/students/{studentId}/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    studentId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "image/jpeg": components["schemas"]["FileStreamResult"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/student/dashboard": {
         parameters: {
             query?: never;
@@ -3083,6 +3199,8 @@ export interface components {
             updatedAt: null | string;
             canEdit: boolean;
             scholarships: components["schemas"]["ScholarshipItem"][];
+            /** Format: date-time */
+            photoUploadedAt: null | string;
         };
         KvkkNotice: {
             version: string;
@@ -3247,6 +3365,12 @@ export interface components {
         };
         /** @enum {unknown} */
         ParentsRelationship: "Together" | "Divorced" | "Separated" | null;
+        PhotoInfo: {
+            /** Format: date-time */
+            uploadedAt: string;
+            /** Format: int64 */
+            sizeBytes: number;
+        };
         PlannedMeeting: {
             /** Format: int32 */
             studentId: number;

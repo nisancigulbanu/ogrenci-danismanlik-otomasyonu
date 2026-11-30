@@ -6,6 +6,7 @@ import { infoFormsApi } from '../../api/infoForms'
 import type { InfoFormResponse, ProvinceItem } from '../../api/types'
 import { choices, ChoiceField, ProvinceField, YesNoField } from '../../components/infoForm'
 import { Card, Checkbox, DateField, SubTitle, TextArea } from '../../components/kit'
+import { StudentPhotoSection } from '../../components/photo'
 import { ScholarshipsEditor } from '../../components/scholarships'
 import { Alert, AppText, Button, Loading, Screen, TextField } from '../../components/ui'
 import { errorText } from '../../hooks/mutations'
@@ -130,6 +131,8 @@ function Editor({
       </AppText>
       {savedMessage ? <Alert variant="info">Formunuz kaydedildi. Danışmanınız ve bölüm başkanınız güncel bilgileri görebilir.</Alert> : null}
       {errorSummary}
+
+      <StudentPhotoSection uploadedAt={saved.photoUploadedAt} />
 
       <Card title="Kişisel bilgiler">
         <View style={styles.stack}>

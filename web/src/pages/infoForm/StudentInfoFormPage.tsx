@@ -33,12 +33,13 @@ import {
 } from '../../lib/infoForm'
 import { errorText } from '../appointments/useAppointmentMutation'
 import styles from './InfoForm.module.css'
+import { StudentPhotoCard } from './PhotoCard'
 import { ScholarshipsEditor } from './ScholarshipsEditor'
 
 /**
  * Öğrenci bilgi formu (5.4): kişisel bilgiler, sağlık ve özel durumlar, anne-baba, aile ve ekonomik durum, öğrencinin geliri.
  * Formu yalnızca öğrenci doldurur; danışmanı ve bölüm başkanı salt okunur görür. KVKK onayı hesap kapısında alınır.
- * Burs satırları (5.5) formdan bağımsız, hemen kaydedilir (ScholarshipsEditor). Fotoğraf 5.6'da eklenecek.
+ * Burs satırları (5.5) formdan bağımsız, hemen kaydedilir (ScholarshipsEditor). Fotoğraf (5.6) da ayrı, seçildiği anda yüklenir (StudentPhotoCard).
  */
 export function StudentInfoFormPage() {
   const query = useQuery({ queryKey: ['info-form', 'mine'], queryFn: infoFormsApi.getMine })
@@ -155,6 +156,8 @@ function InfoFormEditor({
       </div>
 
       <form className={styles.form} onSubmit={submit} noValidate>
+        <StudentPhotoCard uploadedAt={saved.photoUploadedAt} />
+
         <Card title="Kişisel bilgiler">
           <div className={styles.grid}>
             {text('birthDate', 'Doğum tarihi', { type: 'date' })}

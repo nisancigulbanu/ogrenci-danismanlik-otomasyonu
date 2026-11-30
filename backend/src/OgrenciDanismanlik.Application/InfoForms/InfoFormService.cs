@@ -176,8 +176,12 @@ public class InfoFormService(
                 .ToListAsync(cancellationToken))
             .Select(ScholarshipRules.ToItem)
             .ToList();
+        var photoUploadedAt = await db.StudentPhotos.AsNoTracking()
+            .Where(p => p.StudentId == studentId)
+            .Select(p => (DateTime?)p.UploadedAt)
+            .SingleOrDefaultAsync(cancellationToken);
         return form is null
-            ? new InfoFormResponse(studentId, null, null, null, null, null, canEdit, scholarships)
+            ? new InfoFormResponse(studentId, null, null, null, null, null, canEdit, scholarships, photoUploadedAt)
             : new InfoFormResponse(
                 studentId,
                 InfoFormRules.ToFields(form),
@@ -186,7 +190,8 @@ public class InfoFormService(
                 form.SubmittedAt,
                 form.UpdatedAt,
                 canEdit,
-                scholarships);
+                scholarships,
+                photoUploadedAt);
     }
 
     private static ServiceResult<T> Fail<T>(ServiceError error, string message) => ServiceResult<T>.Fail(error, message);

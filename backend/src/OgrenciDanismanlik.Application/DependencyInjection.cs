@@ -45,6 +45,7 @@ public static class DependencyInjection
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<ISyncAdminService, SyncAdminService>();
         services.AddScoped<IInfoFormService, InfoFormService>();
+        services.AddScoped<IPhotoService, PhotoService>();
         return services;
     }
 }
