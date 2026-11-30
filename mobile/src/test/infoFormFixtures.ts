@@ -44,11 +44,12 @@ export const filledFields: InfoFormFields = {
   employment: 'PartTime',
   studentMonthlyIncome: 8000,
   otherNotes: null,
+  receivesScholarship: true,
 }
 
 /** Henüz doldurulmamış form yanıtı. */
 export function emptyForm(studentId: number, canEdit: boolean): InfoFormResponse {
-  return { studentId, fields: null, birthProvinceName: null, familyProvinceName: null, submittedAt: null, updatedAt: null, canEdit }
+  return { studentId, fields: null, birthProvinceName: null, familyProvinceName: null, submittedAt: null, updatedAt: null, canEdit, scholarships: [] }
 }
 
 export function filledForm(studentId: number, canEdit: boolean): InfoFormResponse {
@@ -60,6 +61,10 @@ export function filledForm(studentId: number, canEdit: boolean): InfoFormRespons
     submittedAt: '2026-11-20T09:00:00Z',
     updatedAt: null,
     canEdit,
+    scholarships: [
+      { id: 1, type: 'KykLoan', name: 'KYK Öğrenim Kredisi', monthlyAmount: 3000, isRepayable: true },
+      { id: 2, type: 'Other', name: 'Türkiye Diyanet Vakfı', monthlyAmount: 1500, isRepayable: false },
+    ],
   }
 }
 

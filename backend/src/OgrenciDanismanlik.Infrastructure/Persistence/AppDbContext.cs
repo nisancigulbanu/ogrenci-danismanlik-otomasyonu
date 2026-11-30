@@ -35,6 +35,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<SyncRun> SyncRuns => Set<SyncRun>();
     public DbSet<StudentInfoForm> StudentInfoForms => Set<StudentInfoForm>();
+    public DbSet<StudentScholarship> StudentScholarships => Set<StudentScholarship>();
 
     // Kimlik doğrulama (Identity tabloları base sınıftan gelir)
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
@@ -72,6 +73,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
         configurationBuilder.Properties<EducationLevel>().HaveConversion<string>().HaveMaxLength(20);
         configurationBuilder.Properties<EmploymentStatus>().HaveConversion<string>().HaveMaxLength(20);
         configurationBuilder.Properties<StudentEmployment>().HaveConversion<string>().HaveMaxLength(20);
+        configurationBuilder.Properties<ScholarshipType>().HaveConversion<string>().HaveMaxLength(20);
 
         // Not ortalamaları 0.00–4.00 aralığında
         configurationBuilder.Properties<decimal>().HavePrecision(3, 2);

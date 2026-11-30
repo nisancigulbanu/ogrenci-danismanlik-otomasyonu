@@ -948,6 +948,16 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
   - **Danışman görünümü:** Danışman, öğrenci detayında formu salt okunur görür; bölümler kapalı başlar.
 - **Neden:** Mobil kısıtları ve paket ekleme kuralı. Sağlık bilgisi ekranda ancak açıkça istenince görünür.
 
+### K-129 · Burs satırları formdan ayrı kaydedilir
+- **Durum:** 5.5 (kullanıcı kararı; migration `AddStudentScholarships`, onaylı).
+- **Karar:** Her burs `StudentScholarships` tablosunda ayrı bir satırdır ve `POST`/`DELETE /api/student/scholarships` ile hemen kaydedilir. Bilgi formunun kaydı satırlara dokunmaz. KYK Bursu ile KYK Öğrenim Kredisi aynı anda bulunamaz; kural hem serviste hem koşullu tekil indeksle veritabanında uygulanır.
+- **Neden:** Hoca, form yeniden kaydedilince satırların kaybolmamasını istedi; referans projede tam bu hata vardı. Satırlar formun gövdesinde hiç taşınmadığı için kaybolamazlar.
+
+### K-130 · "Diğer" bursların türü ve "burs alıyor mu" sorusu
+- **Durum:** 5.5 (kullanıcı kararı).
+- **Karar:** "Diğer" satırlarında öğrenci burs (karşılıksız) ya da kredi (geri ödemeli) seçer (`IsRepayable`). KYK'da tür seçilen seçenekten gelir. Forma zorunlu "Burs veya kredi alıyor musunuz?" sorusu (`ReceivesScholarship`) eklendi: "Evet" ise en az bir satır, "Hayır" ise hiç satır olmamalıdır (form kaydında denetlenir).
+- **Neden:** Burs puanlamasının E kategorisi karşılıksız burs ile krediyi ayırıyor. Açık soru, "hiç girmemiş" ile "almıyor" durumlarını birbirinden ayırır.
+
 ---
 
 ## Sonraki adımlara bırakılanlar
@@ -961,6 +971,7 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 | Öğrenciye/gruba müfredat ataması, ders eşdeğerlik (intibak) tablosu, CSV içe aktarma | ileride |
 | Gerçek OBİS bağlantısı: Bilgi İşlem erişimi gelince `HttpObisDataSource`'un adresi/sözleşmesi uyarlanır ya da yeni bir `IObisDataSource` yazılır (`Obis:Source`) | ileride |
 | Öğrenci listesinde "formu doldurmuş / doldurmamış" bilgisi ve filtresi (5.4'te yalnızca form uçları ve detay kartı yapıldı) | 5.8 |
+| Burs satırında düzenleme (şimdilik sil + yeniden ekle) | ileride |
 | Mock'taki geçici ders/not uçları (`/api/legacy`) ve ilgili ekranlar (K-111) | 5.9 |
 | Web testlerinde ara sıra düşen `students` / `notifications` testleri (zamanlamaya bağlı, 5.1 öncesinde de var) | ileride |
 | Birden çok sunucuda çalıştırılırsa senkronizasyon kilidinin veritabanına taşınması (K-103) | ileride |

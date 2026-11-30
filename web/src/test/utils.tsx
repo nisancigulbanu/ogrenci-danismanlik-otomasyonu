@@ -14,7 +14,7 @@ type Handler = (request: { body: unknown; headers: Record<string, string>; query
 
 /** Henüz doldurulmamış bilgi formu yanıtı. */
 export function emptyInfoForm(studentId: number, canEdit: boolean): InfoFormResponse {
-  return { studentId, fields: null, birthProvinceName: null, familyProvinceName: null, submittedAt: null, updatedAt: null, canEdit }
+  return { studentId, fields: null, birthProvinceName: null, familyProvinceName: null, submittedAt: null, updatedAt: null, canEdit, scholarships: [] }
 }
 
 /** Her testte tanımlanmasına gerek olmayan istekler (üst bardaki dönem rozeti). Test kendi yanıtını verebilir. */

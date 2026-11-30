@@ -6,6 +6,7 @@ import { infoFormsApi } from '../../api/infoForms'
 import type { InfoFormResponse, ProvinceItem } from '../../api/types'
 import { choices, ChoiceField, ProvinceField, YesNoField } from '../../components/infoForm'
 import { Card, Checkbox, DateField, SubTitle, TextArea } from '../../components/kit'
+import { ScholarshipsEditor } from '../../components/scholarships'
 import { Alert, AppText, Button, Loading, Screen, TextField } from '../../components/ui'
 import { errorText } from '../../hooks/mutations'
 import { formatLocalDate } from '../../lib/format'
@@ -92,7 +93,7 @@ function Editor({
     setSavedMessage(false)
   }
   const submit = () => {
-    const found = validateDraft(draft)
+    const found = validateDraft(draft, saved.scholarships.length)
     setErrors(found)
     if (Object.keys(found).length === 0) save.mutate()
   }
@@ -212,7 +213,8 @@ function Editor({
         <View style={styles.stack}>
           {choice('employment', 'Çalışma durumunuz *', studentEmploymentLabels)}
           {draft.employment && draft.employment !== 'None' ? text('studentMonthlyIncome', 'Aylık geliriniz (TL)', 'decimal-pad') : null}
-          <AppText style={styles.note}>Aldığınız burslar bir sonraki adımda bu forma ayrı satırlar olarak eklenecek.</AppText>
+          {yesNo('receivesScholarship', 'Burs veya kredi alıyor musunuz? *')}
+          {draft.receivesScholarship === 'true' || saved.scholarships.length > 0 ? <ScholarshipsEditor items={saved.scholarships} /> : null}
         </View>
       </Card>
 

@@ -1743,6 +1743,84 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/student/scholarships": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ScholarshipRequest"];
+                    "text/json": components["schemas"]["ScholarshipRequest"];
+                    "application/*+json": components["schemas"]["ScholarshipRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ScholarshipItem"];
+                        "application/json": components["schemas"]["ScholarshipItem"];
+                        "text/json": components["schemas"]["ScholarshipItem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/student/scholarships/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/students/{studentId}/info-form": {
         parameters: {
             query?: never;
@@ -2987,6 +3065,7 @@ export interface components {
             /** Format: double */
             studentMonthlyIncome: null | number;
             otherNotes: null | string;
+            receivesScholarship: null | boolean;
         };
         InfoFormRequest: {
             fields: components["schemas"]["InfoFormFields"];
@@ -3003,6 +3082,7 @@ export interface components {
             /** Format: date-time */
             updatedAt: null | string;
             canEdit: boolean;
+            scholarships: components["schemas"]["ScholarshipItem"][];
         };
         KvkkNotice: {
             version: string;
@@ -3205,6 +3285,24 @@ export interface components {
             status: components["schemas"]["DocumentStatus"];
             note: null | string;
         };
+        ScholarshipItem: {
+            /** Format: int32 */
+            id: number;
+            type: components["schemas"]["ScholarshipType"];
+            name: string;
+            /** Format: double */
+            monthlyAmount: number;
+            isRepayable: boolean;
+        };
+        ScholarshipRequest: {
+            type: null | components["schemas"]["ScholarshipType"];
+            institutionName: null | string;
+            /** Format: double */
+            monthlyAmount: null | number;
+            isRepayable: null | boolean;
+        };
+        /** @enum {unknown} */
+        ScholarshipType: "KykScholarship" | "KykLoan" | "Other";
         SharedNoteList: {
             items: components["schemas"]["SharedNoteSummary"][];
             /** Format: int32 */

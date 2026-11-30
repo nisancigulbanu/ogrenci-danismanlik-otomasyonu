@@ -141,5 +141,5 @@ public class InfoFormRulesTests
         HouseholdSize: 4, HouseholdMonthlyIncome: 40000m, FamilyHome: FamilyHome.Owned, RealEstateCount: 0, VehicleCount: 1,
         HasDisabledOrDependentFamilyMember: false, DisabledOrDependentFamilyMemberDescription: null,
         SiblingCount: 1, SiblingsInUniversity: 0, SiblingsInHighSchool: 1, SiblingsInPrimarySchool: 0,
-        Employment: StudentEmployment.PartTime, StudentMonthlyIncome: 8000m, OtherNotes: null);
+        Employment: StudentEmployment.PartTime, StudentMonthlyIncome: 8000m, OtherNotes: null, ReceivesScholarship: false);
 }

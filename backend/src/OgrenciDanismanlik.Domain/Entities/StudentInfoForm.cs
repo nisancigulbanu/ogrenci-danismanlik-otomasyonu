@@ -111,6 +111,12 @@ public class StudentInfoForm : IAuditedEntity
     public StudentEmployment Employment { get; set; }
     public decimal? StudentMonthlyIncome { get; set; }
 
+    /// <summary>
+    /// "Burs veya kredi alıyor musunuz?" (5.5). Satırlar ayrı tabloda (StudentScholarships); bu soru "hiç girmemiş" ile
+    /// "almıyor"u ayırır. Evet ise en az bir satır, hayır ise hiç satır olmamalıdır (form kaydedilirken denetlenir).
+    /// </summary>
+    public bool ReceivesScholarship { get; set; }
+
     // ---- Diğer ----
     public string? OtherNotes { get; set; }
 

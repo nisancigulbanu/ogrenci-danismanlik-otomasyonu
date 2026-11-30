@@ -36,6 +36,7 @@ async function fillRequired() {
     'Milli sporcu musunuz? *',
     'Son bir yıl içinde afetzede oldunuz mu? *',
     'Ailenizde %40 ve üzeri engelli ya da bakıma muhtaç hasta biri var mı? *',
+    'Burs veya kredi alıyor musunuz? *',
   ]) {
     await choose(question, 'Hayır')
   }
@@ -104,6 +105,7 @@ describe('bilgi formu (öğrenci)', () => {
       householdMonthlyIncome: 25000,
       familyHome: 'Rented',
       employment: 'None',
+      receivesScholarship: false,
       mother: { isAlive: true },
       father: { isAlive: false },
     })
@@ -127,6 +129,59 @@ describe('bilgi formu (öğrenci)', () => {
   })
 })
 
+describe('burslarım (öğrenci)', () => {
+  it('adds a KYK row immediately and then hides the other KYK option', async () => {
+    let sent: unknown
+    const { calls } = await openAsStudent('/ogrenci/bilgi-formu', {
+      'POST /api/student/scholarships': ({ body }) => {
+        sent = body
+        return { status: 201, body: { id: 5, type: 'KykScholarship', name: 'KYK Bursu', monthlyAmount: 3000, isRepayable: false } }
+      },
+    })
+    await screen.findByText('Formu gönder', {}, slow)
+    await choose('Burs veya kredi alıyor musunuz? *', 'Evet')
+
+    await fireEvent.press(screen.getByText('Burs ekle'))
+    expect(screen.getByText('Burs türünü seçin.')).toBeTruthy()
+    await choose('Eklenecek burs türü', 'KYK Bursu')
+    await fireEvent.changeText(screen.getByLabelText('Aylık tutar (TL)'), '3.000')
+    await fireEvent.press(screen.getByText('Burs ekle'))
+
+    expect(await screen.findByTestId('scholarship-row')).toBeTruthy()
+    expect(sent).toEqual({ type: 'KykScholarship', institutionName: null, monthlyAmount: 3000, isRepayable: null })
+    expect(within(screen.getByLabelText('Eklenecek burs türü')).queryByLabelText('KYK Öğrenim Kredisi')).toBeNull()
+    expect(screen.getByText(/aynı anda seçilemez/)).toBeTruthy()
+    expect(calls.some((c) => c.key === 'PUT /api/student/info-form')).toBe(false)
+  })
+
+  it('asks for institution name and burs/kredi choice for other institutions', async () => {
+    await openAsStudent('/ogrenci/bilgi-formu')
+    await screen.findByText('Formu gönder', {}, slow)
+    await choose('Burs veya kredi alıyor musunuz? *', 'Evet')
+
+    await choose('Eklenecek burs türü', 'Başka kurum, vakıf veya belediye')
+    await fireEvent.press(screen.getByText('Burs ekle'))
+
+    expect(screen.getByText('Kurum adı zorunludur.')).toBeTruthy()
+    expect(screen.getByText('Burs mu kredi mi olduğunu seçin.')).toBeTruthy()
+    expect(screen.getByText('Aylık tutar zorunludur.')).toBeTruthy()
+  })
+
+  it('deletes a row after confirmation', async () => {
+    const { calls } = await openAsStudent('/ogrenci/bilgi-formu', {
+      'GET /api/student/info-form': () => ok(filledForm(1, true)),
+      'DELETE /api/student/scholarships/2': () => ({ status: 204 }),
+    })
+    expect(await screen.findAllByTestId('scholarship-row', {}, slow)).toHaveLength(2)
+
+    await fireEvent.press(screen.getByLabelText('Sil: Türkiye Diyanet Vakfı'))
+    await fireEvent.press(screen.getByText('Satırı sil'))
+
+    await waitFor(() => expect(screen.getAllByTestId('scholarship-row')).toHaveLength(1))
+    expect(calls.some((c) => c.key === 'DELETE /api/student/scholarships/2')).toBe(true)
+  })
+})
+
 describe('bilgi formu (danışman)', () => {
   const advisor = user({ userName: 'ayse.kaya', displayName: 'Dr. Öğr. Üyesi Ayşe Kaya', roles: ['Advisor'], studentId: null, advisorId: 1 })
 
@@ -147,6 +202,11 @@ describe('bilgi formu (danışman)', () => {
     expect(within(view).getByText('Evet, %40')).toBeTruthy()
     await fireEvent.press(within(view).getByLabelText('Baba'))
     expect(within(view).getByText('Hayır (vefat 2020)')).toBeTruthy()
+    await fireEvent.press(within(view).getByLabelText('Geliri, bursları ve diğer'))
+    const list = within(view).getByTestId('scholarship-list')
+    expect(within(list).getByText('KYK Öğrenim Kredisi')).toBeTruthy()
+    expect(within(list).getByText('Kredi')).toBeTruthy()
+    expect(within(list).getByText('Türkiye Diyanet Vakfı')).toBeTruthy()
   })
 
   it('says when the student has not filled the form', async () => {

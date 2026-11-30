@@ -22,6 +22,7 @@ import {
 } from '../../lib/infoForm'
 import { errorText } from '../appointments/useAppointmentMutation'
 import styles from './InfoForm.module.css'
+import { ScholarshipList } from './ScholarshipsEditor'
 
 /**
  * Öğrenci detayında bilgi formu (5.4), salt okunur. Danışman kendi aktif öğrencisi için, bölüm başkanı bölümündeki
@@ -169,9 +170,13 @@ export function InfoFormView({ form }: { form: InfoFormResponse }) {
         </Item>
       </Section>
 
-      <Section title="Öğrencinin geliri ve diğer">
+      <Section title="Geliri, bursları ve diğer">
         <Item label="Çalışma durumu">{label(studentEmploymentLabels, f.employment)}</Item>
         {f.employment && f.employment !== 'None' ? <Item label="Aylık geliri">{formatAmount(f.studentMonthlyIncome)}</Item> : null}
+        <Item label="Burs veya kredi alıyor mu?">{yesNo(f.receivesScholarship)}</Item>
+        <Item label="Burslar ve krediler" wide>
+          <ScholarshipList items={form.scholarships} />
+        </Item>
         <Item label="Belirtmek istedikleri" wide>
           {f.otherNotes}
         </Item>

@@ -310,6 +310,11 @@ describe('Öğrenci detay', () => {
     expect(within(family).getByText('25.000,5 TL')).toBeInTheDocument()
     expect(within(family).getByText('Ankara')).toBeInTheDocument()
     expect(within(card).getByText('Baba').closest('details')).toHaveTextContent('Hayır (vefat 2020)')
+    // Burslar (5.5): her kurum ayrı satır, burs/kredi metinle
+    const income = within(card).getByText('Geliri, bursları ve diğer').closest('details')!
+    expect(within(income).getByText('KYK Öğrenim Kredisi')).toBeInTheDocument()
+    expect(within(income).getByText('Türkiye Diyanet Vakfı')).toBeInTheDocument()
+    expect(within(income).getByText('Kredi')).toBeInTheDocument()
     expect(within(card).queryByRole('button')).not.toBeInTheDocument()
   })
 

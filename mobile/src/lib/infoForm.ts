@@ -9,6 +9,8 @@ import type {
   MaritalStatus,
   ParentInfo,
   ParentsRelationship,
+  ScholarshipItem,
+  ScholarshipType,
   StudentEmployment,
   StudentHousing,
 } from '../api/types'
@@ -103,6 +105,7 @@ const booleanKeys = new Set<string>([
   'isDisasterVictim',
   'hasDisabledOrDependentFamilyMember',
   'isAlive',
+  'receivesScholarship',
 ])
 
 const parentKeys: (keyof ParentInfo)[] = ['fullName', 'isAlive', 'deathYear', 'phone', 'education', 'employment', 'occupation', 'monthlyIncome']
@@ -147,6 +150,7 @@ const scalarKeys: ScalarKey[] = [
   'employment',
   'studentMonthlyIncome',
   'otherNotes',
+  'receivesScholarship',
 ]
 
 function toText(key: string, value: unknown): string {
@@ -214,13 +218,14 @@ const requiredLabels: Partial<Record<ScalarKey, string>> = {
   siblingsInHighSchool: 'Lisede okuyan kardeş sayısı',
   siblingsInPrimarySchool: 'İlköğretimde okuyan kardeş sayısı',
   employment: 'Çalışma durumunuz',
+  receivesScholarship: 'Bu soru',
 }
 
 /**
  * İstemci tarafı ön kontrol: zorunlu alanlar ve sayı biçimi. Anahtarlar sunucunun hata anahtarlarıyla aynıdır
  * ("householdSize", "mother.isAlive"), böylece iki kaynaktan gelen hatalar aynı alanın altında gösterilir.
  */
-export function validateDraft(draft: InfoFormDraft): Record<string, string> {
+export function validateDraft(draft: InfoFormDraft, scholarshipCount = 0): Record<string, string> {
   const errors: Record<string, string> = {}
   const request = toRequest(draft)
   const fields = request.fields as Record<string, unknown>
@@ -252,10 +257,28 @@ export function validateDraft(draft: InfoFormDraft): Record<string, string> {
   if (request.fields.mother?.isAlive === true && request.fields.father?.isAlive === true && fields.parentsRelationship === null) {
     errors.parentsRelationship = 'Anne-babanın durumu zorunludur.'
   }
+  // Burs satırları ayrı kaydedilir; "Evet" ise en az bir satır, "Hayır" ise hiç satır olmamalı (sunucu da denetler)
+  if (fields.receivesScholarship === true && scholarshipCount === 0) {
+    errors.receivesScholarship = 'Aldığınız burs ve kredileri aşağıdaki listeye ekleyin.'
+  } else if (fields.receivesScholarship === false && scholarshipCount > 0) {
+    errors.receivesScholarship = 'Listede burs satırları var; "Evet"i seçin ya da satırları silin.'
+  }
   if (!draft.declarationAccepted) {
     errors.declarationAccepted = 'Bilgilerin doğruluğunu beyan etmeniz gerekiyor.'
   }
   return errors
+}
+
+export const kykOptions: { type: ScholarshipType; label: string }[] = [
+  { type: 'KykScholarship', label: 'KYK Bursu' },
+  { type: 'KykLoan', label: 'KYK Öğrenim Kredisi' },
+]
+
+export const kykConflictMessage = 'KYK Bursu ve KYK Öğrenim Kredisi aynı anda seçilemez.'
+
+/** "3.000 TL / ay · burs" */
+export function describeScholarship(item: ScholarshipItem): string {
+  return `${formatAmount(item.monthlyAmount)} / ay · ${item.isRepayable ? 'kredi (geri ödemeli)' : 'burs (karşılıksız)'}`
 }
 
 /** "Evet" / "Hayır" / "—" */

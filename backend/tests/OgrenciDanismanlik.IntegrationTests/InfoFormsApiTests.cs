@@ -118,7 +118,7 @@ public class InfoFormsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
             "isMartyrOrVeteranRelative", "grewUpInStateCare", "isNationalAthlete", "isDisasterVictim",
             "mother.isAlive", "father.isAlive", "householdSize", "householdMonthlyIncome", "familyHome",
             "hasDisabledOrDependentFamilyMember", "siblingCount", "siblingsInUniversity", "siblingsInHighSchool",
-            "siblingsInPrimarySchool", "employment", "declarationAccepted"
+            "siblingsInPrimarySchool", "employment", "receivesScholarship", "declarationAccepted"
         ];
         Assert.Equal(required.Order(), errors.Keys.Order());
         Assert.Equal("Hanedeki kişi sayısı zorunludur.", errors["householdSize"]);
@@ -311,7 +311,8 @@ public class InfoFormsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
         SiblingsInUniversity = 1,
         SiblingsInHighSchool = 1,
         SiblingsInPrimarySchool = 0,
-        Employment = StudentEmployment.None
+        Employment = StudentEmployment.None,
+        ReceivesScholarship = false
     };
 
     internal static InfoFormFields EmptyFields() => new(
@@ -319,7 +320,7 @@ public class InfoFormsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
         null, null, null, null, null, null, null, null, null, null, null,
         null, null,
         null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-        null, null, null);
+        null, null, null, null);
 
     private async Task SaveAsync(HttpClient client, InfoFormFields fields)
     {

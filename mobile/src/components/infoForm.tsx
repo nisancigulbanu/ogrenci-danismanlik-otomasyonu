@@ -1,10 +1,11 @@
 import { useState, type ReactNode } from 'react'
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { ChevronDown, ChevronRight } from 'lucide-react-native'
-import type { InfoFormResponse, ParentInfo, ProvinceItem } from '../api/types'
+import type { InfoFormResponse, ParentInfo, ProvinceItem, ScholarshipItem } from '../api/types'
 import { formatDate, formatLocalDate } from '../lib/format'
 import {
   bloodTypeLabels,
+  describeScholarship,
   educationLevelLabels,
   employmentStatusLabels,
   familyHomeLabels,
@@ -187,6 +188,24 @@ function ParentItems({ parent }: { parent: ParentInfo | null | undefined }) {
   )
 }
 
+/** Burs ve kredi satırları, salt okunur (danışman). Burs/kredi ayrımı rozette metinle. */
+export function ScholarshipList({ items }: { items: ScholarshipItem[] }) {
+  if (items.length === 0) return <EmptyText>Burs veya kredi satırı yok.</EmptyText>
+  return (
+    <View style={styles.sectionBody} testID="scholarship-list">
+      {items.map((item) => (
+        <View key={item.id} style={styles.scholarshipRow}>
+          <View style={styles.flex}>
+            <AppText weight="semibold">{item.name}</AppText>
+            <AppText style={styles.itemLabel}>{describeScholarship(item)}</AppText>
+          </View>
+          <Badge tone={item.isRepayable ? 'neutral' : 'info'}>{item.isRepayable ? 'Kredi' : 'Burs'}</Badge>
+        </View>
+      ))}
+    </View>
+  )
+}
+
 export function InfoFormView({ form }: { form: InfoFormResponse }) {
   const f = form.fields
   if (!f) return <EmptyText>Öğrenci formu henüz doldurmadı.</EmptyText>
@@ -257,9 +276,11 @@ export function InfoFormView({ form }: { form: InfoFormResponse }) {
           {`${f.siblingCount} kardeş · üniversitede ${f.siblingsInUniversity}, lisede ${f.siblingsInHighSchool}, ilköğretimde ${f.siblingsInPrimarySchool}`}
         </Item>
       </Section>
-      <Section title="Öğrencinin geliri ve diğer">
+      <Section title="Geliri, bursları ve diğer">
         <Item label="Çalışma durumu">{label(studentEmploymentLabels, f.employment)}</Item>
         {f.employment && f.employment !== 'None' ? <Item label="Aylık geliri">{formatAmount(f.studentMonthlyIncome)}</Item> : null}
+        <Item label="Burs veya kredi alıyor mu?">{yesNo(f.receivesScholarship)}</Item>
+        <ScholarshipList items={form.scholarships} />
         <Item label="Belirtmek istedikleri">{f.otherNotes}</Item>
       </Section>
     </View>
@@ -295,4 +316,14 @@ const styles = StyleSheet.create({
   item: { gap: 2 },
   itemLabel: { fontSize: fontSizes.sm, color: colors.textMuted },
   itemValue: { fontSize: fontSizes.md, color: colors.text },
+  flex: { flex: 1 },
+  scholarshipRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    padding: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radii.md,
+  },
 })

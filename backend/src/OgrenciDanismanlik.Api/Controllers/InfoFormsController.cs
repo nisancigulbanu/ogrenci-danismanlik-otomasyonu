@@ -23,6 +23,23 @@ public class InfoFormsController(IInfoFormService forms) : ApiControllerBase
     public async Task<ActionResult<InfoFormResponse>> SaveMine(InfoFormRequest request, CancellationToken cancellationToken) =>
         FromResult(await forms.SaveMineAsync(request, cancellationToken));
 
+    /// <summary>
+    /// Burs satırı ekler (5.5). Form kaydından bağımsızdır: satır hemen kaydedilir, formun "Kaydet"i satırlara dokunmaz.
+    /// KYK Bursu ve KYK Öğrenim Kredisi aynı anda bulunamaz.
+    /// </summary>
+    [HttpPost("api/student/scholarships")]
+    [Authorize(Roles = Roles.Student)]
+    [ProducesResponseType(StatusCodes.Status201Created)]
+    public async Task<ActionResult<ScholarshipItem>> AddScholarship(ScholarshipRequest request, CancellationToken cancellationToken) =>
+        FromCreatedResult(await forms.AddScholarshipAsync(request, cancellationToken), item => $"/api/student/scholarships/{item.Id}");
+
+    /// <summary>Öğrencinin kendi burs satırını siler.</summary>
+    [HttpDelete("api/student/scholarships/{id:int}")]
+    [Authorize(Roles = Roles.Student)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<ActionResult> DeleteScholarship(int id, CancellationToken cancellationToken) =>
+        FromNoContentResult(await forms.DeleteScholarshipAsync(id, cancellationToken));
+
     /// <summary>Öğrencinin bilgi formu, salt okunur (aktif danışmanı ve bölüm yetkilisi).</summary>
     [HttpGet("api/students/{studentId:int}/info-form")]
     [Authorize(Roles = $"{Roles.Advisor},{Roles.DepartmentAdmin}")]

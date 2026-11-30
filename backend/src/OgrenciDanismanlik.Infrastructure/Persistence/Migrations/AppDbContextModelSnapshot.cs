@@ -1245,6 +1245,9 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                     b.Property<int>("RealEstateCount")
                         .HasColumnType("int");
 
+                    b.Property<bool>("ReceivesScholarship")
+                        .HasColumnType("bit");
+
                     b.Property<int>("SiblingCount")
                         .HasColumnType("int");
 
@@ -1285,6 +1288,52 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_StudentInfoForms_DisabilityPercentage", "[DisabilityPercentage] IS NULL OR ([DisabilityPercentage] BETWEEN 1 AND 100)");
 
                             t.HasCheckConstraint("CK_StudentInfoForms_HouseholdSize", "[HouseholdSize] >= 1");
+                        });
+                });
+
+            modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.StudentScholarship", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("InstitutionName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<bool>("IsRepayable")
+                        .HasColumnType("bit");
+
+                    b.Property<decimal>("MonthlyAmount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex(new[] { "StudentId" }, "IX_StudentScholarships_StudentId");
+
+                    b.HasIndex(new[] { "StudentId" }, "UX_StudentScholarships_OneKykPerStudent")
+                        .IsUnique()
+                        .HasFilter("[Type] IN (N'KykScholarship', N'KykLoan')");
+
+                    b.ToTable("StudentScholarships", t =>
+                        {
+                            t.HasCheckConstraint("CK_StudentScholarships_InstitutionName", "([Type] = N'Other' AND [InstitutionName] IS NOT NULL) OR ([Type] <> N'Other' AND [InstitutionName] IS NULL)");
+
+                            t.HasCheckConstraint("CK_StudentScholarships_MonthlyAmount", "[MonthlyAmount] > 0");
                         });
                 });
 
@@ -1858,6 +1907,17 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                     b.HasOne("OgrenciDanismanlik.Domain.Entities.Student", "Student")
                         .WithOne()
                         .HasForeignKey("OgrenciDanismanlik.Domain.Entities.StudentInfoForm", "StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Student");
+                });
+
+            modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.StudentScholarship", b =>
+                {
+                    b.HasOne("OgrenciDanismanlik.Domain.Entities.Student", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 

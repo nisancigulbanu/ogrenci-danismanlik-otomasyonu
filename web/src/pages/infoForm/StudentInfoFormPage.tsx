@@ -33,11 +33,12 @@ import {
 } from '../../lib/infoForm'
 import { errorText } from '../appointments/useAppointmentMutation'
 import styles from './InfoForm.module.css'
+import { ScholarshipsEditor } from './ScholarshipsEditor'
 
 /**
  * Öğrenci bilgi formu (5.4): kişisel bilgiler, sağlık ve özel durumlar, anne-baba, aile ve ekonomik durum, öğrencinin geliri.
  * Formu yalnızca öğrenci doldurur; danışmanı ve bölüm başkanı salt okunur görür. KVKK onayı hesap kapısında alınır.
- * Burslar 5.5'te, fotoğraf 5.6'da bu forma eklenecek.
+ * Burs satırları (5.5) formdan bağımsız, hemen kaydedilir (ScholarshipsEditor). Fotoğraf 5.6'da eklenecek.
  */
 export function StudentInfoFormPage() {
   const query = useQuery({ queryKey: ['info-form', 'mine'], queryFn: infoFormsApi.getMine })
@@ -108,7 +109,7 @@ function InfoFormEditor({
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    const found = validateDraft(draft)
+    const found = validateDraft(draft, saved.scholarships.length)
     setErrors(found)
     if (Object.keys(found).length > 0) {
       window.scrollTo?.({ top: 0 })
@@ -240,7 +241,10 @@ function InfoFormEditor({
               ? text('studentMonthlyIncome', 'Aylık geliriniz (TL)', { inputMode: 'decimal' })
               : null}
           </div>
-          <p className={styles.note}>Aldığınız burslar bir sonraki adımda bu forma ayrı satırlar olarak eklenecek.</p>
+          <div className={styles.stack}>
+            {yesNo('receivesScholarship', 'Burs veya kredi alıyor musunuz? *')}
+          </div>
+          {draft.receivesScholarship === 'true' || saved.scholarships.length > 0 ? <ScholarshipsEditor items={saved.scholarships} /> : null}
         </Card>
 
         <Card title="Diğer">

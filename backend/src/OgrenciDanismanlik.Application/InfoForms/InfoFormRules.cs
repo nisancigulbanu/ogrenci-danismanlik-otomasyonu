@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using OgrenciDanismanlik.Domain.Entities;
 using OgrenciDanismanlik.Domain.Enums;
@@ -10,6 +11,9 @@ namespace OgrenciDanismanlik.Application.InfoForms;
 /// </summary>
 public static partial class InfoFormRules
 {
+    /// <summary>Mesajlardaki sayılar sunucunun dil ayarından bağımsız olarak Türkçe biçimlenir (1.000.000).</summary>
+    private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
+
     public const int NameMaxLength = 100;
     public const int PhoneMaxLength = 20;
     public const int EmailMaxLength = 256;
@@ -66,7 +70,7 @@ public static partial class InfoFormRules
         {
             if (value is < 0 or > MaxMonthlyIncome)
             {
-                errors[key] = $"{label} 0 ile {MaxMonthlyIncome:N0} TL arasında olmalıdır.";
+                errors[key] = $"{label} 0 ile {MaxMonthlyIncome.ToString("N0", Turkish)} TL arasında olmalıdır.";
             }
         }
 
@@ -187,6 +191,7 @@ public static partial class InfoFormRules
         Income(f.StudentMonthlyIncome, "studentMonthlyIncome", "Aylık geliriniz");
 
         MaxLength(f.OtherNotes, NotesMaxLength, "otherNotes", "Belirtmek istedikleriniz");
+        Required(f.ReceivesScholarship, "receivesScholarship", "Burs/kredi sorusu");
 
         if (!request.DeclarationAccepted)
         {
@@ -232,7 +237,7 @@ public static partial class InfoFormRules
         }
         if (parent.MonthlyIncome is < 0 or > MaxMonthlyIncome)
         {
-            errors[$"{prefix}.monthlyIncome"] = $"Aylık gelir 0 ile {MaxMonthlyIncome:N0} TL arasında olmalıdır.";
+            errors[$"{prefix}.monthlyIncome"] = $"Aylık gelir 0 ile {MaxMonthlyIncome.ToString("N0", Turkish)} TL arasında olmalıdır.";
         }
     }
 
@@ -307,6 +312,7 @@ public static partial class InfoFormRules
         form.Employment = f.Employment!.Value;
         form.StudentMonthlyIncome = form.Employment == StudentEmployment.None ? null : f.StudentMonthlyIncome;
         form.OtherNotes = Clean(f.OtherNotes);
+        form.ReceivesScholarship = f.ReceivesScholarship!.Value;
     }
 
     public static InfoFormFields ToFields(StudentInfoForm form) => new(
@@ -324,7 +330,7 @@ public static partial class InfoFormRules
         form.HouseholdSize, form.HouseholdMonthlyIncome, form.FamilyHome, form.RealEstateCount, form.VehicleCount,
         form.HasDisabledOrDependentFamilyMember, form.DisabledOrDependentFamilyMemberDescription,
         form.SiblingCount, form.SiblingsInUniversity, form.SiblingsInHighSchool, form.SiblingsInPrimarySchool,
-        form.Employment, form.StudentMonthlyIncome, form.OtherNotes);
+        form.Employment, form.StudentMonthlyIncome, form.OtherNotes, form.ReceivesScholarship);
 
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 

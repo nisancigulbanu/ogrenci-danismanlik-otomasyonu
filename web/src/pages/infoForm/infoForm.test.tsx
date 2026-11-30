@@ -36,6 +36,7 @@ async function fillRequired(u: User) {
     /Milli sporcu/,
     /afetzede/,
     /Ailenizde %40/,
+    /Burs veya kredi alıyor musunuz/,
   ]) {
     await u.click(group(question).getByLabelText('Hayır'))
   }
@@ -99,6 +100,7 @@ describe('Bilgi formum (öğrenci)', () => {
       householdMonthlyIncome: 25000.5,
       siblingCount: 2,
       employment: 'None',
+      receivesScholarship: false,
       mobilePhone: null,
       mother: { isAlive: true },
       father: { isAlive: false },
@@ -167,6 +169,77 @@ describe('Bilgi formum (öğrenci)', () => {
   })
 })
 
+describe('Burslarım (öğrenci)', () => {
+  it('adds an institution row immediately, separately from the form save', async () => {
+    let sent: unknown
+    const calls = mockFetch({
+      ...studentSession,
+      'POST /api/student/scholarships': ({ body }) => {
+        sent = body
+        return { status: 201, body: { id: 7, type: 'Other', name: 'Konya Büyükşehir Belediyesi', monthlyAmount: 1250.5, isRepayable: false } }
+      },
+    })
+    const u = userEvent.setup()
+    renderApp('/bilgi-formum')
+    await screen.findByRole('button', { name: 'Formu gönder' })
+    await u.click(group(/Burs veya kredi alıyor musunuz/).getByLabelText('Evet'))
+
+    const add = screen.getByRole('group', { name: 'Burs ekle' })
+    await u.click(within(add).getByRole('button', { name: 'Burs ekle' }))
+    expect(within(add).getByText('Burs türünü seçin.')).toBeInTheDocument()
+
+    await u.selectOptions(within(add).getByLabelText('Tür'), 'Other')
+    await u.type(within(add).getByLabelText('Kurum adı'), 'Konya Büyükşehir Belediyesi')
+    await u.click(within(add).getByRole('group', { name: 'Geri ödemeli (kredi) mi?' }).querySelector('input[value="false"]')!)
+    await u.type(within(add).getByLabelText('Aylık tutar (TL)'), '1.250,50')
+    await u.click(within(add).getByRole('button', { name: 'Burs ekle' }))
+
+    const rows = await screen.findByRole('list', { name: 'Burs ve krediler' })
+    expect(within(rows).getByText('Konya Büyükşehir Belediyesi')).toBeInTheDocument()
+    expect(rows).toHaveTextContent('1.250,5 TL / ay · burs (karşılıksız)')
+    expect(sent).toEqual({ type: 'Other', institutionName: 'Konya Büyükşehir Belediyesi', monthlyAmount: 1250.5, isRepayable: false })
+    // Form kaydedilmedi; satır ayrı uçtan eklendi
+    expect(calls.some((c) => c.key === 'PUT /api/student/info-form')).toBe(false)
+  })
+
+  it('offers KYK options only while there is no KYK row and deletes a row after confirmation', async () => {
+    const calls = mockFetch({
+      ...studentSession,
+      'GET /api/student/info-form': () => ({ status: 200, body: filledForm(1, true) }),
+      'DELETE /api/student/scholarships/1': () => ({ status: 204 }),
+    })
+    const u = userEvent.setup()
+    renderApp('/bilgi-formum')
+
+    const add = await screen.findByRole('group', { name: 'Burs ekle' })
+    const typeOptions = () => Array.from(within(add).getByLabelText('Tür').querySelectorAll('option')).map((o) => o.textContent)
+    expect(typeOptions()).not.toContain('KYK Bursu')
+    expect(screen.getByText(/KYK Bursu ve KYK Öğrenim Kredisi aynı anda seçilemez/)).toBeInTheDocument()
+
+    await u.click(screen.getByRole('button', { name: 'Sil: KYK Öğrenim Kredisi' }))
+    await u.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Satırı sil' }))
+
+    // Satır listeden kalkar (aynı metin artık "Tür" seçeneği olarak görünür)
+    await waitFor(() => expect(within(screen.getByRole('list', { name: 'Burs ve krediler' })).queryByText('KYK Öğrenim Kredisi')).not.toBeInTheDocument())
+    expect(calls.some((c) => c.key === 'DELETE /api/student/scholarships/1')).toBe(true)
+    expect(typeOptions()).toEqual(expect.arrayContaining(['KYK Bursu', 'KYK Öğrenim Kredisi']))
+  })
+
+  it('asks to add rows when the student says yes but the list is empty', async () => {
+    mockFetch({ ...studentSession })
+    const u = userEvent.setup()
+    renderApp('/bilgi-formum')
+    await screen.findByRole('button', { name: 'Formu gönder' })
+
+    await fillRequired(u)
+    await u.click(group(/Burs veya kredi alıyor musunuz/).getByLabelText('Evet'))
+    await u.click(screen.getByLabelText(/doğru olduğunu .* beyan ederim/))
+    await u.click(screen.getByRole('button', { name: 'Formu gönder' }))
+
+    expect(screen.getByText('Aldığınız burs ve kredileri aşağıdaki listeye ekleyin.')).toBeInTheDocument()
+  })
+})
+
 describe('bilgi formu dönüşümleri', () => {
   it('parses Turkish amounts', () => {
     expect(parseAmount('25.000')).toBe(25000)
@@ -181,14 +254,14 @@ describe('bilgi formu dönüşümleri', () => {
 
   it('asks for parents relationship only when both parents are alive', () => {
     const draft = { ...toDraft(filledFields), declarationAccepted: true }
-    expect(validateDraft(draft)).toEqual({})
-    expect(validateDraft({ ...draft, father: { ...draft.father, isAlive: 'true' } })).toEqual({
+    expect(validateDraft(draft, 2)).toEqual({})
+    expect(validateDraft({ ...draft, father: { ...draft.father, isAlive: 'true' } }, 2)).toEqual({
       parentsRelationship: 'Anne-babanın durumu zorunludur.',
     })
   })
 
   it('reports values that are not numbers', () => {
     const draft = { ...toDraft(filledFields), declarationAccepted: true, householdSize: 'dört' }
-    expect(validateDraft(draft)).toEqual({ householdSize: 'Geçerli bir sayı girin.' })
+    expect(validateDraft(draft, 2)).toEqual({ householdSize: 'Geçerli bir sayı girin.' })
   })
 })

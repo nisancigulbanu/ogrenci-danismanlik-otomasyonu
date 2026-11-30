@@ -71,14 +71,16 @@ public sealed record InfoFormFields(
     StudentEmployment? Employment,
     decimal? StudentMonthlyIncome,
     // Diğer
-    string? OtherNotes);
+    string? OtherNotes,
+    // Burslar (5.5): satırlar ayrı uçlardan eklenir/silinir; bu soru yalnızca "alıyor mu"
+    bool? ReceivesScholarship);
 
 /// <summary>Formu kaydetme isteği: alanlar + "bilgilerin doğru olduğunu beyan ederim" onayı (zorunlu).</summary>
 public sealed record InfoFormRequest(InfoFormFields Fields, bool DeclarationAccepted);
 
 /// <summary>
-/// Formun görüntülenmesi. Form henüz doldurulmadıysa Fields boştur (null).
-/// İl adları ekranda kolaylık olsun diye ayrıca döner. CanEdit yalnızca öğrencinin kendisi için true'dur.
+/// Formun görüntülenmesi. Form henüz doldurulmadıysa Fields boştur (null); burs satırları formdan bağımsız olduğu için
+/// her zaman döner. İl adları ekranda kolaylık olsun diye ayrıca döner. CanEdit yalnızca öğrencinin kendisi için true'dur.
 /// </summary>
 public sealed record InfoFormResponse(
     int StudentId,
@@ -87,4 +89,11 @@ public sealed record InfoFormResponse(
     string? FamilyProvinceName,
     DateTime? SubmittedAt,
     DateTime? UpdatedAt,
-    bool CanEdit);
+    bool CanEdit,
+    IReadOnlyList<ScholarshipItem> Scholarships);
+
+/// <summary>Burs satırı. Name: KYK için sabit ad, "Diğer" için öğrencinin yazdığı kurum adı.</summary>
+public sealed record ScholarshipItem(int Id, ScholarshipType Type, string Name, decimal MonthlyAmount, bool IsRepayable);
+
+/// <summary>Yeni burs satırı. InstitutionName ve IsRepayable yalnızca "Diğer" için (zorunlu); KYK'da yok sayılır.</summary>
+public sealed record ScholarshipRequest(ScholarshipType? Type, string? InstitutionName, decimal? MonthlyAmount, bool? IsRepayable);
