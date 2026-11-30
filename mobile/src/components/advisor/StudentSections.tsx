@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native'
 import { alertsApi, curriculumApi } from '../../api/alerts'
 import { appointmentsApi } from '../../api/appointments'
 import { documentsApi, openDocument } from '../../api/documents'
+import { infoFormsApi } from '../../api/infoForms'
 import { meetingNotesApi } from '../../api/meetingNotes'
 import type { MeetingNote, StudentDetail } from '../../api/types'
 import { errorText, useNoteMutation } from '../../hooks/mutations'
@@ -26,6 +27,7 @@ import { noteFormParams } from '../../lib/meetingNotes'
 import { nextPageParam } from '../../lib/paging'
 import { colors, fontSizes, spacing } from '../../theme'
 import { DocumentCard, ReviewActions } from '../DocumentCard'
+import { InfoFormView } from '../infoForm'
 import { Badge, Card, Dialog, DialogActions, EmptyText, LinkButton, LoadMore, ObsPanel, StatTile, SubTitle } from '../kit'
 import { Alert, AppText, Button, Loading } from '../ui'
 import { go } from '../../lib/nav'
@@ -178,6 +180,18 @@ export function AlertsSection({ studentId }: { studentId: number }) {
         )
       })}
       {query.data?.followUp ? <EmptyText>Takip işaretli bir görüşme notu var.</EmptyText> : null}
+    </Card>
+  )
+}
+
+/** Öğrencinin doldurduğu bilgi formu (5.4), salt okunur; bölümler kapalı başlar. */
+export function InfoFormSection({ studentId }: { studentId: number }) {
+  const query = useQuery({ queryKey: ['info-form', studentId], queryFn: () => infoFormsApi.getForStudent(studentId) })
+  return (
+    <Card title="Bilgi formu">
+      {query.isPending ? <Loading label="Bilgi formu yükleniyor" /> : null}
+      {query.isError ? <Alert>{errorText(query.error, 'Bilgi formu yüklenemedi.')}</Alert> : null}
+      {query.data ? <InfoFormView form={query.data} /> : null}
     </Card>
   )
 }

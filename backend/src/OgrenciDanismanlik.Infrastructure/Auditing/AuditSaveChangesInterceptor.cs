@@ -141,5 +141,8 @@ public class AuditSaveChangesInterceptor(ICurrentUser currentUser, IHttpContextA
     }
 
     private static bool IsMasked(PropertyEntry property) =>
-        property.Metadata.PropertyInfo?.IsDefined(typeof(AuditMaskedAttribute), inherit: true) == true;
+        property.Metadata.PropertyInfo?.IsDefined(typeof(AuditMaskedAttribute), inherit: true) == true
+        // Sınıf düzeyinde maske: yabancı anahtarlar (ör. StudentId) hangi kaydın değiştiğini göstermek için açık kalır
+        || (property.EntityEntry.Metadata.ClrType.IsDefined(typeof(AuditMaskedAttribute), inherit: true)
+            && !property.Metadata.IsForeignKey());
 }

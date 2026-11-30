@@ -337,8 +337,9 @@ public class AuthTests(TestDatabaseFixture fixture) : IAsyncLifetime
     {
         var notice = await fixture.Factory.CreateClient().GetFromJsonAsync<KvkkNotice>("/api/kvkk/notice");
 
-        Assert.Equal("1.0", notice!.Version);
+        Assert.Equal("2.0", notice!.Version);
         Assert.Contains("Aydınlatma Metni", notice.Content);
+        Assert.Contains("Öğrenci bilgi formu", notice.Content);   // 5.4: bilgi formu ve açık rıza hesap onayına eklendi
     }
 
     private Task<HttpResponseMessage> PostLoginAsync(string email, string password) =>

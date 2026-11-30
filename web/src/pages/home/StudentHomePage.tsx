@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { appointmentsApi } from '../../api/appointments'
 import { dashboardApi } from '../../api/dashboard'
+import { infoFormsApi } from '../../api/infoForms'
 import type { SharedNote, StudentAcademicSummary, StudentDashboard, StudentDashboardAppointment } from '../../api/types'
 import { AdvisorCard } from '../../components/AdvisorCard'
 import { Alert } from '../../components/Alert'
@@ -45,6 +46,8 @@ export function StudentHomePage() {
 }
 
 function Home({ data }: { data: StudentDashboard }) {
+  // Form doldurulmadıysa hatırlatma (5.4); istek başarısız olursa hatırlatma gösterilmez, ana sayfa etkilenmez
+  const infoForm = useQuery({ queryKey: ['info-form', 'mine'], queryFn: infoFormsApi.getMine })
   return (
     <>
       <PageHeader title={`Hoş geldiniz, ${data.firstName}`} description={`${formatLongDateWithWeekday(data.today)} · ${homeSummary(data)}`} />
@@ -56,6 +59,14 @@ function Home({ data }: { data: StudentDashboard }) {
           <Alert variant="info">Henüz atanmış bir danışmanınız yok. Danışmanınız atandığında bilgileri burada görünür.</Alert>
         </div>
       )}
+
+      {infoForm.data && !infoForm.data.fields ? (
+        <div className={styles.notice}>
+          <Alert variant="info">
+            Danışmanlık bilgi formunuzu henüz doldurmadınız. <Link to="/bilgi-formum">Formu doldur</Link>
+          </Alert>
+        </div>
+      ) : null}
 
       <div className={styles.columns}>
         <div className={styles.column}>

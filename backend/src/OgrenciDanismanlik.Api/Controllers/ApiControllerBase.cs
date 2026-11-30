@@ -82,6 +82,10 @@ public abstract class ApiControllerBase : ControllerBase
             Title = result.Message,
             Extensions = { ["code"] = result.Error.ToString() }
         };
+        if (result.FieldErrors is { Count: > 0 } fieldErrors)
+        {
+            problem.Extensions["errors"] = fieldErrors;
+        }
         return new ObjectResult(problem) { StatusCode = status };
     }
 }

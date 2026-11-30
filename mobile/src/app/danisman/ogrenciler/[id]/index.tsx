@@ -4,6 +4,7 @@ import { useCallback } from 'react'
 import { studentsApi } from '../../../../api/students'
 import {
   AlertsSection,
+  InfoFormSection,
   NotesSection,
   ObsSection,
   StudentAppointmentsSection,
@@ -29,7 +30,7 @@ export default function StudentDetailScreen() {
   const refreshAll = useCallback(
     () =>
       Promise.all(
-        [['student', id], ['curriculum-progress', id], ['alerts', id], ['meeting-notes', id], ['appointments', 'student', id], ['documents', 'student', id]].map(
+        [['student', id], ['curriculum-progress', id], ['alerts', id], ['meeting-notes', id], ['appointments', 'student', id], ['documents', 'student', id], ['info-form', id]].map(
           (queryKey) => queryClient.invalidateQueries({ queryKey }),
         ),
       ),
@@ -64,6 +65,7 @@ export default function StudentDetailScreen() {
       <AlertsSection studentId={id} />
       <StudentAppointmentsSection studentId={id} />
       <StudentDocumentsSection studentId={id} />
+      <InfoFormSection studentId={id} />
     </Screen>
   )
 }

@@ -16,6 +16,7 @@ import { TermGpaChart } from '../../components/TermGpaChart'
 import { newNoteValuesFrom } from '../../lib/appointments'
 import { DocumentsTable } from '../documents/AdvisorDocumentsPage'
 import { educationTypeLabels, formatGpa, formatMonthYear, isGpaBelow, studentStatusLabels } from '../../lib/format'
+import { InfoFormCard } from '../infoForm/InfoFormCard'
 import { AdvisorHistoryCard } from './AdvisorHistoryCard'
 import { AlertsCard } from './AlertsCard'
 import { CurriculumProgressCard } from './CurriculumProgressCard'
@@ -159,6 +160,9 @@ function StudentDetailView({ student, mode }: { student: StudentDetail; mode: De
 
       {/* Randevular (3.4): danışman kendisiyle olanları, bölüm başkanı tümünü salt okunur görür */}
       <StudentAppointmentsCard studentId={student.id} readOnly={!isAdvisor} />
+
+      {/* Öğrencinin doldurduğu bilgi formu (5.4), salt okunur */}
+      <InfoFormCard studentId={student.id} />
 
       {/* Hangi danışman hangi tarihler arasında (danışman değişince notlar öğrencide kalır) */}
       <AdvisorHistoryCard studentId={student.id} />

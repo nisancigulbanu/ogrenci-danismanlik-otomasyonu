@@ -12,14 +12,22 @@
 - **Akademik bilgiler:** bölüm, sınıf, not ortalamaları, alınan dersler ve notlar, devamsızlık bilgisi. Bu bilgiler Öğrenci Bilgi Sistemi'nden (OBİS) **yalnızca okunur**; sistemde değiştirilmez.
 - **Danışmanlık kayıtları:** görüşme notları, randevular, yüklenen belgeler.
 - **İşlem kayıtları:** sisteme giriş zamanları, IP adresi, hangi kayda ne zaman erişildiği.
+- **Öğrenci bilgi formu (yalnızca öğrenciler; formu öğrencinin kendisi doldurur):**
+  - kişisel bilgiler: doğum tarihi ve yeri, cinsiyet, medeni hâl, kan grubu, cep telefonu, kişisel e-posta, kalınan yer ve adres, mezun olunan lise, yabancı dil, hobiler;
+  - **sağlık ve özel durumlar (özel nitelikli kişisel veri):** raporlu engel ve oranı, raporu olmayan sağlık sorunu, kronik hastalık; şehit/gazi yakınlığı, devlet korumasında yetişme, milli sporculuk, afetzedelik;
+  - anne-baba bilgileri: ad soyad, hayatta olup olmadığı, telefon, öğrenim ve çalışma durumu, meslek, gelir;
+  - aile ve ekonomik durum: ailenin yaşadığı il ve adres, hane kişi sayısı ve geliri, ailenin evi, gayrimenkul ve araç sayısı, ailede engelli/bakıma muhtaç birey, kardeşlerin öğrenim durumu, öğrencinin çalışma durumu ve geliri.
 
-TC kimlik numarası, adres, telefon ve sağlık bilgisi gibi veriler bu sistemde **işlenmez**.
+TC kimlik numarası bu sistemde **işlenmez**.
 
 ## İşleme amaçları
-Akademik danışmanlık hizmetinin yürütülmesi, akademik risk taşıyan öğrencilerin erken fark edilmesi, randevu ve belge süreçlerinin yönetilmesi, bilgi güvenliğinin sağlanması.
+Akademik danışmanlık hizmetinin yürütülmesi, akademik risk taşıyan öğrencilerin erken fark edilmesi, randevu ve belge süreçlerinin yönetilmesi, öğrencinin sosyal ve ekonomik durumunun danışmanlık ve burs (yemek bursu dahil) değerlendirmesi için bilinmesi, bilgi güvenliğinin sağlanması.
+
+## Açık rıza
+Bilgi formundaki sağlık verileri gibi özel nitelikli kişisel veriler, bu metni onaylayarak verdiğiniz **açık rızaya** dayanılarak ve yalnızca yukarıdaki amaçlarla işlenir. Formdaki alanların bir kısmı isteğe bağlıdır; burs değerlendirmesinde kullanılan alanlar zorunludur.
 
 ## Erişim
-Öğrenci verilerine yalnızca öğrencinin kendisi, atanmış danışmanı ve yetkili bölüm personeli erişebilir. Tüm erişimler kayıt altına alınır.
+Öğrenci verilerine yalnızca öğrencinin kendisi, atanmış danışmanı ve yetkili bölüm personeli (bölüm başkanı) erişebilir. Bilgi formunu yalnızca öğrenci doldurur ve değiştirir; danışman ve bölüm başkanı salt okunur görür. Sistem yöneticisi formu göremez. Tüm erişimler kayıt altına alınır; işlem kayıtlarında formdaki değerler tutulmaz, yalnızca hangi alanın değiştiği tutulur.
 
 ## Haklarınız
 KVKK'nın 11. maddesi kapsamındaki haklarınız (bilgi talep etme, düzeltme, silme vb.) için üniversitenin KVKK başvuru kanallarını kullanabilirsiniz.

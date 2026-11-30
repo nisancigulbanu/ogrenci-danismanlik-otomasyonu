@@ -34,6 +34,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<SyncRun> SyncRuns => Set<SyncRun>();
+    public DbSet<StudentInfoForm> StudentInfoForms => Set<StudentInfoForm>();
 
     // Kimlik doğrulama (Identity tabloları base sınıftan gelir)
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
@@ -61,6 +62,16 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
         configurationBuilder.Properties<AppointmentStatus>().HaveConversion<string>().HaveMaxLength(20);
         configurationBuilder.Properties<DocumentType>().HaveConversion<string>().HaveMaxLength(20);
         configurationBuilder.Properties<DocumentStatus>().HaveConversion<string>().HaveMaxLength(20);
+        // Bilgi formu (5.4) seçenekleri
+        configurationBuilder.Properties<Gender>().HaveConversion<string>().HaveMaxLength(20);
+        configurationBuilder.Properties<MaritalStatus>().HaveConversion<string>().HaveMaxLength(20);
+        configurationBuilder.Properties<BloodType>().HaveConversion<string>().HaveMaxLength(20);
+        configurationBuilder.Properties<StudentHousing>().HaveConversion<string>().HaveMaxLength(30);
+        configurationBuilder.Properties<ParentsRelationship>().HaveConversion<string>().HaveMaxLength(20);
+        configurationBuilder.Properties<FamilyHome>().HaveConversion<string>().HaveMaxLength(20);
+        configurationBuilder.Properties<EducationLevel>().HaveConversion<string>().HaveMaxLength(20);
+        configurationBuilder.Properties<EmploymentStatus>().HaveConversion<string>().HaveMaxLength(20);
+        configurationBuilder.Properties<StudentEmployment>().HaveConversion<string>().HaveMaxLength(20);
 
         // Not ortalamaları 0.00–4.00 aralığında
         configurationBuilder.Properties<decimal>().HavePrecision(3, 2);

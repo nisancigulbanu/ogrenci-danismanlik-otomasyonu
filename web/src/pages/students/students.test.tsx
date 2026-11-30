@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import type { Appointment, StudentDetail, StudentListItem, StudentPage } from '../../api/types'
+import { filledForm } from '../../test/infoFormFixtures'
 import { mockFetch, renderApp, session, user, emptyDocumentsHandler, emptyAppointmentsHandler } from '../../test/utils'
 
 const advisorSession = { 'POST /api/auth/refresh': () => ({ status: 200, body: session() }) }
@@ -254,6 +255,9 @@ describe('Bölüm başkanı öğrenci detayı', () => {
     expect(await screen.findByText('Prof. Dr. Önceki Danışman')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Danışman geçmişi' })).toBeInTheDocument()
 
+    // Bilgi formu kartı (5.4): öğrenci henüz doldurmadı
+    expect(await screen.findByText('Öğrenci formu henüz doldurmadı.')).toBeInTheDocument()
+
     // Randevu işlem bağlantıları ve müfredat (ders) kartı bölüm başkanına gösterilmez
     expect(screen.queryByRole('link', { name: 'Randevular ekranı' })).not.toBeInTheDocument()
     expect(calls.some((c) => c.key.endsWith('/curriculum-progress'))).toBe(false)
@@ -282,6 +286,31 @@ describe('Öğrenci detay', () => {
     expect(within(courses).getByText('1 / 4').closest('td')).not.toHaveTextContent('sınıra yakın')
 
     expect(screen.getByText('2025 Bahar').closest('li')).toHaveTextContent('1.71 (2.00 altı)')
+  })
+
+  it('shows the student info form read only, with sections closed until opened', async () => {
+    mockFetch({
+      ...advisorSession,
+      'GET /api/students/1': () => ({ status: 200, body: detail }),
+      ...noNotes,
+      'GET /api/students/1/info-form': () => ({ status: 200, body: filledForm(1, false) }),
+    })
+    const u = userEvent.setup()
+    renderApp('/ogrencilerim/1')
+
+    const card = (await screen.findByRole('heading', { name: 'Bilgi formu' })).closest('section') as HTMLElement
+    expect(await within(card).findByText(/İlk gönderim/)).toBeInTheDocument()
+    expect(within(within(card).getByRole('list', { name: 'Öncelikli gruplar' })).getByText('Şehit/gazi yakını')).toBeInTheDocument()
+    const health = within(card).getByText('Sağlık ve özel durumlar').closest('details')!
+    expect(health).not.toHaveAttribute('open')
+    await u.click(within(card).getByText('Sağlık ve özel durumlar'))
+    expect(health).toHaveAttribute('open')
+    expect(within(health).getByText('Evet, %40')).toBeInTheDocument()
+    const family = within(card).getByText('Aile ve ekonomik durum').closest('details')!
+    expect(within(family).getByText('25.000,5 TL')).toBeInTheDocument()
+    expect(within(family).getByText('Ankara')).toBeInTheDocument()
+    expect(within(card).getByText('Baba').closest('details')).toHaveTextContent('Hayır (vefat 2020)')
+    expect(within(card).queryByRole('button')).not.toBeInTheDocument()
   })
 
   it('opens and closes the transcript', async () => {

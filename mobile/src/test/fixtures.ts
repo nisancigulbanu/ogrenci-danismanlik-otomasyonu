@@ -1,4 +1,5 @@
 /* Testlerde kullanılan örnek API yanıtları (sahte veri; gerçek öğrenci verisi kullanılmaz). */
+import { emptyForm } from './infoFormFixtures'
 import type {
   AdvisorDashboard,
   Appointment,
@@ -171,6 +172,8 @@ export function notificationList(items: NotificationItem[], unreadCount = items.
 /** Öğrenci sekmeleri açılınca yapılan istekler: ana sayfa ve bildirim rozeti. */
 export const studentHomeHandlers: Record<string, () => MockResult> = {
   'GET /api/student/dashboard': () => ok(dashboard()),
+  // Ana sayfadaki bilgi formu kartı (5.4)
+  'GET /api/student/info-form': () => ok(emptyForm(1, true)),
   'GET /api/notifications/summary': () => ok({ unreadCount: 0, pendingAppointmentCount: 0, pendingDocumentCount: 0 }),
 }
 
@@ -412,5 +415,6 @@ export function studentDetailHandlers(notes: MeetingNote[] = [meetingNote()], ca
     'GET /api/students/1/meeting-notes': () => ok({ ...page(notes), canCreate }),
     'GET /api/appointments': () => ok(page([])),
     'GET /api/documents': () => ok(documentList([])),
+    'GET /api/students/1/info-form': () => ok(emptyForm(1, false)),
   }
 }

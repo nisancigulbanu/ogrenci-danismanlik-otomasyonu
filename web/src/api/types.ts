@@ -20,6 +20,21 @@ export type CurrentCourse = Schemas['CurrentCourseItem']
 export type TermResult = Schemas['TermResultItem']
 export type Transcript = Schemas['Transcript']
 
+export type InfoFormFields = Schemas['InfoFormFields']
+export type InfoFormRequest = Schemas['InfoFormRequest']
+export type InfoFormResponse = Schemas['InfoFormResponse']
+export type ParentInfo = Schemas['ParentInfo']
+export type ProvinceItem = Schemas['ProvinceItem']
+export type Gender = NonNullable<Schemas['Gender']>
+export type MaritalStatus = NonNullable<Schemas['MaritalStatus']>
+export type BloodType = NonNullable<Schemas['BloodType']>
+export type StudentHousing = NonNullable<Schemas['StudentHousing']>
+export type ParentsRelationship = NonNullable<Schemas['ParentsRelationship']>
+export type FamilyHome = NonNullable<Schemas['FamilyHome']>
+export type EducationLevel = NonNullable<Schemas['EducationLevel']>
+export type EmploymentStatus = NonNullable<Schemas['EmploymentStatus']>
+export type StudentEmployment = NonNullable<Schemas['StudentEmployment']>
+
 export type MeetingNote = Schemas['MeetingNoteItem']
 export type MeetingNoteList = Schemas['MeetingNoteList']
 export type MeetingNoteRequest = Schemas['MeetingNoteRequest']

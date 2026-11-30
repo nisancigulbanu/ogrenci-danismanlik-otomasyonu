@@ -23,12 +23,15 @@ const LOGIN_PATH = '/api/auth/login'
 export class ApiError extends Error {
   readonly status: number
   readonly code?: string
+  /** Uzun formlarda alan bazında hatalar (JSON alan adı → Türkçe mesaj, ör. "mother.isAlive"). */
+  readonly fieldErrors?: Record<string, string>
 
-  constructor(status: number, message: string, code?: string) {
+  constructor(status: number, message: string, code?: string, fieldErrors?: Record<string, string>) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.code = code
+    this.fieldErrors = fieldErrors
   }
 }
 
@@ -319,8 +322,13 @@ async function toApiError(response: Response): Promise<ApiError> {
 /** Sunucunun ProblemDetails gövdesinden Türkçe mesaj; gövde yoksa genel mesaj. */
 function problemToApiError(status: number, text: string): ApiError {
   try {
-    const problem = JSON.parse(text) as { title?: string; detail?: string; code?: string }
-    return new ApiError(status, problem.detail ?? problem.title ?? defaultMessage(status), problem.code)
+    const problem = JSON.parse(text) as { title?: string; detail?: string; code?: string; errors?: unknown }
+    // ASP.NET'in kendi doğrulama yanıtında "errors" alan → dizi biçimindedir; yalnızca bizim alan → metin biçimimiz alınır
+    const fieldErrors =
+      problem.errors && typeof problem.errors === 'object' && Object.values(problem.errors).every((v) => typeof v === 'string')
+        ? (problem.errors as Record<string, string>)
+        : undefined
+    return new ApiError(status, problem.detail ?? problem.title ?? defaultMessage(status), problem.code, fieldErrors)
   } catch {
     return new ApiError(status, defaultMessage(status))
   }

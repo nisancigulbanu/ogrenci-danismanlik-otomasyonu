@@ -1679,6 +1679,146 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/student/info-form": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["InfoFormResponse"];
+                        "application/json": components["schemas"]["InfoFormResponse"];
+                        "text/json": components["schemas"]["InfoFormResponse"];
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["InfoFormRequest"];
+                    "text/json": components["schemas"]["InfoFormRequest"];
+                    "application/*+json": components["schemas"]["InfoFormRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["InfoFormResponse"];
+                        "application/json": components["schemas"]["InfoFormResponse"];
+                        "text/json": components["schemas"]["InfoFormResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/students/{studentId}/info-form": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    studentId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["InfoFormResponse"];
+                        "application/json": components["schemas"]["InfoFormResponse"];
+                        "text/json": components["schemas"]["InfoFormResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reference/provinces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProvinceItem"][];
+                        "application/json": components["schemas"]["ProvinceItem"][];
+                        "text/json": components["schemas"]["ProvinceItem"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/kvkk/notice": {
         parameters: {
             query?: never;
@@ -2542,6 +2682,8 @@ export interface components {
             /** Format: time */
             endTime: string;
         };
+        /** @enum {unknown} */
+        BloodType: "APositive" | "ANegative" | "BPositive" | "BNegative" | "AbPositive" | "AbNegative" | "ZeroPositive" | "ZeroNegative" | null;
         CourseSearchItem: {
             /** Format: int32 */
             id: number;
@@ -2751,17 +2893,23 @@ export interface components {
         /** @enum {unknown} */
         DocumentView: "All" | "Pending" | "Reviewed";
         /** @enum {unknown} */
+        EducationLevel: "None" | "Primary" | "Middle" | "HighSchool" | "Associate" | "Bachelor" | "Postgraduate" | null;
+        /** @enum {unknown} */
         EducationType: "Day" | "Evening";
         /** @enum {unknown} */
         EffectiveAppointmentStatus: "Pending" | "Proposed" | "Approved" | "Rejected" | "Cancelled" | "Completed" | "NoShow" | "Expired" | "AwaitingOutcome";
         /** @enum {unknown} */
         EffectiveDocumentStatus: "Pending" | "Reviewed" | "CorrectionRequested" | "Replaced";
         /** @enum {unknown} */
+        EmploymentStatus: "Working" | "NotWorking" | "Retired" | null;
+        /** @enum {unknown} */
         EnrollmentStatus: "Enrolled" | "Passed" | "Failed" | "Withdrawn";
         EntityTagHeaderValue: {
             tag?: components["schemas"]["StringSegment"];
             isWeak?: boolean;
         };
+        /** @enum {unknown} */
+        FamilyHome: "Owned" | "Rented" | "RentFree" | "Mortgaged" | null;
         FileStreamResult: {
             fileStream?: components["schemas"]["Stream"];
             contentType?: null | string;
@@ -2779,8 +2927,83 @@ export interface components {
             /** Format: date */
             nextMeetingDate: null | string;
         };
+        /** @enum {unknown} */
+        Gender: "Female" | "Male" | null;
         /** Format: binary */
         IFormFile: string;
+        InfoFormFields: {
+            /** Format: date */
+            birthDate: null | string;
+            /** Format: int32 */
+            birthProvinceCode: null | number;
+            gender: null | components["schemas"]["Gender"];
+            maritalStatus: null | components["schemas"]["MaritalStatus"];
+            bloodType: null | components["schemas"]["BloodType"];
+            mobilePhone: null | string;
+            personalEmail: null | string;
+            housing: null | components["schemas"]["StudentHousing"];
+            currentAddress: null | string;
+            highSchool: null | string;
+            foreignLanguages: null | string;
+            hobbies: null | string;
+            hasReportedDisability: null | boolean;
+            /** Format: int32 */
+            disabilityPercentage: null | number;
+            disabilityDescription: null | string;
+            hasUnreportedHealthIssue: null | boolean;
+            unreportedHealthIssueDescription: null | string;
+            hasChronicCondition: null | boolean;
+            chronicConditionDescription: null | string;
+            isMartyrOrVeteranRelative: null | boolean;
+            grewUpInStateCare: null | boolean;
+            isNationalAthlete: null | boolean;
+            isDisasterVictim: null | boolean;
+            mother: null | components["schemas"]["ParentInfo"];
+            father: null | components["schemas"]["ParentInfo"];
+            parentsRelationship: null | components["schemas"]["ParentsRelationship"];
+            /** Format: int32 */
+            familyProvinceCode: null | number;
+            familyAddress: null | string;
+            /** Format: int32 */
+            householdSize: null | number;
+            /** Format: double */
+            householdMonthlyIncome: null | number;
+            familyHome: null | components["schemas"]["FamilyHome"];
+            /** Format: int32 */
+            realEstateCount: null | number;
+            /** Format: int32 */
+            vehicleCount: null | number;
+            hasDisabledOrDependentFamilyMember: null | boolean;
+            disabledOrDependentFamilyMemberDescription: null | string;
+            /** Format: int32 */
+            siblingCount: null | number;
+            /** Format: int32 */
+            siblingsInUniversity: null | number;
+            /** Format: int32 */
+            siblingsInHighSchool: null | number;
+            /** Format: int32 */
+            siblingsInPrimarySchool: null | number;
+            employment: null | components["schemas"]["StudentEmployment"];
+            /** Format: double */
+            studentMonthlyIncome: null | number;
+            otherNotes: null | string;
+        };
+        InfoFormRequest: {
+            fields: components["schemas"]["InfoFormFields"];
+            declarationAccepted: boolean;
+        };
+        InfoFormResponse: {
+            /** Format: int32 */
+            studentId: number;
+            fields: null | components["schemas"]["InfoFormFields"];
+            birthProvinceName: null | string;
+            familyProvinceName: null | string;
+            /** Format: date-time */
+            submittedAt: null | string;
+            /** Format: date-time */
+            updatedAt: null | string;
+            canEdit: boolean;
+        };
         KvkkNotice: {
             version: string;
             content: string;
@@ -2791,6 +3014,8 @@ export interface components {
             /** @default false */
             rememberMe: boolean;
         };
+        /** @enum {unknown} */
+        MaritalStatus: "Single" | "Married" | null;
         MeetingNoteItem: {
             /** Format: int32 */
             id: number;
@@ -2928,6 +3153,20 @@ export interface components {
             /** Format: int32 */
             pageSize: number;
         };
+        ParentInfo: {
+            fullName: null | string;
+            isAlive: null | boolean;
+            /** Format: int32 */
+            deathYear: null | number;
+            phone: null | string;
+            education: null | components["schemas"]["EducationLevel"];
+            employment: null | components["schemas"]["EmploymentStatus"];
+            occupation: null | string;
+            /** Format: double */
+            monthlyIncome: null | number;
+        };
+        /** @enum {unknown} */
+        ParentsRelationship: "Together" | "Divorced" | "Separated" | null;
         PlannedMeeting: {
             /** Format: int32 */
             studentId: number;
@@ -2953,6 +3192,11 @@ export interface components {
             /** Format: time */
             startTime: string;
             note: null | string;
+        };
+        ProvinceItem: {
+            /** Format: int32 */
+            code: number;
+            name: string;
         };
         RefreshRequest: {
             refreshToken: null | string;
@@ -3141,6 +3385,10 @@ export interface components {
             /** Format: date-time */
             obisLastSyncedAt: null | string;
         };
+        /** @enum {unknown} */
+        StudentEmployment: "None" | "PartTime" | "FullTimeInsured" | null;
+        /** @enum {unknown} */
+        StudentHousing: "WithFamily" | "KykDormitory" | "PrivateDormitory" | "StudentHouse" | "Other" | null;
         StudentListItem: {
             /** Format: int32 */
             id: number;

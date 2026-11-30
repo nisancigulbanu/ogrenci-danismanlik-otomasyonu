@@ -15,6 +15,7 @@ import { StudentHomePage } from './pages/home/StudentHomePage'
 import { LoginPage } from './pages/LoginPage'
 import { NotificationsPage } from './pages/notifications/NotificationsPage'
 import { PlaceholderPage } from './pages/PlaceholderPage'
+import { StudentInfoFormPage } from './pages/infoForm/StudentInfoFormPage'
 import { AdvisorPanelPage } from './pages/panel/AdvisorPanelPage'
 import { SettingsPage } from './pages/settings/SettingsPage'
 import { StudentDetailPage } from './pages/students/StudentDetailPage'
@@ -103,6 +104,14 @@ export function App() {
           element={
             <RequireRole roles={['Student']}>
               <StudentAppointmentsPage />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/bilgi-formum"
+          element={
+            <RequireRole roles={['Student']}>
+              <StudentInfoFormPage />
             </RequireRole>
           }
         />

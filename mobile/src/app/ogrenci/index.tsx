@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { StyleSheet, View } from 'react-native'
 import { appointmentsApi } from '../../api/appointments'
 import { dashboardApi } from '../../api/dashboard'
+import { infoFormsApi } from '../../api/infoForms'
 import type { SharedNote, StudentAcademicSummary, StudentDashboard, StudentDashboardAppointment } from '../../api/types'
 import { paths } from '../../auth/paths'
 import { AdvisorCard, Badge, Card, DateBox, EmptyText, LinkButton, ObsPanel, StatTile, SubTitle } from '../../components/kit'
@@ -64,6 +65,7 @@ function Home({ data }: { data: StudentDashboard }) {
 
       <AppointmentsCard data={data} />
       <DocumentsCard corrections={data.documentCorrectionCount} pending={data.documentPendingCount} />
+      <InfoFormCard />
       <AcademicSummary academic={data.academic} />
       <SharedNotesCard notes={data.sharedNotes} total={data.sharedNoteCount} />
     </>
@@ -126,6 +128,26 @@ function AppointmentRow({ appointment }: { appointment: StudentDashboardAppointm
       </View>
       <Badge tone="success">Onaylandı</Badge>
     </View>
+  )
+}
+
+/** Bilgi formu (5.4): doldurulmadıysa hatırlatma, doldurulduysa düzenleme bağlantısı. Sekme yerine buradan açılır. */
+function InfoFormCard() {
+  const query = useQuery({ queryKey: ['info-form', 'mine'], queryFn: infoFormsApi.getMine })
+  // İstek başarısız olursa ana sayfa etkilenmesin diye kart gösterilmez
+  if (!query.data) return null
+  const filled = query.data.fields !== null
+  return (
+    <Card
+      title="Bilgi formum"
+      actions={<LinkButton title={filled ? 'Görüntüle / düzenle' : 'Formu doldur'} onPress={() => go(paths.studentInfoForm)} />}
+    >
+      {filled ? (
+        <EmptyText>Formunuz gönderildi. Bilgileriniz değişirse formu güncelleyin.</EmptyText>
+      ) : (
+        <Alert variant="info">Danışmanlık bilgi formunuzu henüz doldurmadınız.</Alert>
+      )}
+    </Card>
   )
 }
 

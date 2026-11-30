@@ -1059,6 +1059,235 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.StudentInfoForm", b =>
+                {
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly?>("BirthDate")
+                        .HasColumnType("date");
+
+                    b.Property<int?>("BirthProvinceCode")
+                        .HasColumnType("int");
+
+                    b.Property<string>("BloodType")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("ChronicConditionDescription")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("CurrentAddress")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("DisabilityDescription")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int?>("DisabilityPercentage")
+                        .HasColumnType("int");
+
+                    b.Property<string>("DisabledOrDependentFamilyMemberDescription")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Employment")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("FamilyAddress")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("FamilyHome")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int?>("FamilyProvinceCode")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("FatherDeathYear")
+                        .HasColumnType("int");
+
+                    b.Property<string>("FatherEducation")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("FatherEmployment")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("FatherFullName")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<bool>("FatherIsAlive")
+                        .HasColumnType("bit");
+
+                    b.Property<decimal?>("FatherMonthlyIncome")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
+                    b.Property<string>("FatherOccupation")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("FatherPhone")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("ForeignLanguages")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Gender")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<bool>("GrewUpInStateCare")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("HasChronicCondition")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("HasDisabledOrDependentFamilyMember")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("HasReportedDisability")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("HasUnreportedHealthIssue")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("HighSchool")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Hobbies")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<decimal>("HouseholdMonthlyIncome")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
+                    b.Property<int>("HouseholdSize")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Housing")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<bool>("IsDisasterVictim")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsMartyrOrVeteranRelative")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsNationalAthlete")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("MaritalStatus")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("MobilePhone")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int?>("MotherDeathYear")
+                        .HasColumnType("int");
+
+                    b.Property<string>("MotherEducation")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("MotherEmployment")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("MotherFullName")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<bool>("MotherIsAlive")
+                        .HasColumnType("bit");
+
+                    b.Property<decimal?>("MotherMonthlyIncome")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
+                    b.Property<string>("MotherOccupation")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("MotherPhone")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("OtherNotes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("ParentsRelationship")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("PersonalEmail")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<int>("RealEstateCount")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SiblingCount")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SiblingsInHighSchool")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SiblingsInPrimarySchool")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SiblingsInUniversity")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("StudentMonthlyIncome")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
+                    b.Property<DateTime>("SubmittedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UnreportedHealthIssueDescription")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("VehicleCount")
+                        .HasColumnType("int");
+
+                    b.HasKey("StudentId");
+
+                    b.HasIndex("BirthProvinceCode");
+
+                    b.HasIndex("FamilyProvinceCode");
+
+                    b.ToTable("StudentInfoForms", t =>
+                        {
+                            t.HasCheckConstraint("CK_StudentInfoForms_DisabilityPercentage", "[DisabilityPercentage] IS NULL OR ([DisabilityPercentage] BETWEEN 1 AND 100)");
+
+                            t.HasCheckConstraint("CK_StudentInfoForms_HouseholdSize", "[HouseholdSize] >= 1");
+                        });
+                });
+
             modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.StudentTermResult", b =>
                 {
                     b.Property<int>("Id")
@@ -1622,6 +1851,17 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                     b.Navigation("Student");
 
                     b.Navigation("Term");
+                });
+
+            modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.StudentInfoForm", b =>
+                {
+                    b.HasOne("OgrenciDanismanlik.Domain.Entities.Student", "Student")
+                        .WithOne()
+                        .HasForeignKey("OgrenciDanismanlik.Domain.Entities.StudentInfoForm", "StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Student");
                 });
 
             modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.StudentTermResult", b =>

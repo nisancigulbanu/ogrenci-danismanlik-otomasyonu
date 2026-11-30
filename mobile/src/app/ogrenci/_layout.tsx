@@ -20,7 +20,10 @@ export default function StudentLayout() {
         { name: 'belgeler', title: 'Belgelerim', icon: FileText, stack: true },
         { name: 'bildirimler', title: 'Bildirimler', icon: Bell, badge: unread > 0 ? badgeCount(unread) : undefined },
       ]}
-      hidden={[{ name: 'notlar', title: 'Görüşme notları' }]}
+      hidden={[
+        { name: 'notlar', title: 'Görüşme notları' },
+        { name: 'bilgi-formu', title: 'Bilgi formum' },
+      ]}
     />
   )
 }

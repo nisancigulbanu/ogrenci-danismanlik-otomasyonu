@@ -919,6 +919,35 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 - **Karar:** Notu yalnızca yazan danışman, öğrencinin hâlâ aktif danışmanıyken düzenler; silme ilk 24 saatle sınırlı kalır. Danışman geçmişi uç noktası danışmana da açıldı (yalnızca aktif öğrencisi) ve öğrenci detayına "Danışman geçmişi" kartı eklendi.
 - **Neden:** Mevcut kural hocanın "yalnızca yazan düzenler/siler" maddesini sağlıyor, yalnızca daha sıkı. Hoca danışman geçmişini danışmanın gördükleri arasında saydı.
 
+### K-125 · Bilgi formu kişisel ve sağlık verisi tutar; ilke 4 daraltıldı, TC kimlik no yine yok
+- **Durum:** 5.4 (kullanıcı kararı: "formun tamamı", TC hariç).
+- **Karar:** Bilgi formu hocanın 4. maddesindeki bölümlerin tamamını tutar: kişisel bilgiler, iletişim ve adres, sağlık ve özel durumlar, anne-baba, aile ve ekonomik durum. Alan listesi Hadim MYO formuna göre değil, gereksinim belgesine ve 5.7–5.8'in ihtiyaçlarına göre çıkarıldı. TC kimlik no tutulmaz. CLAUDE.md ilke 4, "amaçla sınırlı, açık rızayla, yalnızca öğrenci + aktif danışman + bölüm başkanı" olarak güncellendi.
+- **Neden:** Burs puanlaması ve filtreler bu verileri gerektiriyor. TC hiçbir hesapta ya da filtrede kullanılmıyor; en riskli alan olduğu için dışarıda kaldı.
+
+### K-126 · Formun KVKK onayı hesap onayına eklendi (metin 2.0)
+- **Durum:** 5.4 (kullanıcı kararı).
+- **Karar:** Ayrı bir onay adımı açılmadı. Hesap kurulumundaki aydınlatma metnine bilgi formu bölümü ve açık rıza maddesi eklendi, sürüm 1.0 → 2.0 yapıldı. Mevcut hesap kapısı her kullanıcıdan bir sonraki girişte yeniden onay ister; onay verilmeden form uçları dahil hiçbir uca erişilemez.
+- **Neden:** Yeni tablo ya da akış gerekmedi. Sürüm mekanizması zaten "metin değişince herkes yeniden onaylar" kuralını uyguluyor.
+
+### K-127 · Form: tek tablo, sınıf düzeyinde audit maskesi, alan bazında hatalar
+- **Durum:** 5.4 (migration `AddStudentInfoForm`, kullanıcı onaylı).
+- **Karar:**
+  - **Şema:** `StudentInfoForms` tablosunun birincil anahtarı `StudentId`'dir; her öğrencinin tek formu olur. Anne ve baba bilgileri `Mother*`/`Father*` önekli sütunlardadır. İller plaka kodu (1–81) olarak saklanır; il listesi kodda durur ve `GET /api/reference/provinces` ucuyla sunulur.
+  - **Gelir hassasiyeti:** Gelir alanları (12,2) hassasiyetindedir. Varsayılan (3,2) GANO içindir.
+  - **İşlem kaydı:** `[AuditMasked]` artık sınıfa da uygulanabiliyor. Bilgi formunun değişiklik kayıtlarında değerler değil, yalnızca hangi alanın değiştiği tutulur. Her görüntüleme "StudentViewed / Bilgi formu" olarak kaydedilir.
+  - **Hata yanıtı:** `ServiceResult` isteğe bağlı `FieldErrors` taşır; API bunları ProblemDetails içinde `errors` (alan → mesaj) olarak döner. Web ve mobil bu hataları ilgili alanın altında gösterir.
+  - **Zorunlu alanlar:** Puanlamada kullanılanlar zorunludur: barınma, evet/hayır soruları, anne-babanın hayatta olup olmadığı, ikisi de hayattaysa birliktelikleri, hane kişi sayısı ve geliri, ailenin evi, kardeş sayıları, çalışma durumu ve doğruluk beyanı.
+  - **Tutarlılık:** Vefat eden ebeveynin telefonu ve geliri, yok denilen engelin oranı gibi geçersiz kalan alanlar sunucuda temizlenir.
+- **Neden:** Form özel nitelikli veri içerdiği için işlem kayıtları bu verinin ikinci bir kopyası olmamalı. Uzun bir formda tek satırlık hata mesajı kullanılamaz.
+
+### K-128 · Mobilde form: yeni paket yok, sekme yerine ana sayfa kartı
+- **Durum:** 5.4.
+- **Karar:**
+  - **Erişim:** Öğrenci formu mobilde de doldurur. Ekran sekme çubuğunda değil, gizli rotada (`/ogrenci/bilgi-formu`) durur ve ana sayfadaki "Bilgi formum" kartından açılır.
+  - **Seçim alanları:** Açılır liste paketi eklenmedi; seçimler mevcut çiplerle, il seçimi aramalı bir pencereyle yapılır.
+  - **Danışman görünümü:** Danışman, öğrenci detayında formu salt okunur görür; bölümler kapalı başlar.
+- **Neden:** Mobil kısıtları ve paket ekleme kuralı. Sağlık bilgisi ekranda ancak açıkça istenince görünür.
+
 ---
 
 ## Sonraki adımlara bırakılanlar
@@ -931,6 +960,7 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 | Belgelerde virüs taraması, saklama süresi ve arşivleme | ileride |
 | Öğrenciye/gruba müfredat ataması, ders eşdeğerlik (intibak) tablosu, CSV içe aktarma | ileride |
 | Gerçek OBİS bağlantısı: Bilgi İşlem erişimi gelince `HttpObisDataSource`'un adresi/sözleşmesi uyarlanır ya da yeni bir `IObisDataSource` yazılır (`Obis:Source`) | ileride |
+| Öğrenci listesinde "formu doldurmuş / doldurmamış" bilgisi ve filtresi (5.4'te yalnızca form uçları ve detay kartı yapıldı) | 5.8 |
 | Mock'taki geçici ders/not uçları (`/api/legacy`) ve ilgili ekranlar (K-111) | 5.9 |
 | Web testlerinde ara sıra düşen `students` / `notifications` testleri (zamanlamaya bağlı, 5.1 öncesinde de var) | ileride |
 | Birden çok sunucuda çalıştırılırsa senkronizasyon kilidinin veritabanına taşınması (K-103) | ileride |

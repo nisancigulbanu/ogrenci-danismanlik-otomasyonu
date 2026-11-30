@@ -6,6 +6,7 @@ using OgrenciDanismanlik.Application.Common;
 using OgrenciDanismanlik.Application.Curricula;
 using OgrenciDanismanlik.Application.Dashboard;
 using OgrenciDanismanlik.Application.Documents;
+using OgrenciDanismanlik.Application.InfoForms;
 using OgrenciDanismanlik.Application.MeetingNotes;
 using OgrenciDanismanlik.Application.Notifications;
 using OgrenciDanismanlik.Application.Obis;
@@ -43,6 +44,7 @@ public static class DependencyInjection
         services.AddScoped<INotifier, Notifier>();
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<ISyncAdminService, SyncAdminService>();
+        services.AddScoped<IInfoFormService, InfoFormService>();
         return services;
     }
 }

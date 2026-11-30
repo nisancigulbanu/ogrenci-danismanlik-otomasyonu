@@ -1,6 +1,7 @@
 import {
   Calendar,
   ChartColumn,
+  ClipboardList,
   FileText,
   House,
   RefreshCw,
@@ -35,6 +36,7 @@ export const navigationByRole: Record<Role, NavItem[]> = {
     { path: '/ana-sayfa', label: 'Ana sayfa', icon: House },
     { path: '/randevularim', label: 'Randevularım', icon: Calendar },
     { path: '/belgelerim', label: 'Belgelerim', icon: FileText },
+    { path: '/bilgi-formum', label: 'Bilgi formum', icon: ClipboardList },
   ],
   DepartmentAdmin: [
     { path: '/ogrenciler', label: 'Öğrenciler', icon: Users },

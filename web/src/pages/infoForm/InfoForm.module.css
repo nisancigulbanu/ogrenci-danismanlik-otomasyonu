@@ -1,0 +1,147 @@
+/* Öğrenci bilgi formu (5.4): bölümler beyaz kartlarda, alanlar iki sütunlu ızgarada (dar ekranda tek sütun) */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.messages {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.messages:empty {
+  display: none;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 20px;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.stack:first-child {
+  margin-top: 0;
+}
+
+.parents {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  align-items: start;
+}
+
+.subheading {
+  margin: 24px 0 12px;
+  font-size: var(--font-size-lg);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.note {
+  margin: 0 0 16px;
+  font-size: var(--font-size-sm);
+  color: var(--text-muted);
+}
+
+.grid + .note {
+  margin: 16px 0 0;
+}
+
+.footer {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 24px;
+}
+
+.error {
+  font-size: var(--font-size-sm);
+  color: var(--warning);
+}
+
+/* Salt okunur görünüm (danışman ve bölüm başkanı) */
+.view {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.section {
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+}
+
+.section summary {
+  cursor: pointer;
+  padding: 6px 0;
+  font-size: var(--font-size-lg);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 24px;
+  margin: 8px 0 12px;
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.item dt {
+  font-size: var(--font-size-sm);
+  color: var(--text-muted);
+}
+
+.item dd {
+  margin: 0;
+  font-size: var(--font-size-md);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.wide {
+  grid-column: 1 / -1;
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.meta {
+  font-size: var(--font-size-sm);
+  color: var(--text-muted);
+}
+
+.empty {
+  font-size: var(--font-size-md);
+  color: var(--text-secondary);
+}
+
+@media (max-width: 720px) {
+  .grid,
+  .parents,
+  .list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
