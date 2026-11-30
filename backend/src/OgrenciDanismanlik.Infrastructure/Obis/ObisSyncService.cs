@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using OgrenciDanismanlik.Application.AdvisorAssignments;
 using OgrenciDanismanlik.Application.Alerts;
 using OgrenciDanismanlik.Application.Appointments;
 using OgrenciDanismanlik.Application.Common;
@@ -40,7 +41,7 @@ public class ObisSyncService(
             var snapshot = await source.GetSnapshotAsync(cancellationToken);
 
             // Rapor 8.6 adım 4: yazmadan önce doğrula; geçersiz veri hiçbir tabloya dokunmaz
-            var validationErrors = ObisSnapshotValidator.Validate(snapshot);
+            var validationErrors = ObisSnapshotValidator.Validate(snapshot, options.Value.GetEmailDomains());
             if (validationErrors.Count > 0)
             {
                 throw new ObisValidationException(ObisSnapshotValidator.Summarize(validationErrors));
@@ -50,6 +51,7 @@ public class ObisSyncService(
 
             var departments = await SyncDepartmentsAsync(snapshot, counter, cancellationToken);
             var advisors = await SyncAdvisorsAsync(snapshot, departments, startedAt, counter, cancellationToken);
+            await SyncDepartmentHeadsAsync(snapshot, departments, advisors, counter, cancellationToken);
             var students = await SyncStudentsAsync(snapshot, departments, advisors, startedAt, counter, cancellationToken);
             var terms = await SyncTermsAsync(snapshot, counter, cancellationToken);
             var courses = await SyncCoursesAsync(snapshot, counter, cancellationToken);
@@ -125,6 +127,23 @@ public class ObisSyncService(
         return existing;
     }
 
+    /// <summary>
+    /// Bölüm başkanını yazar. Danışmanlar bölümlerden sonra kaydedildiği için ayrı adımdır.
+    /// OBİS'te başkan boş gelirse yereldeki de boşaltılır (OBİS veri sahibidir).
+    /// </summary>
+    private async Task SyncDepartmentHeadsAsync(
+        ObisSnapshot snapshot, Dictionary<string, Department> departments, Dictionary<string, Advisor> advisors,
+        SyncCounter counter, CancellationToken ct)
+    {
+        foreach (var item in snapshot.Departments)
+        {
+            departments[item.Code].HeadAdvisorId = string.IsNullOrWhiteSpace(item.HeadStaffCode)
+                ? null
+                : Lookup(advisors, item.HeadStaffCode, "danışman").Id;
+        }
+        await SaveAsync(counter, ct);
+    }
+
     private async Task<Dictionary<string, Advisor>> SyncAdvisorsAsync(
         ObisSnapshot snapshot, Dictionary<string, Department> departments, DateTime now, SyncCounter counter, CancellationToken ct)
     {
@@ -193,6 +212,10 @@ public class ObisSyncService(
             student.EnrolledOn = item.EnrolledOn;
             student.Gpa = item.Gpa;
             student.TotalEcts = item.TotalEcts;
+            student.EducationType = item.EducationType;
+            student.CanGraduate = item.CanGraduate;
+            student.HasDisciplinaryPenalty = item.HasDisciplinaryPenalty;
+            student.ExceedsNormalDuration = item.ExceedsNormalDuration;
             student.ObisAdvisorId = obisAdvisorIds.TryGetValue(item.StudentNumber, out var obisAdvisorId) ? obisAdvisorId : null;
             student.IsActive = true;
             student.LastSyncedAt = now;
@@ -350,7 +373,9 @@ public class ObisSyncService(
             });
         }
 
-        foreach (var student in students.Values.Where(s => !s.IsActive))
+        // OBİS'ten kalkan öğrencinin ve bölümle kaydı biten öğrencinin (mezun, kaydı silinmiş, yatay geçiş) ataması kapatılır.
+        // Elle yapılmış atama da kapanır: öğrenci artık bölümde değildir.
+        foreach (var student in students.Values.Where(s => !s.IsActive || !AdvisorAssignmentRules.IsEnrolledStatus(s.Status)))
         {
             if (active.TryGetValue(student.Id, out var current) && current.EndDate is null)
             {

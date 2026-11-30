@@ -16,14 +16,21 @@ public sealed record ObisSnapshot(
     IReadOnlyList<ObisEnrollment> Enrollments,
     IReadOnlyList<ObisAdvisorAssignment> AdvisorAssignments);
 
-public sealed record ObisDepartment(string Code, string Name, string FacultyName);
+/// <summary>Bölüm. Code: 6 haneli OBİS bölüm kodu (ör. 331100). HeadStaffCode: bölüm başkanının sicili (yoksa boş).</summary>
+public sealed record ObisDepartment(string Code, string Name, string FacultyName, string? HeadStaffCode = null);
 
 public sealed record ObisAdvisor(
     string StaffCode, string Title, string FirstName, string LastName, string DepartmentCode, string Email);
 
+/// <summary>
+/// Öğrenci: temel bilgiler + akademik durum. Son dört alan sonradan eklendiği için varsayılan değerlidir
+/// (eski testler ve kaynaklar onları vermeden de derlenir).
+/// </summary>
 public sealed record ObisStudent(
     string StudentNumber, string FirstName, string LastName, string DepartmentCode, int ClassYear,
-    StudentStatus Status, string Email, DateOnly EnrolledOn, decimal? Gpa, int TotalEcts);
+    StudentStatus Status, string Email, DateOnly EnrolledOn, decimal? Gpa, int TotalEcts,
+    EducationType EducationType = EducationType.Day, bool CanGraduate = false,
+    bool HasDisciplinaryPenalty = false, bool ExceedsNormalDuration = false);
 
 public sealed record ObisTerm(string AcademicYear, TermSeason Season, DateOnly StartDate, DateOnly EndDate);
 

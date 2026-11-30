@@ -18,12 +18,12 @@ Tüm senaryoların uçtan uca denenmesi ve ekran görüntüleri: [`docs/senaryol
 ## Temel ilkeler
 
 1. **OBİS salt okunurdur.** Resmi öğrenci verisinin sahibi OBİS'tir; sistem OBİS'e hiçbir zaman yazmaz. OBİS verisi yalnızca gece senkronizasyonuyla yerel veritabanına kopyalanır.
-2. **Veri kaynağı soyutlanmıştır.** OBİS erişimi `IObisDataSource` arayüzünün arkasındadır. Bilgi İşlem erişimi henüz olmadığı için gerçekçi **sahte veri** (`FakeObisDataSource`) kullanılır; erişim gelince yalnızca yeni bir implementasyon yazılır.
+2. **Veri kaynağı soyutlanmıştır.** OBİS erişimi `IObisDataSource` arayüzünün arkasındadır. Okulun gerçek servisi olmadığı için onu taklit eden ayrı bir **sahte OBİS servisi** (`OgrenciDanismanlik.ObisMock`) çalışır; uygulama veriyi ondan HTTP ile çeker (`HttpObisDataSource`). Gerçek servis gelince yalnızca adres ve gerekirse JSON alan adları değişir.
 3. **Yetki sunucuda denetlenir.** "Danışman yalnızca aktif olarak atanmış öğrencilerini görür" gibi kurallar API'de uygulanır; web ve mobil yalnızca arayüzü gizler.
 4. **En az yetki ve KVKK.** TC kimlik no, adres, telefon, sağlık bilgisi modelde yoktur. Giriş, öğrenci kaydı görüntüleme ve kayıt değişiklikleri işlem kaydına (audit) yazılır; serbest metinler kayda kopyalanmaz.
 5. **Gerçek öğrenci verisi kullanılmaz.** Tüm demo ve test verisi üretilmiştir.
 
-Kararların gerekçeleriyle tam listesi: [`docs/kararlar.md`](docs/kararlar.md) (K-1 … K-106).
+Kararların gerekçeleriyle tam listesi: [`docs/kararlar.md`](docs/kararlar.md) (K-1 … K-115).
 
 ## Mimari
 
@@ -41,14 +41,14 @@ flowchart LR
     end
     DB[("SQL Server")]
     FS[["Belge klasörü"]]
-    OBIS["OBİS<br/>(şimdilik sahte kaynak)"]
+    OBIS["OBİS web servisi<br/>(geliştirmede ObisMock)"]
     W -- "REST / JSON" --> API
     M -- "REST / JSON" --> API
     API --> APP --> DOM
     INF --> APP
     INF --> DB
     INF --> FS
-    INF -- "salt okunur" --> OBIS
+    INF -- "HTTP, salt okunur" --> OBIS
 ```
 
 | Klasör | İçerik |
@@ -57,6 +57,7 @@ flowchart LR
 | `backend/src/*.Application` | Servisler, DTO'lar, yetki kuralları (`IStudentAccessPolicy`), saf iş kuralları |
 | `backend/src/*.Domain` | Entity'ler ve enum'lar (bağımlılıksız) |
 | `backend/src/*.Infrastructure` | `DbContext`, migration'lar, `IObisDataSource` implementasyonları, senkronizasyon ve gece görevi, dosya depolama |
+| `backend/src/*.ObisMock` | Sahte OBİS web servisi (yalnızca geliştirme): bölüm, danışman, öğrenci, akademik durum ve kimlik doğrulama uçları |
 | `backend/tests` | xUnit birim testleri ve `WebApplicationFactory` ile API/yetki testleri |
 | `web/` | Vite + React + TypeScript |
 | `mobile/` | Expo (React Native) + TypeScript, expo-router |
@@ -91,16 +92,29 @@ dotnet user-secrets set "ConnectionStrings:Default" "Server=localhost,1433;Datab
 dotnet user-secrets set "Jwt:SigningKey" "<en az 32 karakterlik rastgele bir metin>" --project src/OgrenciDanismanlik.Api
 ```
 
-### 3. Tablolar ve backend
+### 3. Sahte OBİS servisi (ayrı terminal, `backend/` içinde)
+
+```bash
+dotnet run --project src/OgrenciDanismanlik.ObisMock   # http://localhost:5250/scalar
+```
+
+API, OBİS verisini bu servisten çeker; önce bu servis çalışıyor olmalı. Uçlar: `GET /api/departments/{bölüm kodu}` (ör. `331100`), `…/advisors`, `…/students`, `GET /api/advisors/{sicil}/students`, `GET /api/students/{no}/academic-status`, `POST /api/auth/verify`. İsteğe bağlı servis anahtarı: iki projede de aynı değer verilirse her istekte `X-Api-Key` başlığı aranır.
+
+```bash
+dotnet user-secrets set "ObisMock:ApiKey" "<anahtar>" --project src/OgrenciDanismanlik.ObisMock
+dotnet user-secrets set "Obis:Http:ApiKey" "<anahtar>" --project src/OgrenciDanismanlik.Api
+```
+
+### 4. Tablolar ve backend
 
 ```bash
 dotnet ef database update --project src/OgrenciDanismanlik.Infrastructure --startup-project src/OgrenciDanismanlik.Api
 dotnet run --project src/OgrenciDanismanlik.Api
 ```
 
-İlk çalıştırmada boş veritabanı sahte OBİS verisiyle doldurulur, demo hesaplar ve demo kayıtlar (not, randevu, belge, bildirim) oluşur. Çalıştığını anlamak için: http://localhost:5249/scalar adresinde API belgesi açılmalı.
+İlk çalıştırmada boş veritabanı sahte OBİS servisinden gelen veriyle doldurulur, demo hesaplar ve demo kayıtlar (not, randevu, belge, bildirim) oluşur. Çalıştığını anlamak için: http://localhost:5249/scalar adresinde API belgesi açılmalı.
 
-### 4. Web (ayrı terminal, backend çalışırken)
+### 5. Web (ayrı terminal, backend çalışırken)
 
 ```bash
 cd web
@@ -108,7 +122,7 @@ npm install
 npm run dev                   # http://localhost:5173 — /api istekleri Vite proxy ile backend'e gider
 ```
 
-### 5. Mobil (ayrı terminal, backend çalışırken)
+### 6. Mobil (ayrı terminal, backend çalışırken)
 
 ```bash
 cd mobile
@@ -134,8 +148,8 @@ Tüm demo hesapların şifresi `Demo123!`. Yeni veritabanında ilk girişte KVKK
 
 | Bölüm | Komut | Sayı |
 | --- | --- | --- |
-| Backend birim (iş kuralları) | `cd backend && dotnet test tests/OgrenciDanismanlik.UnitTests` | 248 |
-| Backend entegrasyon (API ve yetki; Docker'daki SQL Server'da ayrı test veritabanı) | `cd backend && dotnet test tests/OgrenciDanismanlik.IntegrationTests` | 224 |
+| Backend birim (iş kuralları) | `cd backend && dotnet test tests/OgrenciDanismanlik.UnitTests` | 263 |
+| Backend entegrasyon (API, yetki ve sahte OBİS servisi; Docker'daki SQL Server'da ayrı test veritabanı) | `cd backend && dotnet test tests/OgrenciDanismanlik.IntegrationTests` | 246 |
 | Web (Vitest + Testing Library) | `cd web && npm test` · `npm run lint && npm run build` | 141 |
 | Mobil (Jest) | `cd mobile && npm test` · `npm run lint && npm run typecheck` | 90 |
 | Kabul testi (Senaryo 1–7, çalışan API'ye karşı) | `python tools/kabul-testi/senaryolar.py` — önce [okuyun](tools/kabul-testi/README.md) | 56 kontrol |
@@ -148,7 +162,10 @@ Ayarlar `backend/src/OgrenciDanismanlik.Api/appsettings.json` dosyasında; gizli
 
 | Ayar | Varsayılan | Açıklama |
 | --- | --- | --- |
-| `Obis:Source` | `Fake` | OBİS veri kaynağı (şimdilik yalnızca sahte) |
+| `Obis:Source` | `Fake` (geliştirmede `Http`) | `Http`: OBİS web servisi (geliştirmede sahte OBİS servisi); `Fake`: aynı sahte veri uygulamanın içinde (testler) |
+| `Obis:DepartmentCodes` | `["331100"]` | Sistemde tanımlı bölümler: verisi OBİS'ten çekilecek 6 haneli bölüm kodları |
+| `Obis:StaffEmailDomain` / `StudentEmailDomain` | `selcuk.edu.tr` / `ogr.selcuk.edu.tr` | Senkronizasyonda denetlenen e-posta alan adları (öğrenci: `ogrencino@…`) |
+| `Obis:Http:BaseUrl` / `ApiKey` / `TimeoutSeconds` | geliştirmede `http://localhost:5250` / yok / `30` | OBİS servis adresi; anahtar gizlidir (user-secrets) |
 | `Obis:SyncOnStartup` | geliştirmede `true` | Öğrenci tablosu boşsa açılışta bir kez senkronizasyon |
 | `Obis:NightlySync:Enabled` / `Time` | `true` / `02:00` (geliştirmede kapalı) | Gece senkronizasyon görevi, uygulamanın saat diliminde |
 | `Notifications:RetentionDays` | `90` | Okunmuş bildirimlerin silinme süresi |
@@ -165,6 +182,7 @@ Sunucuya kurulum için: [`docs/yayina-alma.md`](docs/yayina-alma.md).
 - **Girişten sonra hep KVKK ekranı:** Yeni veritabanında beklenen davranıştır; metni onaylayın.
 - **Web girişte "Sunucuya ulaşılamadı":** Backend 5249 portunda çalışıyor mu? Web, `/api` isteklerini Vite proxy ile oraya yollar.
 - **Mobil bağlanamıyor:** Emülatörde `adb reverse tcp:8081 tcp:8081` yapıldı mı; API adresi `10.0.2.2:5249` mü (fiziksel cihazda `EXPO_PUBLIC_API_URL`)?
+- **Senkronizasyon "OBİS servisine ulaşılamadı" hatası veriyor:** Sahte OBİS servisi (`OgrenciDanismanlik.ObisMock`, 5250 portu) çalışıyor mu? Mevcut veri korunur; servis açılınca senkronizasyon ekranından "Şimdi çalıştır".
 - **Entegrasyon testleri başlamıyor:** Docker'daki SQL Server çalışıyor olmalı; testler kendi `OgrenciDanismanlik_Test` veritabanlarını kullanır.
 
 ## Belgeler

@@ -844,6 +844,36 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 - **Karar:** Kod yazılmadı. Eksik `docs/yayina-alma.md`, sunum ve "Sonraki adımlar" tablosunda açıkça yazıldı. Canlıya geçmeden önce ya kurumsal giriş (öğrenci ve danışman hesapları OBİS kaydıyla eşleşerek ilk girişte oluşur) ya da sistem yöneticisi için hesap açma / toplu hesap oluşturma gerekir.
 - **Neden:** Hesaplar bugün yalnızca demo verisiyle oluşuyor; SSO'nun biçimi Bilgi İşlem'den gelmeden kalıcı bir hesap akışı tasarlamak iki kez iş yapmak olabilir. Eksikliği gizlemek yerine görünür kılmak tercih edildi.
 
+### K-110 · OBİS ayrı bir sahte servisten HTTP ile okunur; testler uygulama içi kaynağı kullanır
+- **Durum:** 5.1, hoca gereksinimi ("OBİS'i taklit eden ayrı bir sahte API kur"). K-2'nin devamı.
+- **Karar:** Yeni `OgrenciDanismanlik.ObisMock` projesi okulun web servisini taklit eder; uygulama `HttpObisDataSource` ile ondan çeker (`Obis:Source = Http`, geliştirme varsayılanı). Mock veriyi mevcut `FakeObisDataSource.Generate` ile üretir; uygulama içi `Fake` kaynağı kalır ve testlerde kullanılır. Bir entegrasyon testi iki yolun aynı veriyi verdiğini doğrular. Mock'un JSON sözleşmesi kendi kayıtlarıyla tanımlıdır, uygulamanın tipleri paylaşılmaz.
+- **Neden:** Gerçek servise geçişte değişecek tek yer `HttpObisDataSource` olsun. Testlerin ayrı bir servisin çalışmasına bağlı olmaması hızlı ve güvenilir kalmalarını sağlar. Tek veri üreticisi, iki yolun birbirinden kopmasını önler. Sahte veri üreticisini ayrı bir kütüphaneye taşımak daha temiz olurdu ama bir proje daha eklemek bu ölçekte gereksiz bulundu.
+
+### K-111 · Mock uçları: istenen dördü + bölüm öğrencileri + geçici ders uçları
+- **Durum:** 5.1.
+- **Karar:** İstenen uçlar (bölüme göre danışmanlar, sicile göre öğrenciler, kimlik doğrulama, akademik durum) yanında `GET /api/departments/{code}` (ad, fakülte, başkan) ve `GET /api/departments/{code}/students` eklendi. Ders, dönem ve not verisi `/api/legacy/...` altında geçici olarak sunulur. Kimlik doğrulama yalnızca `{ valid }` döner; şifre sabit süreli karşılaştırılır ve hiçbir yere yazılmaz. İsteğe bağlı `X-Api-Key`.
+- **Neden:** Danışmanı henüz atanmamış yeni kayıtlar danışman ucundan görünmez (Senaryo 5). Ders verisi gelmezse senkronizasyon mevcut ders kayıtlarını silerdi ve kapsam dışı ekranlar kaldırılana kadar (5.9) var olan özellikler bozulurdu.
+
+### K-112 · Bölüm kodu 6 haneli ve ayarlarda tanımlı; e-posta alan adları senkronizasyonda denetlenir
+- **Durum:** 5.1, hoca gereksinimi ("bölüm kodu sistemde tanımlı olmalı", e-posta biçimleri).
+- **Karar:** `Obis:DepartmentCodes` hangi bölümlerin çekileceğini belirler (`331100`). Doğrulayıcı 6 rakam dışındaki kodu reddeder. `Obis:StaffEmailDomain` / `StudentEmailDomain` tanımlıysa danışman e-postası `@selcuk.edu.tr`, öğrenci e-postası tam olarak `ogrencino@ogr.selcuk.edu.tr` olmalıdır; tanımlı değilse yalnızca biçim denetlenir. Mevcut `BM` kaydı migration'da yerinde `331100`'e çevrildi.
+- **Neden:** Giriş (5.2) e-postaya dayanacağı için biçim veri girişinde garanti edilmeli. Kodu yerinde çevirmek, bölüm yetkilisinin, uyarı ayarlarının ve müfredatın bağlı olduğu kaydı korur; aksi halde senkronizasyon yeni bir bölüm açardı.
+
+### K-113 · Öğrenci durumları genişledi; "mezun olabilir" ayrı işaret
+- **Durum:** 5.1, kullanıcı kararı (açık soru).
+- **Karar:** `StudentStatus`'a Erasmus, Farabi, Mevlana, TransferredOut (yatay geçiş), DisciplinarySuspension eklendi (metin olarak saklanır, sütun 30 karakter). Ayrı alanlar: `CanGraduate`, `EducationType` (I./II. öğretim), `HasDisciplinaryPenalty`, `ExceedsNormalDuration` (son ikisi burs ön elemesi için). Arayüzde "İlişiği kesildi" etiketi hocanın ifadesiyle "Kaydı silindi" oldu.
+- **Neden:** Kullanıcı listeyi bu şekilde belirledi. "Mezun olabilir"i durum yapmak, örneğin Erasmus'taki bir öğrencinin bu bilgisini kaybettirirdi.
+
+### K-114 · Bölümden ayrılan öğrencinin danışman ataması kapanır; değişimdeki öğrenci danışmanını korur
+- **Durum:** 5.1'de canlı veriyle denerken fark edilen eksik (K-22'nin tamamlanması).
+- **Karar:** Senkronizasyon, OBİS'te durumu mezun / kaydı silinmiş / yatay geçiş olan öğrencinin aktif atamasını kapatır; elle yapılmış atama da kapanır. Dondurmuş, Erasmus, Farabi, Mevlana ve uzaklaştırmadaki öğrenciye danışman atanabilir ve ataması korunur (`AdvisorAssignmentRules.IsEnrolledStatus`).
+- **Neden:** Önceden yalnızca OBİS'ten tamamen kalkan öğrencinin ataması kapanıyordu; OBİS'te kalıp durumu değişen öğrenci danışmanın listesinde kalıyordu. Değişim programındaki ve cezalı öğrenci hâlâ bölümün öğrencisidir ve döndüğünde danışmana ihtiyaç duyar.
+
+### K-115 · Bölüm başkanı OBİS'ten gelen bir danışmandır
+- **Durum:** 5.1, kullanıcı kararı.
+- **Karar:** Bölüm ucu `headStaffCode` döner; `Departments.HeadAdvisorId` senkronizasyonla yazılır ve OBİS'te boş gelirse boşaltılır. Başkan o bölümün danışmanı olmalıdır (doğrulayıcı). Başkanın girişte bölüm yetkilisi rolünü alması 5.2'de yapılacak; o zamana kadar mevcut `bolum.admin` demo hesabı çalışır.
+- **Neden:** Hoca "danışman ve bölüm başkanı @selcuk.edu.tr ile girer, rol yerel veriden okunur" diyor; başkanı OBİS'ten almak, başkan değiştiğinde elle hesap düzenlemeyi gereksiz kılar.
+
 ---
 
 ## Sonraki adımlara bırakılanlar
@@ -855,7 +885,9 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 | E-posta ile bildirim | ileride |
 | Belgelerde virüs taraması, saklama süresi ve arşivleme | ileride |
 | Öğrenciye/gruba müfredat ataması, ders eşdeğerlik (intibak) tablosu, CSV içe aktarma | ileride |
-| Gerçek OBİS bağlantısı: Bilgi İşlem erişimi gelince yeni bir `IObisDataSource` implementasyonu (`Obis:Source`) | ileride |
+| Gerçek OBİS bağlantısı: Bilgi İşlem erişimi gelince `HttpObisDataSource`'un adresi/sözleşmesi uyarlanır ya da yeni bir `IObisDataSource` yazılır (`Obis:Source`) | ileride |
+| Mock'taki geçici ders/not uçları (`/api/legacy`) ve ilgili ekranlar (K-111) | 5.9 |
+| Web testlerinde ara sıra düşen `students` / `notifications` testleri (zamanlamaya bağlı, 5.1 öncesinde de var) | ileride |
 | Birden çok sunucuda çalıştırılırsa senkronizasyon kilidinin veritabanına taşınması (K-103) | ileride |
 | Mobil "Randevularım": "Talebiniz iletildi" bilgisi, danışman yanıt verdikten sonra da ekranda kalıyor | ileride |
 | **Canlıdan önce:** üretimde kullanıcı hesaplarının açılması — SSO ya da sistem yöneticisi ekranı / toplu hesap oluşturma (K-109) | ileride |

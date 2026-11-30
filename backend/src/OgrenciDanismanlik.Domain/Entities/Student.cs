@@ -22,6 +22,18 @@ public class Student
     public decimal? Gpa { get; set; }
     public int TotalEcts { get; set; }
 
+    /// <summary>I. / II. öğretim.</summary>
+    public EducationType EducationType { get; set; }
+
+    /// <summary>OBİS'e göre mezuniyet şartlarını sağlamış ("mezun olabilir"); durumdan bağımsız işarettir.</summary>
+    public bool CanGraduate { get; set; }
+
+    /// <summary>Uzaklaştırma veya üzeri disiplin cezası almış (burs ön elemesi için).</summary>
+    public bool HasDisciplinaryPenalty { get; set; }
+
+    /// <summary>Normal öğrenim süresini aşmış (burs ön elemesi için).</summary>
+    public bool ExceedsNormalDuration { get; set; }
+
     /// <summary>
     /// OBİS'teki danışmanı (OBİS'te danışman yoksa boş). Yalnızca senkronizasyon günceller.
     /// Elle yapılan atama OBİS'ten farklıysa sistemdeki atama korunur; bu alan "OBİS ile uyuşmayan atamalar"

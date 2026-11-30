@@ -48,11 +48,17 @@ public static class AdvisorAssignmentRules
     }
 
     /// <summary>
-    /// Öğrenciye danışman atanabilir mi? OBİS'te pasif, mezun veya ilişiği kesilmiş öğrenciye atanamaz;
-    /// kaydını donduran öğrenci döndüğünde danışmana ihtiyaç duyacağı için atanabilir.
+    /// Öğrenciye danışman atanabilir mi? OBİS'te pasif, mezun, kaydı silinmiş veya yatay geçişle ayrılmış öğrenciye atanamaz.
+    /// Kaydını donduran, değişim programında (Erasmus/Farabi/Mevlana) olan veya uzaklaştırma cezası alan öğrenci
+    /// hâlâ bölümün öğrencisidir ve döndüğünde danışmana ihtiyaç duyar; bu yüzden atanabilir.
     /// </summary>
     public static bool IsStudentAssignable(bool isActive, StudentStatus status) =>
-        isActive && status is StudentStatus.Active or StudentStatus.Frozen;
+        isActive && IsEnrolledStatus(status);
+
+    /// <summary>Öğrencinin bölümle kaydı sürüyor mu (danışman atanabilecek durumlar)?</summary>
+    public static bool IsEnrolledStatus(StudentStatus status) =>
+        status is StudentStatus.Active or StudentStatus.Frozen or StudentStatus.Erasmus or StudentStatus.Farabi
+            or StudentStatus.Mevlana or StudentStatus.DisciplinarySuspension;
 
     /// <summary>Öğrencinin mevcut aktif danışmanına göre ne yapılacağı (tek aktif atama kuralı).</summary>
     public static AssignmentDecision Decide(int? currentAdvisorId, int targetAdvisorId) => currentAdvisorId switch

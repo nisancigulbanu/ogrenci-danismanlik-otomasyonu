@@ -21,6 +21,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\OgrenciDanismanlik.Api\OgrenciDanismanlik.Api.csproj" />
+    <ProjectReference Include="..\..\src\OgrenciDanismanlik.ObisMock\OgrenciDanismanlik.ObisMock.csproj" />
   </ItemGroup>
 
 </Project>

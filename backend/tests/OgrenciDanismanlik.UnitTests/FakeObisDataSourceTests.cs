@@ -64,12 +64,54 @@ public class FakeObisDataSourceTests
         });
         Assert.All(snapshot.Students, s =>
         {
-            // Mezunların aktif danışmanı olmaz; diğerlerinin en fazla bir danışmanı vardır
+            // Mezunların ve okuldan ayrılanların aktif danışmanı olmaz; diğerlerinin en fazla bir danışmanı vardır
             var assignmentCount = snapshot.AdvisorAssignments.Count(a => a.StudentNumber == s.StudentNumber);
-            Assert.InRange(assignmentCount, 0, s.Status == StudentStatus.Graduated ? 0 : 1);
+            Assert.InRange(assignmentCount, 0, FakeObisDataSource.HasAdvisor(s.Status) ? 1 : 0);
             Assert.InRange(s.Gpa ?? 0m, 0m, 4m);
-            Assert.EndsWith("@ogr.ornek.edu.tr", s.Email);
+            Assert.Equal($"{s.StudentNumber}@ogr.selcuk.edu.tr", s.Email);
+            Assert.Equal(FakeObisDataSource.DepartmentCode, s.DepartmentCode);
         });
+    }
+
+    [Fact]
+    public void Department_uses_six_digit_code_and_has_a_head_from_its_advisors()
+    {
+        var snapshot = FakeObisDataSource.Generate(Today);
+
+        var department = Assert.Single(snapshot.Departments);
+        Assert.Equal("331100", department.Code);
+        var head = Assert.Single(snapshot.Advisors, a => a.StaffCode == department.HeadStaffCode);
+        Assert.Equal(department.Code, head.DepartmentCode);
+        Assert.All(snapshot.Advisors, a => Assert.EndsWith("@selcuk.edu.tr", a.Email));
+    }
+
+    [Fact]
+    public void Every_student_status_and_academic_flag_has_examples()
+    {
+        var snapshot = FakeObisDataSource.Generate(Today);
+
+        // Duruma göre listeleme ekranında her durumdan örnek görünsün
+        Assert.All(Enum.GetValues<StudentStatus>(), status => Assert.Contains(snapshot.Students, s => s.Status == status));
+        Assert.Contains(snapshot.Students, s => s.EducationType == EducationType.Evening);
+        Assert.Contains(snapshot.Students, s => s.CanGraduate && s.Status == StudentStatus.Active);
+        Assert.Contains(snapshot.Students, s => s.HasDisciplinaryPenalty && s.Status == StudentStatus.Active);
+        Assert.Contains(snapshot.Students, s => s.ExceedsNormalDuration);
+
+        // Mezun olmuş öğrenci "mezun olabilir" işareti taşımaz; uzaklaştırma alan öğrencinin disiplin cezası işareti vardır
+        Assert.DoesNotContain(snapshot.Students, s => s.Status == StudentStatus.Graduated && s.CanGraduate);
+        Assert.All(snapshot.Students.Where(s => s.Status == StudentStatus.DisciplinarySuspension), s => Assert.True(s.HasDisciplinaryPenalty));
+    }
+
+    [Fact]
+    public void Students_away_from_school_have_no_current_term_enrollments()
+    {
+        var snapshot = FakeObisDataSource.Generate(Today);
+        var away = snapshot.Students
+            .Where(s => s.Status is not (StudentStatus.Active or StudentStatus.Graduated))
+            .Select(s => s.StudentNumber).ToHashSet();
+
+        Assert.NotEmpty(away);
+        Assert.DoesNotContain(snapshot.Enrollments, e => away.Contains(e.StudentNumber) && e.Status == EnrollmentStatus.Enrolled);
     }
 
     [Fact]
@@ -79,7 +121,7 @@ public class FakeObisDataSourceTests
         var assigned = snapshot.AdvisorAssignments.Select(a => a.StudentNumber).ToHashSet();
 
         // Senaryo 5: danışmanı atanmamış yeni kayıtlar atama ekranında listelenir
-        var unassigned = snapshot.Students.Where(s => s.Status != StudentStatus.Graduated && !assigned.Contains(s.StudentNumber)).ToList();
+        var unassigned = snapshot.Students.Where(s => FakeObisDataSource.HasAdvisor(s.Status) && !assigned.Contains(s.StudentNumber)).ToList();
         Assert.Equal(FakeObisDataSource.UnassignedNewStudents, unassigned.Count);
         Assert.All(unassigned, s => Assert.Equal(1, s.ClassYear));
     }

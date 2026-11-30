@@ -2792,6 +2792,8 @@ export interface components {
         /** @enum {unknown} */
         DocumentView: "All" | "Pending" | "Reviewed";
         /** @enum {unknown} */
+        EducationType: "Day" | "Evening";
+        /** @enum {unknown} */
         EffectiveAppointmentStatus: "Pending" | "Proposed" | "Approved" | "Rejected" | "Cancelled" | "Completed" | "NoShow" | "Expired" | "AwaitingOutcome";
         /** @enum {unknown} */
         EffectiveDocumentStatus: "Pending" | "Reviewed" | "CorrectionRequested" | "Replaced";
@@ -3161,6 +3163,10 @@ export interface components {
             email: string;
             /** Format: date */
             enrolledOn: string;
+            educationType: components["schemas"]["EducationType"];
+            canGraduate: boolean;
+            hasDisciplinaryPenalty: boolean;
+            exceedsNormalDuration: boolean;
             /** Format: double */
             gpa: null | number;
             /** Format: double */
@@ -3203,7 +3209,7 @@ export interface components {
             graduationEcts: number;
         };
         /** @enum {unknown} */
-        StudentStatus: "Active" | "Frozen" | "Graduated" | "Withdrawn";
+        StudentStatus: "Active" | "Frozen" | "Graduated" | "Withdrawn" | "Erasmus" | "Farabi" | "Mevlana" | "TransferredOut" | "DisciplinarySuspension";
         SyncRunItem: {
             /** Format: int32 */
             id: number;

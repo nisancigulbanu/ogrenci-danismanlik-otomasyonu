@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+﻿using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using OgrenciDanismanlik.Application.Common;
 using OgrenciDanismanlik.Domain.Entities;
@@ -50,7 +50,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         // Enum'lar veritabanında okunabilir olsun diye metin olarak saklanır ("Active", "Fall" ...)
-        configurationBuilder.Properties<StudentStatus>().HaveConversion<string>().HaveMaxLength(20);
+        configurationBuilder.Properties<StudentStatus>().HaveConversion<string>().HaveMaxLength(30);
+        configurationBuilder.Properties<EducationType>().HaveConversion<string>().HaveMaxLength(20);
         configurationBuilder.Properties<TermSeason>().HaveConversion<string>().HaveMaxLength(20);
         configurationBuilder.Properties<EnrollmentStatus>().HaveConversion<string>().HaveMaxLength(20);
         configurationBuilder.Properties<AssignmentSource>().HaveConversion<string>().HaveMaxLength(20);

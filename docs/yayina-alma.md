@@ -46,8 +46,8 @@ Uygulamanın üniversite sunucusuna kurulurken dikkat edilmesi gerekenler. Proje
 
 Bilgi İşlem erişimi verildiğinde (web servis, veritabanı görünümü veya dosya):
 
-1. `backend/src/OgrenciDanismanlik.Infrastructure/Obis/` altına `IObisDataSource`'u uygulayan yeni bir sınıf yazılır. Sınıf yalnızca **okur**; OBİS'e hiçbir şey yazmaz. Bağlantı bilgileri gizli ayarlardan gelir.
-2. `DependencyInjection.cs` içindeki kaynak seçimine yeni ad eklenir ve `Obis:Source` bu ada çekilir.
+1. Servis bir web servisiyse mevcut `HttpObisDataSource` kullanılır: `Obis:Source = Http`, `Obis:Http:BaseUrl` gerçek adrese, `Obis:Http:ApiKey` gizli ayara (ortam değişkeni) yazılır, `Obis:DepartmentCodes` bölüm kodlarıyla doldurulur. Gerçek servisin uç ve alan adları sahte servisten (`OgrenciDanismanlik.ObisMock`) farklıysa yalnızca `HttpObisDataSource` içindeki yollar ve sözleşme kayıtları uyarlanır. Kaynak yalnızca **okur** (GET); OBİS'e hiçbir şey yazmaz.
+2. Erişim web servisi değil de veritabanı görünümü veya dosya ise `IObisDataSource`'u uygulayan yeni bir sınıf yazılır ve `DependencyInjection.cs` içindeki kaynak seçimine yeni ad eklenir.
 3. Önce test ortamında anonimleştirilmiş veriyle çalıştırılır. Doğrulayıcı (zorunlu alan, tekrar, aralık, referans) hatalı veriyi yazmadan reddeder; sonuç senkronizasyon ekranında görülür.
 4. Danışman eşleşmesi OBİS'te varsa senkronizasyonla gelir; bölüm yetkilisinin elle yaptığı atamalar korunur ve uyuşmazlık ekranda gösterilir (K-22).
 

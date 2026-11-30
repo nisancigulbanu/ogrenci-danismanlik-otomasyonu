@@ -4,6 +4,7 @@
     <Project Path="src/OgrenciDanismanlik.Application/OgrenciDanismanlik.Application.csproj" />
     <Project Path="src/OgrenciDanismanlik.Domain/OgrenciDanismanlik.Domain.csproj" />
     <Project Path="src/OgrenciDanismanlik.Infrastructure/OgrenciDanismanlik.Infrastructure.csproj" />
+    <Project Path="src/OgrenciDanismanlik.ObisMock/OgrenciDanismanlik.ObisMock.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/OgrenciDanismanlik.IntegrationTests/OgrenciDanismanlik.IntegrationTests.csproj" />

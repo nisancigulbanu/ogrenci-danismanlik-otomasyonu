@@ -19,5 +19,6 @@ Her alt adımdan önce hazırlanıp onaylanan ayrıntılı planlar. Genel plan: 
 | 4.1 Eksik testler, senaryoların uçtan uca denenmesi ([sonuçlar](../senaryolar.md)) | [4.1-testler-senaryolar.md](4.1-testler-senaryolar.md) |
 | 4.2 Gece senkronizasyonu, hata bildirimi, senkronizasyon ekranı | [4.2-gece-senkronizasyonu.md](4.2-gece-senkronizasyonu.md) |
 | 4.3 Dokümantasyon ve sunum hazırlığı | [4.3-dokumantasyon-sunum.md](4.3-dokumantasyon-sunum.md) |
+| 5.1 Sahte OBİS servisi (mock API) ve HTTP veri kaynağı | [5.1-obis-mock-api.md](5.1-obis-mock-api.md) |
 
 Yeni adımın planı onaylanınca buraya `<adım>-<kısa-ad>.md` adıyla eklenir.

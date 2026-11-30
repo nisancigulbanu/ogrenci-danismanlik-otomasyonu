@@ -48,7 +48,12 @@ export const studentStatusLabels: Record<StudentStatus, string> = {
   Active: 'Aktif',
   Frozen: 'Kayıt donduruldu',
   Graduated: 'Mezun',
-  Withdrawn: 'İlişiği kesildi',
+  Withdrawn: 'Kaydı silindi',
+  Erasmus: 'Erasmus',
+  Farabi: 'Farabi',
+  Mevlana: 'Mevlana',
+  TransferredOut: 'Yatay geçiş',
+  DisciplinarySuspension: 'Disiplin uzaklaştırması',
 }
 
 export const meetingTypeLabels: Record<MeetingType, string> = {

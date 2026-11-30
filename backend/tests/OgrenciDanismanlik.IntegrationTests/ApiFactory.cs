@@ -13,6 +13,8 @@ public class ApiFactory(string connectionString) : WebApplicationFactory<Program
     {
         builder.UseSetting("Documents:StoragePath", DocumentStoragePath);
         builder.UseSetting("ConnectionStrings:Default", connectionString);
+        // Testler sahte OBİS servisinin çalışmasına bağlı olmasın: aynı sahte veri uygulamanın içinde üretilir
+        builder.UseSetting("Obis:Source", "Fake");
         builder.UseSetting("Obis:SyncOnStartup", "false");
         builder.UseSetting("Obis:NightlySync:Enabled", "false");
         builder.UseSetting("DemoUsers:Enabled", "false");

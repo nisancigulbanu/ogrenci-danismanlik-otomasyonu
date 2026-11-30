@@ -90,7 +90,10 @@ public class AdvisorAssignmentService(
 
         // Bölüm yetkilisi için erişim politikası kendi bölümünün öğrencilerini döndürür
         var all = accessPolicy.VisibleStudents().AsNoTracking();
-        var assignable = all.Where(s => s.IsActive && (s.Status == StudentStatus.Active || s.Status == StudentStatus.Frozen));
+        // AdvisorAssignmentRules.IsEnrolledStatus ile aynı liste (EF sorguya çevirebilsin diye açık yazılır)
+        var assignable = all.Where(s => s.IsActive && (s.Status == StudentStatus.Active || s.Status == StudentStatus.Frozen
+            || s.Status == StudentStatus.Erasmus || s.Status == StudentStatus.Farabi || s.Status == StudentStatus.Mevlana
+            || s.Status == StudentStatus.DisciplinarySuspension));
 
         var students = query.IncludeInactive ? all : assignable;
         if (!string.IsNullOrWhiteSpace(query.Search))

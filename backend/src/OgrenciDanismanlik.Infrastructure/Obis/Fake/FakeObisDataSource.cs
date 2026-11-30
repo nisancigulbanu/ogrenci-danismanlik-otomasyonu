@@ -15,8 +15,11 @@ namespace OgrenciDanismanlik.Infrastructure.Obis.Fake;
 /// </summary>
 public sealed class FakeObisDataSource(IAppClock clock, IOptionsMonitor<ObisOptions> options) : IObisDataSource
 {
-    public const string DepartmentCode = "BM";
+    public const string DepartmentCode = "331100";            // Bilgisayar Mühendisliği (6 haneli OBİS bölüm kodu)
+    public const string StaffEmailDomain = "selcuk.edu.tr";
+    public const string StudentEmailDomain = "ogr.selcuk.edu.tr";
     public const string FixedAdvisorStaffCode = "P1001";      // Dr. Öğr. Üyesi Ayşe Kaya (tasarımlardaki danışman)
+    public const string HeadStaffCode = "P1002";              // Bölüm başkanı (Prof. Dr.)
     public const string FixedStudentNumber = "220201034";     // Mehmet Yılmaz (tasarımlardaki öğrenci)
 
     private const int Seed = 20261117;
@@ -61,10 +64,15 @@ public sealed class FakeObisDataSource(IAppClock clock, IOptionsMonitor<ObisOpti
             var history = SimulateHistory(profile, terms, today, random);
             students.Add(history.Student);
             termResults.AddRange(history.TermResults);
-            enrollments.AddRange(history.Enrollments);
 
-            // Mezunların aktif danışmanı olmaz (danışman listelerinde görünmezler)
-            if (history.Student.Status == StudentStatus.Graduated || IsUnassignedNewStudent(profile, currentStartYear))
+            // Bu dönem okulda olmayanların (değişim programı, uzaklaştırma, ayrılmış) bu döneme ait ders kaydı olmaz.
+            // Ders kayıtları önce üretilip sonra çıkarılır ki rastgele sayı sırası değişmesin (diğer öğrencilerin verisi aynı kalsın).
+            enrollments.AddRange(history.Student.Status is StudentStatus.Active or StudentStatus.Graduated
+                ? history.Enrollments
+                : history.Enrollments.Where(e => e.Status != EnrollmentStatus.Enrolled));
+
+            // Mezunların ve okuldan ayrılanların aktif danışmanı olmaz (danışman listelerinde görünmezler)
+            if (!HasAdvisor(history.Student.Status) || IsUnassignedNewStudent(profile, currentStartYear))
             {
                 continue;
             }
@@ -75,9 +83,31 @@ public sealed class FakeObisDataSource(IAppClock clock, IOptionsMonitor<ObisOpti
         }
 
         return new ObisSnapshot(
-            [new ObisDepartment(DepartmentCode, "Bilgisayar Mühendisliği", "Mühendislik Fakültesi")],
+            [new ObisDepartment(DepartmentCode, "Bilgisayar Mühendisliği", "Teknoloji Fakültesi", HeadStaffCode)],
             advisors, students, terms.Select(t => t.Term).ToList(), courses, termResults, enrollments, assignments);
     }
+
+    /// <summary>Mezun, kaydı silinmiş ve yatay geçişle ayrılmış öğrencinin danışmanı olmaz.</summary>
+    public static bool HasAdvisor(StudentStatus status) =>
+        status is not (StudentStatus.Graduated or StudentStatus.Withdrawn or StudentStatus.TransferredOut);
+
+    /// <summary>
+    /// Ekranlarda her durumdan örnek olsun diye seçilmiş öğrenciler: (sınıf, sıra no) → durum.
+    /// Rastgele değil sabit seçilir; tasarımdaki öğrenci ve danışmanı atanmamış yeni kayıtlar bu listede yoktur.
+    /// </summary>
+    private static readonly Dictionary<(int ClassYear, int Sequence), StudentStatus> SpecialStatuses = new()
+    {
+        [(3, 5)] = StudentStatus.Erasmus,
+        [(4, 12)] = StudentStatus.Erasmus,
+        [(3, 8)] = StudentStatus.Farabi,
+        [(2, 10)] = StudentStatus.Mevlana,
+        [(2, 15)] = StudentStatus.TransferredOut,
+        [(3, 20)] = StudentStatus.DisciplinarySuspension,
+        [(2, 25)] = StudentStatus.Withdrawn
+    };
+
+    /// <summary>Uzaklaştırma cezası sona ermiş, okula devam eden öğrenci (disiplin cezası işareti var, durumu aktif).</summary>
+    private static readonly (int ClassYear, int Sequence) PastDisciplinaryPenalty = (4, 21);
 
     private sealed record TermInfo(ObisTerm Term, int StartYear, int Order);
 
@@ -119,13 +149,13 @@ public sealed class FakeObisDataSource(IAppClock clock, IOptionsMonitor<ObisOpti
         string[] titles = ["Prof. Dr.", "Doç. Dr.", "Dr. Öğr. Üyesi", "Dr. Öğr. Üyesi", "Doç. Dr."];
         var advisors = new List<ObisAdvisor>
         {
-            new(FixedAdvisorStaffCode, "Dr. Öğr. Üyesi", "Ayşe", "Kaya", DepartmentCode, "ayse.kaya@ornek.edu.tr")
+            new(FixedAdvisorStaffCode, "Dr. Öğr. Üyesi", "Ayşe", "Kaya", DepartmentCode, $"ayse.kaya@{StaffEmailDomain}")
         };
         for (var i = 0; i < titles.Length; i++)
         {
             var firstName = random.Pick(FakeNames.FirstNames);
             var lastName = random.Pick(FakeNames.LastNames);
-            var email = $"{ToAscii(firstName)}.{ToAscii(lastName)}{i + 2}@ornek.edu.tr";
+            var email = $"{ToAscii(firstName)}.{ToAscii(lastName)}{i + 2}@{StaffEmailDomain}";
             advisors.Add(new ObisAdvisor($"P{1002 + i}", titles[i], firstName, lastName, DepartmentCode, email));
         }
         return advisors;
@@ -252,16 +282,29 @@ public sealed class FakeObisDataSource(IAppClock clock, IOptionsMonitor<ObisOpti
         var passedEcts = latestGrade.Where(g => g.Value.Passed).Sum(g => ectsByCode[g.Key]);
 
         var currentStartYear = terms.Max(t => t.StartYear);
+        var yearsStudied = currentStartYear - p.EntryYear + 1;
+        var classYear = Math.Min(4, yearsStudied);
+        var key = (classYear, p.Sequence);
+        var special = p.Number == FixedStudentNumber ? (StudentStatus?)null
+            : SpecialStatuses.TryGetValue(key, out var st) ? st : null;
+
+        // Tüm dersleri geçen öğrenci: 6. yılındakiler mezun olmuş, daha yenileri "mezun olabilir" (diploması bekleniyor)
+        var passedAll = passedEcts == ectsByCode.Values.Sum();
+        var status = passedAll && yearsStudied >= 6 ? StudentStatus.Graduated
+            : special ?? (p.Frozen ? StudentStatus.Frozen : StudentStatus.Active);
+
         var student = new ObisStudent(
             p.Number, p.FirstName, p.LastName, DepartmentCode,
-            ClassYear: Math.Min(4, currentStartYear - p.EntryYear + 1),
-            Status: passedEcts == ectsByCode.Values.Sum() ? StudentStatus.Graduated   // tüm dersleri geçmiş
-                : p.Frozen ? StudentStatus.Frozen
-                : StudentStatus.Active,
-            Email: $"{p.Number}@ogr.ornek.edu.tr",
+            ClassYear: classYear,
+            Status: status,
+            Email: $"{p.Number}@{StudentEmailDomain}",
             EnrolledOn: new DateOnly(p.EntryYear, 9, 1),
             Gpa: gpa,
-            TotalEcts: passedEcts);
+            TotalEcts: passedEcts,
+            EducationType: p.Sequence % 4 == 0 ? EducationType.Evening : EducationType.Day,
+            CanGraduate: passedAll && status != StudentStatus.Graduated,
+            HasDisciplinaryPenalty: status == StudentStatus.DisciplinarySuspension || key == PastDisciplinaryPenalty,
+            ExceedsNormalDuration: yearsStudied > 4 && status != StudentStatus.Graduated);
 
         return new StudentHistory(student, termResults, enrollments);
     }

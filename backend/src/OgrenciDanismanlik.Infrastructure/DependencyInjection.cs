@@ -12,6 +12,7 @@ using OgrenciDanismanlik.Infrastructure.Auditing;
 using OgrenciDanismanlik.Infrastructure.Identity;
 using OgrenciDanismanlik.Infrastructure.Obis;
 using OgrenciDanismanlik.Infrastructure.Obis.Fake;
+using OgrenciDanismanlik.Infrastructure.Obis.Http;
 using OgrenciDanismanlik.Infrastructure.Persistence;
 using OgrenciDanismanlik.Infrastructure.Storage;
 
@@ -84,6 +85,23 @@ public static class DependencyInjection
         {
             case "Fake":
                 services.AddSingleton<IObisDataSource, FakeObisDataSource>();
+                break;
+            case "Http":
+                var http = section.GetSection(nameof(ObisOptions.Http)).Get<HttpSourceOptions>() ?? new HttpSourceOptions();
+                if (!Uri.TryCreate(http.BaseUrl, UriKind.Absolute, out var baseUrl))
+                {
+                    throw new InvalidOperationException("Obis:Http:BaseUrl ayarı eksik veya geçersiz (ör. http://localhost:5250).");
+                }
+                services.AddHttpClient<IObisDataSource, HttpObisDataSource>(client =>
+                {
+                    // Göreli yollar ("api/...") kök adrese eklensin diye sonda "/" olmalı
+                    client.BaseAddress = new Uri(baseUrl.ToString().TrimEnd('/') + "/");
+                    client.Timeout = TimeSpan.FromSeconds(Math.Max(1, http.TimeoutSeconds));
+                    if (!string.IsNullOrEmpty(http.ApiKey))
+                    {
+                        client.DefaultRequestHeaders.Add("X-Api-Key", http.ApiKey);
+                    }
+                });
                 break;
             default:
                 throw new InvalidOperationException($"Bilinmeyen OBİS veri kaynağı: '{source}'.");

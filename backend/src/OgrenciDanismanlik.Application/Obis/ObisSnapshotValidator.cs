@@ -1,4 +1,6 @@
 using System.Net.Mail;
+using System.Text.RegularExpressions;
+using OgrenciDanismanlik.Domain.Enums;
 
 namespace OgrenciDanismanlik.Application.Obis;
 
@@ -8,19 +10,24 @@ namespace OgrenciDanismanlik.Application.Obis;
 /// Mesajlar kişi bilgisi içermez (öğrenci numarası, ad yok); kural başına etkilenen kayıt sayısını söyler.
 /// Çünkü mesajlar sistem yöneticisinin ekranında görünür ve sistem yöneticisi öğrenci verisi görmez.
 /// </summary>
-public static class ObisSnapshotValidator
+public static partial class ObisSnapshotValidator
 {
     public const int MinClassYear = 1;
     public const int MaxClassYear = 7;
     public const decimal MaxGpa = 4.00m;
 
-    public static IReadOnlyList<string> Validate(ObisSnapshot s)
+    /// <summary>
+    /// <paramref name="emailDomains"/> verilirse e-posta alan adları da denetlenir: personel <c>ad@{Staff}</c>,
+    /// öğrenci <c>ogrencino@{Student}</c>. Verilmezse (testlerdeki küçük veri setleri) yalnızca biçim denetlenir.
+    /// </summary>
+    public static IReadOnlyList<string> Validate(ObisSnapshot s, ObisEmailDomains? emailDomains = null)
     {
         var errors = new ErrorCounter();
 
         // Bölümler
         Required(errors, "Bölüm", s.Departments, d => [d.Code, d.Name]);
         Duplicates(errors, "Bölüm", "bölüm kodu", s.Departments, d => d.Code);
+        errors.AddIf("Bölüm", "bölüm kodu 6 haneli değil", s.Departments, d => !string.IsNullOrWhiteSpace(d.Code) && !IsDepartmentCode(d.Code));
         var departments = Keys(s.Departments, d => d.Code);
 
         // Danışmanlar
@@ -28,7 +35,20 @@ public static class ObisSnapshotValidator
         Duplicates(errors, "Danışman", "sicil numarası", s.Advisors, a => a.StaffCode);
         errors.AddIf("Danışman", "bölüm kodu bilinmiyor", s.Advisors, a => !string.IsNullOrWhiteSpace(a.DepartmentCode) && !departments.Contains(a.DepartmentCode));
         errors.AddIf("Danışman", "e-posta biçimi geçersiz", s.Advisors, a => !IsEmail(a.Email));
+        if (emailDomains is { } domains)
+        {
+            errors.AddIf("Danışman", $"e-posta @{domains.Staff} ile bitmiyor", s.Advisors,
+                a => IsEmail(a.Email) && !HasDomain(a.Email, domains.Staff));
+        }
         var advisors = Keys(s.Advisors, a => a.StaffCode);
+
+        // Bölüm başkanı, OBİS'te o bölümün danışmanlarından biri olmalı
+        var advisorDepartments = s.Advisors.Where(a => !string.IsNullOrWhiteSpace(a.StaffCode))
+            .GroupBy(a => a.StaffCode.Trim(), StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First().DepartmentCode, StringComparer.OrdinalIgnoreCase);
+        errors.AddIf("Bölüm", "bölüm başkanı o bölümün danışmanı değil", s.Departments,
+            d => !string.IsNullOrWhiteSpace(d.HeadStaffCode)
+                 && !(advisorDepartments.TryGetValue(d.HeadStaffCode.Trim(), out var code) && string.Equals(code, d.Code, StringComparison.OrdinalIgnoreCase)));
 
         // Öğrenciler
         Required(errors, "Öğrenci", s.Students, x => [x.StudentNumber, x.FirstName, x.LastName, x.DepartmentCode]);
@@ -38,6 +58,14 @@ public static class ObisSnapshotValidator
         errors.AddIf("Öğrenci", "GANO 0–4 dışında", s.Students, x => x.Gpa is < 0 or > MaxGpa);
         errors.AddIf("Öğrenci", "AKTS negatif", s.Students, x => x.TotalEcts < 0);
         errors.AddIf("Öğrenci", "e-posta biçimi geçersiz", s.Students, x => !IsEmail(x.Email));
+        if (emailDomains is { } studentDomains)
+        {
+            // Öğrenci e-postası öğrenci numarasıyla başlamalı: 220201034@ogr.selcuk.edu.tr
+            errors.AddIf("Öğrenci", $"e-posta ogrencino@{studentDomains.Student} biçiminde değil", s.Students,
+                x => IsEmail(x.Email) && !string.Equals(x.Email.Trim(), $"{x.StudentNumber?.Trim()}@{studentDomains.Student}", StringComparison.OrdinalIgnoreCase));
+        }
+        errors.AddIf("Öğrenci", "durum değeri bilinmiyor", s.Students, x => !Enum.IsDefined(x.Status));
+        errors.AddIf("Öğrenci", "öğretim türü bilinmiyor", s.Students, x => !Enum.IsDefined(x.EducationType));
         var students = Keys(s.Students, x => x.StudentNumber);
 
         // Dönemler
@@ -96,6 +124,12 @@ public static class ObisSnapshotValidator
     private static HashSet<string> Keys<T>(IEnumerable<T> items, Func<T, string?> key) =>
         items.Select(key).Where(k => !string.IsNullOrWhiteSpace(k)).Select(k => k!.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>OBİS bölüm kodu: tam olarak 6 rakam (ör. 331100).</summary>
+    public static bool IsDepartmentCode(string? value) => value is not null && DepartmentCodePattern().IsMatch(value);
+
+    private static bool HasDomain(string email, string domain) =>
+        email.Trim().EndsWith("@" + domain, StringComparison.OrdinalIgnoreCase);
+
     private static bool IsEmail(string? value) =>
         !string.IsNullOrWhiteSpace(value) && MailAddress.TryCreate(value, out var address) && address.Address == value.Trim()
         && address.Host.Contains('.');
@@ -119,4 +153,10 @@ public static class ObisSnapshotValidator
         public IReadOnlyList<string> Messages() =>
             items.Select(i => $"{i.Entity}: {i.Count} kayıtta {i.Rule}").ToList();
     }
+
+    [GeneratedRegex("^[0-9]{6}$")]
+    private static partial Regex DepartmentCodePattern();
 }
+
+/// <summary>Kurumsal e-posta alan adları: personel (danışman, bölüm başkanı) ve öğrenci.</summary>
+public sealed record ObisEmailDomains(string Staff, string Student);

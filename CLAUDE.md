@@ -13,7 +13,7 @@
 ## Temel tasarım ilkeleri (bozulmamalı)
 
 1. **OBİS salt okunurdur.** Resmi öğrenci verisinin sahibi OBİS'tir. Sistem OBİS'e hiçbir zaman veri yazmaz. OBİS kaynaklı tablolar (Students, Advisors, Courses, StudentCourseEnrollments, devamsızlık) uygulama tarafından düzenlenmez; yalnızca senkronizasyon servisi günceller.
-2. **Veri kaynağı soyutlanmıştır.** OBİS erişimi `IObisDataSource` arayüzü (Application) arkasındadır; implementasyonlar Infrastructure'da. Şu an `FakeObisDataSource` kullanılır; Bilgi İşlem erişimi gelince yalnızca yeni bir implementasyon yazılır. OBİS verisi veritabanına yalnızca `ObisSyncService` üzerinden girer.
+2. **Veri kaynağı soyutlanmıştır.** OBİS erişimi `IObisDataSource` arayüzü (Application) arkasındadır; implementasyonlar Infrastructure'da. Geliştirmede `HttpObisDataSource`, OBİS'i taklit eden ayrı servisten (`*.ObisMock`) veri çeker; testlerde aynı sahte veri uygulama içinde üretilir (`FakeObisDataSource`). Gerçek servis gelince yalnızca adres ve sözleşme uyarlanır. OBİS verisi veritabanına yalnızca `ObisSyncService` üzerinden girer.
 3. **Yetki kontrolü sunucuda yapılır.** "Danışman yalnızca kendisine aktif olarak atanmış öğrencileri görür" gibi kurallar backend'de (Application katmanı / policy) uygulanır; web ve mobil sadece arayüzü gizler, güvenliğe güvenmez.
 4. **En az yetki & KVKK.** TC kimlik no, adres, telefon, sağlık bilgisi gibi alanlar modele eklenmez. Kritik işlemler (giriş, öğrenci kaydı görüntüleme, kayıt değişikliği) `AuditLogs` tablosuna yazılır.
 5. **Gerçek öğrenci verisi kullanılmaz.** Seed ve test verisi her zaman sahte üretilir (`FakeObisDataSource`).
@@ -60,6 +60,7 @@ docker compose up -d                       # SQL Server'ı başlat
 # Backend (backend/ içinde)
 dotnet build
 dotnet test
+dotnet run --project src/OgrenciDanismanlik.ObisMock # sahte OBİS servisi (http://localhost:5250); API'den önce başlatılır
 dotnet run --project src/OgrenciDanismanlik.Api      # API denemesi: http://localhost:5249/scalar (demo hesaplar README'de)
 dotnet ef migrations add <Ad> --project src/OgrenciDanismanlik.Infrastructure --startup-project src/OgrenciDanismanlik.Api
 dotnet ef database update --project src/OgrenciDanismanlik.Infrastructure --startup-project src/OgrenciDanismanlik.Api
@@ -79,7 +80,7 @@ npm run lint && npm run typecheck          # oxlint + tsc
 npm run api:types                          # web'deki openapi-typescript ile src/api/schema.d.ts
 
 # Kabul testi (depo kökünden; API çalışırken, YENİ demo veritabanında — veriyi değiştirir)
-python tools/kabul-testi/senaryolar.py    # Senaryo 1–7, 56 kontrol
+python tools/kabul-testi/senaryolar.py    # Senaryo 1–7, 56 kontrol (sahte OBİS servisi de çalışıyor olmalı)
 ```
 
 ## Test beklentileri

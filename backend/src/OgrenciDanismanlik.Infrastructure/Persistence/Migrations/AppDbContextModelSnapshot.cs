@@ -612,6 +612,9 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
 
+                    b.Property<int?>("HeadAdvisorId")
+                        .HasColumnType("int");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(150)
@@ -621,6 +624,8 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("Code")
                         .IsUnique();
+
+                    b.HasIndex("HeadAdvisorId");
 
                     b.ToTable("Departments");
                 });
@@ -909,11 +914,19 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<bool>("CanGraduate")
+                        .HasColumnType("bit");
+
                     b.Property<int>("ClassYear")
                         .HasColumnType("int");
 
                     b.Property<int>("DepartmentId")
                         .HasColumnType("int");
+
+                    b.Property<string>("EducationType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
 
                     b.Property<string>("Email")
                         .IsRequired()
@@ -923,6 +936,9 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                     b.Property<DateOnly>("EnrolledOn")
                         .HasColumnType("date");
 
+                    b.Property<bool>("ExceedsNormalDuration")
+                        .HasColumnType("bit");
+
                     b.Property<string>("FirstName")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -931,6 +947,9 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                     b.Property<decimal?>("Gpa")
                         .HasPrecision(3, 2)
                         .HasColumnType("decimal(3,2)");
+
+                    b.Property<bool>("HasDisciplinaryPenalty")
+                        .HasColumnType("bit");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
@@ -948,8 +967,8 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("Status")
                         .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
 
                     b.Property<string>("StudentNumber")
                         .IsRequired()
@@ -1458,6 +1477,16 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                     b.Navigation("Course");
 
                     b.Navigation("Curriculum");
+                });
+
+            modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.Department", b =>
+                {
+                    b.HasOne("OgrenciDanismanlik.Domain.Entities.Advisor", "HeadAdvisor")
+                        .WithMany()
+                        .HasForeignKey("HeadAdvisorId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("HeadAdvisor");
                 });
 
             modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.DepartmentAlertSettings", b =>

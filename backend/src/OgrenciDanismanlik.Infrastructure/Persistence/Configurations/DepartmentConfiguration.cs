@@ -13,5 +13,11 @@ public class DepartmentConfiguration : IEntityTypeConfiguration<Department>
         builder.Property(d => d.FacultyName).HasMaxLength(150);
 
         builder.HasIndex(d => d.Code).IsUnique();
+
+        // Bölüm başkanı (senkronizasyon yazar). Danışmanlar silinmez, pasife alınır; bu yüzden silmede bir şey yapılmaz.
+        builder.HasOne(d => d.HeadAdvisor)
+            .WithMany()
+            .HasForeignKey(d => d.HeadAdvisorId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }

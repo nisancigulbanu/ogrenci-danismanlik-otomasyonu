@@ -41,6 +41,120 @@ public class ObisSyncServiceTests(TestDatabaseFixture fixture) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Academic_status_fields_and_department_head_are_synced_and_updated()
+    {
+        var snapshot = BaseSnapshot();
+        snapshot = snapshot with
+        {
+            Departments = [snapshot.Departments[0] with { HeadStaffCode = "A2" }],
+            Students =
+            [
+                snapshot.Students[0] with
+                {
+                    Status = StudentStatus.Erasmus, EducationType = EducationType.Evening, CanGraduate = true,
+                    HasDisciplinaryPenalty = true, ExceedsNormalDuration = true
+                },
+                snapshot.Students[1]
+            ]
+        };
+
+        Assert.True((await RunSyncAsync(snapshot)).Succeeded);
+
+        await using (var db = fixture.CreateContext())
+        {
+            var s1 = await db.Students.SingleAsync(s => s.StudentNumber == "S1");
+            Assert.Equal(
+                (StudentStatus.Erasmus, EducationType.Evening, true, true, true),
+                (s1.Status, s1.EducationType, s1.CanGraduate, s1.HasDisciplinaryPenalty, s1.ExceedsNormalDuration));
+            var department = await db.Departments.Include(d => d.HeadAdvisor).SingleAsync();
+            Assert.Equal("A2", department.HeadAdvisor!.StaffCode);
+        }
+
+        // OBİS'te başkan kalkar ve öğrencinin durumu değişirse yereldeki de güncellenir
+        Assert.True((await RunSyncAsync(BaseSnapshot())).Succeeded);
+
+        await using (var db = fixture.CreateContext())
+        {
+            var s1 = await db.Students.SingleAsync(s => s.StudentNumber == "S1");
+            Assert.Equal(
+                (StudentStatus.Active, EducationType.Day, false, false, false),
+                (s1.Status, s1.EducationType, s1.CanGraduate, s1.HasDisciplinaryPenalty, s1.ExceedsNormalDuration));
+            Assert.Null((await db.Departments.SingleAsync()).HeadAdvisorId);
+        }
+    }
+
+    [Fact]
+    public async Task Invalid_department_code_stops_sync_before_any_write()
+    {
+        var snapshot = BaseSnapshot();
+        snapshot = snapshot with
+        {
+            Departments = [snapshot.Departments[0] with { Code = "BM" }],
+            Advisors = snapshot.Advisors.Select(a => a with { DepartmentCode = "BM" }).ToList(),
+            Students = snapshot.Students.Select(s => s with { DepartmentCode = "BM" }).ToList()
+        };
+
+        var result = await RunSyncAsync(snapshot);
+
+        Assert.False(result.Succeeded);
+        Assert.Contains("bölüm kodu 6 haneli değil", result.ErrorMessage);
+        await using var db = fixture.CreateContext();
+        Assert.Equal(0, await db.Departments.CountAsync());
+    }
+
+    [Theory]
+    [InlineData(StudentStatus.TransferredOut)]
+    [InlineData(StudentStatus.Withdrawn)]
+    [InlineData(StudentStatus.Graduated)]
+    public async Task Assignment_is_closed_when_student_leaves_the_department_even_if_manual(StudentStatus leftStatus)
+    {
+        await RunSyncAsync(BaseSnapshot());
+        await using (var db = fixture.CreateContext())
+        {
+            // S2'nin ataması elle yapılmış olsun: normalde senkronizasyon elle atamaya dokunmaz
+            await db.AdvisorAssignments.Where(a => a.Student.StudentNumber == "S2")
+                .ExecuteUpdateAsync(u => u.SetProperty(a => a.Source, AssignmentSource.Manual));
+        }
+        var snapshot = BaseSnapshot();
+        snapshot = snapshot with
+        {
+            // Öğrenci OBİS'te kalır ama durumu değişir ve OBİS'teki danışmanı kalkar
+            Students = snapshot.Students.Select(s => s.StudentNumber == "S2" ? s with { Status = leftStatus } : s).ToList(),
+            Enrollments = snapshot.Enrollments.Where(e => e.StudentNumber != "S2").ToList(),
+            AdvisorAssignments = snapshot.AdvisorAssignments.Where(a => a.StudentNumber != "S2").ToList()
+        };
+
+        Assert.True((await RunSyncAsync(snapshot)).Succeeded);
+
+        await using var check = fixture.CreateContext();
+        var s2 = await check.Students.Include(s => s.AdvisorAssignments).SingleAsync(s => s.StudentNumber == "S2");
+        Assert.True(s2.IsActive);                                          // kayıt duruyor, yalnızca durumu değişti
+        Assert.Equal(leftStatus, s2.Status);
+        Assert.All(s2.AdvisorAssignments, a => Assert.NotNull(a.EndDate));
+        // Değişim programındaki öğrencinin (S1 değil; kuralın tersi) ataması etkilenmez
+        Assert.Equal(1, await check.AdvisorAssignments.CountAsync(a => a.Student.StudentNumber == "S1" && a.EndDate == null));
+    }
+
+    [Fact]
+    public async Task Exchange_and_suspended_students_keep_their_advisor()
+    {
+        await RunSyncAsync(BaseSnapshot());
+        var snapshot = BaseSnapshot();
+        snapshot = snapshot with
+        {
+            Students = snapshot.Students.Select(s => s with
+            {
+                Status = s.StudentNumber == "S1" ? StudentStatus.Erasmus : StudentStatus.DisciplinarySuspension
+            }).ToList()
+        };
+
+        Assert.True((await RunSyncAsync(snapshot)).Succeeded);
+
+        await using var db = fixture.CreateContext();
+        Assert.Equal(2, await db.AdvisorAssignments.CountAsync(a => a.EndDate == null));
+    }
+
+    [Fact]
     public async Task Running_twice_with_same_data_creates_no_duplicates()
     {
         await RunSyncAsync(BaseSnapshot());
@@ -235,16 +349,16 @@ public class ObisSyncServiceTests(TestDatabaseFixture fixture) : IAsyncLifetime
     }
 
     private static ObisSnapshot BaseSnapshot() => new(
-        Departments: [new("BM", "Bilgisayar Mühendisliği", "Mühendislik Fakültesi")],
+        Departments: [new("331100", "Bilgisayar Mühendisliği", "Mühendislik Fakültesi")],
         Advisors:
         [
-            new("A1", "Dr. Öğr. Üyesi", "Ayşe", "Kaya", "BM", "a1@test.local"),
-            new("A2", "Doç. Dr.", "Ali", "Demir", "BM", "a2@test.local")
+            new("A1", "Dr. Öğr. Üyesi", "Ayşe", "Kaya", "331100", "a1@test.local"),
+            new("A2", "Doç. Dr.", "Ali", "Demir", "331100", "a2@test.local")
         ],
         Students:
         [
-            new("S1", "Mehmet", "Yılmaz", "BM", 3, StudentStatus.Active, "s1@test.local", new DateOnly(2024, 9, 1), 1.84m, 120),
-            new("S2", "Zeynep", "Arslan", "BM", 2, StudentStatus.Active, "s2@test.local", new DateOnly(2025, 9, 1), 3.10m, 60)
+            new("S1", "Mehmet", "Yılmaz", "331100", 3, StudentStatus.Active, "s1@test.local", new DateOnly(2024, 9, 1), 1.84m, 120),
+            new("S2", "Zeynep", "Arslan", "331100", 2, StudentStatus.Active, "s2@test.local", new DateOnly(2025, 9, 1), 3.10m, 60)
         ],
         Terms: [new("2026-2027", TermSeason.Fall, new DateOnly(2026, 9, 15), new DateOnly(2027, 1, 20))],
         Courses: [new("BM305", "Veritabanı Yönetim Sistemleri", 4, 6)],

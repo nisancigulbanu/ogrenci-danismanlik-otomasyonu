@@ -1,3 +1,5 @@
+using OgrenciDanismanlik.Application.Obis;
+
 namespace OgrenciDanismanlik.Infrastructure.Obis;
 
 /// <summary>appsettings.json içindeki "Obis" bölümü.</summary>
@@ -5,8 +7,22 @@ public class ObisOptions
 {
     public const string SectionName = "Obis";
 
-    /// <summary>Veri kaynağı. Şimdilik yalnızca "Fake"; Bilgi İşlem erişimi gelince yenisi eklenir.</summary>
+    /// <summary>
+    /// Veri kaynağı: "Http" (OBİS web servisi; geliştirmede ayrı çalışan sahte OBİS servisi, ObisMock) veya
+    /// "Fake" (aynı sahte veri uygulamanın içinde üretilir; servis gerektirmeyen testler için).
+    /// </summary>
     public string Source { get; set; } = "Fake";
+
+    /// <summary>Sistemde tanımlı bölümler: verisi OBİS'ten çekilecek 6 haneli bölüm kodları (ör. 331100).</summary>
+    public List<string> DepartmentCodes { get; set; } = [];
+
+    /// <summary>Danışman ve bölüm başkanı e-posta alan adı (ör. selcuk.edu.tr). Boşsa alan adı denetlenmez.</summary>
+    public string? StaffEmailDomain { get; set; }
+
+    /// <summary>Öğrenci e-posta alan adı (ör. ogr.selcuk.edu.tr). Boşsa alan adı denetlenmez.</summary>
+    public string? StudentEmailDomain { get; set; }
+
+    public HttpSourceOptions Http { get; set; } = new();
 
     /// <summary>Uygulama açılırken öğrenci tablosu boşsa senkronizasyonu bir kez çalıştırır (geliştirme ortamı için).</summary>
     public bool SyncOnStartup { get; set; }
@@ -14,6 +30,27 @@ public class ObisOptions
     public NightlySyncOptions NightlySync { get; set; } = new();
 
     public FakeSourceOptions Fake { get; set; } = new();
+
+    /// <summary>İki alan adı da tanımlıysa doğrulamada kullanılacak değer; değilse null (alan adı denetlenmez).</summary>
+    public ObisEmailDomains? GetEmailDomains() =>
+        string.IsNullOrWhiteSpace(StaffEmailDomain) || string.IsNullOrWhiteSpace(StudentEmailDomain)
+            ? null
+            : new ObisEmailDomains(StaffEmailDomain.Trim(), StudentEmailDomain.Trim());
+}
+
+/// <summary>"Obis:Http": OBİS web servisi bağlantısı.</summary>
+public class HttpSourceOptions
+{
+    /// <summary>Servisin kök adresi (geliştirmede sahte OBİS servisi: http://localhost:5250).</summary>
+    public string? BaseUrl { get; set; }
+
+    /// <summary>Servis anahtarı ("X-Api-Key" başlığı). Gizlidir: user-secrets veya ortam değişkeninde tutulur.</summary>
+    public string? ApiKey { get; set; }
+
+    public int TimeoutSeconds { get; set; } = 30;
+
+    /// <summary>Öğrenci akademik durumu sorgularından aynı anda en fazla kaç tanesi gönderilir.</summary>
+    public int MaxParallelRequests { get; set; } = 8;
 }
 
 /// <summary>"Obis:NightlySync": gece senkronizasyon görevi (rapor 8.6 adım 1).</summary>

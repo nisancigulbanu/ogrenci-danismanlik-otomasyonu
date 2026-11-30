@@ -9,12 +9,13 @@ namespace OgrenciDanismanlik.UnitTests;
 public class ObisSnapshotValidatorTests
 {
     private static ObisSnapshot Valid() => new(
-        Departments: [new("BM", "Bilgisayar Mühendisliği", "Mühendislik Fakültesi")],
-        Advisors: [new("A1", "Dr. Öğr. Üyesi", "Ayşe", "Kaya", "BM", "a1@test.local")],
+        Departments: [new("331100", "Bilgisayar Mühendisliği", "Teknoloji Fakültesi", "A1")],
+        Advisors: [new("A1", "Dr. Öğr. Üyesi", "Ayşe", "Kaya", "331100", "ayse.kaya@selcuk.edu.tr")],
         Students:
         [
-            new("220201034", "Mehmet", "Yılmaz", "BM", 3, StudentStatus.Active, "s1@test.local", new DateOnly(2022, 9, 1), 1.84m, 120),
-            new("230201012", "Elif", "Şahin", "BM", 2, StudentStatus.Active, "s2@test.local", new DateOnly(2023, 9, 1), null, 0)
+            new("220201034", "Mehmet", "Yılmaz", "331100", 3, StudentStatus.Active, "220201034@ogr.selcuk.edu.tr", new DateOnly(2022, 9, 1), 1.84m, 120),
+            new("230201012", "Elif", "Şahin", "331100", 2, StudentStatus.Erasmus, "230201012@ogr.selcuk.edu.tr", new DateOnly(2023, 9, 1), null, 0,
+                EducationType.Evening, CanGraduate: false, HasDisciplinaryPenalty: true, ExceedsNormalDuration: false)
         ],
         Terms: [new("2026-2027", TermSeason.Fall, new DateOnly(2026, 9, 15), new DateOnly(2027, 1, 20))],
         Courses: [new("BM305", "Veritabanı", 4, 6)],
@@ -27,12 +28,82 @@ public class ObisSnapshotValidatorTests
         ],
         AdvisorAssignments: [new("220201034", "A1", new DateOnly(2022, 9, 1)), new("230201012", "A1", new DateOnly(2023, 9, 1))]);
 
+    private static readonly ObisEmailDomains Selcuk = new("selcuk.edu.tr", "ogr.selcuk.edu.tr");
+
     [Fact]
-    public void Valid_snapshot_has_no_errors() => Assert.Empty(ObisSnapshotValidator.Validate(Valid()));
+    public void Valid_snapshot_has_no_errors()
+    {
+        Assert.Empty(ObisSnapshotValidator.Validate(Valid()));
+        Assert.Empty(ObisSnapshotValidator.Validate(Valid(), Selcuk));
+    }
 
     [Fact]
     public void Fake_source_data_is_valid() =>
-        Assert.Empty(ObisSnapshotValidator.Validate(FakeObisDataSource.Generate(new DateOnly(2026, 11, 22))));
+        Assert.Empty(ObisSnapshotValidator.Validate(FakeObisDataSource.Generate(new DateOnly(2026, 11, 22)), Selcuk));
+
+    [Theory]
+    [InlineData("331100", true)]
+    [InlineData("000001", true)]
+    [InlineData("BM", false)]
+    [InlineData("33110", false)]
+    [InlineData("3311000", false)]
+    [InlineData("33110A", false)]
+    [InlineData(" 331100", false)]
+    [InlineData(null, false)]
+    public void Department_code_must_be_six_digits(string? code, bool valid) =>
+        Assert.Equal(valid, ObisSnapshotValidator.IsDepartmentCode(code));
+
+    [Fact]
+    public void Invalid_department_code_is_reported()
+    {
+        var s = Valid();
+        s = s with { Departments = [s.Departments[0] with { Code = "BM" }] };
+
+        Assert.Contains("Bölüm: 1 kayıtta bölüm kodu 6 haneli değil", ObisSnapshotValidator.Validate(s));
+    }
+
+    [Fact]
+    public void Email_domains_are_checked_only_when_configured()
+    {
+        var s = Valid();
+        s = s with
+        {
+            Advisors = [s.Advisors[0] with { Email = "ayse.kaya@ornek.edu.tr" }],
+            Students =
+            [
+                s.Students[0] with { Email = "220201034@ogr.ornek.edu.tr" },     // yanlış alan adı
+                s.Students[1] with { Email = "elif.sahin@ogr.selcuk.edu.tr" }    // doğru alan adı, numara yok
+            ]
+        };
+
+        Assert.Empty(ObisSnapshotValidator.Validate(s));
+
+        var errors = ObisSnapshotValidator.Validate(s, Selcuk);
+        Assert.Contains("Danışman: 1 kayıtta e-posta @selcuk.edu.tr ile bitmiyor", errors);
+        Assert.Contains("Öğrenci: 2 kayıtta e-posta ogrencino@ogr.selcuk.edu.tr biçiminde değil", errors);
+    }
+
+    [Fact]
+    public void Department_head_must_be_an_advisor_of_that_department()
+    {
+        var s = Valid();
+        var other = new ObisDepartment("331200", "Elektrik-Elektronik Mühendisliği", "Teknoloji Fakültesi");
+        s = s with { Departments = [s.Departments[0] with { HeadStaffCode = "A9" }, other with { HeadStaffCode = "A1" }] };
+
+        // A9 hiç yok; A1 var ama başka bölümün danışmanı
+        Assert.Contains("Bölüm: 2 kayıtta bölüm başkanı o bölümün danışmanı değil", ObisSnapshotValidator.Validate(s));
+    }
+
+    [Fact]
+    public void Unknown_enum_values_are_reported()
+    {
+        var s = Valid();
+        s = s with { Students = [s.Students[0] with { Status = (StudentStatus)99, EducationType = (EducationType)7 }, s.Students[1]] };
+
+        var errors = ObisSnapshotValidator.Validate(s);
+        Assert.Contains("Öğrenci: 1 kayıtta durum değeri bilinmiyor", errors);
+        Assert.Contains("Öğrenci: 1 kayıtta öğretim türü bilinmiyor", errors);
+    }
 
     [Fact]
     public void Required_fields_and_duplicates()
