@@ -53,14 +53,11 @@ Bilgi İşlem erişimi verildiğinde (web servis, veritabanı görünümü veya 
 
 Uygulamanın geri kalanı (servisler, ekranlar, testler) değişmez; bu, projenin başından beri korunan tasarım ilkesidir (K-2).
 
-## 7. Açık eksik: kullanıcı hesaplarının açılması
+## 7. Kullanıcı hesapları ve giriş
 
-Bugün hesaplar yalnızca geliştirmedeki demo verisiyle (`DemoUsers:Enabled`) oluşur. Üretimde hesap açmanın bir yolu henüz **yoktur**:
+Hesap açmak gerekmez (5.2, K-116): OBİS'te kaydı olan öğrenci ve danışman ilk girişte kurumsal e-posta ve OBİS şifresiyle tanınır, hesabı otomatik açılır. Uygulama şifre saklamaz; şifreyi OBİS'in kimlik doğrulama ucu doğrular (`Obis:Http:BaseUrl` + `api/auth/verify`). Bölüm başkanı OBİS'teki bölüm kaydından, sistem yöneticileri `Auth:SystemAdminEmails` ayarından gelir.
 
-- Kurumsal giriş (SSO) Bilgi İşlem'in bilgi vermesini bekliyor (K-5); giriş ekranındaki "Okul hesabıyla giriş" düğmesi pasif.
-- Sistem yöneticisinin "Kullanıcılar" ekranı bir sonraki sürüme bırakıldı. Bugün yalnızca yönetici tarafından şifre sıfırlama vardır.
-
-Canlıya geçmeden önce ikisinden biri gerekir: (a) SSO bağlantısı — öğrenci ve danışman hesapları OBİS kaydıyla eşleşerek ilk girişte oluşur, ya da (b) sistem yöneticisi için hesap açma ekranı / OBİS'teki öğrenci ve danışmanlar için toplu hesap oluşturma (geçici şifre + ilk girişte şifre değişikliği, bu akış zaten var).
+Canlıdan önce Bilgi İşlem'den alınması gerekenler: kimlik doğrulama ucunun adresi ve sözleşmesi (yalnızca doğru/yanlış dönmeli), servis anahtarı, sistem yöneticisi e-postaları.
 
 ## 8. Kuruluş öncesi kontrol listesi
 
@@ -70,6 +67,6 @@ Canlıya geçmeden önce ikisinden biri gerekir: (a) SSO bağlantısı — öğr
 - [ ] SSL sertifikası ve alan adı; `WebAuth:AllowedOrigins`
 - [ ] Belge klasörü, izinleri ve yedeği
 - [ ] Veritabanı yedekleme planı
-- [ ] Kullanıcı hesapları (aşağıdaki **açık eksik**e bakın)
+- [ ] `Auth:SystemAdminEmails` ve OBİS kimlik doğrulama ucu (aşağıdaki 7. bölüm)
 - [ ] KVKK aydınlatma metninin hukuk birimince onaylanmış sürümü (`Kvkk:NoticeVersion` artırılır; kullanıcılar yeniden onaylar)
 - [ ] OBİS erişimi geldiyse yeni veri kaynağı ve `Obis:Source`

@@ -1,5 +1,5 @@
 import { apiFetch, setSession } from './client'
-import type { AuthResponse, KvkkNotice, LoginRequest } from './types'
+import type { AuthResponse, KvkkNotice, LoginRequest, Role } from './types'
 
 /** Token döndüren işlemler oturumu da günceller (yeni access token + kullanıcı bilgisi). */
 async function withSession(request: Promise<AuthResponse>): Promise<AuthResponse> {
@@ -12,13 +12,9 @@ export const authApi = {
   login: (request: LoginRequest) =>
     withSession(apiFetch<AuthResponse>('/api/auth/login', { method: 'POST', body: JSON.stringify(request) })),
 
-  changePassword: (currentPassword: string, newPassword: string) =>
-    withSession(
-      apiFetch<AuthResponse>('/api/auth/change-password', {
-        method: 'POST',
-        body: JSON.stringify({ currentPassword, newPassword }),
-      }),
-    ),
+  /** Bölüm başkanı: danışman ↔ bölüm başkanı görünümü. Refresh token cookie'de gider, yenisi cookie'ye yazılır. */
+  switchRole: (role: Role) =>
+    withSession(apiFetch<AuthResponse>('/api/auth/switch-role', { method: 'POST', body: JSON.stringify({ role }) })),
 
   getKvkkNotice: () => apiFetch<KvkkNotice>('/api/kvkk/notice'),
 

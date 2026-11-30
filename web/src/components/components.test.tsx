@@ -1,6 +1,5 @@
 import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { passwordRuleError } from '../auth/passwordRules'
 import { withAblative } from '../lib/format'
 import { initialsOf } from './initials'
 import { SimpleMarkdown } from './SimpleMarkdown'
@@ -24,18 +23,6 @@ describe('initialsOf', () => {
     ['Prof. Dr. Elif Şahin', 'EŞ'],
   ])('%s -> %s', (name, expected) => {
     expect(initialsOf(name)).toBe(expected)
-  })
-})
-
-describe('passwordRuleError', () => {
-  it.each([
-    ['kisa1A', 'Şifre en az 8 karakter olmalıdır.'],
-    ['SifreYok', 'Şifre en az bir rakam içermelidir.'],
-    ['sifre123', 'Şifre en az bir büyük harf içermelidir.'],
-    ['SIFRE123', 'Şifre en az bir küçük harf içermelidir.'],
-    ['YeniSifre123', undefined],
-  ])('%s', (password, expected) => {
-    expect(passwordRuleError(password)).toBe(expected)
   })
 })
 

@@ -2,8 +2,8 @@ import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-li
 import { advisorHomeHandlers, studentHomeHandlers } from './fixtures'
 import { mockFetch, ok, resetMobileState, session, storedRefreshToken, user } from './utils'
 
-const advisor = user({ userName: 'ayse.kaya', displayName: 'Dr. Öğr. Üyesi Ayşe Kaya', roles: ['Advisor'], studentId: null, advisorId: 1 })
-const deptAdmin = user({ userName: 'bolum.admin', displayName: 'Bölüm Yetkilisi', roles: ['DepartmentAdmin'], studentId: null, departmentId: 1 })
+const advisor = user({ userName: 'ayse.kaya@selcuk.edu.tr', displayName: 'Dr. Öğr. Üyesi Ayşe Kaya', roles: ['Advisor'], studentId: null, advisorId: 1 })
+const deptAdmin = user({ userName: 'furkan.sari2@selcuk.edu.tr', displayName: 'Prof. Dr. Furkan Sarı', roles: ['DepartmentAdmin'], studentId: null, departmentId: 1 })
 const kvkkNotice = { version: '1.0', content: '# Aydınlatma metni\n\nVerileriniz **yalnızca** danışmanlık için işlenir.\n\n- Madde bir' }
 
 /** Uygulamayı gerçek rota klasörüyle çizer (src/app). */
@@ -69,7 +69,7 @@ describe('giriş ve rol yönlendirmesi', () => {
     resetMobileState()
     mockFetch({ ...studentHomeHandlers, ...advisorHomeHandlers, 'POST /api/auth/login': () => ok(session(userInfo)) })
     const app = await renderApp('/giris')
-    await fireEvent.changeText(await screen.findByLabelText('Kullanıcı adı'), userInfo.userName)
+    await fireEvent.changeText(await screen.findByLabelText('Kurumsal e-posta'), userInfo.userName)
     await fireEvent.changeText(screen.getByLabelText('Şifre'), 'Demo123!')
     await fireEvent.press(screen.getByRole('button', { name: 'Giriş yap' }))
     return app
@@ -82,21 +82,21 @@ describe('giriş ve rol yönlendirmesi', () => {
 
     await fireEvent.press(await screen.findByRole('button', { name: 'Giriş yap' }))
 
-    expect(screen.getByText('Kullanıcı adınızı yazın.')).toBeTruthy()
+    expect(screen.getByText('Kurumsal e-posta adresinizi yazın.')).toBeTruthy()
     expect(screen.getByText('Şifrenizi yazın.')).toBeTruthy()
     expect(calls).toHaveLength(0)
   })
 
   it('shows the server message when the login fails', async () => {
     resetMobileState()
-    mockFetch({ 'POST /api/auth/login': () => ({ status: 401, body: { title: 'Kullanıcı adı veya şifre hatalı.' } }) })
+    mockFetch({ 'POST /api/auth/login': () => ({ status: 401, body: { title: 'E-posta veya şifre hatalı.' } }) })
     await renderApp('/giris')
 
-    await fireEvent.changeText(await screen.findByLabelText('Kullanıcı adı'), 'x')
+    await fireEvent.changeText(await screen.findByLabelText('Kurumsal e-posta'), 'x@selcuk.edu.tr')
     await fireEvent.changeText(screen.getByLabelText('Şifre'), 'y')
     await fireEvent.press(screen.getByRole('button', { name: 'Giriş yap' }))
 
-    expect(await screen.findByText('Kullanıcı adı veya şifre hatalı.')).toBeTruthy()
+    expect(await screen.findByText('E-posta veya şifre hatalı.')).toBeTruthy()
   })
 
   it('sends a student to the student tabs', async () => {
@@ -160,39 +160,21 @@ describe('rota klasörü', () => {
   })
 })
 
-describe('hesap kurulumu: önce şifre, sonra KVKK', () => {
-  it('walks through password change and KVKK consent in order', async () => {
+describe('hesap kurulumu: KVKK onayı (şifre adımı yok)', () => {
+  it('asks for consent after the first login and then opens the home screen', async () => {
     resetMobileState('R0')
-    const calls = mockFetch({
-      'POST /api/auth/refresh': () => ok(session(user({ mustChangePassword: true, kvkkConsentRequired: true }))),
-      'POST /api/auth/change-password': () => ok(session(user({ kvkkConsentRequired: true }), { refresh: 'R-pw' })),
+    mockFetch({
+      'POST /api/auth/refresh': () => ok(session(user({ kvkkConsentRequired: true }))),
       'GET /api/kvkk/notice': () => ok(kvkkNotice),
       'POST /api/kvkk/consent': () => ok(session(user(), { refresh: 'R-kvkk' })),
       ...studentHomeHandlers,
     })
     const app = await renderApp()
 
-    // 1. adım: şifre (KVKK'ya atlanamaz)
-    expect(await screen.findByText('Yeni şifrenizi belirleyin')).toBeTruthy()
-    expect(app.getPathname()).toBe('/sifre-degistir')
-
-    await fireEvent.changeText(screen.getByLabelText('Geçici şifre'), 'Gecici1!')
-    await fireEvent.changeText(screen.getByLabelText('Yeni şifre'), 'yenisifre')
-    await fireEvent.changeText(screen.getByLabelText('Yeni şifre (tekrar)'), 'yenisifre')
-    await fireEvent.press(screen.getByRole('button', { name: 'Şifremi değiştir' }))
-    expect(screen.getByText('Şifre en az bir rakam içermelidir.')).toBeTruthy()
-    expect(calls.some((c) => c.key === 'POST /api/auth/change-password')).toBe(false)
-
-    await fireEvent.changeText(screen.getByLabelText('Yeni şifre'), 'YeniSifre1')
-    await fireEvent.changeText(screen.getByLabelText('Yeni şifre (tekrar)'), 'YeniSifre1')
-    await fireEvent.press(screen.getByRole('button', { name: 'Şifremi değiştir' }))
-
-    // 2. adım: KVKK
     expect(await screen.findByText('Kişisel verilerin korunması')).toBeTruthy()
     expect(app.getPathname()).toBe('/kvkk')
-    expect(storedRefreshToken()).toBe('R-pw')
+    expect(screen.getByText('Hesap kurulumu')).toBeTruthy()
     expect(await screen.findByText('Verileriniz yalnızca danışmanlık için işlenir.')).toBeTruthy()
-
     await fireEvent.press(screen.getByRole('button', { name: 'Okudum, onaylıyorum' }))
 
     expect(await screen.findByText('Hoş geldiniz, Mehmet')).toBeTruthy()
@@ -213,12 +195,14 @@ describe('hesap kurulumu: önce şifre, sonra KVKK', () => {
     expect(app.getPathname()).toBe('/kvkk')
   })
 
-  it('does not show the password screen once the password is set', async () => {
+  it('has no password change screen (the password belongs to OBİS)', async () => {
     resetMobileState('R0')
-    mockFetch({ 'POST /api/auth/refresh': () => ok(session(user())) })
+    mockFetch({ 'POST /api/auth/refresh': () => ok(session(user())), ...studentHomeHandlers })
 
-    const app = await renderApp('/sifre-degistir')
+    await renderApp('/sifre-degistir')
 
-    await waitFor(() => expect(app.getPathname()).toBe('/ogrenci'))
+    // Böyle bir ekran yok: şifre formu hiç çizilmez
+    await waitFor(() => expect(screen.queryByLabelText('Geçici şifre')).toBeNull())
+    expect(screen.queryByText('Yeni şifrenizi belirleyin')).toBeNull()
   })
 })

@@ -13,8 +13,8 @@ Slaytlar ayrı olarak hazırlandı: [claude.ai slayt destesi](https://claude.ai/
    dotnet ef database update --project src/OgrenciDanismanlik.Infrastructure --startup-project src/OgrenciDanismanlik.Api
    dotnet run --project src/OgrenciDanismanlik.Api
    ```
-4. Web: `cd web && npm run dev`. Tarayıcıda dört ayrı profil/sekme: `ayse.kaya`, `220201034`, `bolum.admin`, `sistem.admin` ile **bir kez giriş yapıp KVKK metnini onaylayın** (yeni veritabanında ilk girişte istenir; demoda vakit kaybettirmesin).
-5. Mobil: emülatörü açın → `adb reverse tcp:8081 tcp:8081` → `cd mobile && npx expo start --localhost` → Expo Go'da `exp://localhost:8081`. Öğrenci (`220201034`) olarak giriş yapın.
+4. Web: `cd web && npm run dev` (sahte OBİS servisi `dotnet run --project src/OgrenciDanismanlik.ObisMock` da açık olmalı). Tarayıcıda dört ayrı profil/sekme: `ayse.kaya@selcuk.edu.tr`, `220201034@ogr.selcuk.edu.tr`, `furkan.sari2@selcuk.edu.tr` (bölüm başkanı; menüden "Bölüm başkanı görünümüne geç"), `sistem.yonetici@selcuk.edu.tr` ile — şifre `Demo123!` — **bir kez giriş yapıp KVKK metnini onaylayın** (yeni veritabanında ilk girişte istenir; demoda vakit kaybettirmesin).
+5. Mobil: emülatörü açın → `adb reverse tcp:8081 tcp:8081` → `cd mobile && npx expo start --localhost` → Expo Go'da `exp://localhost:8081`. Öğrenci (`220201034@ogr.selcuk.edu.tr`) olarak giriş yapın.
 6. İsteğe bağlı kanıt: başka bir terminalde `python tools/kabul-testi/senaryolar.py` **çalıştırmayın** (veriyi değiştirir); sonucu slayttaki "56/56" ile anlatın.
 7. Başka danışmanın öğrencisinin kimliğini not edin (bölüm yetkilisinin "Danışman atama" listesinde Ayşe Kaya dışında bir danışmanın öğrencisi; adres çubuğunda `/ogrencilerim/<id>` için).
 

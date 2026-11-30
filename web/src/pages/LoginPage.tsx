@@ -1,4 +1,4 @@
-import { Check, Lock } from 'lucide-react'
+import { Check } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router'
 import { ApiError } from '../api/client'
@@ -11,16 +11,19 @@ import { Logo } from '../components/Logo'
 import { TextField } from '../components/TextField'
 import styles from './LoginPage.module.css'
 
-/** Giriş ekranı (tasarım: "1 · Giriş.png"). Rol, hesaba göre otomatik belirlenir. */
+/**
+ * Giriş ekranı (tasarım: "1 · Giriş.png"). Kurumsal e-posta ve okul (OBİS) şifresiyle girilir; şifreyi OBİS doğrular,
+ * uygulama saklamaz. Rol, OBİS'ten gelen kayda göre otomatik belirlenir.
+ */
 export function LoginPage() {
   const { status, user, login } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
 
-  const [userName, setUserName] = useState('')
+  const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [rememberMe, setRememberMe] = useState(false)
-  const [fieldErrors, setFieldErrors] = useState<{ userName?: string; password?: string }>({})
+  const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({})
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [showForgotInfo, setShowForgotInfo] = useState(false)
@@ -32,23 +35,24 @@ export function LoginPage() {
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
+    const trimmed = email.trim()
     const errors = {
-      userName: userName.trim() ? undefined : 'Öğrenci no veya kullanıcı adınızı girin.',
+      email: !trimmed ? 'Kurumsal e-posta adresinizi girin.' : trimmed.includes('@') ? undefined : 'E-posta adresinizin tamamını girin (… @selcuk.edu.tr).',
       password: password ? undefined : 'Şifrenizi girin.',
     }
     setFieldErrors(errors)
-    if (errors.userName || errors.password) {
+    if (errors.email || errors.password) {
       return
     }
 
     setError(null)
     setSubmitting(true)
     try {
-      const loggedIn = await login({ userName: userName.trim(), password, rememberMe })
+      const loggedIn = await login({ email: trimmed, password, rememberMe })
       // Giriş öncesi açılmak istenen sayfaya dön (hesap kurulumu tamamsa)
       const from = (location.state as { from?: string } | null)?.from
       const landing = landingPathFor(loggedIn)
-      const goingToApp = !loggedIn.mustChangePassword && !loggedIn.kvkkConsentRequired
+      const goingToApp = !loggedIn.kvkkConsentRequired
       navigate(goingToApp && from ? from : landing, { replace: true })
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edin.')
@@ -83,17 +87,20 @@ export function LoginPage() {
       <section className={styles.formSide}>
         <form className={styles.form} onSubmit={handleSubmit} noValidate>
           <h1 className={styles.title}>Giriş yap</h1>
-          <p className={styles.subtitle}>Rolünüz (danışman, öğrenci, yönetici) hesabınıza göre otomatik belirlenir.</p>
+          <p className={styles.subtitle}>
+            Okul e-posta adresiniz ve OBİS şifrenizle giriş yapın. Rolünüz OBİS'teki kaydınıza göre belirlenir.
+          </p>
 
           {error ? <Alert>{error}</Alert> : null}
 
           <TextField
-            label="Öğrenci no veya kullanıcı adı"
-            placeholder="ör. 220201034"
+            label="Kurumsal e-posta"
+            type="email"
+            placeholder="ad.soyad@selcuk.edu.tr veya ogrencino@ogr.selcuk.edu.tr"
             autoComplete="username"
-            value={userName}
-            onChange={(e) => setUserName(e.target.value)}
-            error={fieldErrors.userName}
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            error={fieldErrors.email}
           />
           <TextField
             label="Şifre"
@@ -112,8 +119,8 @@ export function LoginPage() {
           </div>
           {showForgotInfo ? (
             <Alert variant="info">
-              Şifrenizi bölüm sekreterliği sıfırlayabilir. Size verilecek geçici şifreyle giriş yaptıktan sonra yeni şifrenizi
-              belirlersiniz.
+              Bu sistem şifrenizi saklamaz; giriş okulun öğrenci bilgi sistemi (OBİS) şifrenizle yapılır. Şifrenizi OBİS'in
+              şifre yenileme adımlarıyla değiştirebilirsiniz.
             </Alert>
           ) : null}
 
@@ -121,13 +128,6 @@ export function LoginPage() {
             Giriş yap
           </Button>
 
-          <div className={styles.divider}>
-            <span>veya</span>
-          </div>
-          <button type="button" className={styles.ssoButton} disabled>
-            <Lock size={18} aria-hidden="true" /> Okul hesabıyla giriş
-          </button>
-          <p className={styles.ssoNote}>Bilgi işlem entegrasyonu tamamlanınca etkinleşecek</p>
         </form>
       </section>
     </div>

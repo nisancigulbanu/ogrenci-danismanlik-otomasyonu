@@ -108,6 +108,7 @@ public class ObisMockApp
 
         // Kimlik doğrulama: kurumsal e-posta + şifre → yalnızca true/false. Şifre hiçbir yere yazılmaz ve loglanmaz.
         // Sahte serviste herkesin şifresi aynıdır (ObisMock:Password); bilinmeyen e-posta veya yanlış şifre false döner.
+        // Danışman ve öğrenci dışındaki personel (ör. sistem yöneticisi) "ObisMock:ExtraStaffEmails" ile tanıtılır.
         api.MapPost("/auth/verify", (VerifyCredentialsRequest request, MockData data, IConfiguration configuration) =>
         {
             var password = configuration["ObisMock:Password"];
@@ -117,8 +118,10 @@ public class ObisMockApp
                 return Results.Ok(new VerifyCredentialsResponse(false));
             }
             var snapshot = data.Snapshot;
+            var extraStaff = configuration.GetSection("ObisMock:ExtraStaffEmails").Get<string[]>() ?? [];
             var known = snapshot.Advisors.Any(a => string.Equals(a.Email, email, StringComparison.OrdinalIgnoreCase))
-                || snapshot.Students.Any(s => string.Equals(s.Email, email, StringComparison.OrdinalIgnoreCase));
+                || snapshot.Students.Any(s => string.Equals(s.Email, email, StringComparison.OrdinalIgnoreCase))
+                || extraStaff.Any(e => string.Equals(e, email, StringComparison.OrdinalIgnoreCase));
             return Results.Ok(new VerifyCredentialsResponse(known & FixedTimeEquals(request.Password, password)));
         });
 

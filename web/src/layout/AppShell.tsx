@@ -1,8 +1,10 @@
-import { useQuery } from '@tanstack/react-query'
-import { LogOut, Menu, X } from 'lucide-react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { ArrowLeftRight, LogOut, Menu, X } from 'lucide-react'
 import { useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router'
 import { termsApi } from '../api/students'
+import type { Role } from '../api/types'
+import { homePathFor } from '../auth/paths'
 import { useAuth } from '../auth/useAuth'
 import { Avatar } from '../components/Avatar'
 import { Logo } from '../components/Logo'
@@ -13,9 +15,11 @@ import styles from './AppShell.module.css'
 
 /** Giriş yapmış kullanıcının uygulama kabuğu: solda role göre menü, üstte bar, ortada sayfa içeriği. */
 export function AppShell() {
-  const { user, logout } = useAuth()
+  const { user, logout, switchRole } = useAuth()
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const [menuOpen, setMenuOpen] = useState(false)
+  const [switching, setSwitching] = useState(false)
   const currentTerm = useQuery({ queryKey: ['current-term'], queryFn: termsApi.current, staleTime: 60 * 60 * 1000 })
   const summary = useNotificationSummary()
 
@@ -27,6 +31,20 @@ export function AppShell() {
   const handleLogout = async () => {
     await logout()
     navigate('/giris', { replace: true })
+  }
+
+  // Bölüm başkanı: danışman ↔ bölüm başkanı görünümü. Önbellek temizlenir (görünümler farklı veri görür).
+  const otherRoles = (user.availableRoles as Role[]).filter((role) => role !== navigation.role)
+  const handleSwitch = async (role: Role) => {
+    setSwitching(true)
+    try {
+      const switched = await switchRole(role)
+      queryClient.clear()
+      setMenuOpen(false)
+      navigate(homePathFor(switched), { replace: true })
+    } finally {
+      setSwitching(false)
+    }
   }
 
   return (
@@ -70,6 +88,18 @@ export function AppShell() {
               <div className={styles.userRole}>{roleLabels[navigation.role]}</div>
             </div>
           </div>
+          {otherRoles.map((role) => (
+            <button
+              key={role}
+              type="button"
+              className={styles.logoutButton}
+              onClick={() => void handleSwitch(role)}
+              disabled={switching}
+            >
+              <ArrowLeftRight size={18} aria-hidden="true" />
+              {roleLabels[role]} görünümüne geç
+            </button>
+          ))}
           <button type="button" className={styles.logoutButton} onClick={handleLogout}>
             <LogOut size={18} aria-hidden="true" />
             Çıkış yap

@@ -5,7 +5,6 @@ import { RequireAuth } from './auth/RequireAuth'
 import { RequireRole } from './auth/RequireRole'
 import { AppShell } from './layout/AppShell'
 import { navigationByRole } from './layout/navigation'
-import { ChangePasswordPage } from './pages/ChangePasswordPage'
 import { KvkkConsentPage } from './pages/KvkkConsentPage'
 import { AdvisorAppointmentsPage } from './pages/appointments/AdvisorAppointmentsPage'
 import { StudentAppointmentsPage } from './pages/appointments/StudentAppointmentsPage'
@@ -39,15 +38,7 @@ export function App() {
     <Routes>
       <Route path="/giris" element={<LoginPage />} />
 
-      {/* Hesap kurulumu: önce şifre, sonra KVKK (sıra RequireAuth ve sunucu tarafından zorlanır) */}
-      <Route
-        path="/sifre-degistir"
-        element={
-          <RequireAuth step="password">
-            <ChangePasswordPage />
-          </RequireAuth>
-        }
-      />
+      {/* Hesap kurulumu: KVKK onayı (RequireAuth ve sunucudaki hesap kapısı zorlar) */}
       <Route
         path="/kvkk"
         element={

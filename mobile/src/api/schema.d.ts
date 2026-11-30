@@ -129,45 +129,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/admin/users/{userName}/reset-password": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    userName: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "text/plain": components["schemas"]["PasswordResetResponse"];
-                        "application/json": components["schemas"]["PasswordResetResponse"];
-                        "text/json": components["schemas"]["PasswordResetResponse"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/advisor-assignments/students": {
         parameters: {
             query?: never;
@@ -1137,7 +1098,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/auth/change-password": {
+    "/api/auth/switch-role": {
         parameters: {
             query?: never;
             header?: never;
@@ -1155,9 +1116,9 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["ChangePasswordRequest"];
-                    "text/json": components["schemas"]["ChangePasswordRequest"];
-                    "application/*+json": components["schemas"]["ChangePasswordRequest"];
+                    "application/json": components["schemas"]["SwitchRoleRequest"];
+                    "text/json": components["schemas"]["SwitchRoleRequest"];
+                    "application/*+json": components["schemas"]["SwitchRoleRequest"];
                 };
             };
             responses: {
@@ -2579,10 +2540,6 @@ export interface components {
             /** Format: time */
             endTime: string;
         };
-        ChangePasswordRequest: {
-            currentPassword: string;
-            newPassword: string;
-        };
         CourseSearchItem: {
             /** Format: int32 */
             id: number;
@@ -2827,7 +2784,7 @@ export interface components {
             content: string;
         };
         LoginRequest: {
-            userName: string;
+            email: string;
             password: string;
             /** @default false */
             rememberMe: boolean;
@@ -2968,10 +2925,6 @@ export interface components {
             page: number;
             /** Format: int32 */
             pageSize: number;
-        };
-        PasswordResetResponse: {
-            userName: string;
-            temporaryPassword: string;
         };
         PlannedMeeting: {
             /** Format: int32 */
@@ -3210,6 +3163,10 @@ export interface components {
         };
         /** @enum {unknown} */
         StudentStatus: "Active" | "Frozen" | "Graduated" | "Withdrawn" | "Erasmus" | "Farabi" | "Mevlana" | "TransferredOut" | "DisciplinarySuspension";
+        SwitchRoleRequest: {
+            role: string;
+            refreshToken?: null | string;
+        };
         SyncRunItem: {
             /** Format: int32 */
             id: number;
@@ -3286,13 +3243,13 @@ export interface components {
             userName: string;
             displayName: string;
             roles: string[];
+            availableRoles: string[];
             /** Format: int32 */
             studentId: null | number;
             /** Format: int32 */
             advisorId: null | number;
             /** Format: int32 */
             departmentId: null | number;
-            mustChangePassword: boolean;
             kvkkConsentRequired: boolean;
         };
     };

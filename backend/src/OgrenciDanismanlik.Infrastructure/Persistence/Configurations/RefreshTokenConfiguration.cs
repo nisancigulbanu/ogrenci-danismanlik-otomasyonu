@@ -9,6 +9,7 @@ public class RefreshTokenConfiguration : IEntityTypeConfiguration<RefreshToken>
     public void Configure(EntityTypeBuilder<RefreshToken> builder)
     {
         builder.Property(t => t.TokenHash).HasMaxLength(64).IsFixedLength();
+        builder.Property(t => t.ActiveRole).HasMaxLength(30);
         builder.HasIndex(t => t.TokenHash).IsUnique();
         builder.HasIndex(t => new { t.UserId, t.RevokedAt });
 

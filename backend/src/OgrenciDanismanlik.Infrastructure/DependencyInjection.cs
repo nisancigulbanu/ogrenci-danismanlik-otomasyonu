@@ -52,24 +52,19 @@ public static class DependencyInjection
 
     private static void AddIdentity(IServiceCollection services, IConfiguration configuration)
     {
+        // Identity yalnızca hesap, rol ve kilitlenme sayacı için kullanılır; şifre tutulmaz (doğrulama OBİS'te)
         services.AddIdentityCore<AppUser>(options =>
             {
-                options.Password.RequiredLength = 8;
-                options.Password.RequireDigit = true;
-                options.Password.RequireLowercase = true;
-                options.Password.RequireUppercase = true;
-                options.Password.RequireNonAlphanumeric = false;
-
                 options.Lockout.MaxFailedAccessAttempts = AuthService.MaxFailedAttempts;
                 options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(AuthService.LockoutMinutes);
                 options.Lockout.AllowedForNewUsers = true;
             })
             .AddRoles<IdentityRole>()
             .AddEntityFrameworkStores<AppDbContext>()
-            .AddSignInManager()
             .AddErrorDescriber<TurkishIdentityErrorDescriber>();
 
         services.Configure<AuthOptions>(configuration.GetSection(AuthOptions.SectionName));
+        services.Configure<LoginOptions>(configuration.GetSection(LoginOptions.SectionName));
         services.Configure<KvkkOptions>(configuration.GetSection(KvkkOptions.SectionName));
         services.AddSingleton<IKvkkNoticeProvider, KvkkNoticeProvider>();
         services.AddScoped<IAuthService, AuthService>();
@@ -85,6 +80,7 @@ public static class DependencyInjection
         {
             case "Fake":
                 services.AddSingleton<IObisDataSource, FakeObisDataSource>();
+                services.AddSingleton<IObisAuthenticator, FakeObisAuthenticator>();
                 break;
             case "Http":
                 var http = section.GetSection(nameof(ObisOptions.Http)).Get<HttpSourceOptions>() ?? new HttpSourceOptions();
@@ -92,7 +88,7 @@ public static class DependencyInjection
                 {
                     throw new InvalidOperationException("Obis:Http:BaseUrl ayarı eksik veya geçersiz (ör. http://localhost:5250).");
                 }
-                services.AddHttpClient<IObisDataSource, HttpObisDataSource>(client =>
+                void Configure(HttpClient client)
                 {
                     // Göreli yollar ("api/...") kök adrese eklensin diye sonda "/" olmalı
                     client.BaseAddress = new Uri(baseUrl.ToString().TrimEnd('/') + "/");
@@ -101,7 +97,9 @@ public static class DependencyInjection
                     {
                         client.DefaultRequestHeaders.Add("X-Api-Key", http.ApiKey);
                     }
-                });
+                }
+                services.AddHttpClient<IObisDataSource, HttpObisDataSource>(Configure);
+                services.AddHttpClient<IObisAuthenticator, HttpObisAuthenticator>(Configure);
                 break;
             default:
                 throw new InvalidOperationException($"Bilinmeyen OBİS veri kaynağı: '{source}'.");

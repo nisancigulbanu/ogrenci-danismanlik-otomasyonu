@@ -5,29 +5,48 @@ import urllib.parse
 import urllib.request
 import uuid
 
+# Sahte OBİS servisinin (ObisMock) herkes için kabul ettiği şifre; uygulama şifre saklamaz, OBİS'e doğrulatır
 DEMO_PASSWORD = "Demo123!"
 
 
+def email_for(user: str) -> str:
+    """Kısa ad → kurumsal e-posta: öğrenci numarası → no@ogr.selcuk.edu.tr, personel → ad@selcuk.edu.tr."""
+    if "@" in user:
+        return user
+    return f"{user}@ogr.selcuk.edu.tr" if user.isdigit() else f"{user}@selcuk.edu.tr"
+
+
 class Client:
-    """Bir demo hesabıyla giriş yapar; yeni veritabanında istenen KVKK onayını da verir."""
+    """
+    Kurumsal e-postayla giriş yapar; yeni hesapta istenen KVKK onayını da verir.
+    role verilirse (ör. bölüm başkanı için "DepartmentAdmin") oturum o görünüme geçirilir.
+    """
 
     base = "http://localhost:5249"
 
-    def __init__(self, user: str):
-        self.user = user
+    def __init__(self, user: str, role: str | None = None):
+        self.user = email_for(user)
         self.token = None
-        status, body = self.call("POST", "/api/auth/login", {"userName": user, "password": DEMO_PASSWORD})
+        status, body = self.call("POST", "/api/auth/login", {"email": self.user, "password": DEMO_PASSWORD})
         if status != 200:
-            raise SystemExit(f"'{user}' ile giriş yapılamadı (HTTP {status}). API çalışıyor mu, demo hesaplar açık mı?")
-        self.token = body["accessToken"]
-        self.me = body["user"]
+            raise SystemExit(f"'{self.user}' ile giriş yapılamadı (HTTP {status}). API ve sahte OBİS servisi çalışıyor mu?")
+        self._take(body)
         # KVKK onayı yeni token döndürür; eski token'la devam edilirse istekler 403 alır
         if self.me.get("kvkkConsentRequired"):
             status, body = self.call("POST", "/api/kvkk/consent", {})
             if status != 200:
-                raise SystemExit(f"'{user}' için KVKK onayı verilemedi (HTTP {status}).")
-            self.token = body["accessToken"]
-            self.me = body["user"]
+                raise SystemExit(f"'{self.user}' için KVKK onayı verilemedi (HTTP {status}).")
+            self._take(body)
+        if role and role not in self.me["roles"]:
+            status, body = self.call("POST", "/api/auth/switch-role", {"role": role, "refreshToken": self.refresh_token})
+            if status != 200:
+                raise SystemExit(f"'{self.user}' {role} görünümüne geçemedi (HTTP {status}). Bölüm başkanı bu kişi mi?")
+            self._take(body)
+
+    def _take(self, body):
+        self.token = body["accessToken"]
+        self.refresh_token = body.get("refreshToken")
+        self.me = body["user"]
 
     def call(self, method, path, body=None, raw=None, content_type="application/json"):
         data = raw if raw is not None else (json.dumps(body).encode() if body is not None else None)

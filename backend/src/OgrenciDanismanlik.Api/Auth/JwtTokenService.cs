@@ -34,10 +34,6 @@ public class JwtTokenService(IOptions<AuthOptions> options, TimeProvider time) :
         {
             claims.Add(new Claim(AppClaimTypes.DepartmentId, departmentId.ToString()));
         }
-        if (user.MustChangePassword)
-        {
-            claims.Add(new Claim(AppClaimTypes.PasswordChangeRequired, "true"));
-        }
         if (user.KvkkConsentRequired)
         {
             claims.Add(new Claim(AppClaimTypes.KvkkConsentRequired, "true"));

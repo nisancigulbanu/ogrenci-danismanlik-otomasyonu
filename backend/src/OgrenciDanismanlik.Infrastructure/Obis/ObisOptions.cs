@@ -67,4 +67,7 @@ public class FakeSourceOptions
 {
     /// <summary>Doluysa sahte kaynak bu mesajla hata verir (hata bildirimini uçtan uca göstermek için). Üretimde kullanılmaz.</summary>
     public string? FailWith { get; set; }
+
+    /// <summary>Uygulama içi sahte kimlik doğrulamanın kabul ettiği tek şifre (yalnızca testler). Boşsa hiçbir giriş kabul edilmez.</summary>
+    public string? Password { get; set; }
 }

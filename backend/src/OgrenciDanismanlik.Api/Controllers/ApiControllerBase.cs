@@ -26,6 +26,7 @@ public abstract class ApiControllerBase : ControllerBase
             AuthError.LockedOut => StatusCodes.Status423Locked,
             AuthError.InactiveAccount or AuthError.Forbidden => StatusCodes.Status403Forbidden,
             AuthError.UserNotFound => StatusCodes.Status404NotFound,
+            AuthError.ServiceUnavailable => StatusCodes.Status503ServiceUnavailable,
             _ => StatusCodes.Status400BadRequest
         };
 

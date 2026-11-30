@@ -15,6 +15,8 @@ public class ApiFactory(string connectionString) : WebApplicationFactory<Program
         builder.UseSetting("ConnectionStrings:Default", connectionString);
         // Testler sahte OBİS servisinin çalışmasına bağlı olmasın: aynı sahte veri uygulamanın içinde üretilir
         builder.UseSetting("Obis:Source", "Fake");
+        builder.UseSetting("Obis:Fake:Password", TestUsers.Password);       // sahte OBİS kimlik doğrulaması
+        builder.UseSetting("Auth:SystemAdminEmails:0", TestUsers.SystemAdminEmail);
         builder.UseSetting("Obis:SyncOnStartup", "false");
         builder.UseSetting("Obis:NightlySync:Enabled", "false");
         builder.UseSetting("DemoUsers:Enabled", "false");

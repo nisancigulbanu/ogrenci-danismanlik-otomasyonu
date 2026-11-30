@@ -3,7 +3,6 @@ import type { Role, UserInfo } from '../api/types'
 /** Ekran adresleri (expo-router; parantezli grup adları adrese girmez). */
 export const paths = {
   login: '/giris',
-  changePassword: '/sifre-degistir',
   kvkk: '/kvkk',
   webOnly: '/web-gerekli',
   studentHome: '/ogrenci',
@@ -43,9 +42,8 @@ export function homePathFor(user: UserInfo): string {
   }
 }
 
-/** Giriş sonrası gidilecek ilk ekran. Sıra sunucudaki hesap kapısıyla aynıdır: önce şifre, sonra KVKK (K-7). */
+/** Giriş sonrası gidilecek ilk ekran: KVKK onayı gerekiyorsa önce o (sunucudaki hesap kapısıyla aynı). Şifre adımı yoktur. */
 export function landingPathFor(user: UserInfo): string {
-  if (user.mustChangePassword) return paths.changePassword
   if (user.kvkkConsentRequired) return paths.kvkk
   return homePathFor(user)
 }

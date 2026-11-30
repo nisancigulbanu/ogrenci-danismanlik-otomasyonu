@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
@@ -83,7 +83,7 @@ app.MapHealthChecks("/health").AllowAnonymous();
 _ = app.Services.GetRequiredService<IAppClock>();
 
 await app.Services.SyncObisOnStartupIfEmptyAsync();
-await app.Services.SeedDemoUsersIfEnabledAsync();
+await app.Services.SeedDemoDataIfEnabledAsync();
 await app.Services.EvaluateAlertsOnStartupAsync();
 
 app.Run();

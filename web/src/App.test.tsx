@@ -21,22 +21,22 @@ describe('giriş ve yönlendirme', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'Giriş yap' }))
 
-    expect(screen.getByText('Öğrenci no veya kullanıcı adınızı girin.')).toBeInTheDocument()
+    expect(screen.getByText('Kurumsal e-posta adresinizi girin.')).toBeInTheDocument()
     expect(calls.some((c) => c.key === 'POST /api/auth/login')).toBe(false)
   })
 
   it('shows the server message for wrong credentials', async () => {
     mockFetch({
       ...anonymous,
-      'POST /api/auth/login': () => ({ status: 401, body: { title: 'Kullanıcı adı veya şifre hatalı.' } }),
+      'POST /api/auth/login': () => ({ status: 401, body: { title: 'E-posta veya şifre hatalı.' } }),
     })
     renderApp('/giris')
 
-    await userEvent.type(await screen.findByLabelText('Öğrenci no veya kullanıcı adı'), 'ayse.kaya')
+    await userEvent.type(await screen.findByLabelText('Kurumsal e-posta'), 'ayse.kaya@selcuk.edu.tr')
     await userEvent.type(screen.getByLabelText('Şifre'), 'yanlis')
     await userEvent.click(screen.getByRole('button', { name: 'Giriş yap' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Kullanıcı adı veya şifre hatalı.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('E-posta veya şifre hatalı.')
   })
 
   it('sends remember me choice and goes to KVKK consent when required', async () => {
@@ -51,47 +51,47 @@ describe('giriş ve yönlendirme', () => {
     })
     renderApp('/giris')
 
-    await userEvent.type(await screen.findByLabelText('Öğrenci no veya kullanıcı adı'), 'ayse.kaya')
+    await userEvent.type(await screen.findByLabelText('Kurumsal e-posta'), 'ayse.kaya@selcuk.edu.tr')
     await userEvent.type(screen.getByLabelText('Şifre'), 'Demo123!')
     await userEvent.click(screen.getByLabelText('Beni hatırla'))
     await userEvent.click(screen.getByRole('button', { name: 'Giriş yap' }))
 
     expect(await screen.findByRole('heading', { name: 'Kişisel verilerin korunması' })).toBeInTheDocument()
-    expect(loginBody).toEqual({ userName: 'ayse.kaya', password: 'Demo123!', rememberMe: true })
+    expect(loginBody).toEqual({ email: 'ayse.kaya@selcuk.edu.tr', password: 'Demo123!', rememberMe: true })
   })
 
-  it('asks for password change before KVKK when both are required', async () => {
+  it('asks for the full institutional email instead of an old user name', async () => {
+    const calls = mockFetch(anonymous)
+    renderApp('/giris')
+
+    await userEvent.type(await screen.findByLabelText('Kurumsal e-posta'), 'ayse.kaya')
+    await userEvent.type(screen.getByLabelText('Şifre'), 'Demo123!')
+    await userEvent.click(screen.getByRole('button', { name: 'Giriş yap' }))
+
+    expect(screen.getByText('E-posta adresinizin tamamını girin (… @selcuk.edu.tr).')).toBeInTheDocument()
+    expect(calls.some((c) => c.key === 'POST /api/auth/login')).toBe(false)
+  })
+
+  it('explains that the password belongs to OBİS and has no password change page', async () => {
+    mockFetch(anonymous)
+    renderApp('/giris')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Şifremi unuttum' }))
+
+    expect(screen.getByText(/şifrenizi saklamaz/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Okul hesabıyla giriş/ })).not.toBeInTheDocument()
+  })
+
+  it('goes straight to KVKK step when consent is required (no password step)', async () => {
     mockFetch({
-      'POST /api/auth/refresh': () => ({
-        status: 200,
-        body: session(user({ mustChangePassword: true, kvkkConsentRequired: true })),
-      }),
+      'POST /api/auth/refresh': () => ({ status: 200, body: session(user({ kvkkConsentRequired: true })) }),
       ...kvkkNotice,
     })
 
-    renderApp('/kvkk')
-
-    expect(await screen.findByRole('heading', { name: 'Yeni şifrenizi belirleyin' })).toBeInTheDocument()
-    expect(screen.getByText('Hesap kurulumu · Adım 1 / 2')).toBeInTheDocument()
-  })
-
-  it('moves to KVKK step after password is changed', async () => {
-    mockFetch({
-      'POST /api/auth/refresh': () => ({
-        status: 200,
-        body: session(user({ mustChangePassword: true, kvkkConsentRequired: true })),
-      }),
-      'POST /api/auth/change-password': () => ({ status: 200, body: session(user({ kvkkConsentRequired: true })) }),
-      ...kvkkNotice,
-    })
     renderApp('/sifre-degistir')
 
-    await userEvent.type(await screen.findByLabelText('Geçici şifre'), 'Gecici12')
-    await userEvent.type(screen.getByLabelText('Yeni şifre'), 'YeniSifre123')
-    await userEvent.type(screen.getByLabelText('Yeni şifre (tekrar)'), 'YeniSifre123')
-    await userEvent.click(screen.getByRole('button', { name: 'Şifremi değiştir' }))
-
     expect(await screen.findByRole('heading', { name: 'Kişisel verilerin korunması' })).toBeInTheDocument()
+    expect(screen.getByText('Hesap kurulumu')).toBeInTheDocument()
   })
 
   it('restores session on page load from refresh cookie', async () => {
@@ -131,6 +131,34 @@ describe('menü', () => {
     expect(await screen.findByRole('heading', { name: 'Hoş geldiniz, Mehmet' })).toBeInTheDocument()
     const nav = screen.getByRole('navigation')
     expect(nav).toHaveTextContent('Belgelerim')
+    expect(nav).not.toHaveTextContent('Öğrencilerim')
+    expect(screen.queryByRole('button', { name: /görünümüne geç/ })).not.toBeInTheDocument()
+  })
+
+  it('lets the department head switch between advisor and department head views', async () => {
+    const head = user({ displayName: 'Prof. Dr. Furkan Sarı', availableRoles: ['Advisor', 'DepartmentAdmin'] })
+    let switchBody: unknown
+    mockFetch({
+      'POST /api/auth/refresh': () => ({ status: 200, body: session(head) }),
+      'POST /api/auth/switch-role': ({ body }) => {
+        switchBody = body
+        return {
+          status: 200,
+          body: session({ ...head, roles: ['DepartmentAdmin'], advisorId: null, departmentId: 1 }, 'access-2'),
+        }
+      },
+      'GET /api/students': () => ({ status: 200, body: { items: [], totalCount: 0, page: 1, pageSize: 20 } }),
+      ...emptyDashboardHandler,
+    })
+
+    renderApp('/')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Bölüm başkanı görünümüne geç' }))
+
+    expect(switchBody).toEqual({ role: 'DepartmentAdmin' })
+    expect(await screen.findByRole('button', { name: 'Danışman görünümüne geç' })).toBeInTheDocument()
+    const nav = screen.getByRole('navigation')
+    expect(nav).toHaveTextContent('Danışman atama')
     expect(nav).not.toHaveTextContent('Öğrencilerim')
   })
 })

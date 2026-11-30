@@ -23,7 +23,7 @@ Tüm senaryoların uçtan uca denenmesi ve ekran görüntüleri: [`docs/senaryol
 4. **En az yetki ve KVKK.** TC kimlik no, adres, telefon, sağlık bilgisi modelde yoktur. Giriş, öğrenci kaydı görüntüleme ve kayıt değişiklikleri işlem kaydına (audit) yazılır; serbest metinler kayda kopyalanmaz.
 5. **Gerçek öğrenci verisi kullanılmaz.** Tüm demo ve test verisi üretilmiştir.
 
-Kararların gerekçeleriyle tam listesi: [`docs/kararlar.md`](docs/kararlar.md) (K-1 … K-115).
+Kararların gerekçeleriyle tam listesi: [`docs/kararlar.md`](docs/kararlar.md) (K-1 … K-120).
 
 ## Mimari
 
@@ -135,22 +135,24 @@ Emülatörde bilgisayarın `localhost`'u `10.0.2.2`'dir; mobil API'ye varsayıla
 
 ## Demo hesaplar (yalnızca geliştirme)
 
-Tüm demo hesapların şifresi `Demo123!`. Yeni veritabanında ilk girişte KVKK aydınlatma metninin onaylanması istenir.
+Giriş **kurumsal e-posta** ve **OBİS şifresiyle** yapılır. Uygulama şifre saklamaz; şifreyi OBİS doğrular (geliştirmede sahte OBİS servisi, herkes için `Demo123!`). Hesap ilk girişte otomatik açılır ve KVKK aydınlatma metninin onaylanması istenir. Rol, OBİS'ten gelen kayda göre belirlenir.
 
-| Kullanıcı adı | Rol |
+| E-posta | Rol |
 | --- | --- |
-| `ayse.kaya` | Danışman |
-| `220201034` (Mehmet Yılmaz) | Öğrenci; diğer öğrenciler de öğrenci numarasıyla girer |
-| `bolum.admin` | Bölüm yetkilisi |
-| `sistem.admin` | Sistem yöneticisi |
+| `ayse.kaya@selcuk.edu.tr` | Danışman |
+| `furkan.sari2@selcuk.edu.tr` | Bölüm başkanı (danışman görünümüyle açılır; sol menüden "Bölüm başkanı görünümüne geç") |
+| `220201034@ogr.selcuk.edu.tr` (Mehmet Yılmaz) | Öğrenci; diğer öğrenciler de `ogrencino@ogr.selcuk.edu.tr` ile girer |
+| `sistem.yonetici@selcuk.edu.tr` | Sistem yöneticisi (`Auth:SystemAdminEmails` listesinde) |
+
+Kaydı silinmiş veya yatay geçişle ayrılmış öğrenci giriş yapamaz. Sahte OBİS servisi kapalıysa giriş ekranı "Kimlik doğrulama servisine şu an ulaşılamıyor" der.
 
 ## Testler
 
 | Bölüm | Komut | Sayı |
 | --- | --- | --- |
-| Backend birim (iş kuralları) | `cd backend && dotnet test tests/OgrenciDanismanlik.UnitTests` | 263 |
-| Backend entegrasyon (API, yetki ve sahte OBİS servisi; Docker'daki SQL Server'da ayrı test veritabanı) | `cd backend && dotnet test tests/OgrenciDanismanlik.IntegrationTests` | 246 |
-| Web (Vitest + Testing Library) | `cd web && npm test` · `npm run lint && npm run build` | 141 |
+| Backend birim (iş kuralları) | `cd backend && dotnet test tests/OgrenciDanismanlik.UnitTests` | 292 |
+| Backend entegrasyon (API, yetki ve sahte OBİS servisi; Docker'daki SQL Server'da ayrı test veritabanı) | `cd backend && dotnet test tests/OgrenciDanismanlik.IntegrationTests` | 269 |
+| Web (Vitest + Testing Library) | `cd web && npm test` · `npm run lint && npm run build` | 138 |
 | Mobil (Jest) | `cd mobile && npm test` · `npm run lint && npm run typecheck` | 90 |
 | Kabul testi (Senaryo 1–7, çalışan API'ye karşı) | `python tools/kabul-testi/senaryolar.py` — önce [okuyun](tools/kabul-testi/README.md) | 56 kontrol |
 
@@ -172,7 +174,9 @@ Ayarlar `backend/src/OgrenciDanismanlik.Api/appsettings.json` dosyasında; gizli
 | `Academic:TimeZoneId` | `Europe/Istanbul` | "Bugün" ve randevu saatlerinin saat dilimi |
 | `Documents:StoragePath` | `uploads` | Yüklenen belgelerin klasörü (veritabanında yalnızca meta bilgi) |
 | `WebAuth:AllowedOrigins` | geliştirmede `http://localhost:5173` | Web isteklerinde kabul edilen Origin'ler |
-| `DemoUsers:Enabled` | geliştirmede `true` | Demo hesap ve kayıtları oluştur (üretimde kapalı) |
+| `DemoUsers:Enabled` | geliştirmede `true` | Demo danışmanlık kayıtlarını (not, randevu, belge, bildirim) oluştur; hesap açmaz (üretimde kapalı) |
+| `Auth:SystemAdminEmails` | geliştirmede `["sistem.yonetici@selcuk.edu.tr"]` | Sistem yöneticisi olarak girebilecek personel e-postaları (şifreyi yine OBİS doğrular) |
+| `Obis:Fake:Password` | yok | Yalnızca `Obis:Source = Fake` iken (testler) sahte kimlik doğrulamanın kabul ettiği şifre |
 
 Sunucuya kurulum için: [`docs/yayina-alma.md`](docs/yayina-alma.md).
 
@@ -182,6 +186,8 @@ Sunucuya kurulum için: [`docs/yayina-alma.md`](docs/yayina-alma.md).
 - **Girişten sonra hep KVKK ekranı:** Yeni veritabanında beklenen davranıştır; metni onaylayın.
 - **Web girişte "Sunucuya ulaşılamadı":** Backend 5249 portunda çalışıyor mu? Web, `/api` isteklerini Vite proxy ile oraya yollar.
 - **Mobil bağlanamıyor:** Emülatörde `adb reverse tcp:8081 tcp:8081` yapıldı mı; API adresi `10.0.2.2:5249` mü (fiziksel cihazda `EXPO_PUBLIC_API_URL`)?
+- **Giriş "Kimlik doğrulama servisine ulaşılamıyor" diyor (503):** Şifreyi sahte OBİS servisi doğrular; `OgrenciDanismanlik.ObisMock` çalışıyor mu?
+- **Giriş "Kurumsal e-posta adresinizle giriş yapın" diyor:** Eski kullanıcı adları (`ayse.kaya`, `220201034`) artık geçmez; e-postanın tamamını yazın.
 - **Senkronizasyon "OBİS servisine ulaşılamadı" hatası veriyor:** Sahte OBİS servisi (`OgrenciDanismanlik.ObisMock`, 5250 portu) çalışıyor mu? Mevcut veri korunur; servis açılınca senkronizasyon ekranından "Şimdi çalıştır".
 - **Entegrasyon testleri başlamıyor:** Docker'daki SQL Server çalışıyor olmalı; testler kendi `OgrenciDanismanlik_Test` veritabanlarını kullanır.
 

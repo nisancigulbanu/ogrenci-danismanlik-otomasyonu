@@ -8,7 +8,7 @@ describe('token saklama', () => {
   it('keeps the access token in memory and the refresh token in secure storage after login', async () => {
     mockFetch({ 'POST /api/auth/login': () => ok(session(undefined, { access: 'A1', refresh: 'R1' })) })
 
-    await authApi.login({ userName: '220201034', password: 'Demo123!', rememberMe: false })
+    await authApi.login({ email: '220201034@ogr.selcuk.edu.tr', password: 'Demo123!', rememberMe: false })
 
     expect(currentAccessTokenForTests()).toBe('A1')
     expect(storedRefreshToken()).toBe('R1')
@@ -30,14 +30,11 @@ describe('token saklama', () => {
     await setSession(session(undefined, { access: 'A0', refresh: 'R0' }))
     mockFetch({
       'POST /api/kvkk/consent': () => ok(session(undefined, { access: 'A-kvkk', refresh: 'R-kvkk' })),
-      'POST /api/auth/change-password': () => ok(session(undefined, { access: 'A-pw', refresh: 'R-pw' })),
     })
 
     await authApi.acceptKvkk()
     expect(storedRefreshToken()).toBe('R-kvkk')
-    await authApi.changePassword('Eski123!', 'Yeni123!')
-    expect(storedRefreshToken()).toBe('R-pw')
-    expect(currentAccessTokenForTests()).toBe('A-pw')
+    expect(currentAccessTokenForTests()).toBe('A-kvkk')
   })
 
   it('logs out on the server with the stored token and clears the device', async () => {
@@ -168,11 +165,11 @@ describe('yenileme sonucu: açık ret ile bağlantı sorunu ayrımı', () => {
 describe('hata mesajları', () => {
   it('turns ProblemDetails into a Turkish ApiError and network failures into NetworkError', async () => {
     mockFetch({
-      'POST /api/auth/login': () => ({ status: 401, body: { title: 'Kullanıcı adı veya şifre hatalı.' } }),
+      'POST /api/auth/login': () => ({ status: 401, body: { title: 'E-posta veya şifre hatalı.' } }),
       'GET /api/kvkk/notice': () => ({ network: true }),
     })
 
-    await expect(authApi.login({ userName: 'x', password: 'y', rememberMe: false })).rejects.toThrow('Kullanıcı adı veya şifre hatalı.')
+    await expect(authApi.login({ email: 'x@selcuk.edu.tr', password: 'y', rememberMe: false })).rejects.toThrow('E-posta veya şifre hatalı.')
     await expect(authApi.getKvkkNotice()).rejects.toBeInstanceOf(NetworkError)
   })
 })

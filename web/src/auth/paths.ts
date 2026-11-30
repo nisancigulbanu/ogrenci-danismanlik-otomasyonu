@@ -1,13 +1,12 @@
 import type { Role, UserInfo } from '../api/types'
 
-/** Giriş sonrası gidilecek ilk sayfa. Sıra sunucudaki hesap kapısıyla aynıdır: önce şifre, sonra KVKK. */
+/** Giriş sonrası gidilecek ilk sayfa: KVKK onayı gerekiyorsa önce o (sunucudaki hesap kapısıyla aynı). */
 export function landingPathFor(user: UserInfo): string {
-  if (user.mustChangePassword) return '/sifre-degistir'
   if (user.kvkkConsentRequired) return '/kvkk'
   return homePathFor(user)
 }
 
-/** Rolün ana sayfası. */
+/** Aktif rolün ana sayfası (oturumda tek aktif rol vardır; bölüm başkanı görünüm değiştirebilir). */
 export function homePathFor(user: UserInfo): string {
   const roles = user.roles as Role[]
   if (roles.includes('Advisor')) return '/panel'

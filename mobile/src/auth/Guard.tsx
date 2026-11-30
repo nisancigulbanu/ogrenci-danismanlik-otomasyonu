@@ -11,7 +11,7 @@ export function useExpectedPath(): string {
 
 /**
  * Ekranı yalnızca kullanıcının bulunması gereken yer burasıysa gösterir; değilse oraya yönlendirir.
- * Böylece kurulum sırası (şifre → KVKK) atlanamaz ve bir rol başka rolün ekranlarına giremez.
+ * Böylece KVKK onayı atlanamaz ve bir rol başka rolün ekranlarına giremez.
  * Bu yalnızca arayüz düzenidir; asıl yetki kontrolü sunucudadır.
  */
 export function Guard({ path, children }: { path: string; children: ReactNode }) {

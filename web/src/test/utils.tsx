@@ -50,15 +50,16 @@ export function mockFetch(handlers: Record<string, Handler>) {
 export function user(overrides: Partial<UserInfo> = {}): UserInfo {
   return {
     id: 'u1',
-    userName: 'ayse.kaya',
+    userName: 'ayse.kaya@selcuk.edu.tr',
     displayName: 'Dr. Öğr. Üyesi Ayşe Kaya',
     roles: ['Advisor'],
     studentId: null,
     advisorId: 1,
     departmentId: null,
-    mustChangePassword: false,
     kvkkConsentRequired: false,
     ...overrides,
+    // Ayrıca verilmezse kullanıcının geçebileceği roller aktif rolden ibarettir (yalnızca bölüm başkanında ikidir)
+    availableRoles: overrides.availableRoles ?? overrides.roles ?? ['Advisor'],
   }
 }
 

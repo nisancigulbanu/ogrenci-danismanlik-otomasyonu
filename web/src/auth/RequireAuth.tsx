@@ -3,11 +3,11 @@ import { Navigate, useLocation } from 'react-router'
 import { Spinner } from '../components/Spinner'
 import { useAuth } from './useAuth'
 
-type Step = 'password' | 'kvkk' | 'app'
+type Step = 'kvkk' | 'app'
 
 /**
- * Giriş gerektiren sayfaları korur ve hesap kurulum sırasını uygular:
- * şifre değişikliği gerekiyorsa yalnızca şifre sayfası, sonra KVKK sayfası, sonra uygulama.
+ * Giriş gerektiren sayfaları korur: KVKK onayı gerekiyorsa yalnızca KVKK sayfası, sonra uygulama.
+ * Şifre uygulamada tutulmadığı için şifre değiştirme adımı yoktur (doğrulama OBİS'te).
  * (Bu yalnızca kullanıcıyı doğru sayfaya yönlendirir; asıl kontrol sunucudaki hesap kapısındadır.)
  */
 export function RequireAuth({ step, children }: { step: Step; children: ReactNode }) {
@@ -21,10 +21,9 @@ export function RequireAuth({ step, children }: { step: Step; children: ReactNod
     return <Navigate to="/giris" replace state={{ from: location.pathname }} />
   }
 
-  const requiredStep: Step = user.mustChangePassword ? 'password' : user.kvkkConsentRequired ? 'kvkk' : 'app'
+  const requiredStep: Step = user.kvkkConsentRequired ? 'kvkk' : 'app'
   if (requiredStep !== step) {
-    const target = { password: '/sifre-degistir', kvkk: '/kvkk', app: '/' }[requiredStep]
-    return <Navigate to={target} replace />
+    return <Navigate to={requiredStep === 'kvkk' ? '/kvkk' : '/'} replace />
   }
   return children
 }

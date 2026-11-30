@@ -12,5 +12,8 @@ public class RefreshToken
     public DateTime ExpiresAt { get; set; }
     public DateTime? RevokedAt { get; set; }
 
+    /// <summary>Bu oturumun aktif rolü (bölüm başkanı danışman ve bölüm başkanı görünümleri arasında geçer). Boşsa varsayılan rol.</summary>
+    public string? ActiveRole { get; set; }
+
     public AppUser User { get; set; } = null!;
 }

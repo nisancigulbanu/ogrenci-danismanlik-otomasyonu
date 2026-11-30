@@ -16,7 +16,7 @@ public class WebCookieAuthTests(TestDatabaseFixture fixture) : IAsyncLifetime
     public async Task InitializeAsync()
     {
         await fixture.ResetAsync();
-        await TestUsers.CreateAsync(fixture.Factory, "ayse.kaya", Roles.Advisor);
+        await TestUsers.SeedPeopleAsync(fixture);
     }
 
     public Task DisposeAsync() => Task.CompletedTask;
@@ -24,7 +24,7 @@ public class WebCookieAuthTests(TestDatabaseFixture fixture) : IAsyncLifetime
     [Fact]
     public async Task Web_login_puts_refresh_token_only_in_httponly_cookie()
     {
-        var response = await SendAsync(HttpMethod.Post, "/api/auth/login", new LoginRequest("ayse.kaya", TestUsers.Password));
+        var response = await SendAsync(HttpMethod.Post, "/api/auth/login", new LoginRequest(TestUsers.AdvisorEmail, TestUsers.Password));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var auth = (await response.Content.ReadFromJsonAsync<AuthResponse>())!;
@@ -42,7 +42,7 @@ public class WebCookieAuthTests(TestDatabaseFixture fixture) : IAsyncLifetime
     [Fact]
     public async Task Remember_me_makes_cookie_persistent()
     {
-        var response = await SendAsync(HttpMethod.Post, "/api/auth/login", new LoginRequest("ayse.kaya", TestUsers.Password, RememberMe: true));
+        var response = await SendAsync(HttpMethod.Post, "/api/auth/login", new LoginRequest(TestUsers.AdvisorEmail, TestUsers.Password, RememberMe: true));
 
         Assert.Contains("expires", RefreshCookieHeader(response), StringComparison.OrdinalIgnoreCase);
     }
@@ -50,7 +50,7 @@ public class WebCookieAuthTests(TestDatabaseFixture fixture) : IAsyncLifetime
     [Fact]
     public async Task Web_refresh_uses_cookie_and_rotates_it()
     {
-        var login = await SendAsync(HttpMethod.Post, "/api/auth/login", new LoginRequest("ayse.kaya", TestUsers.Password));
+        var login = await SendAsync(HttpMethod.Post, "/api/auth/login", new LoginRequest(TestUsers.AdvisorEmail, TestUsers.Password));
         var cookies = CookiesFrom(login);
 
         var refresh = await SendAsync(HttpMethod.Post, "/api/auth/refresh", cookies: cookies);
@@ -67,7 +67,7 @@ public class WebCookieAuthTests(TestDatabaseFixture fixture) : IAsyncLifetime
     [InlineData(null)]                                                       // Origin hiç yok
     public async Task Web_requests_from_foreign_or_missing_origin_are_rejected(string? origin)
     {
-        var login = await SendAsync(HttpMethod.Post, "/api/auth/login", new LoginRequest("ayse.kaya", TestUsers.Password), origin: origin);
+        var login = await SendAsync(HttpMethod.Post, "/api/auth/login", new LoginRequest(TestUsers.AdvisorEmail, TestUsers.Password), origin: origin);
         var refresh = await SendAsync(HttpMethod.Post, "/api/auth/refresh", origin: origin);
 
         Assert.Equal(HttpStatusCode.Forbidden, login.StatusCode);
@@ -78,7 +78,7 @@ public class WebCookieAuthTests(TestDatabaseFixture fixture) : IAsyncLifetime
     [Fact]
     public async Task Cookie_is_ignored_without_web_client_header()
     {
-        var login = await SendAsync(HttpMethod.Post, "/api/auth/login", new LoginRequest("ayse.kaya", TestUsers.Password));
+        var login = await SendAsync(HttpMethod.Post, "/api/auth/login", new LoginRequest(TestUsers.AdvisorEmail, TestUsers.Password));
 
         // Başka bir site cookie'yi gönderdirse bile özel başlığı ekleyemez; başlık yoksa cookie kullanılmaz
         var refresh = await SendAsync(HttpMethod.Post, "/api/auth/refresh", new RefreshRequest(null), cookies: CookiesFrom(login), webClient: false);
@@ -89,7 +89,7 @@ public class WebCookieAuthTests(TestDatabaseFixture fixture) : IAsyncLifetime
     [Fact]
     public async Task Web_logout_clears_cookie_and_ends_session()
     {
-        var login = await SendAsync(HttpMethod.Post, "/api/auth/login", new LoginRequest("ayse.kaya", TestUsers.Password));
+        var login = await SendAsync(HttpMethod.Post, "/api/auth/login", new LoginRequest(TestUsers.AdvisorEmail, TestUsers.Password));
         var cookies = CookiesFrom(login);
         var accessToken = (await login.Content.ReadFromJsonAsync<AuthResponse>())!.AccessToken;
 
@@ -101,29 +101,24 @@ public class WebCookieAuthTests(TestDatabaseFixture fixture) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Kvkk_consent_is_rejected_until_password_is_changed()
+    public async Task Web_role_switch_uses_cookie_and_rotates_it()
     {
-        await TestUsers.CreateAsync(fixture.Factory, "sistem.admin", Roles.SystemAdmin);
-        await TestUsers.CreateAsync(fixture.Factory, "bolum.admin", Roles.DepartmentAdmin, kvkkAccepted: false);
-        var admin = TestUsers.AuthorizedClient(fixture.Factory, (await TestUsers.LoginAsync(fixture.Factory, "sistem.admin")).AccessToken);
-        var reset = await admin.PostAsync("/api/admin/users/bolum.admin/reset-password", null);
-        var temporaryPassword = (await reset.Content.ReadFromJsonAsync<PasswordResetResponse>())!.TemporaryPassword;
+        var login = await SendAsync(HttpMethod.Post, "/api/auth/login", new LoginRequest(TestUsers.HeadEmail, TestUsers.Password));
+        var cookies = CookiesFrom(login);
+        var accessToken = (await login.Content.ReadFromJsonAsync<AuthResponse>(TestUsers.Json))!.AccessToken;
+        var consent = await SendAsync(HttpMethod.Post, "/api/kvkk/consent", cookies: cookies, bearer: accessToken);
+        accessToken = (await consent.Content.ReadFromJsonAsync<AuthResponse>(TestUsers.Json))!.AccessToken;
 
-        var login = await TestUsers.LoginAsync(fixture.Factory, "bolum.admin", temporaryPassword);
-        Assert.True(login.User.MustChangePassword && login.User.KvkkConsentRequired);
-        var client = TestUsers.AuthorizedClient(fixture.Factory, login.AccessToken);
+        var switched = await SendAsync(HttpMethod.Post, "/api/auth/switch-role", new SwitchRoleRequest(Roles.DepartmentAdmin),
+            cookies: cookies, bearer: accessToken);
 
-        // Önce KVKK onayı denenirse: şifre değişikliği önce gelmeli
-        var consentFirst = await client.PostAsync("/api/kvkk/consent", null);
-        Assert.Equal(HttpStatusCode.Forbidden, consentFirst.StatusCode);
-        Assert.Equal("password_change_required", await ReadCodeAsync(consentFirst));
-
-        var changed = await client.PostAsJsonAsync("/api/auth/change-password", new ChangePasswordRequest(temporaryPassword, "YeniSifre123"));
-        var afterChange = (await changed.Content.ReadFromJsonAsync<AuthResponse>())!;
-        Assert.True(afterChange.User.KvkkConsentRequired);
-
-        var consent = await TestUsers.AuthorizedClient(fixture.Factory, afterChange.AccessToken).PostAsync("/api/kvkk/consent", null);
-        Assert.Equal(HttpStatusCode.OK, consent.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, switched.StatusCode);
+        var auth = (await switched.Content.ReadFromJsonAsync<AuthResponse>(TestUsers.Json))!;
+        Assert.Null(auth.RefreshToken);                                       // gövdede yok, cookie'de
+        Assert.Equal([Roles.DepartmentAdmin], auth.User.Roles);
+        var rotated = CookiesFrom(switched);
+        Assert.NotEqual(cookies, rotated);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await SendAsync(HttpMethod.Post, "/api/auth/refresh", cookies: cookies)).StatusCode);
     }
 
     private Task<HttpResponseMessage> SendAsync(

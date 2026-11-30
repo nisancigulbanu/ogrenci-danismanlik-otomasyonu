@@ -16,9 +16,6 @@ public class AppUser : IdentityUser
     /// <summary>Bölüm yetkilisinin sorumlu olduğu bölüm.</summary>
     public int? DepartmentId { get; set; }
 
-    /// <summary>Yönetici şifreyi sıfırladıysa kullanıcı ilk girişte şifresini değiştirmek zorundadır.</summary>
-    public bool MustChangePassword { get; set; }
-
     /// <summary>Onaylanan KVKK aydınlatma metni sürümü; güncel sürümden farklıysa yeniden onay istenir.</summary>
     public string? KvkkConsentVersion { get; set; }
     public DateTime? KvkkConsentAt { get; set; }

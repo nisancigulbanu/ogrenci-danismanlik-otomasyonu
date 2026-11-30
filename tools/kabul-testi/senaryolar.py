@@ -22,7 +22,11 @@ from api import RESULTS, Client, check  # noqa: E402
 
 parser = argparse.ArgumentParser(description="Senaryo 1–7 kabul testi")
 parser.add_argument("--api", default="http://localhost:5249", help="API adresi")
-Client.base = parser.parse_args().api.rstrip("/")
+parser.add_argument("--head", default="furkan.sari2@selcuk.edu.tr",
+                    help="Bölüm başkanının e-postası (sahte OBİS verisinde P1002; veri üreticisi sabit tohumlu)")
+args = parser.parse_args()
+Client.base = args.api.rstrip("/")
+HEAD_EMAIL = args.head
 
 # Test belgeleri bellekte üretilir (repoya dosya konmaz). Sunucu PDF'i dosya imzasından tanır.
 SMALL_PDF = b"%PDF-1.4\n% kabul testi\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n"
@@ -45,7 +49,8 @@ def wait_idle(client, seconds=180):
 
 
 advisor = Client("ayse.kaya")
-admin = Client("bolum.admin")
+# Bölüm başkanı OBİS'ten gelen bir danışmandır (sahte veride P1002); bölüm başkanı görünümüne geçer
+admin = Client(HEAD_EMAIL, role="DepartmentAdmin")
 student = Client("220201034")
 student_id = student.me["studentId"]
 
@@ -190,7 +195,7 @@ check("danışman eşiği değiştiremez (403)", advisor.put("/api/settings/aler
 check("eşik eski değerine döndü", admin.put("/api/settings/alerts", base)[0] == 200)
 
 print("\n== Senaryo 7: verilerin OBİS'ten güncellenmesi (sistem yöneticisi)")
-sysadmin = Client("sistem.admin")
+sysadmin = Client("sistem.yonetici")    # Auth:SystemAdminEmails listesinde
 check("diğer roller senkronizasyon ekranına erişemez (403)",
       all(c.get("/api/admin/sync")[0] == 403 for c in (advisor, admin, student)))
 s, _ = sysadmin.post("/api/admin/sync/run")

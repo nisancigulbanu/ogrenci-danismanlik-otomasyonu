@@ -4,13 +4,10 @@ import { useAuth } from '../auth/useAuth'
 import { Logo } from '../components/Logo'
 import styles from './AccountSetupLayout.module.css'
 
-/** Şifre değiştirme ve KVKK onayı ekranlarının ortak çerçevesi: üstte adım göstergesi, ortada kart. */
-export function AccountSetupLayout({ step, title, children }: { step: 1 | 2; title: string; children: ReactNode }) {
-  const { user, logout } = useAuth()
+/** Hesap kurulumu (ilk girişte KVKK onayı) ekranının çerçevesi: üstte başlık ve çıkış, ortada kart. */
+export function AccountSetupLayout({ title, children }: { title: string; children: ReactNode }) {
+  const { logout } = useAuth()
   const navigate = useNavigate()
-  // Şifre değişikliği gerekmiyorsa yalnızca KVKK adımı vardır
-  const totalSteps = user?.mustChangePassword || step === 1 ? 2 : 1
-  const currentStep = totalSteps === 1 ? 1 : step
 
   const handleLogout = async () => {
     await logout()
@@ -27,9 +24,7 @@ export function AccountSetupLayout({ step, title, children }: { step: 1 | 2; tit
       </header>
       <main className={styles.main}>
         <div className={styles.card}>
-          <p className={styles.step}>
-            Hesap kurulumu · Adım {currentStep} / {totalSteps}
-          </p>
+          <p className={styles.step}>Hesap kurulumu</p>
           <h1 className={styles.title}>{title}</h1>
           {children}
         </div>

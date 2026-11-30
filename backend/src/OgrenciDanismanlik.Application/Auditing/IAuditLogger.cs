@@ -20,9 +20,11 @@ public static class AuditActions
     public const string AccountLockedOut = "AccountLockedOut";
     public const string Logout = "Logout";
     public const string RefreshTokenReuseDetected = "RefreshTokenReuseDetected";
+    // Şifre artık uygulamada tutulmuyor (5.2); bu iki işlem yalnızca eski kayıtlarda görünür
     public const string PasswordChanged = "PasswordChanged";
     public const string PasswordReset = "PasswordReset";
     public const string KvkkConsentGiven = "KvkkConsentGiven";
+    public const string RoleSwitched = "RoleSwitched";
     public const string StudentViewed = "StudentViewed";
     public const string StudentAccessDenied = "StudentAccessDenied";
 

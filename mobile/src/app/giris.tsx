@@ -7,7 +7,10 @@ import { paths } from '../auth/paths'
 import { Alert, AppText, Button, Screen, TextField } from '../components/ui'
 import { colors, fontSizes, radii, spacing } from '../theme'
 
-/** Giriş (tasarım "1 · Giriş.png"in mobil karşılığı). Kurumsal giriş (SSO) Bilgi İşlem bilgisi gelince açılacak. */
+/**
+ * Giriş (tasarım "1 · Giriş.png"in mobil karşılığı). Kurumsal e-posta ve okul (OBİS) şifresiyle girilir;
+ * şifreyi OBİS doğrular, uygulama saklamaz.
+ */
 export default function LoginScreen() {
   return (
     <Guard path={paths.login}>
@@ -18,24 +21,25 @@ export default function LoginScreen() {
 
 function LoginForm() {
   const { login } = useAuth()
-  const [userName, setUserName] = useState('')
+  const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [errors, setErrors] = useState<{ userName?: string; password?: string }>({})
+  const [errors, setErrors] = useState<{ email?: string; password?: string }>({})
   const [serverError, setServerError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
   async function submit() {
+    const trimmed = email.trim()
     const next = {
-      userName: userName.trim() ? undefined : 'Kullanıcı adınızı yazın.',
+      email: !trimmed ? 'Kurumsal e-posta adresinizi yazın.' : trimmed.includes('@') ? undefined : 'E-posta adresinizin tamamını yazın.',
       password: password ? undefined : 'Şifrenizi yazın.',
     }
     setErrors(next)
     setServerError(null)
-    if (next.userName || next.password) return
+    if (next.email || next.password) return
 
     setBusy(true)
     try {
-      await login({ userName: userName.trim(), password, rememberMe: false })
+      await login({ email: trimmed, password, rememberMe: false })
       // Yönlendirmeyi Guard yapar (oturum değişince beklenen ekran değişir)
     } catch (error) {
       setServerError(
@@ -56,20 +60,22 @@ function LoginForm() {
         <AppText weight="semibold" style={styles.title} accessibilityRole="header">
           Danışmanlık Sistemi
         </AppText>
-        <AppText style={styles.subtitle}>Öğrenci numaranız veya kullanıcı adınızla giriş yapın.</AppText>
+        <AppText style={styles.subtitle}>Okul e-posta adresiniz ve OBİS şifrenizle giriş yapın.</AppText>
       </View>
 
       <View style={styles.card}>
         {serverError ? <Alert>{serverError}</Alert> : null}
         <TextField
-          label="Kullanıcı adı"
-          value={userName}
-          onChangeText={setUserName}
+          label="Kurumsal e-posta"
+          value={email}
+          onChangeText={setEmail}
+          placeholder="ogrencino@ogr.selcuk.edu.tr"
+          keyboardType="email-address"
           autoCapitalize="none"
           autoCorrect={false}
-          autoComplete="username"
+          autoComplete="email"
           textContentType="username"
-          error={errors.userName}
+          error={errors.email}
         />
         <TextField
           label="Şifre"
@@ -82,14 +88,9 @@ function LoginForm() {
           error={errors.password}
         />
         <Button title="Giriş yap" onPress={submit} loading={busy} />
-        <Button
-          title="Okul hesabıyla giriş"
-          variant="secondary"
-          disabled
-          onPress={() => undefined}
-          accessibilityHint="Bilgi İşlem entegrasyonundan sonra kullanılabilir olacak"
-        />
-        <AppText style={styles.note}>Okul hesabıyla giriş, Bilgi İşlem entegrasyonundan sonra açılacak.</AppText>
+        <AppText style={styles.note}>
+          Bu uygulama şifrenizi saklamaz. Şifrenizi unuttuysanız OBİS'in şifre yenileme adımlarını izleyin.
+        </AppText>
       </View>
     </Screen>
   )

@@ -51,7 +51,7 @@ export const navigationByRole: Record<Role, NavItem[]> = {
 export const roleLabels: Record<Role, string> = {
   Student: 'Öğrenci',
   Advisor: 'Danışman',
-  DepartmentAdmin: 'Bölüm yetkilisi',
+  DepartmentAdmin: 'Bölüm başkanı',
   SystemAdmin: 'Sistem yöneticisi',
 }
 

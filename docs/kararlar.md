@@ -126,7 +126,7 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 - **Neden:** Kural yalnızca uygulama kodunda olsaydı, bir hata veya aynı anda yapılan iki işlem bir öğrenciye iki aktif danışman verebilirdi. Index bunu imkânsız kılar. Geçmiş de korunur (F11: "değişiklik geçmişi tutulmalıdır").
 - **Nerede:** `AdvisorAssignmentConfiguration.cs` (`UX_AdvisorAssignments_ActivePerStudent`)
 
-### K-5 · Giriş: kullanıcı adı/şifre + JWT; SSO sonraya
+### K-5 · Giriş: kullanıcı adı/şifre + JWT; SSO sonraya (→ K-116 ile değişti)
 - **Durum:** Rapordan (F1).
 - **Karar:**
   - ASP.NET Core Identity ile şifreler hash'lenerek saklanır.
@@ -148,7 +148,7 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
   - SameSite=Strict ve Origin kontrolü, başka sitelerden sahte istek gönderilmesini (CSRF) engeller.
   - Mobilde tarayıcı cookie'si yoktur; token orada cihazın güvenli deposunda tutulacak.
 
-### K-7 · Hesap kurulum sırası: önce şifre, sonra KVKK onayı
+### K-7 · Hesap kurulum sırası: önce şifre, sonra KVKK onayı (→ K-116 ile değişti: şifre adımı yok)
 - **Durum:** Raporda yoktu (KVKK aydınlatması yol haritasında eklendi).
 - **Karar:**
   - Yönetici tarafından açılan hesap, ilk girişte önce geçici şifreyi değiştirir, sonra KVKK aydınlatma metnini onaylar.
@@ -839,7 +839,7 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 - **Karar:** Kök `README.md` geliştiriciye (özellikler, ilkeler, mimari, kurulum, testler, yapılandırma, sorun giderme); `docs/yayina-alma.md` üretim ortamına ve gerçek OBİS'e geçişe; `docs/sunum.md` canlı demo akışına ve olası sorulara; `docs/senaryolar.md` uçtan uca deneme kanıtlarına. Alt klasör README'leri kısa ve köke bağlanır. Slayt destesi repoda değil, claude.ai'dedir (.pptx/PDF indirilebilir).
 - **Neden:** Okuyucuya göre ayrılan belgeler kısa kalır; kurulum ve demo adımları tek yerde güncellenir.
 
-### K-109 · Açık eksik: üretimde kullanıcı hesaplarının açılması
+### K-109 · Açık eksik: üretimde kullanıcı hesaplarının açılması (→ K-116 ile çözüldü)
 - **Durum:** 4.3'teki belge çalışmasında fark edildi.
 - **Karar:** Kod yazılmadı. Eksik `docs/yayina-alma.md`, sunum ve "Sonraki adımlar" tablosunda açıkça yazıldı. Canlıya geçmeden önce ya kurumsal giriş (öğrenci ve danışman hesapları OBİS kaydıyla eşleşerek ilk girişte oluşur) ya da sistem yöneticisi için hesap açma / toplu hesap oluşturma gerekir.
 - **Neden:** Hesaplar bugün yalnızca demo verisiyle oluşuyor; SSO'nun biçimi Bilgi İşlem'den gelmeden kalıcı bir hesap akışı tasarlamak iki kez iş yapmak olabilir. Eksikliği gizlemek yerine görünür kılmak tercih edildi.
@@ -874,6 +874,31 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 - **Karar:** Bölüm ucu `headStaffCode` döner; `Departments.HeadAdvisorId` senkronizasyonla yazılır ve OBİS'te boş gelirse boşaltılır. Başkan o bölümün danışmanı olmalıdır (doğrulayıcı). Başkanın girişte bölüm yetkilisi rolünü alması 5.2'de yapılacak; o zamana kadar mevcut `bolum.admin` demo hesabı çalışır.
 - **Neden:** Hoca "danışman ve bölüm başkanı @selcuk.edu.tr ile girer, rol yerel veriden okunur" diyor; başkanı OBİS'ten almak, başkan değiştiğinde elle hesap düzenlemeyi gereksiz kılar.
 
+### K-116 · Şifreyi OBİS doğrular, uygulama saklamaz; hesap ilk girişte açılır
+- **Durum:** 5.2, hoca gereksinimi. K-5, K-7 ve K-109'un yerine geçer.
+- **Karar:** Giriş kurumsal e-posta + şifreyle yapılır; şifre `IObisAuthenticator` ile OBİS'in doğrulama ucuna gönderilir (yalnızca doğru/yanlış). Uygulamada şifre özeti yoktur: mevcut özetler migration'la silindi, şifre değiştirme ve yönetici sıfırlaması kaldırıldı. Hesap (AppUser) ilk girişte şifresiz açılır; eski hesaplar öğrenci/danışman bağlantısından bulunup kullanıcı adı e-postaya çevrilir. Identity yalnızca hesap, rol ve kilitlenme sayacı için kalır.
+- **Neden:** Hoca "uygulama şifre saklamaz" diyor; şifreyi saklamayan sistem sızıntıda şifre kaybetmez. Hesabın ilk girişte açılması, üretimde hesap açma eksikliğini (K-109) ayrı bir ekran yazmadan kapatır. Bağlantıdan eşleştirme, KVKK onayı ve işlem kaydı geçmişini korur.
+
+### K-117 · Önce yerel veri, sonra OBİS; kilit uygulamada; OBİS kapalıysa 503
+- **Durum:** 5.2.
+- **Karar:** E-posta biçimi (personel `@selcuk.edu.tr`, öğrenci `rakam@ogr.selcuk.edu.tr`, alan adı tam eşitlik) ve yerel kayıt eşleşmesi OBİS'e sormadan önce denetlenir; eşleşmeyen e-posta için OBİS'e istek gitmez ve hesap açılmaz. 5 hatalı denemede 15 dakika kilit (kilitliyken OBİS'e sorulmaz). OBİS'e ulaşılamazsa 503 ve "servise ulaşılamıyor" mesajı; bu, hatalı deneme sayılmaz.
+- **Neden:** Uygulama, OBİS'e karşı şifre denemesi için bir köprü olmamalı. Kullanıcıya "şifre yanlış" demek servis kesintisinde yanıltıcı olur ve gereksiz kilitlenmeye yol açar.
+
+### K-118 · Roller yerel veriden her seferinde hesaplanır; token'da tek aktif rol
+- **Durum:** 5.2, hoca gereksinimi ("rol, senkronize edilmiş yerel veriden okunur"), kullanıcı kararı (rol seçimi).
+- **Karar:** Roller her girişte, token yenilemede ve KVKK onayında yerel veriden hesaplanır: öğrenci, danışman, danışman + bölüm başkanı (`Departments.HeadAdvisorId`), sistem yöneticisi (`Auth:SystemAdminEmails`). Token'a yalnızca aktif rol ve o role ait kimlik yazılır (danışman Id'si yalnızca danışman görünümünde, bölüm Id'si yalnızca bölüm başkanı görünümünde). Bölüm başkanı `POST /api/auth/switch-role` ile görünüm değiştirir; aktif rol refresh token kaydında tutulur, yenilemede korunur, kullanıcı rolü kaybettiyse varsayılana düşer.
+- **Neden:** OBİS'te başkan değişince veya öğrenci ayrılınca yetki en geç bir sonraki token yenilemesinde (15 dk) düşmeli. Tek aktif rol, mevcut yetki kurallarının (`StudentAccessPolicy` vb.) değişmeden çalışmasını sağlar; iki rolü birleştirmek her serviste ayrı hesap gerektirirdi.
+
+### K-119 · Kaydı silinmiş ve yatay geçişle ayrılmış öğrenci giriş yapamaz
+- **Durum:** 5.2, kullanıcı kararı.
+- **Karar:** OBİS'te pasif (kalkmış) kayıtlara ek olarak `Withdrawn` ve `TransferredOut` durumundaki öğrenci 403 alır. Mezun, dondurmuş, değişim programındaki ve uzaklaştırmadaki öğrenci girebilir.
+- **Neden:** Bölümle ilişkisi biten öğrencinin danışmanlık sistemine erişimi kalmamalı (en az yetki). Mezun öğrenci belge veya geçmiş notlarına bakmak isteyebilir.
+
+### K-120 · Testlerde token doğrudan üretilir; giriş akışı ayrı sınanır
+- **Durum:** 5.2.
+- **Karar:** Yetki testleri `TestUsers.ClientForAsync` ile hesaptaki rol ve kimliklerden doğrudan access token üretir. Giriş akışı `AuthTests` ve `WebCookieAuthTests`'te OBİS kayıtlarıyla (bölüm, danışman, başkan, öğrenci) ve uygulama içi sahte doğrulamayla (`Obis:Fake:Password`) uçtan uca sınanır; OBİS'e sorulmadığını ve servis kesintisini sınamak için doğrulayıcı test içinde değiştirilir.
+- **Neden:** Yetki testlerinin konusu giriş değil; her biri için OBİS kaydı ve e-posta kurmak yüzlerce satır gereksiz değişiklik olurdu. Giriş kuralları kendi testlerinde ayrıntılı sınanıyor.
+
 ---
 
 ## Sonraki adımlara bırakılanlar
@@ -890,4 +915,4 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 | Web testlerinde ara sıra düşen `students` / `notifications` testleri (zamanlamaya bağlı, 5.1 öncesinde de var) | ileride |
 | Birden çok sunucuda çalıştırılırsa senkronizasyon kilidinin veritabanına taşınması (K-103) | ileride |
 | Mobil "Randevularım": "Talebiniz iletildi" bilgisi, danışman yanıt verdikten sonra da ekranda kalıyor | ileride |
-| **Canlıdan önce:** üretimde kullanıcı hesaplarının açılması — SSO ya da sistem yöneticisi ekranı / toplu hesap oluşturma (K-109) | ileride |
+| Canlıdan önce: Bilgi İşlem'den OBİS kimlik doğrulama ucunun adresi/sözleşmesi ve sistem yöneticisi e-postaları (K-116) | ileride |

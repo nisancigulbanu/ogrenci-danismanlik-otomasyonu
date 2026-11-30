@@ -13,7 +13,10 @@ namespace OgrenciDanismanlik.Api.Controllers;
 [Route("api/auth")]
 public class AuthController(IAuthService authService) : ApiControllerBase
 {
-    /// <summary>Kullanıcı adı (öğrenci no veya personel kullanıcı adı) ve şifreyle giriş.</summary>
+    /// <summary>
+    /// Kurumsal e-posta (personel ad.soyad@selcuk.edu.tr, öğrenci ogrencino@ogr.selcuk.edu.tr) ve şifreyle giriş.
+    /// Şifre OBİS'te doğrulanır, uygulamada saklanmaz. OBİS'e ulaşılamazsa 503.
+    /// </summary>
     [HttpPost("login")]
     [AllowAnonymous]
     public async Task<ActionResult<AuthResponse>> Login(LoginRequest request, CancellationToken cancellationToken) =>
@@ -61,11 +64,20 @@ public class AuthController(IAuthService authService) : ApiControllerBase
     public async Task<ActionResult<UserInfo>> Me(CancellationToken cancellationToken) =>
         FromResult(await authService.GetUserAsync(CurrentUserId, cancellationToken));
 
-    /// <summary>Şifre değiştirir; diğer oturumlar kapanır, yeni token çifti döner.</summary>
-    [HttpPost("change-password")]
-    [AllowDuringAccountSetup]
-    public async Task<ActionResult<AuthResponse>> ChangePassword(ChangePasswordRequest request, CancellationToken cancellationToken) =>
-        FromAuthResult(await authService.ChangePasswordAsync(CurrentUserId, request, cancellationToken));
+    /// <summary>
+    /// Birden çok rolü olan kullanıcı (bölüm başkanı: danışman + bölüm başkanı) oturumun aktif rolünü değiştirir.
+    /// Mevcut refresh token iptal edilir, seçilen rolle yeni token çifti döner. Yalnızca kullanıcının sahip olduğu rollere geçilebilir.
+    /// </summary>
+    [HttpPost("switch-role")]
+    public async Task<ActionResult<AuthResponse>> SwitchRole(SwitchRoleRequest request, CancellationToken cancellationToken)
+    {
+        var refreshToken = ResolveRefreshToken(new RefreshRequest(request.RefreshToken));
+        if (refreshToken is null)
+        {
+            return FromResult(AuthResult<AuthResponse>.Fail(AuthError.InvalidRefreshToken, "Oturum bulunamadı. Lütfen giriş yapın."));
+        }
+        return FromAuthResult(await authService.SwitchRoleAsync(CurrentUserId, refreshToken, request.Role, cancellationToken));
+    }
 
     /// <summary>Web: token cookie'den; mobil: istek gövdesinden.</summary>
     private string? ResolveRefreshToken(RefreshRequest? request) =>

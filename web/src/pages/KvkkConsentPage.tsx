@@ -17,7 +17,7 @@ export function KvkkConsentPage() {
   const consent = useMutation({ mutationFn: authApi.acceptKvkk })
 
   return (
-    <AccountSetupLayout step={2} title="Kişisel verilerin korunması">
+    <AccountSetupLayout title="Kişisel verilerin korunması">
       <p>Sistemi kullanmaya başlamadan önce aşağıdaki aydınlatma metnini okuyup onaylamanız gerekiyor.</p>
 
       {notice.isPending ? <Spinner label="Metin yükleniyor" /> : null}

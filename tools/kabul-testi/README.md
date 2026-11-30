@@ -16,13 +16,17 @@ cd backend
 dotnet ef database drop --force --project src/OgrenciDanismanlik.Infrastructure --startup-project src/OgrenciDanismanlik.Api
 dotnet ef database update --project src/OgrenciDanismanlik.Infrastructure --startup-project src/OgrenciDanismanlik.Api
 
-# 2. API (ilk açılışta sahte OBİS verisi ve demo hesaplar oluşur)
+# 2. Sahte OBİS servisi (ayrı terminal) ve API (ilk açılışta OBİS verisi ve demo kayıtlar gelir)
+dotnet run --project src/OgrenciDanismanlik.ObisMock
 dotnet run --project src/OgrenciDanismanlik.Api
 
 # 3. Ayrı bir terminalde, depo kökünden
 python tools/kabul-testi/senaryolar.py                 # varsayılan: http://localhost:5249
 python tools/kabul-testi/senaryolar.py --api http://localhost:5249
+python tools/kabul-testi/senaryolar.py --head furkan.sari2@selcuk.edu.tr   # bölüm başkanının e-postası (varsayılan)
 ```
+
+Giriş kurumsal e-postayla yapılır; şifreyi sahte OBİS servisi doğrular (`Demo123!`). Bölüm yetkilisi adımlarında betik bölüm başkanı olarak girip "bölüm başkanı" görünümüne geçer.
 
 Çıktı her kontrolü `OK` / `HATA` olarak yazar; sonunda toplam verilir. Tüm kontroller geçerse çıkış kodu 0'dır.
 

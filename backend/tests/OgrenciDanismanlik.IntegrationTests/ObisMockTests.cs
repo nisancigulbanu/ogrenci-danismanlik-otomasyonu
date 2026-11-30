@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Options;
+using OgrenciDanismanlik.Application.Auth;
 using OgrenciDanismanlik.Application.Common;
 using OgrenciDanismanlik.Application.Obis;
 using OgrenciDanismanlik.Infrastructure.Obis;
@@ -146,6 +147,32 @@ public class ObisMockTests(ObisMockFactory factory) : IClassFixture<ObisMockFact
 
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => source.GetSnapshotAsync());
         Assert.Contains(expected, ex.Message);
+    }
+
+    [Theory]
+    [InlineData("ayse.kaya@selcuk.edu.tr", ObisMockFactory.Password, true)]
+    [InlineData("sistem.yonetici@selcuk.edu.tr", ObisMockFactory.Password, true)]   // danışman olmayan personel (ExtraStaffEmails)
+    [InlineData("ayse.kaya@selcuk.edu.tr", "yanlis", false)]
+    [InlineData("bilinmeyen@selcuk.edu.tr", ObisMockFactory.Password, false)]
+    public async Task Http_authenticator_asks_the_mock_service(string email, string password, bool expected)
+    {
+        var authenticator = new HttpObisAuthenticator(factory.CreateClient());
+
+        Assert.Equal(expected, await authenticator.VerifyAsync(email, password));
+    }
+
+    [Fact]
+    public async Task Http_authenticator_reports_unreachable_service_and_wrong_key_separately_from_wrong_password()
+    {
+        using var secured = factory.WithWebHostBuilder(b => b.UseSetting("ObisMock:ApiKey", "gizli-anahtar"));
+        var wrongKey = new HttpObisAuthenticator(secured.CreateClient());
+        var down = new HttpObisAuthenticator(new HttpClient(new StubHandler(null)) { BaseAddress = new Uri("http://obis.test/") });
+        var failing = new HttpObisAuthenticator(new HttpClient(new StubHandler(HttpStatusCode.InternalServerError)) { BaseAddress = new Uri("http://obis.test/") });
+
+        var ex = await Assert.ThrowsAsync<ObisAuthenticationUnavailableException>(() => wrongKey.VerifyAsync("ayse.kaya@selcuk.edu.tr", ObisMockFactory.Password));
+        Assert.Contains("servis anahtarı", ex.Message);
+        await Assert.ThrowsAsync<ObisAuthenticationUnavailableException>(() => down.VerifyAsync("a@selcuk.edu.tr", "x"));
+        await Assert.ThrowsAsync<ObisAuthenticationUnavailableException>(() => failing.VerifyAsync("a@selcuk.edu.tr", "x"));
     }
 
     private static IOptionsMonitor<ObisOptions> Options(params string[] codes) =>

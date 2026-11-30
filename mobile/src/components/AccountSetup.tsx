@@ -5,12 +5,12 @@ import { colors, fontSizes, radii, spacing } from '../theme'
 import { AppText, Button, Screen } from './ui'
 
 /** Hesap kurulumu ekranlarının ortak düzeni: adım göstergesi (1/2 şifre, 2/2 KVKK), başlık ve çıkış. */
-export function AccountSetup({ step, title, children }: { step: 1 | 2; title: string; children: ReactNode }) {
+export function AccountSetup({ title, children }: { title: string; children: ReactNode }) {
   const { logout } = useAuth()
   return (
     <Screen>
       <View style={styles.header}>
-        <AppText style={styles.step}>Hesap kurulumu · Adım {step}/2</AppText>
+        <AppText style={styles.step}>Hesap kurulumu</AppText>
         <AppText weight="semibold" style={styles.title} accessibilityRole="header">
           {title}
         </AppText>

@@ -1,22 +1,31 @@
 namespace OgrenciDanismanlik.Application.Auth;
 
-/// <summary>RememberMe: web'de refresh cookie'si kalıcı olur (tarayıcı kapanınca silinmez).</summary>
-public sealed record LoginRequest(string UserName, string Password, bool RememberMe = false);
+/// <summary>
+/// Kurumsal e-posta ve şifreyle giriş. Şifre OBİS'e doğrulatılır, uygulamada hiçbir yere yazılmaz.
+/// RememberMe: web'de refresh cookie'si kalıcı olur (tarayıcı kapanınca silinmez).
+/// </summary>
+public sealed record LoginRequest(string Email, string Password, bool RememberMe = false);
 
 /// <summary>Mobil istemci içindir; web istemcisi refresh token'ı cookie ile gönderir.</summary>
 public sealed record RefreshRequest(string? RefreshToken);
 
-public sealed record ChangePasswordRequest(string CurrentPassword, string NewPassword);
+/// <summary>Birden çok rolü olan kullanıcının (bölüm başkanı) görünüm değiştirmesi. RefreshToken yalnızca mobilde gövdede gelir.</summary>
+public sealed record SwitchRoleRequest(string Role, string? RefreshToken = null);
 
+/// <summary>
+/// Oturumdaki kullanıcı. Roles yalnızca AKTİF rolü içerir (yetki kuralları tek role göre çalışır);
+/// AvailableRoles kullanıcının geçebileceği tüm rollerdir (ör. bölüm başkanı: Advisor + DepartmentAdmin).
+/// UserName, kullanıcının kurumsal e-postasıdır.
+/// </summary>
 public sealed record UserInfo(
     string Id,
     string UserName,
     string DisplayName,
     IReadOnlyList<string> Roles,
+    IReadOnlyList<string> AvailableRoles,
     int? StudentId,
     int? AdvisorId,
     int? DepartmentId,
-    bool MustChangePassword,
     bool KvkkConsentRequired);
 
 /// <summary>Giriş/yenileme sonrası istemciye dönen token'lar ve kullanıcı bilgisi. Web istemcisinde RefreshToken boştur (cookie'dedir).</summary>
@@ -26,8 +35,6 @@ public sealed record AuthResponse(
     string? RefreshToken,
     DateTime RefreshTokenExpiresAt,
     UserInfo User);
-
-public sealed record PasswordResetResponse(string UserName, string TemporaryPassword);
 
 public sealed record KvkkNotice(string Version, string Content);
 
@@ -39,7 +46,10 @@ public enum AuthError
     InvalidRefreshToken,
     UserNotFound,
     Forbidden,
-    ValidationFailed
+    ValidationFailed,
+
+    /// <summary>OBİS kimlik doğrulama servisine ulaşılamadı (503); şifrenin yanlış olduğu anlamına gelmez.</summary>
+    ServiceUnavailable
 }
 
 /// <summary>Başarılı sonuç veya hata kodu + kullanıcıya gösterilecek Türkçe mesajlar.</summary>

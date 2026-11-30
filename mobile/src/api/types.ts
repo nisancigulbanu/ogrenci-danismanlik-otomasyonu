@@ -7,7 +7,6 @@ type Schemas = components['schemas']
 export type AuthResponse = Schemas['AuthResponse']
 export type UserInfo = Schemas['UserInfo']
 export type LoginRequest = Schemas['LoginRequest']
-export type ChangePasswordRequest = Schemas['ChangePasswordRequest']
 export type KvkkNotice = Schemas['KvkkNotice']
 
 export type Role = 'Student' | 'Advisor' | 'DepartmentAdmin' | 'SystemAdmin'

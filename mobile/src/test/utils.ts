@@ -61,15 +61,16 @@ export function resetMobileState(refreshToken?: string): void {
 export function user(overrides: Partial<UserInfo> = {}): UserInfo {
   return {
     id: 'u1',
-    userName: '220201034',
+    userName: '220201034@ogr.selcuk.edu.tr',
     displayName: 'Mehmet Yılmaz',
     roles: ['Student'],
     studentId: 1,
     advisorId: null,
     departmentId: null,
-    mustChangePassword: false,
     kvkkConsentRequired: false,
     ...overrides,
+    // Ayrıca verilmezse geçilebilecek roller aktif rolden ibarettir (yalnızca bölüm başkanında ikidir)
+    availableRoles: overrides.availableRoles ?? overrides.roles ?? ['Student'],
   }
 }
 

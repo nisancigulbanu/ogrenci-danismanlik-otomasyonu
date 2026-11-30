@@ -26,7 +26,7 @@ function KvkkConsent() {
   const consent = useMutation({ mutationFn: authApi.acceptKvkk })
 
   return (
-    <AccountSetup step={2} title="Kişisel verilerin korunması">
+    <AccountSetup title="Kişisel verilerin korunması">
       <AppText style={{ color: colors.textSecondary }}>
         Sistemi kullanmaya başlamadan önce aşağıdaki aydınlatma metnini okuyup onaylamanız gerekiyor.
       </AppText>

@@ -8,6 +8,8 @@ export interface AuthContextValue {
   user: UserInfo | null
   login: (request: LoginRequest) => Promise<UserInfo>
   logout: () => Promise<void>
+  /** Birden çok rolü olan kullanıcı (bölüm başkanı) aktif görünümü değiştirir; yeni kullanıcı bilgisi döner. */
+  switchRole: (role: Role) => Promise<UserInfo>
   hasRole: (role: Role) => boolean
 }
 
