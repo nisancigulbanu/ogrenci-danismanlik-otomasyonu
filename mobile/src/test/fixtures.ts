@@ -1,5 +1,6 @@
 /* Testlerde kullanılan örnek API yanıtları (sahte veri; gerçek öğrenci verisi kullanılmaz). */
 import { emptyForm } from './infoFormFixtures'
+import { noFormScore } from './scoringFixtures'
 import type {
   AdvisorDashboard,
   Appointment,
@@ -416,5 +417,6 @@ export function studentDetailHandlers(notes: MeetingNote[] = [meetingNote()], ca
     'GET /api/appointments': () => ok(page([])),
     'GET /api/documents': () => ok(documentList([])),
     'GET /api/students/1/info-form': () => ok(emptyForm(1, false)),
+    'GET /api/students/1/scholarship-score': () => ok(noFormScore(1)),
   }
 }

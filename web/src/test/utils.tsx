@@ -6,6 +6,7 @@ import { resetClientForTests } from '../api/client'
 import type { AdvisorDashboard, AuthResponse, InfoFormResponse, StudentDashboard, UserInfo } from '../api/types'
 import { App } from '../App'
 import { AuthProvider } from '../auth/AuthContext'
+import { defaultScoringSettings, noFormScore } from './scoringFixtures'
 
 type Handler = (request: { body: unknown; headers: Record<string, string>; query: URLSearchParams }) => {
   status: number
@@ -27,8 +28,12 @@ const defaultHandlers: Record<string, Handler> = {
     Array.from({ length: 10 }, (_, i) => i + 1).flatMap((id): [string, Handler][] => [
       [`GET /api/students/${id}/advisor-assignments`, () => ({ status: 200, body: { studentId: id, studentNumber: '', fullName: '', items: [] } })],
       [`GET /api/students/${id}/info-form`, () => ({ status: 200, body: emptyInfoForm(id, false) })],
+      // Burs puanı kartı (5.7): formu doldurulmamış öğrenci
+      [`GET /api/students/${id}/scholarship-score`, () => ({ status: 200, body: noFormScore(id) })],
     ]),
   ),
+  // Ayarlar sayfasındaki burs puanlaması bölümü (5.7): kaydedilmemiş, varsayılan ayarlar
+  'GET /api/settings/scholarship-scoring': () => ({ status: 200, body: { settings: defaultScoringSettings, updatedAt: null } }),
   // Öğrenci ana sayfasındaki "formu doldur" hatırlatması (5.4)
   'GET /api/student/info-form': () => ({ status: 200, body: emptyInfoForm(1, true) }),
 }

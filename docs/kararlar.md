@@ -968,6 +968,27 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 - **Karar:** Web'de kamera `getUserMedia` ile açılır, görüntü en fazla 800 px'e küçültülüp JPEG'e çevrilir; paket eklenmedi. Mobilde `expo-image-picker` ile galeri ve kamera kullanılır, fotoğraf 3:4 oranında kırpılır; izin metinleri Türkçe, mikrofon izni istenmez. Fotoğraf formun "Kaydet"inden bağımsız, seçildiği anda yüklenir.
 - **Neden:** Expo'nun resmi paketi kamerayı ve galeriyi tek API'de, izin yönetimiyle birlikte veriyor. Web'de tarayıcının kendi API'si yeterli.
 
+### K-133 · Burs puanlaması: formun yorumu ve hesaplama yeri
+- **Durum:** 5.7 (kullanıcı kararları; migration `AddScholarshipScoringSettings`, onaylı).
+- **Karar:** Puanlama hocanın "Genel Burs Değerlendirme Formu"na göredir (100 puan). Formun yoruma açık noktaları şöyle karara bağlandı:
+  - B (aile) ve C (barınma) kategorilerindeki koşullar toplanır ve kategori üst sınırında kesilir.
+  - E (öğrencinin geliri) kategorisinde birden fazla koşul tutarsa en düşük puan alınır.
+  - Ön eleme yalnızca uyarıdır, öğrenciyi elemez; gayrimenkul sayısına oturulan ev dahildir.
+  - Öncelikli gruplar ek puan alır (başlangıç +20); toplam 100'de kesilir.
+  - Yemek bursu eşiği 60'tır; "ihtiyacı var" için toplamın eşiğin üstünde olması gerekir.
+
+  Puan saklanmaz, her istekte hesaplanır. Öğrenci kendi puanını görmez.
+- **Neden:** Hocanın açık soruları kullanıcıya soruldu. Puanın saklanmaması, ayar ya da form değişince eski puanın ekranda kalmasını önler; bölümde birkaç yüz öğrenci olduğu için hesap ucuzdur.
+
+### K-134 · Puanlama ayarları bölüm başına, her ayar ayrı sütun; asgari ücret boş başlar
+- **Durum:** 5.7.
+- **Karar:**
+  - **Saklama:** `ScholarshipScoringSettings` tablosunda bölüm başına bir satır var, 43 adlandırılmış sütunla. Satır yoksa formun varsayılanları geçerlidir.
+  - **Üretim:** Entity ve eşleme kodu, `ScholarshipScoringConfig`'ten betikle üretildi.
+  - **Doğrulama:** Sunucu ayarları alan bazında denetler: dilimler artan sırada, puanlar kategorinin üst sınırını aşmaz, GANO sınırları artan sırada ve 0–4 arasında.
+  - **Asgari ücret:** Net asgari ücretin kodda varsayılanı yok. Bölüm başkanı girene kadar gelir kategorisi ve toplam puan hesaplanmaz, nedeni ekranda yazar.
+- **Neden:** Hocanın maddesi: "her şey değiştirilebilir olmalı, asgari ücret TL olarak sabit yazılmamalı". Güncel asgari ücreti tahmin etmek yerine bölüm başkanına bırakıldı.
+
 ---
 
 ## Sonraki adımlara bırakılanlar
@@ -981,6 +1002,7 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 | Öğrenciye/gruba müfredat ataması, ders eşdeğerlik (intibak) tablosu, CSV içe aktarma | ileride |
 | Gerçek OBİS bağlantısı: Bilgi İşlem erişimi gelince `HttpObisDataSource`'un adresi/sözleşmesi uyarlanır ya da yeni bir `IObisDataSource` yazılır (`Obis:Source`) | ileride |
 | Öğrenci listesinde "formu doldurmuş / doldurmamış" bilgisi ve filtresi (5.4'te yalnızca form uçları ve detay kartı yapıldı) | 5.8 |
+| Öğrenci listesinde burs puanı ve "yemek bursu ihtiyacı" filtreleri | 5.8 |
 | Web'de fotoğraf kırpma; mobil kamera akışının emülatörde denenmesi (5.6) | ileride |
 | Burs satırında düzenleme (şimdilik sil + yeniden ekle) | ileride |
 | Mock'taki geçici ders/not uçları (`/api/legacy`) ve ilgili ekranlar (K-111) | 5.9 |

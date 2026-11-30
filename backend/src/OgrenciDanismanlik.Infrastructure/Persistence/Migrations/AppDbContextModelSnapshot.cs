@@ -916,6 +916,159 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.ScholarshipScoringSettings", b =>
+                {
+                    b.Property<int>("DepartmentId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("BothParentsDeceasedPoints")
+                        .HasColumnType("int");
+
+                    b.Property<int>("DisabledFamilyMemberPoints")
+                        .HasColumnType("int");
+
+                    b.Property<int>("FamilyMax")
+                        .HasColumnType("int");
+
+                    b.Property<int>("FamilyRentPoints")
+                        .HasColumnType("int");
+
+                    b.Property<int>("FullTimePoints")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("GpaHighMin")
+                        .HasPrecision(3, 2)
+                        .HasColumnType("decimal(3,2)");
+
+                    b.Property<int>("GpaHighPoints")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("GpaLowMin")
+                        .HasPrecision(3, 2)
+                        .HasColumnType("decimal(3,2)");
+
+                    b.Property<int>("GpaLowPoints")
+                        .HasColumnType("int");
+
+                    b.Property<int>("GpaMax")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("GpaMidMin")
+                        .HasPrecision(3, 2)
+                        .HasColumnType("decimal(3,2)");
+
+                    b.Property<int>("GpaMidPoints")
+                        .HasColumnType("int");
+
+                    b.Property<int>("GrantPoints")
+                        .HasColumnType("int");
+
+                    b.Property<int>("HousingMax")
+                        .HasColumnType("int");
+
+                    b.Property<int>("IncomeAbovePoints")
+                        .HasColumnType("int");
+
+                    b.Property<int>("IncomeBand1Percent")
+                        .HasColumnType("int");
+
+                    b.Property<int>("IncomeBand1Points")
+                        .HasColumnType("int");
+
+                    b.Property<int>("IncomeBand2Percent")
+                        .HasColumnType("int");
+
+                    b.Property<int>("IncomeBand2Points")
+                        .HasColumnType("int");
+
+                    b.Property<int>("IncomeBand3Percent")
+                        .HasColumnType("int");
+
+                    b.Property<int>("IncomeBand3Points")
+                        .HasColumnType("int");
+
+                    b.Property<int>("IncomeBand4Percent")
+                        .HasColumnType("int");
+
+                    b.Property<int>("IncomeBand4Points")
+                        .HasColumnType("int");
+
+                    b.Property<int>("IncomeMax")
+                        .HasColumnType("int");
+
+                    b.Property<int>("IncomeStatusMax")
+                        .HasColumnType("int");
+
+                    b.Property<int>("KykDormitoryPoints")
+                        .HasColumnType("int");
+
+                    b.Property<int>("LoanOnlyPoints")
+                        .HasColumnType("int");
+
+                    b.Property<int>("NeedThreshold")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("NetMinimumWage")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
+                    b.Property<int>("NoIncomePoints")
+                        .HasColumnType("int");
+
+                    b.Property<int>("OneParentDeceasedPoints")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ParentsSeparatedPoints")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PartTimePoints")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PriorityBonus")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PrivateHousingPoints")
+                        .HasColumnType("int");
+
+                    b.Property<int>("RealEstateWarningCount")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SchoolSiblingMax")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SchoolSiblingPoints")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SiblingsMax")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UniversitySiblingMax")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UniversitySiblingPoints")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("VehicleWarningCount")
+                        .HasColumnType("int");
+
+                    b.Property<int>("WithFamilyPoints")
+                        .HasColumnType("int");
+
+                    b.HasKey("DepartmentId");
+
+                    b.ToTable("ScholarshipScoringSettings", t =>
+                        {
+                            t.HasCheckConstraint("CK_ScholarshipScoringSettings_IncomeBands", "[IncomeBand1Percent] > 0 AND [IncomeBand1Percent] < [IncomeBand2Percent] AND [IncomeBand2Percent] < [IncomeBand3Percent] AND [IncomeBand3Percent] < [IncomeBand4Percent]");
+
+                            t.HasCheckConstraint("CK_ScholarshipScoringSettings_Threshold", "[NeedThreshold] BETWEEN 0 AND 100");
+
+                            t.HasCheckConstraint("CK_ScholarshipScoringSettings_Wage", "[NetMinimumWage] IS NULL OR [NetMinimumWage] > 0");
+                        });
+                });
+
             modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.Student", b =>
                 {
                     b.Property<int>("Id")
@@ -1884,6 +2037,17 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                     b.Navigation("RecipientStudent");
 
                     b.Navigation("RelatedStudent");
+                });
+
+            modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.ScholarshipScoringSettings", b =>
+                {
+                    b.HasOne("OgrenciDanismanlik.Domain.Entities.Department", "Department")
+                        .WithOne()
+                        .HasForeignKey("OgrenciDanismanlik.Domain.Entities.ScholarshipScoringSettings", "DepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Department");
                 });
 
             modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.Student", b =>

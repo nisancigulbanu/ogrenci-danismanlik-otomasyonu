@@ -62,6 +62,7 @@ public class TestDatabaseFixture : IAsyncLifetime
         await db.Departments.ExecuteUpdateAsync(u => u.SetProperty(d => d.HeadAdvisorId, (int?)null));
         await db.Advisors.ExecuteDeleteAsync();
         await db.DepartmentAlertSettings.ExecuteDeleteAsync();
+        await db.ScholarshipScoringSettings.ExecuteDeleteAsync();
         await db.Departments.ExecuteDeleteAsync();
         await db.Courses.ExecuteDeleteAsync();
         await db.Terms.ExecuteDeleteAsync();

@@ -19,6 +19,7 @@ import { infoFormsApi } from '../../api/infoForms'
 import { InfoFormCard } from '../infoForm/InfoFormCard'
 import { PhotoOrAvatar } from '../infoForm/PhotoCard'
 import { AdvisorHistoryCard } from './AdvisorHistoryCard'
+import { ScholarshipScoreCard } from './ScholarshipScoreCard'
 import { AlertsCard } from './AlertsCard'
 import { CurriculumProgressCard } from './CurriculumProgressCard'
 import styles from './StudentDetailPage.module.css'
@@ -163,6 +164,9 @@ function StudentDetailView({ student, mode }: { student: StudentDetail; mode: De
 
       {/* Randevular (3.4): danışman kendisiyle olanları, bölüm başkanı tümünü salt okunur görür */}
       <StudentAppointmentsCard studentId={student.id} readOnly={!isAdvisor} />
+
+      {/* Burs (yemek bursu) puanı (5.7): danışman ve bölüm başkanı görür; ayarları bölüm başkanı değiştirir */}
+      <ScholarshipScoreCard studentId={student.id} canEditSettings={!isAdvisor} />
 
       {/* Öğrencinin doldurduğu bilgi formu (5.4), salt okunur */}
       <InfoFormCard studentId={student.id} />

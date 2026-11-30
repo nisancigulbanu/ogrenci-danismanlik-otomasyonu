@@ -10,6 +10,7 @@ using OgrenciDanismanlik.Application.InfoForms;
 using OgrenciDanismanlik.Application.MeetingNotes;
 using OgrenciDanismanlik.Application.Notifications;
 using OgrenciDanismanlik.Application.Obis;
+using OgrenciDanismanlik.Application.Scholarships;
 using OgrenciDanismanlik.Application.Students;
 using OgrenciDanismanlik.Application.Terms;
 
@@ -46,6 +47,7 @@ public static class DependencyInjection
         services.AddScoped<ISyncAdminService, SyncAdminService>();
         services.AddScoped<IInfoFormService, InfoFormService>();
         services.AddScoped<IPhotoService, PhotoService>();
+        services.AddScoped<IScholarshipScoreService, ScholarshipScoreService>();
         return services;
     }
 }

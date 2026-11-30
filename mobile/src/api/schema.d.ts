@@ -2408,6 +2408,109 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/students/{studentId}/scholarship-score": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    studentId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ScholarshipScore"];
+                        "application/json": components["schemas"]["ScholarshipScore"];
+                        "text/json": components["schemas"]["ScholarshipScore"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/scholarship-scoring": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ScholarshipScoringSettingsResponse"];
+                        "application/json": components["schemas"]["ScholarshipScoringSettingsResponse"];
+                        "text/json": components["schemas"]["ScholarshipScoringSettingsResponse"];
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ScholarshipScoringConfig"];
+                    "text/json": components["schemas"]["ScholarshipScoringConfig"];
+                    "application/*+json": components["schemas"]["ScholarshipScoringConfig"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ScholarshipScoringSettingsResponse"];
+                        "application/json": components["schemas"]["ScholarshipScoringSettingsResponse"];
+                        "text/json": components["schemas"]["ScholarshipScoringSettingsResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/student/dashboard": {
         parameters: {
             query?: never;
@@ -3425,8 +3528,125 @@ export interface components {
             monthlyAmount: null | number;
             isRepayable: null | boolean;
         };
+        ScholarshipScore: {
+            /** Format: int32 */
+            studentId: number;
+            /** Format: int32 */
+            total: null | number;
+            /** Format: int32 */
+            threshold: number;
+            needsMealScholarship: null | boolean;
+            reason: null | string;
+            categories: components["schemas"]["ScoreCategory"][];
+            priorityGroups: string[];
+            /** Format: int32 */
+            priorityBonus: number;
+            warnings: string[];
+        };
+        ScholarshipScoringConfig: {
+            /** Format: double */
+            netMinimumWage?: null | number;
+            /** Format: int32 */
+            needThreshold?: number;
+            /** Format: int32 */
+            priorityBonus?: number;
+            /** Format: int32 */
+            incomeBand1Percent?: number;
+            /** Format: int32 */
+            incomeBand1Points?: number;
+            /** Format: int32 */
+            incomeBand2Percent?: number;
+            /** Format: int32 */
+            incomeBand2Points?: number;
+            /** Format: int32 */
+            incomeBand3Percent?: number;
+            /** Format: int32 */
+            incomeBand3Points?: number;
+            /** Format: int32 */
+            incomeBand4Percent?: number;
+            /** Format: int32 */
+            incomeBand4Points?: number;
+            /** Format: int32 */
+            incomeAbovePoints?: number;
+            /** Format: int32 */
+            incomeMax?: number;
+            /** Format: int32 */
+            bothParentsDeceasedPoints?: number;
+            /** Format: int32 */
+            oneParentDeceasedPoints?: number;
+            /** Format: int32 */
+            parentsSeparatedPoints?: number;
+            /** Format: int32 */
+            disabledFamilyMemberPoints?: number;
+            /** Format: int32 */
+            familyMax?: number;
+            /** Format: int32 */
+            familyRentPoints?: number;
+            /** Format: int32 */
+            privateHousingPoints?: number;
+            /** Format: int32 */
+            kykDormitoryPoints?: number;
+            /** Format: int32 */
+            withFamilyPoints?: number;
+            /** Format: int32 */
+            housingMax?: number;
+            /** Format: int32 */
+            universitySiblingPoints?: number;
+            /** Format: int32 */
+            universitySiblingMax?: number;
+            /** Format: int32 */
+            schoolSiblingPoints?: number;
+            /** Format: int32 */
+            schoolSiblingMax?: number;
+            /** Format: int32 */
+            siblingsMax?: number;
+            /** Format: int32 */
+            noIncomePoints?: number;
+            /** Format: int32 */
+            loanOnlyPoints?: number;
+            /** Format: int32 */
+            partTimePoints?: number;
+            /** Format: int32 */
+            grantPoints?: number;
+            /** Format: int32 */
+            fullTimePoints?: number;
+            /** Format: int32 */
+            incomeStatusMax?: number;
+            /** Format: double */
+            gpaHighMin?: number;
+            /** Format: int32 */
+            gpaHighPoints?: number;
+            /** Format: double */
+            gpaMidMin?: number;
+            /** Format: int32 */
+            gpaMidPoints?: number;
+            /** Format: double */
+            gpaLowMin?: number;
+            /** Format: int32 */
+            gpaLowPoints?: number;
+            /** Format: int32 */
+            gpaMax?: number;
+            /** Format: int32 */
+            realEstateWarningCount?: number;
+            /** Format: int32 */
+            vehicleWarningCount?: number;
+        };
+        ScholarshipScoringSettingsResponse: {
+            settings: components["schemas"]["ScholarshipScoringConfig"];
+            /** Format: date-time */
+            updatedAt: null | string;
+        };
         /** @enum {unknown} */
         ScholarshipType: "KykScholarship" | "KykLoan" | "Other";
+        ScoreCategory: {
+            code: string;
+            title: string;
+            /** Format: int32 */
+            points: null | number;
+            /** Format: int32 */
+            max: number;
+            detail: string;
+        };
         SharedNoteList: {
             items: components["schemas"]["SharedNoteSummary"][];
             /** Format: int32 */

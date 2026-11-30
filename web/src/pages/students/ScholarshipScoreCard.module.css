@@ -1,0 +1,38 @@
+/* Burs puanı kartı (5.7) */
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.total {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  color: var(--text-secondary);
+}
+
+.total strong {
+  font-size: var(--font-size-page);
+  color: var(--text);
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reason {
+  margin: 0 0 12px;
+  color: var(--text-secondary);
+}
+
+.points {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}

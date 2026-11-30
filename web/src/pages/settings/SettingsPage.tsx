@@ -11,6 +11,7 @@ import { Spinner } from '../../components/Spinner'
 import { TextField } from '../../components/TextField'
 import { formatDateTime } from '../../lib/format'
 import { CurriculumSection } from './CurriculumSection'
+import { ScholarshipScoringSection } from './ScholarshipScoringSection'
 import styles from './SettingsPage.module.css'
 
 // Sunucudaki AlertRules ile aynı sınırlar (asıl kontrol sunucudadır)
@@ -74,7 +75,7 @@ export function SettingsPage() {
 
   return (
     <>
-      <PageHeader title="Müfredat ve ayarlar" description="Bölümünüzün uyarı eşikleri ve müfredatı" />
+      <PageHeader title="Müfredat ve ayarlar" description="Bölümünüzün uyarı eşikleri, burs puanlaması ve müfredatı" />
       <div className={styles.layout}>
         <Card title="Uyarı eşikleri">
           {query.isError ? (
@@ -85,6 +86,7 @@ export function SettingsPage() {
             <AlertSettingsForm settings={query.data} />
           )}
         </Card>
+        <ScholarshipScoringSection />
         <CurriculumSection />
       </div>
     </>

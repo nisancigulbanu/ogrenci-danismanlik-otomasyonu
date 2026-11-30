@@ -37,6 +37,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
     public DbSet<StudentInfoForm> StudentInfoForms => Set<StudentInfoForm>();
     public DbSet<StudentScholarship> StudentScholarships => Set<StudentScholarship>();
     public DbSet<StudentPhoto> StudentPhotos => Set<StudentPhoto>();
+    public DbSet<ScholarshipScoringSettings> ScholarshipScoringSettings => Set<ScholarshipScoringSettings>();
 
     // Kimlik doğrulama (Identity tabloları base sınıftan gelir)
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
