@@ -62,7 +62,7 @@ Kaynak: hocanın gereksinim listesi (proje dışı belge, `Claude-Prompt-Hoca-Ge
 ## Kapsam dışı / sonraya bırakılanlar
 - **Mesajlaşma: askıda.** Menüde gösterilmez; istenirse en sonda eklenir.
 - Kurumsal giriş (SSO): Bilgi İşlem bilgisi gelince eklenir. Giriş ekranında buton pasif kalır.
-- Excel'e aktarma ve Raporlar ekranı: tasarımda var, sonraya bırakılır.
+- Raporlar ekranı: tasarımda var, sonraya bırakılır. (Excel'e aktarma 5.8'de yapıldı.)
 
 ## Doğrulama (genel)
 - Her alt adım sonunda `dotnet build` / `dotnet test`; web için `npm run build` / `npm test`.
