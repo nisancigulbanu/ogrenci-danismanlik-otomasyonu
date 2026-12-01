@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
-import type { AlertSettings, StudentAlert, StudentAlerts, StudentDetail, StudentListItem } from '../../api/types'
+import type { DepartmentSettings, StudentAlert, StudentAlerts, StudentDetail, StudentListItem } from '../../api/types'
 import { mockFetch, renderApp, session, user, emptyDocumentsHandler, emptyAppointmentsHandler } from '../../test/utils'
 
 const advisorSession = { 'POST /api/auth/refresh': () => ({ status: 200, body: session() }) }
@@ -36,7 +36,6 @@ const detail: StudentDetail = {
   currentTermEcts: 0,
   currentTermLabel: null,
   termResults: [],
-  currentCourses: [],
   advisor: null,
   obisLastSyncedAt: null,
 }
@@ -45,16 +44,10 @@ function alert(overrides: Partial<StudentAlert>): StudentAlert {
   return {
     id: 1,
     type: 'LowGpa',
-    courseCode: null,
-    courseName: null,
     gpa: 1.84,
-    absenceCount: null,
-    absenceLimit: null,
-    attemptNumber: null,
     createdAt: '2026-11-17T00:00:00Z',
     discussedAt: null,
     discussedMeetingDate: null,
-    missingCourseCodes: null,
     ...overrides,
   }
 }
@@ -62,20 +55,7 @@ function alert(overrides: Partial<StudentAlert>): StudentAlert {
 const alerts: StudentAlerts = {
   gpaThreshold: 2.5,
   followUp: { meetingNoteId: 7, meetingDate: '2026-10-14', nextMeetingDate: '2026-12-03' },
-  items: [
-    alert({ id: 1 }),
-    alert({ id: 2, type: 'AbsenceNearLimit', gpa: null, courseCode: 'BM309', courseName: 'Bilgisayar Ağları', absenceCount: 3, absenceLimit: 4 }),
-    alert({
-      id: 3,
-      type: 'CourseRepeat',
-      gpa: null,
-      courseCode: 'BM305',
-      courseName: 'Veritabanı Yönetim Sistemleri',
-      attemptNumber: 3,
-      discussedAt: '2026-10-14T09:00:00Z',
-      discussedMeetingDate: '2026-10-14',
-    }),
-  ],
+  items: [alert({ id: 1 })],
 }
 
 function renderDetail(extra: Parameters<typeof mockFetch>[0] = {}) {
@@ -84,7 +64,6 @@ function renderDetail(extra: Parameters<typeof mockFetch>[0] = {}) {
     'GET /api/students/1': () => ({ status: 200, body: detail }),
     'GET /api/students/1/meeting-notes': () => ({ status: 200, body: { items: [], totalCount: 0, page: 1, pageSize: 10, canCreate: true } }),
     'GET /api/students/1/alerts': () => ({ status: 200, body: alerts }),
-    'GET /api/students/1/curriculum-progress': () => ({ status: 200, body: { hasCurriculum: false, curriculumName: null, graduationEcts: 240, totalEcts: 0, mandatoryCount: 0, mandatoryPassed: 0, currentSemester: 5, missing: [] } }),
     ...emptyDocumentsHandler,
     ...emptyAppointmentsHandler,
     ...extra,
@@ -100,15 +79,26 @@ describe('Uyarılar kartı', () => {
     const card = (await screen.findByRole('heading', { name: 'Uyarılar' })).closest('section')!
     await within(card).findByText('GANO 2.50 altına düştü')                     // eşik bölüm ayarından
     const items = within(card).getAllByRole('listitem')
+    expect(items).toHaveLength(2)
     expect(items[0]).toHaveTextContent('GANO 1.84')
-    expect(items[1]).toHaveTextContent('Devamsızlık sınırına yakın')
-    expect(items[1]).toHaveTextContent('Bilgisayar Ağları: 3 / 4 hafta')
-    expect(items[2]).toHaveTextContent('Ders tekrarı (3. alış)')
-    expect(items[2]).toHaveTextContent('görüşüldü (14 Eki 2026)')
-    expect(items[3]).toHaveTextContent('Takipte')
-    expect(items[3]).toHaveTextContent('sonraki görüşme 3 Ara 2026')
+    expect(items[1]).toHaveTextContent('Takipte')
+    expect(items[1]).toHaveTextContent('sonraki görüşme 3 Ara 2026')
+    // Ders verisi kapsam dışı (5.9): devamsızlık, ders tekrarı ve eksik ders uyarısı yok
+    expect(card).not.toHaveTextContent(/Devamsızlık|Ders tekrarı|zorunlu ders/)
     // GANO kutusu da sunucudaki eşiği kullanır: son dönem 2.30 < 2.50
     expect(screen.getByText('Son dönem').parentElement).toHaveTextContent('2.30 (2.50 altı)')
+  })
+
+  it('shows when an alert was discussed', async () => {
+    renderDetail({
+      'GET /api/students/1/alerts': () => ({
+        status: 200,
+        body: { ...alerts, followUp: null, items: [alert({ discussedAt: '2026-10-14T09:00:00Z', discussedMeetingDate: '2026-10-14' })] },
+      }),
+    })
+
+    const card = (await screen.findByRole('heading', { name: 'Uyarılar' })).closest('section')!
+    expect(await within(card).findByText(/görüşüldü \(14 Eki 2026\)/)).toBeInTheDocument()
   })
 
   it('shows an empty state', async () => {
@@ -130,8 +120,7 @@ describe('Uyarılar kartı', () => {
 
     const group = await within(dialog).findByRole('group', { name: 'Bu görüşmede konuşulan uyarılar' })
     // Görüşülmüş uyarı yeniden seçilemez; açık olanlar listelenir
-    expect(within(group).getAllByRole('checkbox')).toHaveLength(2)
-    expect(within(group).queryByLabelText(/Ders tekrarı/)).not.toBeInTheDocument()
+    expect(within(group).getAllByRole('checkbox')).toHaveLength(1)
     await userEvent.click(within(group).getByLabelText('GANO 2.50 altına düştü — GANO 1.84'))
     await userEvent.type(within(dialog).getByLabelText(/Görüşme özeti/), 'Akademik durum konuşuldu.')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Notu kaydet' }))
@@ -180,38 +169,20 @@ describe('Öğrencilerim listesi durum sütunu', () => {
   })
 })
 
-describe('Ayarlar: uyarı eşikleri', () => {
-  const defaults: AlertSettings = {
-    gpaThreshold: 2,
-    absenceMarginWeeks: 1,
-    repeatAttemptThreshold: 3,
-    missingCourseThreshold: 1,
-    isDefault: true,
-    updatedAt: null,
-  }
-  const noCurriculum = {
-    'GET /api/curriculum': () => ({ status: 200, body: { exists: false, name: 'Bilgisayar Mühendisliği Lisans Programı', graduationEcts: 240, updatedAt: null, courses: [] } }),
-  }
+describe('Bölüm ayarları', () => {
+  const defaults: DepartmentSettings = { gpaThreshold: 2, graduationEcts: 240, isDefault: true, updatedAt: null }
 
   it('validates, saves and shows the re-evaluation result', async () => {
     let putBody: unknown
     mockFetch({
       ...adminSession,
-      'GET /api/settings/alerts': () => ({ status: 200, body: defaults }),
-      ...noCurriculum,
-      'PUT /api/settings/alerts': ({ body }) => {
+      'GET /api/settings/department': () => ({ status: 200, body: defaults }),
+      'PUT /api/settings/department': ({ body }) => {
         putBody = body
         return {
           status: 200,
           body: {
-            settings: {
-              gpaThreshold: 2.5,
-              absenceMarginWeeks: 1,
-              repeatAttemptThreshold: 3,
-              missingCourseThreshold: 1,
-              isDefault: false,
-              updatedAt: '2026-11-20T09:00:00Z',
-            },
+            settings: { gpaThreshold: 2.5, graduationEcts: 236, isDefault: false, updatedAt: '2026-11-20T09:00:00Z' },
             evaluation: { created: 4, reopened: 1, resolved: 2 },
           },
         }
@@ -220,23 +191,28 @@ describe('Ayarlar: uyarı eşikleri', () => {
     renderApp('/ayarlar')
 
     expect(await screen.findByText('Bölümünüz için henüz ayar kaydedilmedi; varsayılan değerler geçerli.')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Bölüm ayarları' })).toBeInTheDocument()
     const gpa = screen.getByLabelText('GANO eşiği')
+    const ects = screen.getByLabelText("Mezuniyet AKTS'si")
     expect(gpa).toHaveValue('2.00')
+    expect(ects).toHaveValue('240')
+    // Ders ve müfredat ayarları kapsam dışı (5.9)
+    expect(screen.queryByText(/Devamsızlık|Ders tekrarı|Müfredat/)).not.toBeInTheDocument()
 
-    await userEvent.clear(screen.getByLabelText('Ders tekrarı eşiği (kaçıncı alış)'))
-    await userEvent.type(screen.getByLabelText('Ders tekrarı eşiği (kaçıncı alış)'), '1')
+    await userEvent.clear(ects)
+    await userEvent.type(ects, '0')
     await userEvent.click(screen.getByRole('button', { name: 'Kaydet' }))
-    expect(screen.getByText('2 ile 10 arasında tam sayı girin.')).toBeInTheDocument()
+    expect(screen.getByText('1 ile 400 arasında tam sayı girin.')).toBeInTheDocument()
     expect(putBody).toBeUndefined()
 
-    await userEvent.clear(screen.getByLabelText('Ders tekrarı eşiği (kaçıncı alış)'))
-    await userEvent.type(screen.getByLabelText('Ders tekrarı eşiği (kaçıncı alış)'), '3')
+    await userEvent.clear(ects)
+    await userEvent.type(ects, '236')
     await userEvent.clear(gpa)
     await userEvent.type(gpa, '2.5')
     await userEvent.click(screen.getByRole('button', { name: 'Kaydet' }))
 
-    expect(await screen.findByText('Eşikler kaydedildi. Uyarılar yeniden değerlendirildi: 5 yeni, 2 kapandı.')).toBeInTheDocument()
-    expect(putBody).toEqual({ gpaThreshold: 2.5, absenceMarginWeeks: 1, repeatAttemptThreshold: 3, missingCourseThreshold: 1 })
+    expect(await screen.findByText('Ayarlar kaydedildi. Uyarılar yeniden değerlendirildi: 5 yeni, 2 kapandı.')).toBeInTheDocument()
+    expect(putBody).toEqual({ gpaThreshold: 2.5, graduationEcts: 236 })
   })
 
   it('is not available to advisors', async () => {

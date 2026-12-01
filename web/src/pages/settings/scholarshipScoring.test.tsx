@@ -13,11 +13,10 @@ const adminSession = {
 }
 const advisorSession = { 'POST /api/auth/refresh': () => ({ status: 200, body: session() }) }
 const settingsPageHandlers = {
-  'GET /api/settings/alerts': () => ({
+  'GET /api/settings/department': () => ({
     status: 200,
-    body: { gpaThreshold: 2, absenceMarginWeeks: 1, repeatAttemptThreshold: 3, missingCourseThreshold: 1, isDefault: true, updatedAt: null },
+    body: { gpaThreshold: 2, graduationEcts: 240, isDefault: true, updatedAt: null },
   }),
-  'GET /api/curriculum': () => ({ status: 200, body: { exists: false, name: null, graduationEcts: 240, updatedAt: null, courses: [] } }),
 }
 
 function scoringForm() {
@@ -107,7 +106,6 @@ const detail = {
   lastTermGpa: 2.4,
   currentTermLabel: null,
   currentTermEcts: 0,
-  currentCourses: [],
   termResults: [],
   advisor: null,
   lastSyncedAt: '2026-11-30T00:00:00Z',
@@ -116,7 +114,6 @@ const detail = {
 
 const detailHandlers = {
   'GET /api/students/1': () => ({ status: 200, body: detail }),
-  'GET /api/students/1/curriculum-progress': () => ({ status: 200, body: { hasCurriculum: false, curriculumName: null, graduationEcts: 240, totalEcts: 0, mandatoryCount: 0, mandatoryPassed: 0, currentSemester: 5, missing: [] } }),
   ...emptyDocumentsHandler,
   ...emptyAppointmentsHandler,
   'GET /api/students/1/alerts': () => ({ status: 200, body: { items: [], followUp: null, gpaThreshold: 2 } }),

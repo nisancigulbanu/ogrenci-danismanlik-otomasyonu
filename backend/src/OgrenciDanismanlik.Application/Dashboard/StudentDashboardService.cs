@@ -3,8 +3,8 @@ using OgrenciDanismanlik.Application.Alerts;
 using OgrenciDanismanlik.Application.Appointments;
 using OgrenciDanismanlik.Application.Auditing;
 using OgrenciDanismanlik.Application.Common;
-using OgrenciDanismanlik.Application.Curricula;
 using OgrenciDanismanlik.Application.MeetingNotes;
+using OgrenciDanismanlik.Application.Settings;
 using OgrenciDanismanlik.Application.Students;
 using OgrenciDanismanlik.Application.Terms;
 using OgrenciDanismanlik.Domain;
@@ -27,7 +27,6 @@ public class StudentDashboardService(
     IStudentAccessPolicy accessPolicy,
     ICurrentUser currentUser,
     IAuditLogger audit,
-    ICurriculumProgressCalculator curriculumProgress,
     ITermCalendar termCalendar,
     IAppClock clock) : IStudentDashboardService
 {
@@ -116,19 +115,8 @@ public class StudentDashboardService(
             .Select(r => (decimal?)r.TermGpa)
             .FirstOrDefaultAsync(cancellationToken);
 
-        var thresholds = await db.GetThresholdsAsync(student.DepartmentId, cancellationToken);
+        var settings = await db.GetDepartmentSettingsAsync(student.DepartmentId, cancellationToken);
         var currentTerm = await termCalendar.GetCurrentTermAsync(cancellationToken);
-        var courses = currentTerm is null
-            ? []
-            : await db.StudentCourseEnrollments.AsNoTracking()
-                .Where(e => e.StudentId == student.Id && e.TermId == currentTerm.Id)
-                .OrderBy(e => e.Course.Code)
-                .Select(e => new StudentCourseSummary(e.Course.Code, e.Course.Name, e.Course.Ects, e.AttemptNumber > 1,
-                    e.AbsenceCount, e.AbsenceLimit,
-                    AlertRules.IsAbsenceNearLimit(e.AbsenceCount, e.AbsenceLimit, thresholds.AbsenceMarginWeeks)))
-                .ToListAsync(cancellationToken);
-
-        var progress = (await curriculumProgress.CalculateAsync([student.Id], currentTerm, cancellationToken))[student.Id];
 
         var lastSync = await db.SyncRuns.AsNoTracking()
             .Where(r => r.Succeeded)
@@ -141,15 +129,9 @@ public class StudentDashboardService(
             student.Gpa,
             lastTermGpa,
             student.TotalEcts,
-            progress.GraduationEcts,
+            settings.GraduationEcts,
             currentTerm is null ? null : TermLabels.Format(currentTerm.AcademicYear, currentTerm.Season),
-            courses.Sum(c => c.Ects),
-            courses,
-            progress.HasCurriculum,
-            progress.MandatoryCount,
-            progress.MandatoryPassed,
-            progress.Missing.Count,
-            progress.Missing.Count(m => m.IsOverdue),
+            student.CurrentTermEcts,
             lastSync);
     }
 }

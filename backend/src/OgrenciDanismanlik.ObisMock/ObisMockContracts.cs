@@ -17,7 +17,10 @@ public sealed record StudentResponse(string StudentNumber, string FirstName, str
 public sealed record AdvisorStudentResponse(
     string StudentNumber, string FirstName, string LastName, string Email, DateOnly EnrolledOn, DateOnly AdvisorStartDate);
 
-/// <summary>Öğrencinin akademik durumu.</summary>
+/// <summary>
+/// Öğrencinin akademik durumu. TotalEcts: kazanılmış toplam AKTS; CurrentTermEcts: bu dönem kayıtlı derslerin toplam AKTS'si
+/// (ders listesi verilmez).
+/// </summary>
 public sealed record AcademicStatusResponse(
     string StudentNumber,
     string DepartmentCode,
@@ -28,22 +31,16 @@ public sealed record AcademicStatusResponse(
     int TotalEcts,
     bool CanGraduate,
     bool HasDisciplinaryPenalty,
-    bool ExceedsNormalDuration);
+    bool ExceedsNormalDuration,
+    int CurrentTermEcts);
 
 public sealed record VerifyCredentialsRequest(string? Email, string? Password);
 
 /// <summary>Kimlik doğrulama yanıtı: yalnızca doğru/yanlış. Rol veya kişi bilgisi dönmez.</summary>
 public sealed record VerifyCredentialsResponse(bool Valid);
 
-// Geçici uçlar (dersler ve notlar). Ders/not bilgisi kapsam dışı olduğu için bu uçlar, ilgili ekranlar
-// kaldırıldığında (yol haritası 9. adım) silinecek.
+/// <summary>Akademik takvimdeki bir dönem.</summary>
+public sealed record TermResponse(string AcademicYear, TermSeason Season, DateOnly StartDate, DateOnly EndDate);
 
-public sealed record LegacyTermResponse(string AcademicYear, TermSeason Season, DateOnly StartDate, DateOnly EndDate);
-
-public sealed record LegacyCourseResponse(string Code, string Name, int Credit, int Ects);
-
-public sealed record LegacyTermResultResponse(string StudentNumber, string AcademicYear, TermSeason Season, decimal TermGpa, int EctsEarned);
-
-public sealed record LegacyEnrollmentResponse(
-    string StudentNumber, string CourseCode, string AcademicYear, TermSeason Season, string? LetterGrade,
-    EnrollmentStatus Status, int AttemptNumber, int? AbsenceCount, int? AbsenceLimit);
+/// <summary>Öğrencinin bir dönemdeki ortalaması (DNO) ve o dönem kazandığı AKTS.</summary>
+public sealed record TermResultResponse(string StudentNumber, string AcademicYear, TermSeason Season, decimal TermGpa, int EctsEarned);

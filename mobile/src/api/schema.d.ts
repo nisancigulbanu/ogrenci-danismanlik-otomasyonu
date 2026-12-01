@@ -385,70 +385,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/settings/alerts": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "text/plain": components["schemas"]["AlertSettings"];
-                        "application/json": components["schemas"]["AlertSettings"];
-                        "text/json": components["schemas"]["AlertSettings"];
-                    };
-                };
-            };
-        };
-        put: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["AlertSettingsRequest"];
-                    "text/json": components["schemas"]["AlertSettingsRequest"];
-                    "application/*+json": components["schemas"]["AlertSettingsRequest"];
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "text/plain": components["schemas"]["AlertSettingsUpdateResult"];
-                        "application/json": components["schemas"]["AlertSettingsUpdateResult"];
-                        "text/json": components["schemas"]["AlertSettingsUpdateResult"];
-                    };
-                };
-            };
-        };
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/appointment-slots": {
         parameters: {
             query?: never;
@@ -1205,7 +1141,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/curriculum": {
+    "/api/settings/department": {
         parameters: {
             query?: never;
             header?: never;
@@ -1227,9 +1163,9 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "text/plain": components["schemas"]["CurriculumDetail"];
-                        "application/json": components["schemas"]["CurriculumDetail"];
-                        "text/json": components["schemas"]["CurriculumDetail"];
+                        "text/plain": components["schemas"]["DepartmentSettingsDto"];
+                        "application/json": components["schemas"]["DepartmentSettingsDto"];
+                        "text/json": components["schemas"]["DepartmentSettingsDto"];
                     };
                 };
             };
@@ -1243,9 +1179,9 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["CurriculumRequest"];
-                    "text/json": components["schemas"]["CurriculumRequest"];
-                    "application/*+json": components["schemas"]["CurriculumRequest"];
+                    "application/json": components["schemas"]["DepartmentSettingsRequest"];
+                    "text/json": components["schemas"]["DepartmentSettingsRequest"];
+                    "application/*+json": components["schemas"]["DepartmentSettingsRequest"];
                 };
             };
             responses: {
@@ -1255,198 +1191,13 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "text/plain": components["schemas"]["CurriculumDetail"];
-                        "application/json": components["schemas"]["CurriculumDetail"];
-                        "text/json": components["schemas"]["CurriculumDetail"];
+                        "text/plain": components["schemas"]["DepartmentSettingsUpdateResult"];
+                        "application/json": components["schemas"]["DepartmentSettingsUpdateResult"];
+                        "text/json": components["schemas"]["DepartmentSettingsUpdateResult"];
                     };
                 };
             };
         };
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/curriculum/courses": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["CurriculumCourseRequest"];
-                    "text/json": components["schemas"]["CurriculumCourseRequest"];
-                    "application/*+json": components["schemas"]["CurriculumCourseRequest"];
-                };
-            };
-            responses: {
-                /** @description Created */
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "text/plain": components["schemas"]["CurriculumCourseItem"];
-                        "application/json": components["schemas"]["CurriculumCourseItem"];
-                        "text/json": components["schemas"]["CurriculumCourseItem"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/curriculum/courses/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: number;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["CurriculumCourseUpdateRequest"];
-                    "text/json": components["schemas"]["CurriculumCourseUpdateRequest"];
-                    "application/*+json": components["schemas"]["CurriculumCourseUpdateRequest"];
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "text/plain": components["schemas"]["CurriculumCourseItem"];
-                        "application/json": components["schemas"]["CurriculumCourseItem"];
-                        "text/json": components["schemas"]["CurriculumCourseItem"];
-                    };
-                };
-            };
-        };
-        post?: never;
-        delete: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: number;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description No Content */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/courses": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: {
-                    search?: string;
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "text/plain": components["schemas"]["CourseSearchItem"][];
-                        "application/json": components["schemas"]["CourseSearchItem"][];
-                        "text/json": components["schemas"]["CourseSearchItem"][];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/students/{studentId}/curriculum-progress": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    studentId: number;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "text/plain": components["schemas"]["CurriculumProgress"];
-                        "application/json": components["schemas"]["CurriculumProgress"];
-                        "text/json": components["schemas"]["CurriculumProgress"];
-                    };
-                };
-            };
-        };
-        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -2707,45 +2458,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/students/{id}/transcript": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: number;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "text/plain": components["schemas"]["Transcript"];
-                        "application/json": components["schemas"]["Transcript"];
-                        "text/json": components["schemas"]["Transcript"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/terms/current": {
         parameters: {
             query?: never;
@@ -2854,35 +2566,8 @@ export interface components {
             /** Format: int32 */
             resolved: number;
         };
-        AlertSettings: {
-            /** Format: double */
-            gpaThreshold: number;
-            /** Format: int32 */
-            absenceMarginWeeks: number;
-            /** Format: int32 */
-            repeatAttemptThreshold: number;
-            /** Format: int32 */
-            missingCourseThreshold: number;
-            isDefault: boolean;
-            /** Format: date-time */
-            updatedAt: null | string;
-        };
-        AlertSettingsRequest: {
-            /** Format: double */
-            gpaThreshold: number;
-            /** Format: int32 */
-            absenceMarginWeeks: number;
-            /** Format: int32 */
-            repeatAttemptThreshold: number;
-            /** Format: int32 */
-            missingCourseThreshold: number;
-        };
-        AlertSettingsUpdateResult: {
-            settings: components["schemas"]["AlertSettings"];
-            evaluation: components["schemas"]["AlertEvaluationResult"];
-        };
         /** @enum {unknown} */
-        AlertType: "LowGpa" | "AbsenceNearLimit" | "CourseRepeat" | "MissingMandatoryCourses";
+        AlertType: "LowGpa";
         AppointmentAdvisorInfo: {
             title: string;
             firstName: string;
@@ -3052,17 +2737,6 @@ export interface components {
         };
         /** @enum {unknown} */
         BloodType: "APositive" | "ANegative" | "BPositive" | "BNegative" | "AbPositive" | "AbNegative" | "ZeroPositive" | "ZeroNegative" | null;
-        CourseSearchItem: {
-            /** Format: int32 */
-            id: number;
-            code: string;
-            name: string;
-            /** Format: int32 */
-            credit: number;
-            /** Format: int32 */
-            ects: number;
-            inCurriculum: boolean;
-        };
         CreateAppointmentRequest: {
             /** Format: date */
             date: string;
@@ -3083,21 +2757,6 @@ export interface components {
             startDate: string;
             source: components["schemas"]["AssignmentSource"];
         };
-        CurrentCourseItem: {
-            code: string;
-            name: string;
-            /** Format: int32 */
-            ects: number;
-            /** Format: int32 */
-            attemptNumber: number;
-            isRepeat: boolean;
-            /** Format: int32 */
-            absenceCount: null | number;
-            /** Format: int32 */
-            absenceLimit: null | number;
-            letterGrade: null | string;
-            absenceNearLimit: boolean;
-        };
         CurrentTerm: {
             academicYear: string;
             season: components["schemas"]["TermSeason"];
@@ -3108,62 +2767,6 @@ export interface components {
             endDate: string;
             isInSession: boolean;
         };
-        CurriculumCourseItem: {
-            /** Format: int32 */
-            id: number;
-            /** Format: int32 */
-            courseId: number;
-            code: string;
-            name: string;
-            /** Format: int32 */
-            credit: number;
-            /** Format: int32 */
-            ects: number;
-            /** Format: int32 */
-            semester: number;
-            isMandatory: boolean;
-        };
-        CurriculumCourseRequest: {
-            /** Format: int32 */
-            courseId: number;
-            /** Format: int32 */
-            semester: number;
-            isMandatory: boolean;
-        };
-        CurriculumCourseUpdateRequest: {
-            /** Format: int32 */
-            semester: number;
-            isMandatory: boolean;
-        };
-        CurriculumDetail: {
-            exists: boolean;
-            name: string;
-            /** Format: int32 */
-            graduationEcts: number;
-            /** Format: date-time */
-            updatedAt: null | string;
-            courses: components["schemas"]["CurriculumCourseItem"][];
-        };
-        CurriculumProgress: {
-            hasCurriculum: boolean;
-            curriculumName: null | string;
-            /** Format: int32 */
-            graduationEcts: number;
-            /** Format: int32 */
-            totalEcts: number;
-            /** Format: int32 */
-            mandatoryCount: number;
-            /** Format: int32 */
-            mandatoryPassed: number;
-            /** Format: int32 */
-            currentSemester: number;
-            missing: components["schemas"]["MissingCourse"][];
-        };
-        CurriculumRequest: {
-            name: string;
-            /** Format: int32 */
-            graduationEcts: number;
-        };
         DashboardAlertGroup: {
             type: components["schemas"]["AlertType"];
             /** Format: int32 */
@@ -3172,10 +2775,6 @@ export interface components {
             undiscussedCount: number;
             /** Format: double */
             gpa: null | number;
-            /** Format: int32 */
-            maxAttempt: null | number;
-            /** Format: int32 */
-            missingCount: null | number;
         };
         DashboardAppointment: {
             /** Format: int32 */
@@ -3209,6 +2808,25 @@ export interface components {
         };
         /** @enum {unknown} */
         DayOfWeek: "Sunday" | "Monday" | "Tuesday" | "Wednesday" | "Thursday" | "Friday" | "Saturday";
+        DepartmentSettingsDto: {
+            /** Format: double */
+            gpaThreshold: number;
+            /** Format: int32 */
+            graduationEcts: number;
+            isDefault: boolean;
+            /** Format: date-time */
+            updatedAt: null | string;
+        };
+        DepartmentSettingsRequest: {
+            /** Format: double */
+            gpaThreshold: number;
+            /** Format: int32 */
+            graduationEcts: number;
+        };
+        DepartmentSettingsUpdateResult: {
+            settings: components["schemas"]["DepartmentSettingsDto"];
+            evaluation: components["schemas"]["AlertEvaluationResult"];
+        };
         DocumentItem: {
             /** Format: int32 */
             id: number;
@@ -3270,8 +2888,6 @@ export interface components {
         EffectiveDocumentStatus: "Pending" | "Reviewed" | "CorrectionRequested" | "Replaced";
         /** @enum {unknown} */
         EmploymentStatus: "Working" | "NotWorking" | "Retired" | null;
-        /** @enum {unknown} */
-        EnrollmentStatus: "Enrolled" | "Passed" | "Failed" | "Withdrawn";
         EntityTagHeaderValue: {
             tag?: components["schemas"]["StringSegment"];
             isWeak?: boolean;
@@ -3452,19 +3068,6 @@ export interface components {
         MeetingTopic: "AcademicStatus" | "CourseSelection" | "Internship" | "Career" | "Personal" | "Other";
         /** @enum {unknown} */
         MeetingType: "InPerson" | "Online" | "Phone";
-        MissingCourse: {
-            code: string;
-            name: string;
-            /** Format: int32 */
-            ects: number;
-            /** Format: int32 */
-            semester: number;
-            status: components["schemas"]["MissingCourseStatus"];
-            isOverdue: boolean;
-            isOfferedThisTerm: boolean;
-        };
-        /** @enum {unknown} */
-        MissingCourseStatus: "NotTaken" | "Failed" | "EnrolledNow";
         NotificationItem: {
             /** Format: int32 */
             id: number;
@@ -3785,16 +3388,6 @@ export interface components {
             currentTermLabel: null | string;
             /** Format: int32 */
             currentTermEcts: number;
-            currentCourses: components["schemas"]["StudentCourseSummary"][];
-            hasCurriculum: boolean;
-            /** Format: int32 */
-            mandatoryCount: number;
-            /** Format: int32 */
-            mandatoryPassed: number;
-            /** Format: int32 */
-            missingMandatoryCount: number;
-            /** Format: int32 */
-            overdueMandatoryCount: number;
             /** Format: date-time */
             obisLastSyncedAt: null | string;
         };
@@ -3802,41 +3395,20 @@ export interface components {
             /** Format: int32 */
             id: number;
             type: components["schemas"]["AlertType"];
-            courseCode: null | string;
-            courseName: null | string;
             /** Format: double */
             gpa: null | number;
-            /** Format: int32 */
-            absenceCount: null | number;
-            /** Format: int32 */
-            absenceLimit: null | number;
-            /** Format: int32 */
-            attemptNumber: null | number;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
             discussedAt: null | string;
             /** Format: date */
             discussedMeetingDate: null | string;
-            missingCourseCodes: null | string[];
         };
         StudentAlerts: {
             items: components["schemas"]["StudentAlertItem"][];
             followUp: null | components["schemas"]["FollowUpInfo"];
             /** Format: double */
             gpaThreshold: number;
-        };
-        StudentCourseSummary: {
-            code: string;
-            name: string;
-            /** Format: int32 */
-            ects: number;
-            isRepeat: boolean;
-            /** Format: int32 */
-            absenceCount: null | number;
-            /** Format: int32 */
-            absenceLimit: null | number;
-            absenceNearLimit: boolean;
         };
         StudentDashboard: {
             /** Format: date */
@@ -3903,7 +3475,6 @@ export interface components {
             currentTermEcts: number;
             currentTermLabel: null | string;
             termResults: components["schemas"]["TermResultItem"][];
-            currentCourses: components["schemas"]["CurrentCourseItem"][];
             advisor: null | components["schemas"]["AdvisorSummary"];
             /** Format: date-time */
             obisLastSyncedAt: null | string;
@@ -3987,35 +3558,6 @@ export interface components {
         };
         /** @enum {unknown} */
         TermSeason: "Fall" | "Spring" | "Summer";
-        Transcript: {
-            /** Format: int32 */
-            studentId: number;
-            studentNumber: string;
-            fullName: string;
-            /** Format: double */
-            gpa: null | number;
-            terms: components["schemas"]["TranscriptTerm"][];
-        };
-        TranscriptCourse: {
-            code: string;
-            name: string;
-            /** Format: int32 */
-            credit: number;
-            /** Format: int32 */
-            ects: number;
-            letterGrade: null | string;
-            status: components["schemas"]["EnrollmentStatus"];
-            /** Format: int32 */
-            attemptNumber: number;
-        };
-        TranscriptTerm: {
-            academicYear: string;
-            season: components["schemas"]["TermSeason"];
-            label: string;
-            /** Format: double */
-            termGpa: null | number;
-            courses: components["schemas"]["TranscriptCourse"][];
-        };
         UserInfo: {
             id: string;
             userName: string;

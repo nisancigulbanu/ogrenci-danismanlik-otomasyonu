@@ -13,7 +13,7 @@ public class AdvisorDashboardRulesTests
     {
         var discussedOnly = Student("Ak", lastMeeting: null, Group(AlertType.LowGpa, count: 1, undiscussed: 0));
         var followUpOnly = Student("Bal", lastMeeting: null);
-        var undiscussed = Student("Can", lastMeeting: Today, Group(AlertType.CourseRepeat, count: 1, undiscussed: 1));
+        var undiscussed = Student("Can", lastMeeting: Today, Group(AlertType.LowGpa, count: 1, undiscussed: 1));
 
         var ordered = AdvisorDashboardRules.OrderAttention([discussedOnly, followUpOnly, undiscussed]);
 
@@ -24,7 +24,7 @@ public class AdvisorDashboardRulesTests
     public void More_undiscussed_alerts_come_first()
     {
         var one = Student("Ak", lastMeeting: null, Group(AlertType.LowGpa, 1, 1));
-        var three = Student("Bal", lastMeeting: Today, Group(AlertType.LowGpa, 1, 1), Group(AlertType.AbsenceNearLimit, 2, 2));
+        var three = Student("Bal", lastMeeting: Today, Group(AlertType.LowGpa, 3, 3));
 
         Assert.Equal(["Bal", "Ak"], AdvisorDashboardRules.OrderAttention([one, three]).Select(s => s.LastName));
     }
@@ -48,19 +48,13 @@ public class AdvisorDashboardRulesTests
     }
 
     [Fact]
-    public void Primary_badge_prefers_undiscussed_then_type_priority()
+    public void Primary_badge_prefers_undiscussed_group()
     {
-        var groups = new[]
-        {
-            Group(AlertType.MissingMandatoryCourses, 1, 1),
-            Group(AlertType.LowGpa, 1, 0),                 // görüşülmüş: geride kalır
-            Group(AlertType.CourseRepeat, 1, 1),
-            Group(AlertType.AbsenceNearLimit, 2, 1),
-        };
+        // 5.9'dan beri tek uyarı türü var; kural yine de görüşülmemiş grubu öne alır (yeni tür eklenirse geçerli)
+        var discussed = Group(AlertType.LowGpa, 1, 0);
+        var undiscussed = Group(AlertType.LowGpa, 2, 1);
 
-        Assert.Equal(
-            [AlertType.AbsenceNearLimit, AlertType.CourseRepeat, AlertType.MissingMandatoryCourses, AlertType.LowGpa],
-            AdvisorDashboardRules.OrderAlertGroups(groups).Select(g => g.Type));
+        Assert.Equal([undiscussed, discussed], AdvisorDashboardRules.OrderAlertGroups([discussed, undiscussed]));
     }
 
     [Theory]
@@ -86,7 +80,7 @@ public class AdvisorDashboardRulesTests
     }
 
     private static DashboardAlertGroup Group(AlertType type, int count, int undiscussed) =>
-        new(type, count, undiscussed, Gpa: null, MaxAttempt: null, MissingCount: null);
+        new(type, count, undiscussed, Gpa: null);
 
     private static DashboardStudent Student(string lastName, DateOnly? lastMeeting, params DashboardAlertGroup[] alerts) =>
         new(lastName.Length, "000", "Test", lastName, 2, lastMeeting, RequiresFollowUp: alerts.Length == 0, alerts);

@@ -68,6 +68,7 @@ public class ObisMockTests(ObisMockFactory factory) : IClassFixture<ObisMockFact
         Assert.Equal("Day", (string?)status["educationType"]);
         Assert.NotNull(status["gpa"]);
         Assert.NotNull(status["canGraduate"]);
+        Assert.NotNull(status["currentTermEcts"]);   // bu dönem kayıtlı AKTS: toplam olarak (5.9)
 
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/api/students/000000000/academic-status")).StatusCode);
     }
@@ -185,10 +186,7 @@ public class ObisMockTests(ObisMockFactory factory) : IClassFixture<ObisMockFact
         Advisors = s.Advisors.OrderBy(a => a.StaffCode, StringComparer.Ordinal),
         Students = s.Students.OrderBy(x => x.StudentNumber, StringComparer.Ordinal),
         Terms = s.Terms.OrderBy(t => t.StartDate),
-        Courses = s.Courses.OrderBy(c => c.Code, StringComparer.Ordinal),
         TermResults = s.TermResults.OrderBy(r => r.StudentNumber, StringComparer.Ordinal).ThenBy(r => r.AcademicYear).ThenBy(r => r.Season),
-        Enrollments = s.Enrollments.OrderBy(e => e.StudentNumber, StringComparer.Ordinal).ThenBy(e => e.AcademicYear)
-            .ThenBy(e => e.Season).ThenBy(e => e.CourseCode, StringComparer.Ordinal),
         Assignments = s.AdvisorAssignments.OrderBy(a => a.StudentNumber, StringComparer.Ordinal)
     });
 

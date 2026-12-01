@@ -4,7 +4,6 @@ import { noFormScore } from './scoringFixtures'
 import type {
   AdvisorDashboard,
   Appointment,
-  CurriculumProgress,
   MeetingNote,
   StudentAlerts,
   StudentDetail,
@@ -40,15 +39,6 @@ export function dashboard(overrides: Partial<StudentDashboard> = {}): StudentDas
       graduationEcts: 240,
       currentTermLabel: '2026-2027 Güz',
       currentTermEcts: 30,
-      currentCourses: [
-        { code: 'BIL301', name: 'Veri Yapıları', ects: 6, isRepeat: false, absenceCount: 3, absenceLimit: 4, absenceNearLimit: true },
-        { code: 'MAT201', name: 'Diferansiyel Denklemler', ects: 5, isRepeat: true, absenceCount: 1, absenceLimit: 4, absenceNearLimit: false },
-      ],
-      hasCurriculum: true,
-      mandatoryCount: 40,
-      mandatoryPassed: 22,
-      missingMandatoryCount: 18,
-      overdueMandatoryCount: 0,
       obisLastSyncedAt: '2026-11-20T00:30:00Z',
     },
     nextAppointment: { id: 7, date: '2026-11-25', startTime: '14:00:00', meetingType: 'InPerson', topic: 'CourseSelection' },
@@ -188,7 +178,7 @@ export function advisorDashboard(overrides: Partial<AdvisorDashboard> = {}): Adv
     minClassYear: 1,
     maxClassYear: 4,
     attentionCount: 2,
-    attentionAlertTypes: ['LowGpa', 'AbsenceNearLimit'],
+    attentionAlertTypes: ['LowGpa'],
     followUpCount: 3,
     overdueFollowUpCount: 1,
     attentionStudents: [
@@ -200,10 +190,7 @@ export function advisorDashboard(overrides: Partial<AdvisorDashboard> = {}): Adv
         classYear: 4,
         lastMeetingDate: '2026-10-18',
         requiresFollowUp: true,
-        alerts: [
-          { type: 'LowGpa', count: 1, undiscussedCount: 1, gpa: 1.95, maxAttempt: null, missingCount: null },
-          { type: 'AbsenceNearLimit', count: 1, undiscussedCount: 0, gpa: null, maxAttempt: null, missingCount: null },
-        ],
+        alerts: [{ type: 'LowGpa', count: 1, undiscussedCount: 1, gpa: 1.95 }],
       },
     ],
     plannedCount: 1,
@@ -303,40 +290,10 @@ export function studentDetail(overrides: Partial<StudentDetail> = {}): StudentDe
       { academicYear: '2025-2026', season: 'Spring', label: '2025-2026 Bahar', termGpa: 1.87, ectsEarned: 24 },
       { academicYear: '2025-2026', season: 'Fall', label: '2025-2026 Güz', termGpa: 2.4, ectsEarned: 30 },
     ],
-    currentCourses: [
-      {
-        code: 'BM401',
-        name: 'Bitirme Projesi I',
-        ects: 6,
-        attemptNumber: 2,
-        isRepeat: true,
-        absenceCount: 3,
-        absenceLimit: 4,
-        letterGrade: null,
-        absenceNearLimit: true,
-      },
-    ],
     advisor: null,
     obisLastSyncedAt: '2026-11-20T00:30:00Z',
     ...overrides,
   } as StudentDetail
-}
-
-export function curriculumProgress(overrides: Partial<CurriculumProgress> = {}): CurriculumProgress {
-  return {
-    hasCurriculum: true,
-    curriculumName: 'BM 2022',
-    graduationEcts: 240,
-    totalEcts: 223,
-    mandatoryCount: 41,
-    mandatoryPassed: 39,
-    currentSemester: 7,
-    missing: [
-      { code: 'BM305', name: 'Veritabanı Yönetimi', ects: 6, semester: 5, status: 'Failed', isOverdue: true, isOfferedThisTerm: true },
-      { code: 'BM402', name: 'Bitirme Projesi II', ects: 6, semester: 8, status: 'NotTaken', isOverdue: false, isOfferedThisTerm: false },
-    ],
-    ...overrides,
-  }
 }
 
 export function studentAlerts(overrides: Partial<StudentAlerts> = {}): StudentAlerts {
@@ -345,30 +302,10 @@ export function studentAlerts(overrides: Partial<StudentAlerts> = {}): StudentAl
       {
         id: 21,
         type: 'LowGpa',
-        courseCode: null,
-        courseName: null,
         gpa: 1.95,
-        absenceCount: null,
-        absenceLimit: null,
-        attemptNumber: null,
         createdAt: '2026-11-01T00:00:00Z',
         discussedAt: null,
         discussedMeetingDate: null,
-        missingCourseCodes: null,
-      },
-      {
-        id: 22,
-        type: 'AbsenceNearLimit',
-        courseCode: 'BM401',
-        courseName: 'Bitirme Projesi I',
-        gpa: null,
-        absenceCount: 3,
-        absenceLimit: 4,
-        attemptNumber: null,
-        createdAt: '2026-11-01T00:00:00Z',
-        discussedAt: '2026-11-05T10:00:00Z',
-        discussedMeetingDate: '2026-11-05',
-        missingCourseCodes: null,
       },
     ],
     followUp: null,
@@ -407,11 +344,10 @@ export const advisorHomeHandlers: Record<string, () => MockResult> = {
   'GET /api/notifications/summary': () => ok({ unreadCount: 0, pendingAppointmentCount: 1, pendingDocumentCount: 2 }),
 }
 
-/** Öğrenci detayının bölümleri: detay, müfredat, uyarılar, notlar, randevular, belgeler. */
+/** Öğrenci detayının bölümleri: detay, uyarılar, notlar, randevular, belgeler. */
 export function studentDetailHandlers(notes: MeetingNote[] = [meetingNote()], canCreate = true): Record<string, () => MockResult> {
   return {
     'GET /api/students/1': () => ok(studentDetail()),
-    'GET /api/students/1/curriculum-progress': () => ok(curriculumProgress()),
     'GET /api/students/1/alerts': () => ok(studentAlerts()),
     'GET /api/students/1/meeting-notes': () => ok({ ...page(notes), canCreate }),
     'GET /api/appointments': () => ok(page([])),

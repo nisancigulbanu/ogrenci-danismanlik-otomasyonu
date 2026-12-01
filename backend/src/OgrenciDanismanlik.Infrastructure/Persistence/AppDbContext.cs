@@ -16,18 +16,14 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
     public DbSet<Department> Departments => Set<Department>();
     public DbSet<Student> Students => Set<Student>();
     public DbSet<Advisor> Advisors => Set<Advisor>();
-    public DbSet<Course> Courses => Set<Course>();
     public DbSet<StudentTermResult> StudentTermResults => Set<StudentTermResult>();
-    public DbSet<StudentCourseEnrollment> StudentCourseEnrollments => Set<StudentCourseEnrollment>();
 
     // Yönetici tarafından girilen / projenin kendi tabloları
     public DbSet<Term> Terms => Set<Term>();
-    public DbSet<Curriculum> Curricula => Set<Curriculum>();
-    public DbSet<CurriculumCourse> CurriculumCourses => Set<CurriculumCourse>();
     public DbSet<AdvisorAssignment> AdvisorAssignments => Set<AdvisorAssignment>();
     public DbSet<MeetingNote> MeetingNotes => Set<MeetingNote>();
     public DbSet<Alert> Alerts => Set<Alert>();
-    public DbSet<DepartmentAlertSettings> DepartmentAlertSettings => Set<DepartmentAlertSettings>();
+    public DbSet<DepartmentSettings> DepartmentSettings => Set<DepartmentSettings>();
     public DbSet<AdvisorAvailability> AdvisorAvailabilities => Set<AdvisorAvailability>();
     public DbSet<Appointment> Appointments => Set<Appointment>();
     public DbSet<Document> Documents => Set<Document>();
@@ -57,7 +53,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
         configurationBuilder.Properties<StudentStatus>().HaveConversion<string>().HaveMaxLength(30);
         configurationBuilder.Properties<EducationType>().HaveConversion<string>().HaveMaxLength(20);
         configurationBuilder.Properties<TermSeason>().HaveConversion<string>().HaveMaxLength(20);
-        configurationBuilder.Properties<EnrollmentStatus>().HaveConversion<string>().HaveMaxLength(20);
         configurationBuilder.Properties<AssignmentSource>().HaveConversion<string>().HaveMaxLength(20);
         configurationBuilder.Properties<MeetingType>().HaveConversion<string>().HaveMaxLength(20);
         configurationBuilder.Properties<MeetingTopic>().HaveConversion<string>().HaveMaxLength(30);

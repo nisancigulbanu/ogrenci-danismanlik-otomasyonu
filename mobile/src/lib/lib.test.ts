@@ -4,7 +4,7 @@ import { formatDate, formatGpa } from './format'
 import { mobileRouteFor } from './notificationLinks'
 import { badgeCount, formatNotificationTime } from './notifications'
 import { nextPageParam } from './paging'
-import { absenceText, homeSummary, mandatoryNote } from './studentHome'
+import { homeSummary } from './studentHome'
 
 describe('tarih biçimleri (Türkçe)', () => {
   it('formats dates the way the design asks', () => {
@@ -64,8 +64,6 @@ describe('ana sayfa metinleri', () => {
         nextAppointment: { id: 1, date: '2026-11-25', startTime: '14:00:00', meetingType: 'InPerson', topic: 'Other' },
       }),
     ).toBe('Yanıt bekleyen 1 saat öneriniz var · 2 belgeniz için düzeltme istendi · Sıradaki randevunuz Çarşamba 25 Kasım, 14:00')
-    expect(mandatoryNote({ hasCurriculum: true, overdueMandatoryCount: 3 })).toBe('3 dersin planlandığı yarıyıl geride kaldı')
-    expect(absenceText({ absenceCount: null, absenceLimit: 4 })).toBe('—')
   })
 })
 

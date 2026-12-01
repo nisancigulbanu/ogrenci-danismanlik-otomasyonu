@@ -1,5 +1,4 @@
 using System.Text.Json;
-using OgrenciDanismanlik.Application.Curricula;
 using OgrenciDanismanlik.Domain.Enums;
 using OgrenciDanismanlik.Infrastructure.Obis.Fake;
 
@@ -40,9 +39,6 @@ public class FakeObisDataSourceTests
 
         Assert.Contains(snapshot.Students, s => s.Gpa < 2.00m);
         Assert.Contains(snapshot.Students, s => s.Status == StudentStatus.Graduated);   // tüm dersleri geçenler mezun
-        Assert.Contains(snapshot.Enrollments, e => e.AttemptNumber >= 2);
-        Assert.Contains(snapshot.Enrollments,
-            e => e.Status == EnrollmentStatus.Enrolled && e.AbsenceCount == e.AbsenceLimit - 1);
     }
 
     [Fact]
@@ -50,17 +46,15 @@ public class FakeObisDataSourceTests
     {
         var snapshot = FakeObisDataSource.Generate(Today);
         var studentNumbers = snapshot.Students.Select(s => s.StudentNumber).ToHashSet();
-        var courseCodes = snapshot.Courses.Select(c => c.Code).ToHashSet();
         var terms = snapshot.Terms.Select(t => (t.AcademicYear, t.Season)).ToHashSet();
 
         Assert.Equal(snapshot.Students.Count, studentNumbers.Count);              // öğrenci no benzersiz
         Assert.InRange(snapshot.Students.Count, 150, 250);
-        Assert.Equal(240, snapshot.Courses.Sum(c => c.Ects));                     // müfredat toplamı 240 AKTS
-        Assert.All(snapshot.Enrollments, e =>
+        Assert.All(snapshot.TermResults, r =>
         {
-            Assert.Contains(e.StudentNumber, studentNumbers);
-            Assert.Contains(e.CourseCode, courseCodes);
-            Assert.Contains((e.AcademicYear, e.Season), terms);
+            Assert.Contains(r.StudentNumber, studentNumbers);
+            Assert.Contains((r.AcademicYear, r.Season), terms);
+            Assert.InRange(r.TermGpa, 0m, 4m);
         });
         Assert.All(snapshot.Students, s =>
         {
@@ -68,6 +62,8 @@ public class FakeObisDataSourceTests
             var assignmentCount = snapshot.AdvisorAssignments.Count(a => a.StudentNumber == s.StudentNumber);
             Assert.InRange(assignmentCount, 0, FakeObisDataSource.HasAdvisor(s.Status) ? 1 : 0);
             Assert.InRange(s.Gpa ?? 0m, 0m, 4m);
+            Assert.InRange(s.TotalEcts, 0, 240);                                   // iç ders planı toplamı 240 AKTS
+            Assert.InRange(s.CurrentTermEcts, 0, 90);                              // tekrar alınan derslerle 30'u aşabilir
             Assert.Equal($"{s.StudentNumber}@ogr.selcuk.edu.tr", s.Email);
             Assert.Equal(FakeObisDataSource.DepartmentCode, s.DepartmentCode);
         });
@@ -103,15 +99,15 @@ public class FakeObisDataSourceTests
     }
 
     [Fact]
-    public void Students_away_from_school_have_no_current_term_enrollments()
+    public void Only_students_at_school_have_current_term_ects()
     {
         var snapshot = FakeObisDataSource.Generate(Today);
-        var away = snapshot.Students
-            .Where(s => s.Status is not (StudentStatus.Active or StudentStatus.Graduated))
-            .Select(s => s.StudentNumber).ToHashSet();
+        var away = snapshot.Students.Where(s => s.Status is not (StudentStatus.Active or StudentStatus.Graduated)).ToList();
 
         Assert.NotEmpty(away);
-        Assert.DoesNotContain(snapshot.Enrollments, e => away.Contains(e.StudentNumber) && e.Status == EnrollmentStatus.Enrolled);
+        Assert.All(away, s => Assert.Equal(0, s.CurrentTermEcts));
+        Assert.True(snapshot.Students.Single(s => s.StudentNumber == FakeObisDataSource.FixedStudentNumber).CurrentTermEcts > 0);
+        Assert.True(snapshot.Students.Count(s => s.Status == StudentStatus.Active && s.CurrentTermEcts > 0) > 100);
     }
 
     [Fact]
@@ -124,42 +120,5 @@ public class FakeObisDataSourceTests
         var unassigned = snapshot.Students.Where(s => FakeObisDataSource.HasAdvisor(s.Status) && !assigned.Contains(s.StudentNumber)).ToList();
         Assert.Equal(FakeObisDataSource.UnassignedNewStudents, unassigned.Count);
         Assert.All(unassigned, s => Assert.Equal(1, s.ClassYear));
-    }
-
-    [Fact]
-    public void Every_course_planned_for_the_current_season_has_enrollments_so_it_counts_as_offered()
-    {
-        var snapshot = FakeObisDataSource.Generate(Today);
-        var current = snapshot.Terms.OrderBy(t => t.StartDate).Last();
-        var parity = current.Season == TermSeason.Fall ? 1 : 0;
-        var enrolledCodes = snapshot.Enrollments
-            .Where(e => e.AcademicYear == current.AcademicYear && e.Season == current.Season)
-            .Select(e => e.CourseCode).ToHashSet();
-
-        // "Açılan ders" = güncel dönemde en az bir kaydı olan ders (IOfferedCourses); demo verisi bunu sağlamalı
-        Assert.All(FakeCurriculum.Courses.Where(c => c.Semester % 2 == parity), c => Assert.Contains(c.Code, enrolledCodes));
-    }
-
-    [Fact]
-    public void Some_students_have_overdue_offered_mandatory_courses_they_are_not_taking()
-    {
-        var snapshot = FakeObisDataSource.Generate(Today);
-        var current = snapshot.Terms.OrderBy(t => t.StartDate).Last();
-        var termIds = snapshot.Terms.Select((t, i) => (t, i)).ToDictionary(x => (x.t.AcademicYear, x.t.Season), x => x.i);
-        var currentId = termIds[(current.AcademicYear, current.Season)];
-        var offered = snapshot.Enrollments
-            .Where(e => termIds[(e.AcademicYear, e.Season)] == currentId)
-            .Select(e => e.CourseCode).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var curriculum = FakeCurriculum.Courses
-            .Select(c => new CurriculumCourseInfo(c.Code, c.Name, c.Ects, c.Semester, !c.Code.StartsWith("BMS"))).ToList();
-        var records = snapshot.Enrollments.ToLookup(e => e.StudentNumber,
-            e => new StudentCourseRecord(e.CourseCode, termIds[(e.AcademicYear, e.Season)], e.Status));
-
-        // Eksik ders uyarısı demoda görünsün: kaldığı dersi bu dönem tekrar almayan öğrenciler (tek karşılaştırma noktasıyla)
-        var withAlert = snapshot.Students
-            .Where(s => s.Status == StudentStatus.Active)
-            .Count(s => CurriculumRules.CountForAlert(CurriculumRules.FindMissingMandatory(curriculum, records[s.StudentNumber],
-                currentId, CurriculumRules.CurrentSemester(s.ClassYear, current.Season), offered)) > 0);
-        Assert.InRange(withAlert, 1, snapshot.Students.Count / 4);
     }
 }

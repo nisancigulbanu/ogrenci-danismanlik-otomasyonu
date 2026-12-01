@@ -68,7 +68,7 @@ public class AuditInterceptorTests(TestDatabaseFixture fixture) : IAsyncLifetime
             Departments: [new("331100", "Bilgisayar Mühendisliği", "Mühendislik")],
             Advisors: [new("A1", "Dr. Öğr. Üyesi", "Ayşe", "Kaya", "331100", "a1@test.local")],
             Students: [new("S1", "Mehmet", "Yılmaz", "331100", 3, StudentStatus.Active, "s1@test.local", new DateOnly(2024, 9, 1), 1.84m, 120)],
-            Terms: [], Courses: [], TermResults: [], Enrollments: [],
+            Terms: [], TermResults: [],
             AdvisorAssignments: [new("S1", "A1", new DateOnly(2024, 9, 1))]);
         var sync = new ObisSyncService(db, new StubSource(snapshot), TestAlertEvaluator.Create(db, TimeProvider.System), AppClock.Turkey(TimeProvider.System),
             Options.Create(new ObisOptions { Source = "Test" }), new Notifier(db, AppClock.Turkey(TimeProvider.System)), NullLogger<ObisSyncService>.Instance);

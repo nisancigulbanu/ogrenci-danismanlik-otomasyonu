@@ -7,12 +7,6 @@ export function alertBadgeLabel(group: DashboardAlertGroup): string {
   switch (group.type) {
     case 'LowGpa':
       return `GANO ${formatGpa(group.gpa)}`
-    case 'AbsenceNearLimit':
-      return `${group.count} derste devamsızlık`
-    case 'CourseRepeat':
-      return group.count > 1 ? `${group.count} derste tekrar` : `Ders tekrarı (${group.maxAttempt ?? '?'}.)`
-    case 'MissingMandatoryCourses':
-      return group.missingCount === null ? 'Zorunlu ders eksik' : `${group.missingCount} zorunlu ders eksik`
   }
 }
 
@@ -49,9 +43,6 @@ export function studentBadge(student: DashboardStudent): StudentBadge {
 
 const alertTypeWords: Record<AlertType, string> = {
   LowGpa: 'GANO',
-  AbsenceNearLimit: 'devamsızlık',
-  CourseRepeat: 'ders tekrarı',
-  MissingMandatoryCourses: 'eksik ders',
 }
 
 /** KPI alt satırı: "GANO, devamsızlık, ders tekrarı". Yalnızca takip varsa "Takip işaretli görüşmeler". */

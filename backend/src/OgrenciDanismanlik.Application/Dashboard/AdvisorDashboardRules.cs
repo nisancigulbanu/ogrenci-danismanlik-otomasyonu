@@ -14,9 +14,8 @@ public static class AdvisorDashboardRules
     /// <summary>"Bekleyen talepler" kartında gösterilen en fazla talep (tasarımda 2 talep + "1 talep daha").</summary>
     public const int PendingLimit = 3;
 
-    /// <summary>Rozet önceliği: GANO > devamsızlık > ders tekrarı > eksik zorunlu ders.</summary>
-    private static readonly AlertType[] TypePriority =
-        [AlertType.LowGpa, AlertType.AbsenceNearLimit, AlertType.CourseRepeat, AlertType.MissingMandatoryCourses];
+    /// <summary>Rozet önceliği (5.9'dan beri tek tür: GANO; yeni tür eklenirse buraya sırasıyla yazılır).</summary>
+    private static readonly AlertType[] TypePriority = [AlertType.LowGpa];
 
     private static readonly StringComparer TurkishNames = StringComparer.Create(CultureInfo.GetCultureInfo("tr-TR"), ignoreCase: true);
 

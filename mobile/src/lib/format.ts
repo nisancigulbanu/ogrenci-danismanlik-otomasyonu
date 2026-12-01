@@ -1,5 +1,5 @@
 // Web'deki web/src/lib/format.ts dosyasının kopyası (mobilde kullanılan kısım). Biri değişirse diğeri de güncellenir.
-import type { AssignmentSource, EducationType, MeetingTopic, MeetingType, MissingCourseStatus, StudentStatus } from '../api/types'
+import type { AssignmentSource, EducationType, MeetingTopic, MeetingType, StudentStatus } from '../api/types'
 
 /** GANO bölümün risk eşiğinin altında mı? Eşik sunucudan gelir (bölüm ayarı); eşitlik risk değildir. */
 export function isGpaBelow(gpa: number | null | undefined, threshold: number): boolean {
@@ -71,13 +71,6 @@ export const meetingTopicLabels: Record<MeetingTopic, string> = {
 }
 
 /** Atamanın kaynağı: OBİS senkronizasyonu veya bölüm yetkilisinin elle ataması. */
-/** Eksik zorunlu dersin durumu (müfredat karşılaştırması). */
-export const missingCourseStatusLabels: Record<MissingCourseStatus, string> = {
-  NotTaken: 'Hiç almadı',
-  Failed: 'Geçemedi',
-  EnrolledNow: 'Bu dönem alıyor',
-}
-
 export const assignmentSourceLabels: Record<AssignmentSource, string> = {
   Obis: 'OBS',
   Manual: 'Elle',

@@ -127,7 +127,7 @@ public class SyncAdminApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
             Assert.StartsWith("2 çalışma üst üste başarısız", notification.Body);
             // Ayrıntı (hata mesajı) bildirime girmez; yalnızca çalışma kaydında
             Assert.DoesNotContain("bilinmiyor", notification.Body);
-            Assert.Equal(2, await db.SyncRuns.CountAsync(r => !r.Succeeded && r.ErrorMessage!.Contains("ders bilinmiyor")));
+            Assert.Equal(2, await db.SyncRuns.CountAsync(r => !r.Succeeded && r.ErrorMessage!.Contains("öğrenci bilinmiyor")));
         }
 
         var admin = await TestUsers.ClientForAsync(fixture.Factory, SysAdmin);
@@ -210,14 +210,14 @@ public class SyncAdminApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
         };
     }
 
-    /// <summary>Tanımsız derse kayıt içeren veriyle senkronizasyon: doğrulayıcı reddeder.</summary>
+    /// <summary>Tanımsız öğrenciye dönem sonucu içeren veriyle senkronizasyon: doğrulayıcı reddeder.</summary>
     private async Task FailSyncAsync()
     {
         await using var db = fixture.CreateContext();
         var clock = AppClock.Turkey(new FixedTimeProvider(Now));
         var snapshot = new ObisSnapshot(
-            [new("BM", "Bilgisayar Mühendisliği", "Mühendislik Fakültesi")], [], [], [], [], [],
-            [new("S1", "YOK1", "2026-2027", TermSeason.Fall, null, EnrollmentStatus.Enrolled, 1, 0, 4)], []);
+            [new("BM", "Bilgisayar Mühendisliği", "Mühendislik Fakültesi")], [], [], [],
+            [new("S1", "2026-2027", TermSeason.Fall, 2.00m, 30)], []);
         var service = new ObisSyncService(
             db, new StubObisDataSource(snapshot), TestAlertEvaluator.Create(db, new FixedTimeProvider(Now)), clock,
             Options.Create(new ObisOptions { Source = "Test" }), new Notifier(db, clock), NullLogger<ObisSyncService>.Instance);

@@ -6,6 +6,7 @@ using OgrenciDanismanlik.Application.Alerts;
 using OgrenciDanismanlik.Application.Auditing;
 using OgrenciDanismanlik.Application.Common;
 using OgrenciDanismanlik.Application.MeetingNotes;
+using OgrenciDanismanlik.Application.Settings;
 using OgrenciDanismanlik.Application.Students;
 using OgrenciDanismanlik.Domain;
 using OgrenciDanismanlik.Domain.Entities;
@@ -13,7 +14,10 @@ using OgrenciDanismanlik.Domain.Enums;
 
 namespace OgrenciDanismanlik.IntegrationTests;
 
-/// <summary>Uyarı kuralları, uyarıların görünürlüğü, bölüm eşikleri ve "görüşüldü" işareti (rapor F7, Senaryo 6).</summary>
+/// <summary>
+/// Uyarı kuralları, uyarıların görünürlüğü, bölüm ayarları (GANO eşiği, mezuniyet AKTS'si) ve "görüşüldü" işareti
+/// (rapor F7, Senaryo 6). Ders verisi kapsam dışı olduğundan (5.9) tek uyarı türü düşük GANO'dur.
+/// </summary>
 [Collection(DatabaseCollection.Name)]
 public class AlertsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
 {
@@ -21,7 +25,7 @@ public class AlertsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
     private const string AdvisorA2 = "veli.demir";
     private const string StudentUser = "220201034";
     private const string BmAdmin = "bolum.admin";
-    private const string SettingsUrl = "/api/settings/alerts";
+    private const string SettingsUrl = "/api/settings/department";
 
     private static readonly DateOnly Today = TestClock.Today;
     private Seed _seed = null!;
@@ -39,22 +43,20 @@ public class AlertsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
     {
         var first = await EvaluateAsync();
 
-        Assert.Equal(new AlertEvaluationResult(Created: 5, Reopened: 0, Resolved: 0), first);
+        Assert.Equal(new AlertEvaluationResult(Created: 3, Reopened: 0, Resolved: 0), first);
         await using var db = fixture.CreateContext();
-        var alerts = await db.Alerts.Select(a => new { a.StudentId, a.Type, a.CourseId }).ToListAsync();
+        var alerts = await db.Alerts.Select(a => new { a.StudentId, a.Type }).ToListAsync();
         Assert.Equivalent(new[]
         {
-            new { StudentId = _seed.Mehmet.Id, Type = AlertType.LowGpa, CourseId = (int?)null },
-            new { StudentId = _seed.Mehmet.Id, Type = AlertType.AbsenceNearLimit, CourseId = (int?)_seed.Networks.Id },   // 3 / 4 hafta
-            new { StudentId = _seed.Mehmet.Id, Type = AlertType.CourseRepeat, CourseId = (int?)_seed.Databases.Id },      // 3. alış
-            new { StudentId = _seed.Zeynep.Id, Type = AlertType.LowGpa, CourseId = (int?)null },
-            new { StudentId = _seed.EeStudent.Id, Type = AlertType.LowGpa, CourseId = (int?)null },
+            new { StudentId = _seed.Mehmet.Id, Type = AlertType.LowGpa },
+            new { StudentId = _seed.Zeynep.Id, Type = AlertType.LowGpa },
+            new { StudentId = _seed.EeStudent.Id, Type = AlertType.LowGpa },
         }, alerts);
-        // Elif: GANO tam 2.00, devamsızlık 2/4, dersi 2. kez alıyor → uyarı yok. Mezun öğrenci değerlendirilmez.
+        // Elif: GANO tam 2.00 → uyarı yok. Mezun öğrenci değerlendirilmez.
 
         Assert.Equal(new AlertEvaluationResult(0, 0, 0), await EvaluateAsync());
         await using var db2 = fixture.CreateContext();
-        Assert.Equal(5, await db2.Alerts.CountAsync());
+        Assert.Equal(3, await db2.Alerts.CountAsync());
     }
 
     [Fact]
@@ -67,11 +69,8 @@ public class AlertsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
 
         Assert.Equal(2.00m, result.GpaThreshold);
         Assert.Null(result.FollowUp);
-        Assert.Equal(3, result.Items.Count);
-        Assert.Equal(1.84m, result.Items.Single(i => i.Type == AlertType.LowGpa).Gpa);
-        var absence = result.Items.Single(i => i.Type == AlertType.AbsenceNearLimit);
-        Assert.Equal(("BM309", 3, 4), (absence.CourseCode, absence.AbsenceCount, absence.AbsenceLimit));
-        Assert.Equal(3, result.Items.Single(i => i.Type == AlertType.CourseRepeat).AttemptNumber);
+        var item = Assert.Single(result.Items);
+        Assert.Equal((AlertType.LowGpa, 1.84m), (item.Type, item.Gpa));
     }
 
     [Theory]
@@ -91,10 +90,10 @@ public class AlertsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
     {
         var admin = await TestUsers.ClientForAsync(fixture.Factory, BmAdmin);
 
-        var settings = (await admin.GetFromJsonAsync<AlertSettings>(SettingsUrl, TestUsers.Json))!;
+        var settings = (await admin.GetFromJsonAsync<DepartmentSettingsDto>(SettingsUrl, TestUsers.Json))!;
 
         Assert.True(settings.IsDefault);
-        Assert.Equal((2.00m, 1, 3, 1), (settings.GpaThreshold, settings.AbsenceMarginWeeks, settings.RepeatAttemptThreshold, settings.MissingCourseThreshold));
+        Assert.Equal((2.00m, 240), (settings.GpaThreshold, settings.GraduationEcts));
     }
 
     [Fact]
@@ -104,39 +103,39 @@ public class AlertsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
         var admin = await TestUsers.ClientForAsync(fixture.Factory, BmAdmin);
 
         // Eşik 1.50: Mehmet (1.84) ve Zeynep (tam 1.50) GANO uyarıları kapanır; EE bölümündeki öğrenci etkilenmez
-        var lowered = await PutSettingsAsync(admin, new AlertSettingsRequest(1.50m, 1, 3, 1));
+        var lowered = await PutSettingsAsync(admin, new DepartmentSettingsRequest(1.50m, 240));
         Assert.Equal(new AlertEvaluationResult(0, 0, 2), lowered.Evaluation);
         Assert.False(lowered.Settings.IsDefault);
 
-        // Eşik 2.10 ve tekrar eşiği 2: kapananlar yeniden açılır, Elif'e GANO ve tekrar uyarısı eklenir
-        var raised = await PutSettingsAsync(admin, new AlertSettingsRequest(2.10m, 1, 2, 1));
-        Assert.Equal(new AlertEvaluationResult(Created: 2, Reopened: 2, Resolved: 0), raised.Evaluation);
+        // Eşik 2.10: kapananlar yeniden açılır, Elif'e (tam 2.00) GANO uyarısı eklenir
+        var raised = await PutSettingsAsync(admin, new DepartmentSettingsRequest(2.10m, 240));
+        Assert.Equal(new AlertEvaluationResult(Created: 1, Reopened: 2, Resolved: 0), raised.Evaluation);
 
         await using var db = fixture.CreateContext();
         Assert.Null((await db.Alerts.SingleAsync(a => a.StudentId == _seed.EeStudent.Id)).ResolvedAt);
-        Assert.Equal(2, await db.Alerts.CountAsync(a => a.StudentId == _seed.Elif.Id && a.ResolvedAt == null));
+        Assert.Equal(1, await db.Alerts.CountAsync(a => a.StudentId == _seed.Elif.Id && a.ResolvedAt == null));
         // Ayar değişikliği audit log'a yazıldı
-        Assert.Equal(2, await db.AuditLogs.CountAsync(l => l.EntityType == nameof(DepartmentAlertSettings)));
+        Assert.Equal(2, await db.AuditLogs.CountAsync(l => l.EntityType == nameof(DepartmentSettings)));
     }
 
     [Fact]
-    public async Task Invalid_thresholds_are_rejected_and_other_roles_cannot_change_them()
+    public async Task Invalid_settings_are_rejected_and_other_roles_cannot_change_them()
     {
         var admin = await TestUsers.ClientForAsync(fixture.Factory, BmAdmin);
         Assert.Equal(HttpStatusCode.BadRequest,
-            (await admin.PutAsJsonAsync(SettingsUrl, new AlertSettingsRequest(2.00m, 1, 1, 1), TestUsers.Json)).StatusCode);
+            (await admin.PutAsJsonAsync(SettingsUrl, new DepartmentSettingsRequest(2.00m, 0), TestUsers.Json)).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest,
-            (await admin.PutAsJsonAsync(SettingsUrl, new AlertSettingsRequest(4.50m, 1, 3, 1), TestUsers.Json)).StatusCode);
+            (await admin.PutAsJsonAsync(SettingsUrl, new DepartmentSettingsRequest(4.50m, 240), TestUsers.Json)).StatusCode);
 
         foreach (var user in new[] { AdvisorA1, StudentUser, "sistem.admin" })
         {
             var client = await TestUsers.ClientForAsync(fixture.Factory, user);
             Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(SettingsUrl)).StatusCode);
             Assert.Equal(HttpStatusCode.Forbidden,
-                (await client.PutAsJsonAsync(SettingsUrl, new AlertSettingsRequest(2.50m, 1, 3, 1), TestUsers.Json)).StatusCode);
+                (await client.PutAsJsonAsync(SettingsUrl, new DepartmentSettingsRequest(2.50m, 240), TestUsers.Json)).StatusCode);
         }
         await using var db = fixture.CreateContext();
-        Assert.False(await db.DepartmentAlertSettings.AnyAsync());
+        Assert.False(await db.DepartmentSettings.AnyAsync());
     }
 
     [Fact]
@@ -156,8 +155,7 @@ public class AlertsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
         var discussed = after.Items.Single(i => i.Id == gpaAlert.Id);
         Assert.NotNull(discussed.DiscussedAt);
         Assert.Equal(Today, discussed.DiscussedMeetingDate);
-        Assert.Equal(3, after.Items.Count);                       // görüşülen uyarı koşul sürdükçe görünmeye devam eder
-        Assert.Equal(gpaAlert.Id, after.Items.Last().Id);         // açık uyarılar önce
+        Assert.Single(after.Items);                               // görüşülen uyarı koşul sürdükçe görünmeye devam eder
 
         // Görüşülmüş uyarı başka bir notta tekrar seçilemez
         var again = await client.PostAsJsonAsync(NotesUrl(_seed.Mehmet), NoteRequest([gpaAlert.Id]), TestUsers.Json);
@@ -175,16 +173,24 @@ public class AlertsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
     {
         await EvaluateAsync();
         var client = await TestUsers.ClientForAsync(fixture.Factory, AdvisorA1);
-        var ids = (await client.GetFromJsonAsync<StudentAlerts>(AlertsUrl(_seed.Mehmet), TestUsers.Json))!.Items.Select(i => i.Id).ToList();
-        var created = await client.PostAsJsonAsync(NotesUrl(_seed.Mehmet), NoteRequest([ids[0], ids[1]]), TestUsers.Json);
+        var alertId = (await client.GetFromJsonAsync<StudentAlerts>(AlertsUrl(_seed.Mehmet), TestUsers.Json))!.Items.Single().Id;
+        var created = await client.PostAsJsonAsync(NotesUrl(_seed.Mehmet), NoteRequest([alertId]), TestUsers.Json);
         var note = (await created.Content.ReadFromJsonAsync<MeetingNoteItem>(TestUsers.Json))!;
 
-        var updated = await client.PutAsJsonAsync($"/api/meeting-notes/{note.Id}", NoteRequest([ids[1], ids[2]]), TestUsers.Json);
+        // Seçimden çıkarılan uyarı yeniden açık olur
+        var cleared = await client.PutAsJsonAsync($"/api/meeting-notes/{note.Id}", NoteRequest([]), TestUsers.Json);
+        Assert.Equal(HttpStatusCode.OK, cleared.StatusCode);
+        Assert.Empty((await cleared.Content.ReadFromJsonAsync<MeetingNoteItem>(TestUsers.Json))!.DiscussedAlertIds);
+        await using (var db = fixture.CreateContext())
+        {
+            Assert.Null((await db.Alerts.SingleAsync(a => a.Id == alertId)).DiscussedAt);
+        }
 
-        Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
-        Assert.Equal(new[] { ids[1], ids[2] }.Order(), (await updated.Content.ReadFromJsonAsync<MeetingNoteItem>(TestUsers.Json))!.DiscussedAlertIds.Order());
-        await using var db = fixture.CreateContext();
-        Assert.Null((await db.Alerts.SingleAsync(a => a.Id == ids[0])).DiscussedAt);    // seçimden çıkan yeniden açık
+        // Yeniden seçilince tekrar "görüşüldü" olur
+        var reselected = await client.PutAsJsonAsync($"/api/meeting-notes/{note.Id}", NoteRequest([alertId]), TestUsers.Json);
+        Assert.Equal([alertId], (await reselected.Content.ReadFromJsonAsync<MeetingNoteItem>(TestUsers.Json))!.DiscussedAlertIds);
+        await using var check = fixture.CreateContext();
+        Assert.NotNull((await check.Alerts.SingleAsync(a => a.Id == alertId)).DiscussedAt);
     }
 
     [Fact]
@@ -251,23 +257,26 @@ public class AlertsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Student_detail_uses_department_thresholds()
+    public async Task Student_detail_and_list_use_department_settings()
     {
+        var client = await TestUsers.ClientForAsync(fixture.Factory, AdvisorA1);
+        var before = (await client.GetFromJsonAsync<StudentDetail>($"/api/students/{_seed.Mehmet.Id}", TestUsers.Json))!;
+        Assert.Equal((2.00m, 240), (before.GpaRiskThreshold, before.GraduationEcts));   // kayıt yokken varsayılanlar
+
         await using (var db = fixture.CreateContext())
         {
-            db.DepartmentAlertSettings.Add(new DepartmentAlertSettings
+            db.DepartmentSettings.Add(new DepartmentSettings
             {
-                DepartmentId = _seed.Bm.Id, GpaThreshold = 2.50m, AbsenceMarginWeeks = 0, RepeatAttemptThreshold = 3, MissingCourseThreshold = 1,
-                UpdatedAt = DateTime.UtcNow
+                DepartmentId = _seed.Bm.Id, GpaThreshold = 2.50m, GraduationEcts = 180, UpdatedAt = DateTime.UtcNow
             });
             await db.SaveChangesAsync();
         }
-        var client = await TestUsers.ClientForAsync(fixture.Factory, AdvisorA1);
 
         var detail = (await client.GetFromJsonAsync<StudentDetail>($"/api/students/{_seed.Mehmet.Id}", TestUsers.Json))!;
-
-        Assert.Equal(2.50m, detail.GpaRiskThreshold);
-        Assert.False(detail.CurrentCourses.Single(c => c.Code == "BM309").AbsenceNearLimit);   // marj 0: 3/4 henüz değil
+        Assert.Equal((2.50m, 180), (detail.GpaRiskThreshold, detail.GraduationEcts));
+        var list = (await client.GetFromJsonAsync<PagedResult<StudentListItem>>("/api/students", TestUsers.Json))!;
+        Assert.All(list.Items, i => Assert.Equal(180, i.GraduationEcts));
+        Assert.True(list.Items.Single(i => i.Id == _seed.Elif.Id).GpaAtRisk);           // 2.00 < 2.50
     }
 
     private async Task<AlertEvaluationResult> EvaluateAsync()
@@ -276,11 +285,11 @@ public class AlertsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
         return await scope.ServiceProvider.GetRequiredService<IAlertEvaluator>().EvaluateAsync();
     }
 
-    private static async Task<AlertSettingsUpdateResult> PutSettingsAsync(HttpClient client, AlertSettingsRequest request)
+    private static async Task<DepartmentSettingsUpdateResult> PutSettingsAsync(HttpClient client, DepartmentSettingsRequest request)
     {
         var response = await client.PutAsJsonAsync(SettingsUrl, request, TestUsers.Json);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        return (await response.Content.ReadFromJsonAsync<AlertSettingsUpdateResult>(TestUsers.Json))!;
+        return (await response.Content.ReadFromJsonAsync<DepartmentSettingsUpdateResult>(TestUsers.Json))!;
     }
 
     private static async Task<List<int>> ListIdsAsync(HttpClient client, string query) =>
@@ -293,12 +302,11 @@ public class AlertsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
 
     private static string NotesUrl(Student student) => $"/api/students/{student.Id}/meeting-notes";
 
-    private sealed record Seed(Department Bm, Student Mehmet, Student Elif, Student Zeynep, Student EeStudent, Course Databases, Course Networks);
+    private sealed record Seed(Department Bm, Student Mehmet, Student Elif, Student Zeynep, Student EeStudent);
 
     /// <summary>
-    /// Güncel dönem (bugünden 60 gün önce başlamış). BM: A1'in öğrencileri Mehmet (GANO 1.84; BM309 3/4 hafta; BM305 3. alış)
-    /// ve Elif (GANO tam 2.00; 2/4 hafta; 2. alış), A2'nin öğrencisi Zeynep (GANO 1.50), mezun bir öğrenci (GANO 1.20).
-    /// EE: GANO 1.90 olan bir öğrenci.
+    /// Güncel dönem (bugünden 60 gün önce başlamış). BM: A1'in öğrencileri Mehmet (GANO 1.84) ve Elif (GANO tam 2.00),
+    /// A2'nin öğrencisi Zeynep (GANO 1.50), mezun bir öğrenci (GANO 1.20). EE: GANO 1.90 olan bir öğrenci.
     /// </summary>
     private async Task<Seed> SeedAsync()
     {
@@ -307,8 +315,6 @@ public class AlertsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
         var ee = new Department { Code = "EE", Name = "Elektrik-Elektronik Mühendisliği", FacultyName = "Mühendislik Fakültesi" };
         var previous = new Term { AcademicYear = "2025-2026", Season = TermSeason.Spring, StartDate = Today.AddDays(-250), EndDate = Today.AddDays(-120) };
         var current = new Term { AcademicYear = "2026-2027", Season = TermSeason.Fall, StartDate = Today.AddDays(-60), EndDate = Today.AddDays(60) };
-        var databases = new Course { Code = "BM305", Name = "Veritabanı Yönetim Sistemleri", Credit = 4, Ects = 6 };
-        var networks = new Course { Code = "BM309", Name = "Bilgisayar Ağları", Credit = 3, Ects = 5 };
         var a1 = TestData.Advisor("A1", bm);
         var a2 = TestData.Advisor("A2", bm);
 
@@ -319,14 +325,8 @@ public class AlertsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
         graduate.Status = StudentStatus.Graduated;
         var eeStudent = Student("230301005", ee, 1.90m);
 
-        db.AddRange(previous, current, databases, networks, a1, a2, mehmet, elif, zeynep, graduate, eeStudent);
+        db.AddRange(previous, current, a1, a2, mehmet, elif, zeynep, graduate, eeStudent);
         db.AdvisorAssignments.AddRange(TestData.Assignment(mehmet, a1), TestData.Assignment(elif, a1), TestData.Assignment(zeynep, a2));
-        db.StudentCourseEnrollments.AddRange(
-            Enrollment(mehmet, networks, current, attempt: 1, absence: 3),
-            Enrollment(mehmet, databases, current, attempt: 3, absence: 0),
-            Enrollment(mehmet, networks, previous, attempt: 1, absence: 4),   // önceki dönem değerlendirilmez
-            Enrollment(elif, networks, current, attempt: 2, absence: 2),
-            Enrollment(graduate, databases, current, attempt: 4, absence: 4));
         await db.SaveChangesAsync();
 
         await TestUsers.CreateAsync(fixture.Factory, AdvisorA1, Roles.Advisor, advisorId: a1.Id);
@@ -335,7 +335,7 @@ public class AlertsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
         await TestUsers.CreateAsync(fixture.Factory, BmAdmin, Roles.DepartmentAdmin, departmentId: bm.Id);
         await TestUsers.CreateAsync(fixture.Factory, "sistem.admin", Roles.SystemAdmin);
 
-        return new Seed(bm, mehmet, elif, zeynep, eeStudent, databases, networks);
+        return new Seed(bm, mehmet, elif, zeynep, eeStudent);
     }
 
     private static Student Student(string number, Department department, decimal gpa)
@@ -344,10 +344,4 @@ public class AlertsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
         student.Gpa = gpa;
         return student;
     }
-
-    private static StudentCourseEnrollment Enrollment(Student student, Course course, Term term, int attempt, int absence) => new()
-    {
-        Student = student, Course = course, Term = term, Status = EnrollmentStatus.Enrolled, AttemptNumber = attempt,
-        AbsenceCount = absence, AbsenceLimit = 4
-    };
 }

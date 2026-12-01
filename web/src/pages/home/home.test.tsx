@@ -2,7 +2,7 @@ import { fireEvent, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { SharedNote, StudentDashboard } from '../../api/types'
 import { navigationByRole } from '../../layout/navigation'
-import { absenceText, homeSummary, mandatoryNote } from '../../lib/studentHome'
+import { homeSummary } from '../../lib/studentHome'
 import { emptyStudentDashboard, mockFetch, renderApp, session, user } from '../../test/utils'
 
 const studentSession = {
@@ -44,15 +44,6 @@ const dashboard: StudentDashboard = {
     graduationEcts: 240,
     currentTermLabel: '2026–2027 Güz',
     currentTermEcts: 11,
-    currentCourses: [
-      { code: 'BM305', name: 'Veritabanı Yönetim Sistemleri', ects: 6, isRepeat: true, absenceCount: 1, absenceLimit: 4, absenceNearLimit: false },
-      { code: 'BM309', name: 'Bilgisayar Ağları', ects: 5, isRepeat: false, absenceCount: 3, absenceLimit: 4, absenceNearLimit: true },
-    ],
-    hasCurriculum: true,
-    mandatoryCount: 30,
-    mandatoryPassed: 18,
-    missingMandatoryCount: 12,
-    overdueMandatoryCount: 2,
     obisLastSyncedAt: '2026-11-17T00:00:00Z',
   },
   nextAppointment: { id: 5, date: '2026-11-25', startTime: '10:00:00', meetingType: 'InPerson', topic: 'CourseSelection' },
@@ -106,24 +97,21 @@ describe('Öğrenci ana sayfası', () => {
     expect(screen.queryByRole('link', { name: 'Randevu talep et' })).not.toBeInTheDocument()
   })
 
-  it('shows the academic summary as OBS data with neutral GPA and highlighted absence near the limit', async () => {
+  it('shows the academic summary as OBS totals with neutral GPA and no course list', async () => {
     renderHome()
 
     const panel = await screen.findByRole('region', { name: 'Akademik özet (OBS, salt okunur)' })
     expect(within(panel).getByText('1.84')).toBeInTheDocument()
     expect(within(panel).getByText('1.62')).toBeInTheDocument()
     expect(panel).toHaveTextContent('128 / 240')
-    expect(panel).toHaveTextContent('Geçilen zorunlu ders18 / 30')
-    expect(panel).toHaveTextContent('2 dersin planlandığı yarıyıl geride kaldı')
+    expect(panel).toHaveTextContent('Bu dönem (2026–2027 Güz)11 AKTS')
     // GANO eşik altında olsa da risk vurgusu yok (eşik öğrenciye dönmez, K-34)
     expect(panel).not.toHaveTextContent(/altı|risk/i)
     expect(panel.querySelector('[class*="warning"] [class*="value"], [class*="tile"][class*="warning"]')).toBeNull()
 
-    const rows = within(panel).getAllByRole('row')
-    expect(rows[1]).toHaveTextContent('Veritabanı Yönetim Sistemleri Tekrar')
-    expect(within(rows[1]!).queryByText('Sınıra yakın')).not.toBeInTheDocument()
-    expect(rows[2]).toHaveTextContent('3 / 4')
-    expect(within(rows[2]!).getByText('Sınıra yakın')).toBeInTheDocument()
+    // Ders listesi, notlar ve devamsızlık kapsam dışıdır (5.9)
+    expect(within(panel).queryByRole('table')).not.toBeInTheDocument()
+    expect(panel).not.toHaveTextContent(/Devamsızlık|zorunlu ders/i)
   })
 
   it('shows the next appointment and lets the student accept a proposed time', async () => {
@@ -165,8 +153,6 @@ describe('Öğrenci ana sayfası', () => {
     expect(await screen.findByText('Onaylanmış yaklaşan randevunuz yok.')).toBeInTheDocument()
     expect(screen.getByText('İşlem bekleyen belgeniz yok.')).toBeInTheDocument()
     expect(screen.getByText('Danışmanınızın sizinle paylaştığı bir görüşme notu yok.')).toBeInTheDocument()
-    expect(screen.getByText('Bu dönem ders kaydınız yok.')).toBeInTheDocument()
-    expect(screen.getByText('Bölüm müfredatı henüz girilmedi')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Tüm notlar/ })).not.toBeInTheDocument()
     expect(screen.getByText(/Bekleyen bir işiniz yok/)).toBeInTheDocument()
   })
@@ -213,14 +199,5 @@ describe('studentHome yardımcıları', () => {
     expect(homeSummary({ ...none, nextAppointment: dashboard.nextAppointment })).toBe('Sıradaki randevunuz Çarşamba 25 Kasım, 10:00')
   })
 
-  it('describes mandatory course progress neutrally', () => {
-    expect(mandatoryNote({ hasCurriculum: false, overdueMandatoryCount: 0 })).toBe('Bölüm müfredatı henüz girilmedi')
-    expect(mandatoryNote({ hasCurriculum: true, overdueMandatoryCount: 0 })).toBe('Planlanan yarıyılı geçmiş ders yok')
-    expect(mandatoryNote({ hasCurriculum: true, overdueMandatoryCount: 3 })).toBe('3 dersin planlandığı yarıyıl geride kaldı')
-  })
 
-  it('formats absence or a dash when OBİS does not track it', () => {
-    expect(absenceText({ absenceCount: 3, absenceLimit: 4 })).toBe('3 / 4')
-    expect(absenceText({ absenceCount: null, absenceLimit: null })).toBe('—')
-  })
 })

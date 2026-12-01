@@ -56,7 +56,7 @@ export function SyncPage() {
     <div className={styles.layout}>
       <PageHeader
         title="OBİS senkronizasyonu"
-        description="Öğrenci, ders, devamsızlık ve danışman verisi OBİS'ten okunur; OBİS'e hiçbir zaman yazılmaz."
+        description="Öğrenci, dönem ortalaması ve danışman verisi OBİS'ten okunur; OBİS'e hiçbir zaman yazılmaz."
         actions={runButton}
       />
 

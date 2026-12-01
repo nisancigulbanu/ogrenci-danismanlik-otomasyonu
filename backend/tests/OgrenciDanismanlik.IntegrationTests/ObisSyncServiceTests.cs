@@ -32,7 +32,9 @@ public class ObisSyncServiceTests(TestDatabaseFixture fixture) : IAsyncLifetime
         await using var db = fixture.CreateContext();
         Assert.Equal(2, await db.Students.CountAsync());
         Assert.Equal(2, await db.Advisors.CountAsync());
-        Assert.Equal(2, await db.StudentCourseEnrollments.CountAsync());
+        Assert.Equal(2, await db.StudentTermResults.CountAsync());
+        // Bu dönem kayıtlı AKTS OBİS'ten toplam olarak gelir (ders listesi alınmaz, 5.9)
+        Assert.Equal(30, (await db.Students.SingleAsync(s => s.StudentNumber == "S1")).CurrentTermEcts);
         Assert.Equal(2, await db.AdvisorAssignments.CountAsync(a => a.EndDate == null && a.Source == AssignmentSource.Obis));
 
         var run = await db.SyncRuns.SingleAsync();
@@ -120,7 +122,6 @@ public class ObisSyncServiceTests(TestDatabaseFixture fixture) : IAsyncLifetime
         {
             // Öğrenci OBİS'te kalır ama durumu değişir ve OBİS'teki danışmanı kalkar
             Students = snapshot.Students.Select(s => s.StudentNumber == "S2" ? s with { Status = leftStatus } : s).ToList(),
-            Enrollments = snapshot.Enrollments.Where(e => e.StudentNumber != "S2").ToList(),
             AdvisorAssignments = snapshot.AdvisorAssignments.Where(a => a.StudentNumber != "S2").ToList()
         };
 
@@ -178,7 +179,6 @@ public class ObisSyncServiceTests(TestDatabaseFixture fixture) : IAsyncLifetime
         {
             Students = snapshot.Students.Where(s => s.StudentNumber != "S2").ToList(),
             TermResults = snapshot.TermResults.Where(r => r.StudentNumber != "S2").ToList(),
-            Enrollments = snapshot.Enrollments.Where(e => e.StudentNumber != "S2").ToList(),
             AdvisorAssignments = snapshot.AdvisorAssignments.Where(a => a.StudentNumber != "S2").ToList()
         };
 
@@ -273,12 +273,12 @@ public class ObisSyncServiceTests(TestDatabaseFixture fixture) : IAsyncLifetime
     [Fact]
     public async Task Successful_sync_evaluates_alert_rules()
     {
-        // S1: GANO 1.84 (< 2.00) ve BM305'te 3/4 hafta devamsızlık; dersi 2. kez alıyor (varsayılan eşik 3. alış)
+        // S1: GANO 1.84 (< 2.00) → GANO uyarısı; S2: GANO 3.10 → uyarı yok
         await RunSyncAsync(BaseSnapshot());
 
         await using var db = fixture.CreateContext();
-        var types = (await db.Alerts.Where(a => a.Student.StudentNumber == "S1").Select(a => a.Type).ToListAsync()).Order();
-        Assert.Equal([AlertType.LowGpa, AlertType.AbsenceNearLimit], types);
+        var types = await db.Alerts.Where(a => a.Student.StudentNumber == "S1").Select(a => a.Type).ToListAsync();
+        Assert.Equal([AlertType.LowGpa], types);
         Assert.False(await db.Alerts.AnyAsync(a => a.Student.StudentNumber == "S2"));
     }
 
@@ -289,17 +289,17 @@ public class ObisSyncServiceTests(TestDatabaseFixture fixture) : IAsyncLifetime
         var snapshot = BaseSnapshot();
         snapshot = snapshot with
         {
-            // Öğrenci adı değişti ama veride tanımsız bir derse kayıt var -> tüm senkronizasyon geri alınmalı
+            // Öğrenci adı değişti ama veride tanımsız bir döneme ait sonuç var -> tüm senkronizasyon geri alınmalı
             Students = snapshot.Students.Select(s => s.StudentNumber == "S1" ? s with { LastName = "Değişti" } : s).ToList(),
-            Enrollments = [.. snapshot.Enrollments, new("S1", "YOK999", "2026-2027", TermSeason.Fall, null, EnrollmentStatus.Enrolled, 1, 0, 4)]
+            TermResults = [.. snapshot.TermResults, new("S1", "2039-2040", TermSeason.Fall, 2.00m, 30)]
         };
 
         var result = await RunSyncAsync(snapshot);
 
         Assert.False(result.Succeeded);
-        // Doğrulayıcı yazmadan önce yakalar; mesaj kural ve sayı söyler, kayıt anahtarı (öğrenci no, ders kodu) içermez
-        Assert.Contains("Ders kaydı: 1 kayıtta ders bilinmiyor", result.ErrorMessage);
-        Assert.DoesNotContain("YOK999", result.ErrorMessage);
+        // Doğrulayıcı yazmadan önce yakalar; mesaj kural ve sayı söyler, kayıt anahtarı (öğrenci no, dönem) içermez
+        Assert.Contains("Dönem sonucu: 1 kayıtta dönem bilinmiyor", result.ErrorMessage);
+        Assert.DoesNotContain("2039", result.ErrorMessage);
         Assert.DoesNotContain("S1", result.ErrorMessage);
         await using var db = fixture.CreateContext();
         Assert.Equal("Yılmaz", (await db.Students.SingleAsync(s => s.StudentNumber == "S1")).LastName);
@@ -309,17 +309,17 @@ public class ObisSyncServiceTests(TestDatabaseFixture fixture) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Course_dropped_in_source_is_removed()
+    public async Task Term_result_removed_in_source_is_removed()
     {
         await RunSyncAsync(BaseSnapshot());
         var snapshot = BaseSnapshot();
-        snapshot = snapshot with { Enrollments = snapshot.Enrollments.Where(e => e.StudentNumber != "S1").ToList() };
+        snapshot = snapshot with { TermResults = snapshot.TermResults.Where(r => r.StudentNumber != "S1").ToList() };
 
         await RunSyncAsync(snapshot);
 
         await using var db = fixture.CreateContext();
-        Assert.False(await db.StudentCourseEnrollments.AnyAsync(e => e.Student.StudentNumber == "S1"));
-        Assert.True(await db.StudentCourseEnrollments.AnyAsync(e => e.Student.StudentNumber == "S2"));
+        Assert.False(await db.StudentTermResults.AnyAsync(r => r.Student.StudentNumber == "S1"));
+        Assert.True(await db.StudentTermResults.AnyAsync(r => r.Student.StudentNumber == "S2"));
     }
 
     /// <summary>Bölüm yetkilisinin elle yaptığı atamayı taklit eder (eski atamayı kapat, Manual atama aç).</summary>
@@ -357,16 +357,20 @@ public class ObisSyncServiceTests(TestDatabaseFixture fixture) : IAsyncLifetime
         ],
         Students:
         [
-            new("S1", "Mehmet", "Yılmaz", "331100", 3, StudentStatus.Active, "s1@test.local", new DateOnly(2024, 9, 1), 1.84m, 120),
-            new("S2", "Zeynep", "Arslan", "331100", 2, StudentStatus.Active, "s2@test.local", new DateOnly(2025, 9, 1), 3.10m, 60)
+            new("S1", "Mehmet", "Yılmaz", "331100", 3, StudentStatus.Active, "s1@test.local", new DateOnly(2024, 9, 1), 1.84m, 120,
+                CurrentTermEcts: 30),
+            new("S2", "Zeynep", "Arslan", "331100", 2, StudentStatus.Active, "s2@test.local", new DateOnly(2025, 9, 1), 3.10m, 60,
+                CurrentTermEcts: 24)
         ],
-        Terms: [new("2026-2027", TermSeason.Fall, new DateOnly(2026, 9, 15), new DateOnly(2027, 1, 20))],
-        Courses: [new("BM305", "Veritabanı Yönetim Sistemleri", 4, 6)],
-        TermResults: [],
-        Enrollments:
+        Terms:
         [
-            new("S1", "BM305", "2026-2027", TermSeason.Fall, null, EnrollmentStatus.Enrolled, 2, 3, 4),
-            new("S2", "BM305", "2026-2027", TermSeason.Fall, null, EnrollmentStatus.Enrolled, 1, 0, 4)
+            new("2025-2026", TermSeason.Spring, new DateOnly(2026, 2, 16), new DateOnly(2026, 6, 20)),
+            new("2026-2027", TermSeason.Fall, new DateOnly(2026, 9, 15), new DateOnly(2027, 1, 20))
+        ],
+        TermResults:
+        [
+            new("S1", "2025-2026", TermSeason.Spring, 1.70m, 24),
+            new("S2", "2025-2026", TermSeason.Spring, 3.20m, 30)
         ],
         AdvisorAssignments:
         [

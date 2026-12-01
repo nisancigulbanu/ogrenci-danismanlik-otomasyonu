@@ -1,9 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using OgrenciDanismanlik.Application.Appointments;
 using OgrenciDanismanlik.Application.Common;
-using OgrenciDanismanlik.Application.Curricula;
 using OgrenciDanismanlik.Application.Students;
-using OgrenciDanismanlik.Application.Terms;
 using OgrenciDanismanlik.Domain;
 using OgrenciDanismanlik.Domain.Entities;
 using OgrenciDanismanlik.Domain.Enums;
@@ -24,8 +22,6 @@ public class AdvisorDashboardService(
     IApplicationDbContext db,
     IStudentAccessPolicy accessPolicy,
     ICurrentUser currentUser,
-    ICurriculumProgressCalculator curriculumProgress,
-    ITermCalendar termCalendar,
     IAppClock clock) : IAdvisorDashboardService
 {
     public async Task<ServiceResult<AdvisorDashboard>> GetAsync(CancellationToken cancellationToken = default)
@@ -58,17 +54,10 @@ public class AdvisorDashboardService(
             .ToListAsync(cancellationToken);
         var attentionIds = attention.Select(s => s.Id).ToList();
 
-        // Kapanmamış uyarılar; ders tekrarında kaçıncı alış o anki ders kaydından okunur (K-33)
+        // Kapanmamış uyarılar; GANO uyarıda saklanmaz, öğrencinin o anki değeri gösterilir (K-33)
         var alerts = await db.Alerts.AsNoTracking()
             .Where(a => attentionIds.Contains(a.StudentId) && a.ResolvedAt == null)
-            .Select(a => new
-            {
-                a.StudentId, a.Type, Undiscussed = a.DiscussedAt == null,
-                Attempt = db.StudentCourseEnrollments
-                    .Where(e => e.StudentId == a.StudentId && e.TermId == a.TermId && e.CourseId == a.CourseId)
-                    .Select(e => (int?)e.AttemptNumber)
-                    .FirstOrDefault()
-            })
+            .Select(a => new { a.StudentId, a.Type, Undiscussed = a.DiscussedAt == null })
             .ToListAsync(cancellationToken);
         var alertsByStudent = alerts.ToLookup(a => a.StudentId);
 
@@ -93,10 +82,8 @@ public class AdvisorDashboardService(
                 .GroupBy(a => a.Type)
                 .Select(g => new DashboardAlertGroup(
                     g.Key, g.Count(), g.Count(a => a.Undiscussed),
-                    g.Key == AlertType.LowGpa ? s.Gpa : null,
-                    g.Key == AlertType.CourseRepeat ? g.Max(a => a.Attempt) : null,
-                    MissingCount: null))))));
-        var top = await WithMissingCountsAsync(ordered.Take(AdvisorDashboardRules.ListLimit).ToList(), cancellationToken);
+                    g.Key == AlertType.LowGpa ? s.Gpa : null))))));
+        var top = ordered.Take(AdvisorDashboardRules.ListLimit).ToList();
 
         var planned = AdvisorDashboardRules.OrderPlanned(followUps
             .Where(f => f.Note.NextMeetingDate is not null)
@@ -146,29 +133,4 @@ public class AdvisorDashboardService(
         query.Take(limit).Select(a => new DashboardAppointment(
             a.Id, a.StudentId, a.Student.StudentNumber, a.Student.FirstName, a.Student.LastName,
             a.Date, a.StartTime, a.MeetingType, a.Topic, a.CreatedAt));
-
-    /// <summary>
-    /// Eksik ders rozetindeki sayı saklanmaz; yalnızca gösterilen öğrenciler için müfredattan canlı hesaplanır
-    /// (uyarı detayıyla aynı kural: CurriculumRules.CountForAlert).
-    /// </summary>
-    private async Task<IReadOnlyList<DashboardStudent>> WithMissingCountsAsync(
-        IReadOnlyList<DashboardStudent> students, CancellationToken cancellationToken)
-    {
-        var ids = students.Where(s => s.Alerts.Any(a => a.Type == AlertType.MissingMandatoryCourses)).Select(s => s.Id).ToList();
-        if (ids.Count == 0)
-        {
-            return students;
-        }
-        var term = await termCalendar.GetCurrentTermAsync(cancellationToken);
-        var progress = await curriculumProgress.CalculateAsync(ids, term, cancellationToken);
-        return students.Select(s => !progress.TryGetValue(s.Id, out var p)
-                ? s
-                : s with
-                {
-                    Alerts = s.Alerts.Select(a => a.Type == AlertType.MissingMandatoryCourses
-                        ? a with { MissingCount = CurriculumRules.CountForAlert(p.Missing) }
-                        : a).ToList()
-                })
-            .ToList();
-    }
 }

@@ -45,7 +45,7 @@ describe('danışman ana sayfası', () => {
     ).toBeTruthy()
     expect(screen.getByLabelText('Danışmanlıktaki öğrenci: 24, OBS')).toBeTruthy()
     expect(screen.getByText('GANO 1.95')).toBeTruthy()
-    expect(screen.getByText('+2')).toBeTruthy()
+    expect(screen.getByText('+1')).toBeTruthy()
     expect(screen.getByText('Gecikti')).toBeTruthy()
     expect(await screen.findByText('2 belge incelemenizi bekliyor.')).toBeTruthy()
     // Sekme rozeti: bekleyen talep sayısı
@@ -136,14 +136,12 @@ describe('öğrenci detayı', () => {
     expect(screen.getByLabelText('GANO: 1.95, 2.00 altı')).toBeTruthy()
     expect(screen.getByLabelText('Son dönem: 2.40')).toBeTruthy()
     expect(colorOf(screen.getByText('1.87'))).toBe(colors.warning)
-    expect(screen.getByText('Devamsızlık: 3 / 4')).toBeTruthy()
-    expect(await screen.findByText('BM305 Veritabanı Yönetimi')).toBeTruthy()
-    expect(screen.getByText('Geçemedi')).toBeTruthy()
-    expect(screen.getByText(/planlandığı yarıyıl geçti/)).toBeTruthy()
+    expect(screen.getByLabelText('Bu dönem (2026 Güz): 6 AKTS')).toBeTruthy()
+    // Ders listesi, devamsızlık ve müfredat kapsam dışıdır (5.9)
+    expect(screen.queryByText(/Devamsızlık|Müfredat|aldığı dersler/)).toBeNull()
 
     expect(await screen.findByText('GANO 2.00 altına düştü')).toBeTruthy()
     expect(screen.getByText('Görüşülmedi')).toBeTruthy()
-    expect(screen.getByText('Görüşüldü (5 Kas 2026)')).toBeTruthy()
 
     expect(await screen.findByText('Öğrenciyle paylaşıldı')).toBeTruthy()
     expect(screen.getByText('Takip · 18 Kas 2026')).toBeTruthy()
@@ -247,8 +245,6 @@ describe('görüşme notu formu', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Görüşme tarihi: Bugün' }))
     await fireEvent.press(screen.getByRole('radio', { name: 'Online' }))
     await fireEvent.changeText(screen.getByLabelText('Görüşme özeti'), ' Ders planı konuşuldu. ')
-    // Yalnızca görüşülmemiş uyarı seçilebilir
-    expect(screen.queryByRole('checkbox', { name: /Devamsızlık sınırına yakın/ })).toBeNull()
     await fireEvent.press(await screen.findByRole('checkbox', { name: 'GANO 2.00 altına düştü — GANO 1.95' }))
     await fireEvent.press(screen.getByRole('checkbox', { name: 'Öğrenciyle paylaş' }))
     await fireEvent.press(screen.getByRole('checkbox', { name: 'Takip gerekiyor' }))

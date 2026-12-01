@@ -58,9 +58,7 @@ public class AdvisorDashboardApiTests(TestDatabaseFixture fixture) : IAsyncLifet
         Assert.Equal(10, dashboard.StudentCount);
         Assert.Equal((1, 4), (dashboard.MinClassYear, dashboard.MaxClassYear));
         Assert.Equal(7, dashboard.AttentionCount);
-        Assert.Equal(
-            [AlertType.LowGpa, AlertType.AbsenceNearLimit, AlertType.CourseRepeat, AlertType.MissingMandatoryCourses],
-            dashboard.AttentionAlertTypes);
+        Assert.Equal([AlertType.LowGpa], dashboard.AttentionAlertTypes);
         var all = dashboard.AttentionStudents.Select(s => s.Id).ToList();
         Assert.DoesNotContain(_seed.Inactive.Id, all);
         Assert.DoesNotContain(_seed.Reassigned.Id, all);
@@ -88,7 +86,7 @@ public class AdvisorDashboardApiTests(TestDatabaseFixture fixture) : IAsyncLifet
     {
         var dashboard = await GetAsync(AdvisorA1);
 
-        // 1) görüşülmemiş uyarısı olanlar, sayısı çoktan aza: Ali (3), Can (2), Berk (1)
+        // 1) görüşülmemiş uyarısı olanlar, son görüşme eskiden yeniye: Ali (görüşme yok), Can (30 gün önce), Berk (10 gün önce)
         // 2) yalnızca görüşülmüş uyarısı / takip işareti olanlar, son görüşme eskiden yeniye: Deniz (görüşme yok), Ece (20 gün önce)
         Assert.Equal(
             [_seed.Ali.Id, _seed.Can.Id, _seed.Berk.Id, _seed.Deniz.Id, _seed.Ece.Id],
@@ -96,19 +94,16 @@ public class AdvisorDashboardApiTests(TestDatabaseFixture fixture) : IAsyncLifet
 
         var ali = dashboard.AttentionStudents[0];
         Assert.Null(ali.LastMeetingDate);
-        Assert.Equal([AlertType.LowGpa, AlertType.AbsenceNearLimit], ali.Alerts.Select(a => a.Type));
-        Assert.Equal(1.84m, ali.Alerts[0].Gpa);
-        Assert.Equal((2, 2), (ali.Alerts[1].Count, ali.Alerts[1].UndiscussedCount));
+        var aliAlert = Assert.Single(ali.Alerts);
+        Assert.Equal((AlertType.LowGpa, 1.84m, 1, 1), (aliAlert.Type, aliAlert.Gpa, aliAlert.Count, aliAlert.UndiscussedCount));
 
         var berk = dashboard.AttentionStudents[2];
         Assert.Equal(Today.AddDays(-10), berk.LastMeetingDate);
-        Assert.Equal(2, berk.Alerts.Single().MaxAttempt);
+        Assert.Equal(1.70m, berk.Alerts.Single().Gpa);                    // GANO uyarıda saklanmaz, canlı okunur
 
-        // Can: ders tekrarı (3. alış) ana rozet, eksik ders sayısı müfredattan canlı hesaplanır (MAT101)
         var can = dashboard.AttentionStudents[1];
-        Assert.Equal([AlertType.CourseRepeat, AlertType.MissingMandatoryCourses], can.Alerts.Select(a => a.Type));
-        Assert.Equal(3, can.Alerts[0].MaxAttempt);
-        Assert.Equal(1, can.Alerts[1].MissingCount);
+        Assert.Equal(Today.AddDays(-30), can.LastMeetingDate);
+        Assert.Equal(1.95m, can.Alerts.Single().Gpa);
 
         // Deniz: yalnızca görüşülmüş GANO uyarısı
         var deniz = dashboard.AttentionStudents[3];
@@ -158,9 +153,9 @@ public class AdvisorDashboardApiTests(TestDatabaseFixture fixture) : IAsyncLifet
 
     /// <summary>
     /// A1'in aktif öğrencileri (10):
-    /// Ali (3. sınıf): görüşülmemiş GANO + iki derste devamsızlık uyarısı, görüşme yok.
-    /// Berk (4): görüşülmemiş ders tekrarı (2. alış), son görüşme 10 gün önce.
-    /// Can (2): görüşülmemiş ders tekrarı (3. alış) + eksik zorunlu ders (MAT101), son görüşme 30 gün önce.
+    /// Ali (3. sınıf): görüşülmemiş GANO uyarısı (1.84), görüşme yok.
+    /// Berk (4): görüşülmemiş GANO uyarısı (1.70), son görüşme 10 gün önce.
+    /// Can (2): görüşülmemiş GANO uyarısı (1.95), son görüşme 30 gün önce.
     /// Deniz (1): yalnızca görüşülmüş GANO uyarısı. Ece / Gül / Fatih: yalnızca takip işareti (3 gün önce / bugün / 5 gün sonra).
     /// Hakan: eski notta takip var, en son notta yok. Irmak: kapanmış uyarı. Jale: hiçbir şey.
     /// Sayılmayanlar: pasif öğrenci, A2'ye yeniden atanmış öğrenci (ikisinin de açık uyarısı var); A2'nin öğrencisi.
@@ -171,16 +166,13 @@ public class AdvisorDashboardApiTests(TestDatabaseFixture fixture) : IAsyncLifet
         var bm = new Department { Code = "BM", Name = "Bilgisayar Mühendisliği", FacultyName = "Mühendislik Fakültesi" };
         var previous = new Term { AcademicYear = "2025-2026", Season = TermSeason.Spring, StartDate = Today.AddDays(-200), EndDate = Today.AddDays(-40) };
         var current = new Term { AcademicYear = "2026-2027", Season = TermSeason.Fall, StartDate = Today.AddDays(-20), EndDate = Today.AddDays(60) };
-        var math = new Course { Code = "MAT101", Name = "Matematik I", Credit = 4, Ects = 6 };
-        var databases = new Course { Code = "BM305", Name = "Veritabanı Yönetim Sistemleri", Credit = 4, Ects = 6 };
-        var networks = new Course { Code = "BM309", Name = "Bilgisayar Ağları", Credit = 3, Ects = 5 };
         var a1 = TestData.Advisor("A1", bm);
         a1.FirstName = "Ayşe";
         var a2 = TestData.Advisor("A2", bm);
 
         var ali = Student("220201034", "Ali", bm, 3, 1.84m);
-        var berk = Student("210201001", "Berk", bm, 4);
-        var can = Student("240201002", "Can", bm, 2);
+        var berk = Student("210201001", "Berk", bm, 4, 1.70m);
+        var can = Student("240201002", "Can", bm, 2, 1.95m);
         var deniz = Student("250201003", "Deniz", bm, 1, 1.90m);
         var ece = Student("230201004", "Ece", bm, 2);
         var fatih = Student("230201005", "Fatih", bm, 2);
@@ -193,7 +185,7 @@ public class AdvisorDashboardApiTests(TestDatabaseFixture fixture) : IAsyncLifet
         var reassigned = Student("230201011", "Lale", bm, 2);
         var others = Student("230201012", "Mert", bm, 2);
 
-        db.AddRange(bm, previous, current, math, databases, networks, a1, a2,
+        db.AddRange(bm, previous, current, a1, a2,
             ali, berk, can, deniz, ece, fatih, gul, hakan, irmak, jale, inactive, reassigned, others);
         foreach (var s in new[] { ali, berk, can, deniz, ece, fatih, gul, hakan, irmak, jale, inactive })
         {
@@ -203,24 +195,12 @@ public class AdvisorDashboardApiTests(TestDatabaseFixture fixture) : IAsyncLifet
         ended.EndDate = Today.AddDays(-5);
         db.AdvisorAssignments.AddRange(ended, TestData.Assignment(reassigned, a2), TestData.Assignment(others, a2));
 
-        // MAT101 bu dönem açık (Ali alıyor); Can (2. sınıf, 3. yarıyıl) geçemediği MAT101'i almıyor
-        db.StudentCourseEnrollments.AddRange(
-            Enrollment(ali, math, current, 1), Enrollment(ali, networks, current, 1), Enrollment(ali, databases, current, 1),
-            Enrollment(berk, databases, current, 2),
-            Enrollment(can, databases, current, 3),
-            new StudentCourseEnrollment { Student = can, Course = math, Term = previous, Status = EnrollmentStatus.Failed, AttemptNumber = 1 });
-        var curriculum = new Curriculum { Department = bm, Name = "BM Lisans", GraduationEcts = 240, UpdatedAt = DateTime.UtcNow };
-        curriculum.Courses.Add(new CurriculumCourse { Course = math, Semester = 1, IsMandatory = true });
-        db.Curricula.Add(curriculum);
         await db.SaveChangesAsync();
 
         db.Alerts.AddRange(
             Alert(ali, AlertType.LowGpa, current),
-            Alert(ali, AlertType.AbsenceNearLimit, current, networks),
-            Alert(ali, AlertType.AbsenceNearLimit, current, databases),
-            Alert(berk, AlertType.CourseRepeat, current, databases),
-            Alert(can, AlertType.CourseRepeat, current, databases),
-            Alert(can, AlertType.MissingMandatoryCourses, current),
+            Alert(berk, AlertType.LowGpa, current),
+            Alert(can, AlertType.LowGpa, current),
             Alert(deniz, AlertType.LowGpa, current, discussed: true),
             Alert(irmak, AlertType.LowGpa, current, resolved: true),
             Alert(inactive, AlertType.LowGpa, current),
@@ -254,15 +234,9 @@ public class AdvisorDashboardApiTests(TestDatabaseFixture fixture) : IAsyncLifet
         return student;
     }
 
-    private static StudentCourseEnrollment Enrollment(Student student, Course course, Term term, int attempt) => new()
+    private static Alert Alert(Student student, AlertType type, Term term, bool discussed = false, bool resolved = false) => new()
     {
-        Student = student, Course = course, Term = term, Status = EnrollmentStatus.Enrolled, AttemptNumber = attempt,
-        AbsenceCount = 0, AbsenceLimit = 4
-    };
-
-    private static Alert Alert(Student student, AlertType type, Term term, Course? course = null, bool discussed = false, bool resolved = false) => new()
-    {
-        StudentId = student.Id, Type = type, TermId = term.Id, CourseId = course?.Id, CreatedAt = DateTime.UtcNow.AddDays(-1),
+        StudentId = student.Id, Type = type, TermId = term.Id, CreatedAt = DateTime.UtcNow.AddDays(-1),
         DiscussedAt = discussed ? DateTime.UtcNow : null, ResolvedAt = resolved ? DateTime.UtcNow : null
     };
 

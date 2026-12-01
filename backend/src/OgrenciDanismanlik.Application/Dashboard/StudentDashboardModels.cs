@@ -5,22 +5,8 @@ using OgrenciDanismanlik.Domain.Enums;
 namespace OgrenciDanismanlik.Application.Dashboard;
 
 /// <summary>
-/// Bu dönemki bir ders. AbsenceNearLimit: devamsızlık sınırına bir hafta (veya daha az) kaldı; öğrencinin derse gitmesi
-/// için bilmesi gereken bilgi olduğundan gösterilir. GANO eşiği ise öğrenciye hiç dönmez (K-34).
-/// </summary>
-public sealed record StudentCourseSummary(
-    string Code,
-    string Name,
-    int Ects,
-    bool IsRepeat,
-    int? AbsenceCount,
-    int? AbsenceLimit,
-    bool AbsenceNearLimit);
-
-/// <summary>
-/// Akademik özet (OBİS verisi + müfredat karşılaştırması). Eşik, uyarı ve "Dikkat" bilgisi içermez.
-/// MissingMandatoryCount: geçilmemiş zorunlu derslerin tamamı (sonraki yarıyıllar dahil, K-41);
-/// OverdueMandatoryCount: bunlardan planlandığı yarıyıl geride kalmış olanlar.
+/// Akademik özet (OBİS verisi). Eşik, uyarı ve "Dikkat" bilgisi içermez (K-34). Ders ve not listesi kapsam dışıdır (5.9):
+/// CurrentTermEcts OBİS'ten toplam olarak gelir; GraduationEcts bölüm ayarıdır.
 /// </summary>
 public sealed record StudentAcademicSummary(
     int ClassYear,
@@ -30,12 +16,6 @@ public sealed record StudentAcademicSummary(
     int GraduationEcts,
     string? CurrentTermLabel,
     int CurrentTermEcts,
-    IReadOnlyList<StudentCourseSummary> CurrentCourses,
-    bool HasCurriculum,
-    int MandatoryCount,
-    int MandatoryPassed,
-    int MissingMandatoryCount,
-    int OverdueMandatoryCount,
     DateTime? ObisLastSyncedAt);
 
 /// <summary>Ana sayfadaki randevu satırı (yaklaşan randevu veya yanıt bekleyen saat önerisi).</summary>

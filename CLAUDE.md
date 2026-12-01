@@ -12,7 +12,7 @@
 
 ## Temel tasarım ilkeleri (bozulmamalı)
 
-1. **OBİS salt okunurdur.** Resmi öğrenci verisinin sahibi OBİS'tir. Sistem OBİS'e hiçbir zaman veri yazmaz. OBİS kaynaklı tablolar (Students, Advisors, Courses, StudentCourseEnrollments, devamsızlık) uygulama tarafından düzenlenmez; yalnızca senkronizasyon servisi günceller.
+1. **OBİS salt okunurdur.** Resmi öğrenci verisinin sahibi OBİS'tir. Sistem OBİS'e hiçbir zaman veri yazmaz. OBİS kaynaklı tablolar (Departments, Students, Advisors, Terms, StudentTermResults) uygulama tarafından düzenlenmez; yalnızca senkronizasyon servisi günceller.
 2. **Veri kaynağı soyutlanmıştır.** OBİS erişimi `IObisDataSource` arayüzü (Application) arkasındadır; implementasyonlar Infrastructure'da. Geliştirmede `HttpObisDataSource`, OBİS'i taklit eden ayrı servisten (`*.ObisMock`) veri çeker; testlerde aynı sahte veri uygulama içinde üretilir (`FakeObisDataSource`). Gerçek servis gelince yalnızca adres ve sözleşme uyarlanır. OBİS verisi veritabanına yalnızca `ObisSyncService` üzerinden girer.
 3. **Yetki kontrolü sunucuda yapılır.** "Danışman yalnızca kendisine aktif olarak atanmış öğrencileri görür" gibi kurallar backend'de (Application katmanı / policy) uygulanır; web ve mobil sadece arayüzü gizler, güvenliğe güvenmez.
 4. **En az yetki & KVKK.** TC kimlik no modele eklenmez. Öğrenci bilgi formundaki kişisel ve sağlık verileri (fotoğraf, adres, telefon, engel, aile ve gelir) yalnızca danışmanlık ve burs değerlendirmesi için, KVKK metnindeki açık rızayla tutulur. Bu verileri yalnızca öğrencinin kendisi, aktif danışmanı ve bölüm başkanı görür (K-125). Kritik işlemler (giriş, öğrenci kaydı görüntüleme, kayıt değişikliği) `AuditLogs` tablosuna yazılır; formun değerleri log'a yazılmaz.
@@ -85,7 +85,7 @@ python tools/kabul-testi/senaryolar.py    # Senaryo 1–7, 56 kontrol (sahte OB�
 
 ## Test beklentileri
 
-- **İş kuralları için birim testi (xUnit):** danışman atama (aynı anda tek aktif atama), uyarı kuralları (GANO eşiği, devamsızlık sınırına 1 hafta kala, ikinci ders tekrarı), eksik ders hesabı, randevu çakışması.
+- **İş kuralları için birim testi (xUnit):** danışman atama (aynı anda tek aktif atama), uyarı kuralı (GANO eşiği), bölüm ayarları, burs puanı, randevu çakışması. Ders listesi, not, devamsızlık ve müfredat kapsam dışıdır (5.9, K-137).
 - **Yetki testleri (WebApplicationFactory):** her rol yalnızca izinli veriye erişir; ör. bir danışman başka danışmanın öğrencisini göremez, öğrenci paylaşılmamış görüşme notunu göremez.
 - Yeni bir iş kuralı veya endpoint eklerken ilgili testi de ekle.
 

@@ -12,7 +12,7 @@ import { errorText, useAppointmentMutation } from '../../hooks/mutations'
 import { useRefreshOnFocus } from '../../hooks/useRefreshOnFocus'
 import { appointmentSubtitle, formatDayLong, formatTime } from '../../lib/appointments'
 import { formatGpa, formatLongDateWithWeekday } from '../../lib/format'
-import { absenceText, homeSummary, mandatoryNote } from '../../lib/studentHome'
+import { homeSummary } from '../../lib/studentHome'
 import { colors, fontSizes, spacing } from '../../theme'
 import { go } from '../../lib/nav'
 
@@ -172,7 +172,7 @@ function DocumentsCard({ corrections, pending }: { corrections: number; pending:
   )
 }
 
-/** OBİS verisi: gri panel. GANO nötr gösterilir (eşik öğrenciye dönmez); yalnızca devamsızlığı sınıra yakın dersler vurgulanır. */
+/** OBİS verisi: gri panel. GANO nötr gösterilir (eşik öğrenciye dönmez, K-34). Ders listesi ve notlar kapsam dışıdır (5.9). */
 function AcademicSummary({ academic }: { academic: StudentAcademicSummary }) {
   return (
     <ObsPanel title="Akademik özet" lastSyncedAt={academic.obisLastSyncedAt}>
@@ -181,35 +181,11 @@ function AcademicSummary({ academic }: { academic: StudentAcademicSummary }) {
         <StatTile label="Son dönem" value={formatGpa(academic.lastTermGpa)} />
         <StatTile label="AKTS" value={academic.totalEcts} suffix={`/ ${academic.graduationEcts}`} />
         <StatTile
-          label="Geçilen zorunlu ders"
-          value={academic.hasCurriculum ? academic.mandatoryPassed : '—'}
-          suffix={academic.hasCurriculum ? `/ ${academic.mandatoryCount}` : undefined}
+          label={academic.currentTermLabel ? `Bu dönem (${academic.currentTermLabel})` : 'Bu dönem'}
+          value={academic.currentTermEcts}
+          suffix="AKTS"
         />
       </View>
-      <EmptyText>{mandatoryNote(academic)}</EmptyText>
-
-      <SubTitle>
-        {academic.currentTermLabel ? `Bu dönem aldığınız dersler (${academic.currentTermLabel})` : 'Bu dönem aldığınız dersler'}
-      </SubTitle>
-      {academic.currentCourses.length === 0 ? <EmptyText>Bu dönem ders kaydınız yok.</EmptyText> : null}
-      {academic.currentCourses.map((course) => (
-        <View key={course.code} style={styles.course}>
-          <View style={styles.courseTop}>
-            <AppText weight="semibold" style={styles.flex}>
-              {course.name}
-            </AppText>
-            {course.isRepeat ? <Badge>Tekrar</Badge> : null}
-          </View>
-          <AppText style={styles.muted}>
-            {course.code} · {course.ects} AKTS
-          </AppText>
-          <View style={styles.row}>
-            <AppText style={course.absenceNearLimit ? styles.warningText : styles.secondary}>Devamsızlık: {absenceText(course)}</AppText>
-            {course.absenceNearLimit ? <Badge tone="warning">Sınıra yakın</Badge> : null}
-          </View>
-        </View>
-      ))}
-      <EmptyText>Toplam {academic.currentTermEcts} AKTS. Devamsızlık sınırı derse göre OBİS'ten gelir.</EmptyText>
     </ObsPanel>
   )
 }

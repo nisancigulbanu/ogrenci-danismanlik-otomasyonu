@@ -1,5 +1,5 @@
 // Web'deki web/src/lib/studentHome.ts dosyasının kopyası (mobilde kullanılan kısım). Biri değişirse diğeri de güncellenir.
-import type { StudentAcademicSummary, StudentDashboard } from '../api/types'
+import type { StudentDashboard } from '../api/types'
 import { formatDayLong, formatTime } from './appointments'
 
 /**
@@ -21,19 +21,4 @@ export function homeSummary(
     parts.push(`Sıradaki randevunuz ${formatDayLong(next.date)}, ${formatTime(next.startTime)}`)
   }
   return parts.length > 0 ? parts.join(' · ') : 'Bekleyen bir işiniz yok'
-}
-
-/**
- * "Zorunlu dersler" kutusunun alt notu. Gelecek yarıyılların dersleri doğal olarak eksiktir; yalnızca planlandığı
- * yarıyılı geride kalmış olanların sayısı yazılır (nötr metin, K-41).
- */
-export function mandatoryNote(academic: Pick<StudentAcademicSummary, 'hasCurriculum' | 'overdueMandatoryCount'>): string {
-  if (!academic.hasCurriculum) return 'Bölüm müfredatı henüz girilmedi'
-  if (academic.overdueMandatoryCount === 0) return 'Planlanan yarıyılı geçmiş ders yok'
-  return `${academic.overdueMandatoryCount} dersin planlandığı yarıyıl geride kaldı`
-}
-
-/** Devamsızlık hücresi: "3 / 4"; OBİS'te devamsızlık tutulmayan derste "—". */
-export function absenceText(course: { absenceCount: number | null; absenceLimit: number | null }): string {
-  return course.absenceCount === null || course.absenceLimit === null ? '—' : `${course.absenceCount} / ${course.absenceLimit}`
 }

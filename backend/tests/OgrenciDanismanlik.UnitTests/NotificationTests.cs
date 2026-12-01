@@ -57,8 +57,8 @@ public class NotificationTextsTests
     [Fact]
     public void Alert_summary_lists_types_in_fixed_order()
     {
-        var text = AlertsSummary(4, [AlertType.CourseRepeat, AlertType.LowGpa]);
-        Assert.Equal("4 öğrencide yeni uyarı: GANO, ders tekrarı", text.Body);
+        var text = AlertsSummary(4, [AlertType.LowGpa]);
+        Assert.Equal("4 öğrencide yeni uyarı: GANO", text.Body);
         Assert.Equal("/ogrencilerim?durum=dikkat", text.Link);
     }
 }
@@ -75,23 +75,35 @@ public class NotificationRulesTests
         var first = NotificationRules.Merge(null, [3, 1, 3], [AlertType.LowGpa]);
         Assert.Equal([1, 3], first.StudentIds);
 
-        var merged = NotificationRules.Merge(first, [3, 7], [AlertType.LowGpa, AlertType.AbsenceNearLimit]);
+        var merged = NotificationRules.Merge(first, [3, 7], [AlertType.LowGpa, AlertType.LowGpa]);
         Assert.Equal([1, 3, 7], merged.StudentIds);   // öğrenci 3'ün ikinci uyarısı sayıyı artırmaz
-        Assert.Equal([AlertType.LowGpa, AlertType.AbsenceNearLimit], merged.AlertTypes);
+        Assert.Equal([AlertType.LowGpa], merged.AlertTypes);
     }
 
     [Fact]
     public void Payload_round_trips_and_bad_json_is_ignored()
     {
-        var payload = NotificationRules.Merge(null, [5, 2], [AlertType.CourseRepeat]);
+        var payload = NotificationRules.Merge(null, [5, 2], [AlertType.LowGpa]);
         var json = NotificationRules.Serialize(payload);
 
         var back = NotificationRules.Deserialize(json)!;
         Assert.Equal(payload.StudentIds, back.StudentIds);
         Assert.Equal(payload.AlertTypes, back.AlertTypes);
-        Assert.Contains("CourseRepeat", json);
+        Assert.Contains("LowGpa", json);
         Assert.Null(NotificationRules.Deserialize("{bozuk"));
         Assert.Null(NotificationRules.Deserialize(null));
+    }
+
+    [Fact]
+    public void Payload_with_removed_alert_type_is_ignored_and_summary_starts_over()
+    {
+        // 5.9'da kaldırılan türler eski özetlerde metin olarak durabilir; okunamayan özet yok sayılır (hata vermez)
+        Assert.Null(NotificationRules.Deserialize("""{"studentIds":[1,2],"alertTypes":["LowGpa","CourseRepeat"]}"""));
+
+        var merged = NotificationRules.Merge(NotificationRules.Deserialize("""{"studentIds":[1],"alertTypes":["AbsenceNearLimit"]}"""),
+            [4], [AlertType.LowGpa]);
+        Assert.Equal([4], merged.StudentIds);
+        Assert.Equal([AlertType.LowGpa], merged.AlertTypes);
     }
 
     [Fact]

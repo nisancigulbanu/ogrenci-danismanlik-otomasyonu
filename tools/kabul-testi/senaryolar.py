@@ -77,8 +77,11 @@ check("başka danışmanın öğrencisinin detayı 403", advisor.get(f"/api/stud
 print("\n== Senaryo 2: görüşme notu")
 s, detail = advisor.get(f"/api/students/{student_id}")
 check("öğrenci detayı ve OBİS bilgileri", s == 200 and detail.get("gpa") is not None)
-s, progress = advisor.get(f"/api/students/{student_id}/curriculum-progress")
-check("eksik dersler hesaplanır", s == 200 and "missing" in progress)
+# 5.9: ders listesi, ders notları ve müfredat kapsam dışı; OBİS yalnızca toplamları verir
+check("ders/not uçları yok, detayda yalnızca toplamlar",
+      advisor.get(f"/api/students/{student_id}/transcript")[0] == 404
+      and advisor.get(f"/api/students/{student_id}/curriculum-progress")[0] == 404
+      and "currentCourses" not in detail and isinstance(detail.get("currentTermEcts"), int))
 check("geçmiş görüşmeler listelenir", len(items(advisor.get(f"/api/students/{student_id}/meeting-notes"))) > 0)
 alerts = advisor.get(f"/api/students/{student_id}/alerts")[1]["items"]
 open_alerts = [a["id"] for a in alerts if a["discussedAt"] is None]
@@ -179,10 +182,10 @@ check("öğrenciye 'danışmanınız değişti' bildirimi",
       any(x["type"] == "AdvisorChanged" for x in items(moved_client.get("/api/notifications?pageSize=5"))))
 
 print("\n== Senaryo 6: riskli öğrencilerin otomatik tespiti")
-settings = admin.get("/api/settings/alerts")[1]
-base = {k: settings[k] for k in ("gpaThreshold", "absenceMarginWeeks", "repeatAttemptThreshold", "missingCourseThreshold")}
+settings = admin.get("/api/settings/department")[1]
+base = {k: settings[k] for k in ("gpaThreshold", "graduationEcts")}
 before = advisor.get("/api/advisor/dashboard")[1]["attentionCount"]
-s, _ = admin.put("/api/settings/alerts", {**base, "gpaThreshold": 3.0})
+s, _ = admin.put("/api/settings/department", {**base, "gpaThreshold": 3.0})
 raised = advisor.get("/api/advisor/dashboard")[1]
 check("eşik yükselince uyarılar yeniden değerlendirilir", s == 200 and raised["attentionCount"] > before)
 target = next(st for st in raised["attentionStudents"] if "LowGpa" in str(st["alerts"]))
@@ -191,8 +194,8 @@ check("kurala takılan öğrencide açık uyarı", low["discussedAt"] is None)
 s, _ = advisor.post(f"/api/students/{target['id']}/meeting-notes", {**private, "summary": "Kabul testi: GANO", "discussedAlertIds": [low["id"]]})
 low = next(a for a in advisor.get(f"/api/students/{target['id']}/alerts")[1]["items"] if a["id"] == low["id"])
 check("görüşme notuyla uyarı 'görüşüldü'", s in (200, 201) and low["discussedAt"] is not None)
-check("danışman eşiği değiştiremez (403)", advisor.put("/api/settings/alerts", base)[0] == 403)
-check("eşik eski değerine döndü", admin.put("/api/settings/alerts", base)[0] == 200)
+check("danışman eşiği değiştiremez (403)", advisor.put("/api/settings/department", base)[0] == 403)
+check("eşik eski değerine döndü", admin.put("/api/settings/department", base)[0] == 200)
 
 print("\n== Senaryo 7: verilerin OBİS'ten güncellenmesi (sistem yöneticisi)")
 sysadmin = Client("sistem.yonetici")    # Auth:SystemAdminEmails listesinde

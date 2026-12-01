@@ -7,7 +7,6 @@ import { mockFetch, renderApp, session, user, emptyDocumentsHandler, emptyAppoin
 
 const advisorSession = { 'POST /api/auth/refresh': () => ({ status: 200, body: session() }) }
 const noNotes = {
-  'GET /api/students/1/curriculum-progress': () => ({ status: 200, body: { hasCurriculum: false, curriculumName: null, graduationEcts: 240, totalEcts: 0, mandatoryCount: 0, mandatoryPassed: 0, currentSemester: 5, missing: [] } }),
   ...emptyDocumentsHandler,
   ...emptyAppointmentsHandler,
   'GET /api/students/1/alerts': () => ({ status: 200, body: { items: [], followUp: null, gpaThreshold: 2 } }),
@@ -65,10 +64,6 @@ const detail: StudentDetail = {
   termResults: [
     { academicYear: '2024-2025', season: 'Fall', label: '2024 Güz', termGpa: 2.62, ectsEarned: 30 },
     { academicYear: '2024-2025', season: 'Spring', label: '2025 Bahar', termGpa: 1.71, ectsEarned: 24 },
-  ],
-  currentCourses: [
-    { code: 'BM305', name: 'Veritabanı Yönetim Sistemleri', ects: 6, attemptNumber: 2, isRepeat: true, absenceCount: 1, absenceLimit: 4, letterGrade: null, absenceNearLimit: false },
-    { code: 'BM309', name: 'Bilgisayar Ağları', ects: 5, attemptNumber: 1, isRepeat: false, absenceCount: 3, absenceLimit: 4, letterGrade: null, absenceNearLimit: true },
   ],
   advisor: { id: 1, title: 'Dr. Öğr. Üyesi', firstName: 'Ayşe', lastName: 'Kaya', email: 'ayse.kaya@ornek.edu.tr' },
   obisLastSyncedAt: '2026-11-17T00:00:00Z',
@@ -258,7 +253,7 @@ describe('Bölüm başkanı öğrenci detayı', () => {
     // Bilgi formu kartı (5.4): öğrenci henüz doldurmadı
     expect(await screen.findByText('Öğrenci formu henüz doldurmadı.')).toBeInTheDocument()
 
-    // Randevu işlem bağlantıları ve müfredat (ders) kartı bölüm başkanına gösterilmez
+    // Randevu işlem bağlantıları bölüm başkanına gösterilmez
     expect(screen.queryByRole('link', { name: 'Randevular ekranı' })).not.toBeInTheDocument()
     expect(calls.some((c) => c.key.endsWith('/curriculum-progress'))).toBe(false)
   })
@@ -280,10 +275,10 @@ describe('Öğrenci detay', () => {
     expect(screen.queryByText('Mezun olabilir')).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Danışman geçmişi' })).toBeInTheDocument()
 
-    const courses = screen.getByRole('table')
-    expect(within(courses).getByText('Tekrar')).toBeInTheDocument()
-    expect(within(courses).getByText('3 / 4').closest('td')).toHaveTextContent('(sınıra yakın)')
-    expect(within(courses).getByText('1 / 4').closest('td')).not.toHaveTextContent('sınıra yakın')
+    expect(screen.getByText('Bu dönem (2026 Güz)').parentElement).toHaveTextContent('11 AKTS')
+
+    // Ders listesi, transkript ve müfredat kapsam dışıdır (5.9)
+    expect(screen.queryByText(/Bu dönem aldığı dersler|transkript|Müfredat|Devamsızlık/i)).not.toBeInTheDocument()
 
     expect(screen.getByText('2025 Bahar').closest('li')).toHaveTextContent('1.71 (2.00 altı)')
   })
@@ -335,31 +330,6 @@ describe('Öğrenci detay', () => {
     // Bilgi formu ve fotoğraf, başlık ve kart için birer kez istenir
     expect(calls.filter((c) => c.key === 'GET /api/students/1/photo')).toHaveLength(1)
     expect(calls.filter((c) => c.key === 'GET /api/students/1/info-form')).toHaveLength(1)
-  })
-
-  it('opens and closes the transcript', async () => {
-    mockFetch({
-      ...advisorSession,
-      'GET /api/students/1': () => ({ status: 200, body: detail }),
-      ...noNotes,
-      'GET /api/students/1/transcript': () => ({
-        status: 200,
-        body: {
-          studentId: 1, studentNumber: '220201034', fullName: 'Mehmet Yılmaz', gpa: 1.84,
-          terms: [{ academicYear: '2024-2025', season: 'Fall', label: '2024 Güz', termGpa: 2.62,
-            courses: [{ code: 'BM305', name: 'Veritabanı Yönetim Sistemleri', credit: 4, ects: 6, letterGrade: 'FF', status: 'Failed', attemptNumber: 1 }] }],
-        },
-      }),
-    })
-    renderApp('/ogrencilerim/1')
-
-    await userEvent.click(await screen.findByRole('button', { name: 'Tam transkripti görüntüle' }))
-
-    const dialog = await screen.findByRole('dialog', { name: 'Transkript · Mehmet Yılmaz' })
-    expect(await within(dialog).findByText('FF')).toBeInTheDocument()
-    expect(within(dialog).getByText('FF').closest('td')).toHaveTextContent('(kaldı)')
-    await userEvent.keyboard('{Escape}')
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('shows the student appointments with status badges, paging and a note link for completed ones', async () => {

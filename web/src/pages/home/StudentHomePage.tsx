@@ -15,10 +15,9 @@ import { ObsPanel } from '../../components/ObsPanel'
 import { PageHeader } from '../../components/PageHeader'
 import { Spinner } from '../../components/Spinner'
 import { StatTile } from '../../components/StatTile'
-import tableStyles from '../../components/Table.module.css'
 import { appointmentSubtitle, formatDayLong, formatTime } from '../../lib/appointments'
 import { formatGpa, formatLongDateWithWeekday } from '../../lib/format'
-import { absenceText, homeSummary, mandatoryNote } from '../../lib/studentHome'
+import { homeSummary } from '../../lib/studentHome'
 import { errorText, useAppointmentMutation } from '../appointments/useAppointmentMutation'
 import { SharedNoteEntry, SharedNotesDialog } from './SharedNotes'
 import styles from './StudentHomePage.module.css'
@@ -82,7 +81,10 @@ function Home({ data }: { data: StudentDashboard }) {
   )
 }
 
-/** OBİS verisi: gri çerçeve. GANO nötr gösterilir (eşik öğrenciye dönmez); yalnızca devamsızlığı sınıra yakın dersler vurgulanır. */
+/**
+ * OBİS verisi: gri çerçeve. GANO nötr gösterilir (eşik öğrenciye dönmez, K-34). Ders listesi ve notlar kapsam dışıdır (5.9);
+ * yalnızca OBİS'in verdiği toplamlar gösterilir.
+ */
 function AcademicSummary({ academic }: { academic: StudentAcademicSummary }) {
   return (
     <ObsPanel title="Akademik özet" lastSyncedAt={academic.obisLastSyncedAt}>
@@ -91,61 +93,11 @@ function AcademicSummary({ academic }: { academic: StudentAcademicSummary }) {
         <StatTile label="Son dönem" value={formatGpa(academic.lastTermGpa)} />
         <StatTile label="AKTS" value={academic.totalEcts} suffix={`/ ${academic.graduationEcts}`} />
         <StatTile
-          label="Geçilen zorunlu ders"
-          value={academic.hasCurriculum ? academic.mandatoryPassed : '—'}
-          suffix={academic.hasCurriculum ? `/ ${academic.mandatoryCount}` : undefined}
+          label={academic.currentTermLabel ? `Bu dönem (${academic.currentTermLabel})` : 'Bu dönem'}
+          value={academic.currentTermEcts}
+          suffix="AKTS"
         />
       </div>
-      <p className={styles.tileNote}>{mandatoryNote(academic)}</p>
-
-      <Card
-        className={styles.coursesCard}
-        title={academic.currentTermLabel ? `Bu dönem aldığınız dersler (${academic.currentTermLabel})` : 'Bu dönem aldığınız dersler'}
-      >
-        {academic.currentCourses.length === 0 ? (
-          <p className={styles.empty}>Bu dönem ders kaydınız yok.</p>
-        ) : (
-          <div className={tableStyles.scroll}>
-            <table className={tableStyles.table}>
-              <thead>
-                <tr>
-                  <th scope="col">Kod</th>
-                  <th scope="col">Ders</th>
-                  <th scope="col">AKTS</th>
-                  <th scope="col">Devamsızlık</th>
-                </tr>
-              </thead>
-              <tbody>
-                {academic.currentCourses.map((course) => (
-                  <tr key={course.code}>
-                    <td className={tableStyles.numeric}>{course.code}</td>
-                    <td className={tableStyles.strong}>
-                      {course.name}
-                      {course.isRepeat ? (
-                        <>
-                          {' '}
-                          <Badge>Tekrar</Badge>
-                        </>
-                      ) : null}
-                    </td>
-                    <td className={tableStyles.numeric}>{course.ects}</td>
-                    <td className={`${tableStyles.numeric} ${course.absenceNearLimit ? tableStyles.warningText : ''}`}>
-                      {absenceText(course)}
-                      {course.absenceNearLimit ? (
-                        <>
-                          {' '}
-                          <Badge tone="warning">Sınıra yakın</Badge>
-                        </>
-                      ) : null}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        <p className={styles.note}>Toplam {academic.currentTermEcts} AKTS. Devamsızlık sınırı derse göre OBİS'ten gelir.</p>
-      </Card>
     </ObsPanel>
   )
 }

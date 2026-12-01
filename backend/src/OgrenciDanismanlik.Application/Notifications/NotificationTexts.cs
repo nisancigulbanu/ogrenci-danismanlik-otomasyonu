@@ -122,8 +122,6 @@ public static class NotificationTexts
     private static string AlertWord(AlertType type) => type switch
     {
         AlertType.LowGpa => "GANO",
-        AlertType.AbsenceNearLimit => "devamsızlık",
-        AlertType.CourseRepeat => "ders tekrarı",
-        _ => "eksik ders"
+        _ => type.ToString()
     };
 }

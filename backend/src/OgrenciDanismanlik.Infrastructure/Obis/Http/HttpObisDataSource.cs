@@ -37,7 +37,6 @@ public sealed class HttpObisDataSource(HttpClient http, IOptionsMonitor<ObisOpti
         var basics = new Dictionary<string, (StudentDto Student, string DepartmentCode)>();
         var assignments = new List<ObisAdvisorAssignment>();
         var termResults = new List<ObisTermResult>();
-        var enrollments = new List<ObisEnrollment>();
 
         foreach (var code in codes)
         {
@@ -66,12 +65,9 @@ public sealed class HttpObisDataSource(HttpClient http, IOptionsMonitor<ObisOpti
                 }
             }
 
-            // Geçici: ders/not verisi (yol haritası 9. adımda kaldırılacak)
-            termResults.AddRange((await GetListAsync<TermResultDto>($"api/legacy/departments/{Uri.EscapeDataString(code)}/term-results", "dönem sonuçları", cancellationToken))
+            // Dönem ortalamaları (DNO) ve dönemde kazanılan AKTS; ders ve not listesi alınmaz (5.9)
+            termResults.AddRange((await GetListAsync<TermResultDto>($"api/departments/{Uri.EscapeDataString(code)}/term-results", "dönem sonuçları", cancellationToken))
                 .Select(r => new ObisTermResult(r.StudentNumber, r.AcademicYear, r.Season, r.TermGpa, r.EctsEarned)));
-            enrollments.AddRange((await GetListAsync<EnrollmentDto>($"api/legacy/departments/{Uri.EscapeDataString(code)}/enrollments", "ders kayıtları", cancellationToken))
-                .Select(e => new ObisEnrollment(e.StudentNumber, e.CourseCode, e.AcademicYear, e.Season, e.LetterGrade, e.Status,
-                    e.AttemptNumber, e.AbsenceCount, e.AbsenceLimit)));
         }
 
         var statuses = await GetAcademicStatusesAsync(basics.Keys, settings.Http.MaxParallelRequests, cancellationToken);
@@ -82,16 +78,15 @@ public sealed class HttpObisDataSource(HttpClient http, IOptionsMonitor<ObisOpti
                 var a = statuses[b.Student.StudentNumber];
                 return new ObisStudent(b.Student.StudentNumber, b.Student.FirstName, b.Student.LastName, b.DepartmentCode, a.ClassYear,
                     a.Status, b.Student.Email, b.Student.EnrolledOn, a.Gpa, a.TotalEcts,
-                    a.EducationType, a.CanGraduate, a.HasDisciplinaryPenalty, a.ExceedsNormalDuration);
+                    a.EducationType, a.CanGraduate, a.HasDisciplinaryPenalty, a.ExceedsNormalDuration, a.CurrentTermEcts);
             })
             .ToList();
 
-        var terms = (await GetListAsync<TermDto>("api/legacy/terms", "dönemler", cancellationToken))
+        // Akademik takvim: üst çubuktaki dönem ve uyarıların dönemi
+        var terms = (await GetListAsync<TermDto>("api/terms", "dönemler", cancellationToken))
             .Select(t => new ObisTerm(t.AcademicYear, t.Season, t.StartDate, t.EndDate)).ToList();
-        var courses = (await GetListAsync<CourseDto>("api/legacy/courses", "dersler", cancellationToken))
-            .Select(c => new ObisCourse(c.Code, c.Name, c.Credit, c.Ects)).ToList();
 
-        return new ObisSnapshot(departments, advisors, students, terms, courses, termResults, enrollments, assignments);
+        return new ObisSnapshot(departments, advisors, students, terms, termResults, assignments);
     }
 
     /// <summary>Her öğrencinin akademik durumu; istekler sınırlı sayıda paralel gönderilir (servisi boğmamak için).</summary>
@@ -166,11 +161,8 @@ public sealed class HttpObisDataSource(HttpClient http, IOptionsMonitor<ObisOpti
         string StudentNumber, string FirstName, string LastName, string Email, DateOnly EnrolledOn, DateOnly AdvisorStartDate);
     private sealed record AcademicStatusDto(
         string StudentNumber, string DepartmentCode, StudentStatus Status, int ClassYear, EducationType EducationType,
-        decimal? Gpa, int TotalEcts, bool CanGraduate, bool HasDisciplinaryPenalty, bool ExceedsNormalDuration);
+        decimal? Gpa, int TotalEcts, bool CanGraduate, bool HasDisciplinaryPenalty, bool ExceedsNormalDuration,
+        int CurrentTermEcts);
     private sealed record TermDto(string AcademicYear, TermSeason Season, DateOnly StartDate, DateOnly EndDate);
-    private sealed record CourseDto(string Code, string Name, int Credit, int Ects);
     private sealed record TermResultDto(string StudentNumber, string AcademicYear, TermSeason Season, decimal TermGpa, int EctsEarned);
-    private sealed record EnrollmentDto(
-        string StudentNumber, string CourseCode, string AcademicYear, TermSeason Season, string? LetterGrade,
-        EnrollmentStatus Status, int AttemptNumber, int? AbsenceCount, int? AbsenceLimit);
 }

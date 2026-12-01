@@ -50,9 +50,6 @@ public class TestDatabaseFixture : IAsyncLifetime
         await db.Alerts.ExecuteDeleteAsync();
         await db.MeetingNotes.ExecuteDeleteAsync();
         await db.AdvisorAssignments.ExecuteDeleteAsync();
-        await db.CurriculumCourses.ExecuteDeleteAsync();
-        await db.Curricula.ExecuteDeleteAsync();
-        await db.StudentCourseEnrollments.ExecuteDeleteAsync();
         await db.StudentTermResults.ExecuteDeleteAsync();
         await db.StudentInfoForms.ExecuteDeleteAsync();
         await db.StudentScholarships.ExecuteDeleteAsync();
@@ -61,10 +58,9 @@ public class TestDatabaseFixture : IAsyncLifetime
         // Bölüm başkanı bir danışmana bağlıdır; danışmanlar silinmeden önce bağ kaldırılır
         await db.Departments.ExecuteUpdateAsync(u => u.SetProperty(d => d.HeadAdvisorId, (int?)null));
         await db.Advisors.ExecuteDeleteAsync();
-        await db.DepartmentAlertSettings.ExecuteDeleteAsync();
+        await db.DepartmentSettings.ExecuteDeleteAsync();
         await db.ScholarshipScoringSettings.ExecuteDeleteAsync();
         await db.Departments.ExecuteDeleteAsync();
-        await db.Courses.ExecuteDeleteAsync();
         await db.Terms.ExecuteDeleteAsync();
         await db.AuditLogs.ExecuteDeleteAsync();
         await db.SyncRuns.ExecuteDeleteAsync();

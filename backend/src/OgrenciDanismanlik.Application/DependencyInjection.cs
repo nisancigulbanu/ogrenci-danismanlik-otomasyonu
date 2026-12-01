@@ -3,7 +3,6 @@ using OgrenciDanismanlik.Application.AdvisorAssignments;
 using OgrenciDanismanlik.Application.Alerts;
 using OgrenciDanismanlik.Application.Appointments;
 using OgrenciDanismanlik.Application.Common;
-using OgrenciDanismanlik.Application.Curricula;
 using OgrenciDanismanlik.Application.Dashboard;
 using OgrenciDanismanlik.Application.Documents;
 using OgrenciDanismanlik.Application.InfoForms;
@@ -11,6 +10,7 @@ using OgrenciDanismanlik.Application.MeetingNotes;
 using OgrenciDanismanlik.Application.Notifications;
 using OgrenciDanismanlik.Application.Obis;
 using OgrenciDanismanlik.Application.Scholarships;
+using OgrenciDanismanlik.Application.Settings;
 using OgrenciDanismanlik.Application.Students;
 using OgrenciDanismanlik.Application.Terms;
 
@@ -32,11 +32,7 @@ public static class DependencyInjection
         services.AddScoped<IAdvisorAssignmentService, AdvisorAssignmentService>();
         services.AddScoped<IAlertEvaluator, AlertEvaluator>();
         services.AddScoped<IAlertService, AlertService>();
-        services.AddScoped<ICurriculumResolver, DepartmentCurriculumResolver>();
-        services.AddScoped<IOfferedCourses, EnrollmentBasedOfferedCourses>();
-        services.AddScoped<ICurriculumProgressCalculator, CurriculumProgressCalculator>();
-        services.AddScoped<ICurriculumService, CurriculumService>();
-        services.AddScoped<IStudentCurriculumService, StudentCurriculumService>();
+        services.AddScoped<IDepartmentSettingsService, DepartmentSettingsService>();
         services.AddScoped<IAdvisorDashboardService, AdvisorDashboardService>();
         services.AddScoped<IStudentDashboardService, StudentDashboardService>();
         services.AddScoped<IAvailabilityService, AvailabilityService>();

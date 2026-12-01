@@ -1,16 +1,14 @@
 import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { ApiError } from '../../api/client'
 import { studentsApi } from '../../api/students'
-import type { CurrentCourse, StudentDetail } from '../../api/types'
+import type { StudentDetail } from '../../api/types'
 import { Alert } from '../../components/Alert'
 import { Badge } from '../../components/Badge'
 import { Card } from '../../components/Card'
 import { ObsPanel } from '../../components/ObsPanel'
 import { Spinner } from '../../components/Spinner'
 import { StatTile } from '../../components/StatTile'
-import tableStyles from '../../components/Table.module.css'
 import { TermGpaChart } from '../../components/TermGpaChart'
 import { newNoteValuesFrom } from '../../lib/appointments'
 import { DocumentsTable } from '../documents/AdvisorDocumentsPage'
@@ -21,11 +19,9 @@ import { PhotoOrAvatar } from '../infoForm/PhotoCard'
 import { AdvisorHistoryCard } from './AdvisorHistoryCard'
 import { ScholarshipScoreCard } from './ScholarshipScoreCard'
 import { AlertsCard } from './AlertsCard'
-import { CurriculumProgressCard } from './CurriculumProgressCard'
 import styles from './StudentDetailPage.module.css'
 import { MeetingNotesCard } from './MeetingNotesTimeline'
 import { StudentAppointmentsCard } from './StudentAppointmentsCard'
-import { TranscriptDialog } from './TranscriptDialog'
 
 type DetailMode = 'advisor' | 'department'
 
@@ -74,7 +70,6 @@ function StudentDetailView({ student, mode }: { student: StudentDetail; mode: De
   const [searchParams, setSearchParams] = useSearchParams()
   // Tamamlanan randevudan "Görüşme notu yaz" ile gelindiyse not formu tarih, tür ve konu dolu açılır (yalnızca danışman)
   const newNoteValues = isAdvisor ? newNoteValuesFrom(searchParams) : undefined
-  const [showTranscript, setShowTranscript] = useState(false)
   const name = `${student.firstName} ${student.lastName}`
   // Fotoğraf bilgisi bilgi formu yanıtında (InfoFormCard ile aynı sorgu anahtarı: tek istek atılır)
   const infoForm = useQuery({ queryKey: ['info-form', student.id], queryFn: () => infoFormsApi.getForStudent(student.id) })
@@ -128,28 +123,16 @@ function StudentDetailView({ student, mode }: { student: StudentDetail; mode: De
             <StatTile label="GANO" value={formatGpa(student.gpa)} warning={gpaAtRisk} warningText={`${threshold.toFixed(2)} altı`} />
             <StatTile label="Son dönem" value={formatGpa(student.lastTermGpa)} warning={lastTermAtRisk} warningText={`${threshold.toFixed(2)} altı`} />
             <StatTile label="AKTS" value={student.totalEcts} suffix={`/ ${student.graduationEcts}`} />
-            <StatTile label="Bu dönem" value={student.currentTermEcts} suffix="AKTS" />
+            <StatTile label={student.currentTermLabel ? `Bu dönem (${student.currentTermLabel})` : 'Bu dönem'} value={student.currentTermEcts} suffix="AKTS" />
           </div>
         </div>
 
-        <div className={styles.obsGrid}>
-          <Card title={student.currentTermLabel ? `Bu dönem aldığı dersler (${student.currentTermLabel})` : 'Bu dönem aldığı dersler'}>
-            <CurrentCoursesTable courses={student.currentCourses} />
-            <button type="button" className={styles.linkButton} onClick={() => setShowTranscript(true)}>
-              Tam transkripti görüntüle
-            </button>
-          </Card>
+        {/* Ders listesi, ders notları ve müfredat kapsam dışıdır (5.9); OBİS yalnızca toplamları verir */}
+        <div className={styles.termChart}>
           <Card title="Dönem ortalamaları">
             <TermGpaChart results={student.termResults} threshold={threshold} />
           </Card>
         </div>
-        {/* OBS ders kayıtları + bölüm müfredatı karşılaştırması (rapor F8). Ders ekranları 5.9'da kaldırılacağı için
-            bölüm başkanına açılmadı. */}
-        {isAdvisor ? (
-          <div className={styles.fullWidth}>
-            <CurriculumProgressCard studentId={student.id} />
-          </div>
-        ) : null}
       </ObsPanel>
 
       {/* Danışmanlık verileri: beyaz kartlar, OBS çerçevesinin dışında */}
@@ -177,53 +160,6 @@ function StudentDetailView({ student, mode }: { student: StudentDetail; mode: De
       {/* Öğrencinin ilettiği belgeler (3.2); danışman buradan da inceler, bölüm başkanı yalnızca görüntüler */}
       <DocumentsTable title="Belgeler" view="All" empty="Öğrenci henüz belge iletmedi." studentId={student.id} />
 
-      {showTranscript ? <TranscriptDialog studentId={student.id} studentName={name} onClose={() => setShowTranscript(false)} /> : null}
-    </div>
-  )
-}
-
-function CurrentCoursesTable({ courses }: { courses: CurrentCourse[] }) {
-  if (courses.length === 0) {
-    return <p className={styles.placeholder}>Bu dönem ders kaydı yok.</p>
-  }
-  return (
-    <div className={tableStyles.scroll}>
-      <table className={tableStyles.table}>
-        <thead>
-          <tr>
-            <th scope="col">Kod</th>
-            <th scope="col">Ders</th>
-            <th scope="col">AKTS</th>
-            <th scope="col">Devamsızlık</th>
-          </tr>
-        </thead>
-        <tbody>
-          {courses.map((course) => {
-            // Sınıra bir hafta (veya daha az) kaldıysa turuncu
-            const nearLimit =
-              course.absenceNearLimit
-            return (
-              <tr key={course.code}>
-                <td className={tableStyles.numeric}>{course.code}</td>
-                <td className={tableStyles.strong}>
-                  {course.name}
-                  {course.isRepeat ? (
-                    <>
-                      {' '}
-                      <Badge>Tekrar</Badge>
-                    </>
-                  ) : null}
-                </td>
-                <td className={tableStyles.numeric}>{course.ects}</td>
-                <td className={`${tableStyles.numeric} ${nearLimit ? tableStyles.warningText : ''}`}>
-                  {course.absenceCount === null ? '—' : `${course.absenceCount} / ${course.absenceLimit}`}
-                  {nearLimit ? <span className="visually-hidden"> (sınıra yakın)</span> : null}
-                </td>
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
     </div>
   )
 }

@@ -59,11 +59,5 @@ public static class DemoDataSeeder
         {
             logger.LogInformation("{Count} demo bildirim eklendi.", notifications);
         }
-
-        var curriculumCourses = await DemoCurriculumSeeder.SeedAsync(db, scope.ServiceProvider.GetRequiredService<TimeProvider>());
-        if (curriculumCourses > 0)
-        {
-            logger.LogInformation("Demo müfredat yüklendi: {Count} ders.", curriculumCourses);
-        }
     }
 }

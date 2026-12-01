@@ -56,7 +56,7 @@ public static partial class ObisSnapshotValidator
         errors.AddIf("Öğrenci", "bölüm kodu bilinmiyor", s.Students, x => !string.IsNullOrWhiteSpace(x.DepartmentCode) && !departments.Contains(x.DepartmentCode));
         errors.AddIf("Öğrenci", $"sınıf {MinClassYear}–{MaxClassYear} dışında", s.Students, x => x.ClassYear is < MinClassYear or > MaxClassYear);
         errors.AddIf("Öğrenci", "GANO 0–4 dışında", s.Students, x => x.Gpa is < 0 or > MaxGpa);
-        errors.AddIf("Öğrenci", "AKTS negatif", s.Students, x => x.TotalEcts < 0);
+        errors.AddIf("Öğrenci", "AKTS negatif", s.Students, x => x.TotalEcts < 0 || x.CurrentTermEcts < 0);
         errors.AddIf("Öğrenci", "e-posta biçimi geçersiz", s.Students, x => !IsEmail(x.Email));
         if (emailDomains is { } studentDomains)
         {
@@ -74,27 +74,12 @@ public static partial class ObisSnapshotValidator
         errors.AddIf("Dönem", "başlangıç tarihi bitişten önce değil", s.Terms, t => t.StartDate >= t.EndDate);
         var terms = Keys(s.Terms, t => $"{t.AcademicYear}/{t.Season}");
 
-        // Dersler
-        Required(errors, "Ders", s.Courses, c => [c.Code, c.Name]);
-        Duplicates(errors, "Ders", "ders kodu", s.Courses, c => c.Code);
-        errors.AddIf("Ders", "kredi veya AKTS negatif", s.Courses, c => c.Credit < 0 || c.Ects < 0);
-        var courses = Keys(s.Courses, c => c.Code);
-
         // Dönem sonuçları
         errors.AddIf("Dönem sonucu", "öğrenci bilinmiyor", s.TermResults, r => !students.Contains(r.StudentNumber));
         errors.AddIf("Dönem sonucu", "dönem bilinmiyor", s.TermResults, r => !terms.Contains($"{r.AcademicYear}/{r.Season}"));
         errors.AddIf("Dönem sonucu", "dönem ortalaması 0–4 dışında", s.TermResults, r => r.TermGpa is < 0 or > MaxGpa);
         errors.AddIf("Dönem sonucu", "AKTS negatif", s.TermResults, r => r.EctsEarned < 0);
         Duplicates(errors, "Dönem sonucu", "öğrenci ve dönem", s.TermResults, r => $"{r.StudentNumber}/{r.AcademicYear}/{r.Season}");
-
-        // Ders kayıtları
-        errors.AddIf("Ders kaydı", "öğrenci bilinmiyor", s.Enrollments, e => !students.Contains(e.StudentNumber));
-        errors.AddIf("Ders kaydı", "ders bilinmiyor", s.Enrollments, e => !courses.Contains(e.CourseCode));
-        errors.AddIf("Ders kaydı", "dönem bilinmiyor", s.Enrollments, e => !terms.Contains($"{e.AcademicYear}/{e.Season}"));
-        errors.AddIf("Ders kaydı", "alış sayısı 1'den küçük", s.Enrollments, e => e.AttemptNumber < 1);
-        // Sınırı aşan devamsızlık geçerli veridir (öğrenci devamsızlıktan kalmış olabilir); yalnızca negatif değer hatadır
-        errors.AddIf("Ders kaydı", "devamsızlık veya sınırı negatif", s.Enrollments, e => e.AbsenceCount < 0 || e.AbsenceLimit < 0);
-        Duplicates(errors, "Ders kaydı", "öğrenci, ders ve dönem", s.Enrollments, e => $"{e.StudentNumber}/{e.CourseCode}/{e.AcademicYear}/{e.Season}");
 
         // Danışman eşleşmeleri
         errors.AddIf("Danışman eşleşmesi", "öğrenci bilinmiyor", s.AdvisorAssignments, a => !students.Contains(a.StudentNumber));

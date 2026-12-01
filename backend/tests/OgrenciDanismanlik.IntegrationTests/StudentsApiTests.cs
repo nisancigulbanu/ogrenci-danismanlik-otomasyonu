@@ -107,14 +107,27 @@ public class StudentsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
         Assert.Equal(1.62m, detail.LastTermGpa);
         Assert.Equal(240, detail.GraduationEcts);
         Assert.Equal([1.50m, 1.62m], detail.TermResults.Select(r => r.TermGpa));      // kronolojik
-        Assert.Equal(11, detail.CurrentTermEcts);
+        Assert.Equal(11, detail.CurrentTermEcts);                                     // OBİS'ten toplam olarak (5.9)
+        Assert.Equal("2025 Güz", detail.CurrentTermLabel);
         Assert.Equal(DateTimeKind.Utc, detail.ObisLastSyncedAt!.Value.Kind);        // JSON'da "Z" ile döner
         Assert.Equal("A1", detail.Advisor!.LastName);
+    }
 
-        var repeat = Assert.Single(detail.CurrentCourses, c => c.Code == "BM305");
-        Assert.True(repeat.IsRepeat);
-        var absence = Assert.Single(detail.CurrentCourses, c => c.Code == "BM311");
-        Assert.Equal((3, 4), (absence.AbsenceCount, absence.AbsenceLimit));
+    [Fact]
+    public async Task Course_and_grade_endpoints_are_out_of_scope()
+    {
+        // Hoca: "Öğrencinin aldığı dersler ve ders notları gösterilmeyecek" (5.9); uçlar kaldırıldı
+        var client = await TestUsers.ClientForAsync(fixture.Factory, "ayse.kaya");
+        var admin = await TestUsers.ClientForAsync(fixture.Factory, "bolum.admin");
+
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/students/{_seed.Mehmet.Id}/transcript")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/students/{_seed.Mehmet.Id}/curriculum-progress")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync("/api/curriculum")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync("/api/courses")).StatusCode);
+
+        // Detayın JSON'unda ders listesi alanı yoktur
+        var json = await client.GetStringAsync($"/api/students/{_seed.Mehmet.Id}");
+        Assert.DoesNotContain("currentCourses", json);
     }
 
     [Fact]
@@ -136,7 +149,6 @@ public class StudentsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
         var client = await TestUsers.ClientForAsync(fixture.Factory, "ayse.kaya");
 
         Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync($"/api/students/{_seed.OtherAdvisorsStudent.Id}")).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync($"/api/students/{_seed.OtherAdvisorsStudent.Id}/transcript")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/api/students/999999")).StatusCode);
     }
 
@@ -179,21 +191,6 @@ public class StudentsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
         var client = await TestUsers.ClientForAsync(fixture.Factory, "sistem.admin");
 
         Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/students")).StatusCode);
-    }
-
-    [Fact]
-    public async Task Transcript_groups_courses_by_term()
-    {
-        var client = await TestUsers.ClientForAsync(fixture.Factory, "ayse.kaya");
-
-        var transcript = (await client.GetFromJsonAsync<Transcript>($"/api/students/{_seed.Mehmet.Id}/transcript", TestUsers.Json))!;
-
-        Assert.Equal(3, transcript.Terms.Count);
-        var first = transcript.Terms[0];
-        Assert.Equal(1.50m, first.TermGpa);
-        var failed = Assert.Single(first.Courses);
-        Assert.Equal(("BM305", "FF", EnrollmentStatus.Failed), (failed.Code, failed.LetterGrade, failed.Status));
-        Assert.Equal(2, transcript.Terms[^1].Courses.Count);                 // bu dönem
     }
 
     private static async Task<PagedResult<StudentListItem>> GetListAsync(HttpClient client, string url)
@@ -249,17 +246,12 @@ public class StudentsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
         var older = new Term { AcademicYear = "2024-2025", Season = TermSeason.Fall, StartDate = today.AddDays(-400), EndDate = today.AddDays(-280) };
         var previous = new Term { AcademicYear = "2024-2025", Season = TermSeason.Spring, StartDate = today.AddDays(-250), EndDate = today.AddDays(-130) };
         var current = new Term { AcademicYear = "2025-2026", Season = TermSeason.Fall, StartDate = today.AddDays(-30), EndDate = today.AddDays(60) };
-        var bm305 = new Course { Code = "BM305", Name = "Veritabanı Yönetim Sistemleri", Credit = 4, Ects = 6 };
-        var bm309 = new Course { Code = "BM309", Name = "Bilgisayar Ağları", Credit = 3, Ects = 5 };
+        db.Terms.AddRange(older, previous, current);
+        mehmet.CurrentTermEcts = 11;
 
         db.StudentTermResults.AddRange(
             new StudentTermResult { Student = mehmet, Term = older, TermGpa = 1.50m, EctsEarned = 0 },
             new StudentTermResult { Student = mehmet, Term = previous, TermGpa = 1.62m, EctsEarned = 20 });
-        db.StudentCourseEnrollments.AddRange(
-            new StudentCourseEnrollment { Student = mehmet, Course = bm305, Term = older, LetterGrade = "FF", Status = EnrollmentStatus.Failed, AttemptNumber = 1 },
-            new StudentCourseEnrollment { Student = mehmet, Course = bm309, Term = previous, LetterGrade = "DD", Status = EnrollmentStatus.Passed, AttemptNumber = 1 },
-            new StudentCourseEnrollment { Student = mehmet, Course = bm305, Term = current, Status = EnrollmentStatus.Enrolled, AttemptNumber = 2, AbsenceCount = 1, AbsenceLimit = 4 },
-            new StudentCourseEnrollment { Student = mehmet, Course = new Course { Code = "BM311", Name = "Yazılım Mühendisliği", Credit = 3, Ects = 5 }, Term = current, Status = EnrollmentStatus.Enrolled, AttemptNumber = 1, AbsenceCount = 3, AbsenceLimit = 4 });
         db.SyncRuns.Add(new SyncRun { Source = "Test", StartedAt = DateTime.UtcNow, FinishedAt = DateTime.UtcNow, Succeeded = true });
         await db.SaveChangesAsync();
 

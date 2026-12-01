@@ -270,7 +270,6 @@ public class MeetingNotesApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
         string[] urls =
         [
             $"/api/students/{id}",
-            $"/api/students/{id}/transcript",
             $"/api/students/{id}/meeting-notes",
             $"/api/students/{id}/advisor-assignments",
             $"/api/students/{id}/alerts",

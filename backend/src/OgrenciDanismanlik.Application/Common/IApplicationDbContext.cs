@@ -13,16 +13,12 @@ public interface IApplicationDbContext
     DbSet<Department> Departments { get; }
     DbSet<Student> Students { get; }
     DbSet<Advisor> Advisors { get; }
-    DbSet<Course> Courses { get; }
     DbSet<StudentTermResult> StudentTermResults { get; }
-    DbSet<StudentCourseEnrollment> StudentCourseEnrollments { get; }
     DbSet<Term> Terms { get; }
-    DbSet<Curriculum> Curricula { get; }
-    DbSet<CurriculumCourse> CurriculumCourses { get; }
     DbSet<AdvisorAssignment> AdvisorAssignments { get; }
     DbSet<MeetingNote> MeetingNotes { get; }
     DbSet<Alert> Alerts { get; }
-    DbSet<DepartmentAlertSettings> DepartmentAlertSettings { get; }
+    DbSet<DepartmentSettings> DepartmentSettings { get; }
     DbSet<AdvisorAvailability> AdvisorAvailabilities { get; }
     DbSet<Appointment> Appointments { get; }
     DbSet<Document> Documents { get; }

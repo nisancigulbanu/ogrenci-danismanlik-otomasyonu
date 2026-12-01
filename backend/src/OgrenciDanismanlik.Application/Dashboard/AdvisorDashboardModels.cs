@@ -4,16 +4,14 @@ namespace OgrenciDanismanlik.Application.Dashboard;
 
 /// <summary>
 /// Öğrencinin kapanmamış uyarılarının türe göre özeti (panel rozeti için).
-/// Değerler saklanmaz, canlı okunur (K-33): Gpa → LowGpa, MaxAttempt → CourseRepeat, MissingCount → MissingMandatoryCourses.
+/// Değer saklanmaz, canlı okunur (K-33): Gpa → LowGpa.
 /// UndiscussedCount: henüz bir görüşmede ele alınmamış uyarı sayısı.
 /// </summary>
 public sealed record DashboardAlertGroup(
     AlertType Type,
     int Count,
     int UndiscussedCount,
-    decimal? Gpa,
-    int? MaxAttempt,
-    int? MissingCount);
+    decimal? Gpa);
 
 /// <summary>
 /// "Dikkat gerektiren öğrenciler" listesindeki satır. Alerts öncelik sırasındadır; ilki ana rozettir.

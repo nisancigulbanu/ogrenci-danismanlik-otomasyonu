@@ -13,19 +13,13 @@ public class ObisSnapshotValidatorTests
         Advisors: [new("A1", "Dr. Öğr. Üyesi", "Ayşe", "Kaya", "331100", "ayse.kaya@selcuk.edu.tr")],
         Students:
         [
-            new("220201034", "Mehmet", "Yılmaz", "331100", 3, StudentStatus.Active, "220201034@ogr.selcuk.edu.tr", new DateOnly(2022, 9, 1), 1.84m, 120),
+            new("220201034", "Mehmet", "Yılmaz", "331100", 3, StudentStatus.Active, "220201034@ogr.selcuk.edu.tr", new DateOnly(2022, 9, 1), 1.84m, 120,
+                CurrentTermEcts: 30),
             new("230201012", "Elif", "Şahin", "331100", 2, StudentStatus.Erasmus, "230201012@ogr.selcuk.edu.tr", new DateOnly(2023, 9, 1), null, 0,
                 EducationType.Evening, CanGraduate: false, HasDisciplinaryPenalty: true, ExceedsNormalDuration: false)
         ],
         Terms: [new("2026-2027", TermSeason.Fall, new DateOnly(2026, 9, 15), new DateOnly(2027, 1, 20))],
-        Courses: [new("BM305", "Veritabanı", 4, 6)],
         TermResults: [new("220201034", "2026-2027", TermSeason.Fall, 1.70m, 24)],
-        Enrollments:
-        [
-            // Sınırı aşan devamsızlık geçerli veridir
-            new("220201034", "BM305", "2026-2027", TermSeason.Fall, null, EnrollmentStatus.Enrolled, 2, 6, 4),
-            new("230201012", "BM305", "2026-2027", TermSeason.Fall, null, EnrollmentStatus.Enrolled, 1, null, null)
-        ],
         AdvisorAssignments: [new("220201034", "A1", new DateOnly(2022, 9, 1)), new("230201012", "A1", new DateOnly(2023, 9, 1))]);
 
     private static readonly ObisEmailDomains Selcuk = new("selcuk.edu.tr", "ogr.selcuk.edu.tr");
@@ -112,15 +106,14 @@ public class ObisSnapshotValidatorTests
         s = s with
         {
             Students = [.. s.Students, s.Students[0] with { FirstName = " " }],
-            Courses = [.. s.Courses, new("bm305", "Kopya", 3, 5)]
+            Terms = [.. s.Terms, s.Terms[0]]
         };
 
         var errors = ObisSnapshotValidator.Validate(s);
 
         Assert.Contains("Öğrenci: 1 kayıtta zorunlu alan boş", errors);
         Assert.Contains("Öğrenci: 1 kayıtta öğrenci numarası tekrar ediyor", errors);
-        // Büyük/küçük harf farkı aynı kod sayılır
-        Assert.Contains("Ders: 1 kayıtta ders kodu tekrar ediyor", errors);
+        Assert.Contains("Dönem: 1 kayıtta yıl ve yarıyıl tekrar ediyor", errors);
     }
 
     [Fact]
@@ -132,10 +125,10 @@ public class ObisSnapshotValidatorTests
             Students =
             [
                 s.Students[0] with { ClassYear = 0, Gpa = 4.01m },
-                s.Students[1] with { ClassYear = 8, TotalEcts = -1, Email = "eposta-degil" }
+                s.Students[1] with { ClassYear = 8, TotalEcts = -1, CurrentTermEcts = -1, Email = "eposta-degil" }
             ],
             Terms = [s.Terms[0] with { EndDate = s.Terms[0].StartDate }],
-            Enrollments = [s.Enrollments[0] with { AttemptNumber = 0, AbsenceCount = -1 }, s.Enrollments[1]]
+            TermResults = [s.TermResults[0] with { TermGpa = 4.5m, EctsEarned = -1 }]
         };
 
         var errors = ObisSnapshotValidator.Validate(s);
@@ -145,8 +138,8 @@ public class ObisSnapshotValidatorTests
         Assert.Contains("Öğrenci: 1 kayıtta AKTS negatif", errors);
         Assert.Contains("Öğrenci: 1 kayıtta e-posta biçimi geçersiz", errors);
         Assert.Contains("Dönem: 1 kayıtta başlangıç tarihi bitişten önce değil", errors);
-        Assert.Contains("Ders kaydı: 1 kayıtta alış sayısı 1'den küçük", errors);
-        Assert.Contains("Ders kaydı: 1 kayıtta devamsızlık veya sınırı negatif", errors);
+        Assert.Contains("Dönem sonucu: 1 kayıtta dönem ortalaması 0–4 dışında", errors);
+        Assert.Contains("Dönem sonucu: 1 kayıtta AKTS negatif", errors);
     }
 
     [Fact]
@@ -156,16 +149,15 @@ public class ObisSnapshotValidatorTests
         s = s with
         {
             Advisors = [s.Advisors[0] with { DepartmentCode = "EE" }],
-            Enrollments = [.. s.Enrollments, new("999", "YOK1", "2030-2031", TermSeason.Spring, null, EnrollmentStatus.Enrolled, 1, 0, 4)],
+            TermResults = [.. s.TermResults, new("999", "2030-2031", TermSeason.Spring, 2.00m, 30)],
             AdvisorAssignments = [.. s.AdvisorAssignments.Skip(1), new("220201034", "A9", new DateOnly(2022, 9, 1))]
         };
 
         var errors = ObisSnapshotValidator.Validate(s);
 
         Assert.Contains("Danışman: 1 kayıtta bölüm kodu bilinmiyor", errors);
-        Assert.Contains("Ders kaydı: 1 kayıtta öğrenci bilinmiyor", errors);
-        Assert.Contains("Ders kaydı: 1 kayıtta ders bilinmiyor", errors);
-        Assert.Contains("Ders kaydı: 1 kayıtta dönem bilinmiyor", errors);
+        Assert.Contains("Dönem sonucu: 1 kayıtta öğrenci bilinmiyor", errors);
+        Assert.Contains("Dönem sonucu: 1 kayıtta dönem bilinmiyor", errors);
         Assert.Contains("Danışman eşleşmesi: 1 kayıtta danışman bilinmiyor", errors);
     }
 

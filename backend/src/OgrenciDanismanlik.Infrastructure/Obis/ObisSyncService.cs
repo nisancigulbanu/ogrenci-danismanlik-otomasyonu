@@ -54,9 +54,7 @@ public class ObisSyncService(
             await SyncDepartmentHeadsAsync(snapshot, departments, advisors, counter, cancellationToken);
             var students = await SyncStudentsAsync(snapshot, departments, advisors, startedAt, counter, cancellationToken);
             var terms = await SyncTermsAsync(snapshot, counter, cancellationToken);
-            var courses = await SyncCoursesAsync(snapshot, counter, cancellationToken);
             await SyncTermResultsAsync(snapshot, students, terms, counter, cancellationToken);
-            await SyncEnrollmentsAsync(snapshot, students, courses, terms, counter, cancellationToken);
             await SyncAssignmentsAsync(snapshot, students, advisors, clock.Today, counter, notify, cancellationToken);
 
             db.SyncRuns.Add(NewRun(startedAt, counter, trigger, triggeredByUserId, succeeded: true, error: null));
@@ -212,6 +210,7 @@ public class ObisSyncService(
             student.EnrolledOn = item.EnrolledOn;
             student.Gpa = item.Gpa;
             student.TotalEcts = item.TotalEcts;
+            student.CurrentTermEcts = item.CurrentTermEcts;
             student.EducationType = item.EducationType;
             student.CanGraduate = item.CanGraduate;
             student.HasDisciplinaryPenalty = item.HasDisciplinaryPenalty;
@@ -254,26 +253,6 @@ public class ObisSyncService(
         return existing;
     }
 
-    private async Task<Dictionary<string, Course>> SyncCoursesAsync(
-        ObisSnapshot snapshot, SyncCounter counter, CancellationToken ct)
-    {
-        var existing = await db.Courses.ToDictionaryAsync(c => c.Code, ct);
-        foreach (var item in snapshot.Courses)
-        {
-            if (!existing.TryGetValue(item.Code, out var course))
-            {
-                course = new Course { Code = item.Code, Name = item.Name };
-                db.Courses.Add(course);
-                existing[item.Code] = course;
-            }
-            course.Name = item.Name;
-            course.Credit = item.Credit;
-            course.Ects = item.Ects;
-        }
-        await SaveAsync(counter, ct);
-        return existing;
-    }
-
     private async Task SyncTermResultsAsync(
         ObisSnapshot snapshot, Dictionary<string, Student> students, Dictionary<(string, TermSeason), Term> terms,
         SyncCounter counter, CancellationToken ct)
@@ -296,37 +275,6 @@ public class ObisSyncService(
             result.EctsEarned = item.EctsEarned;
         }
 
-        RemoveMissingForSyncedStudents(existing, incomingKeys, snapshot, students);
-        await SaveAsync(counter, ct);
-    }
-
-    private async Task SyncEnrollmentsAsync(
-        ObisSnapshot snapshot, Dictionary<string, Student> students, Dictionary<string, Course> courses,
-        Dictionary<(string, TermSeason), Term> terms, SyncCounter counter, CancellationToken ct)
-    {
-        var existing = await db.StudentCourseEnrollments.ToDictionaryAsync(e => (e.StudentId, e.CourseId, e.TermId), ct);
-        var incomingKeys = new HashSet<(int, int, int)>();
-
-        foreach (var item in snapshot.Enrollments)
-        {
-            var studentId = Lookup(students, item.StudentNumber, "öğrenci").Id;
-            var courseId = Lookup(courses, item.CourseCode, "ders").Id;
-            var termId = Lookup(terms, (item.AcademicYear, item.Season), "dönem").Id;
-            incomingKeys.Add((studentId, courseId, termId));
-
-            if (!existing.TryGetValue((studentId, courseId, termId), out var enrollment))
-            {
-                enrollment = new StudentCourseEnrollment { StudentId = studentId, CourseId = courseId, TermId = termId };
-                db.StudentCourseEnrollments.Add(enrollment);
-            }
-            enrollment.LetterGrade = item.LetterGrade;
-            enrollment.Status = item.Status;
-            enrollment.AttemptNumber = item.AttemptNumber;
-            enrollment.AbsenceCount = item.AbsenceCount;
-            enrollment.AbsenceLimit = item.AbsenceLimit;
-        }
-
-        // Ders bırakma vb. nedenle OBİS'ten kalkan ders kayıtları silinir (OBİS'e ait veri, projeye ait bağlı kayıt yok)
         RemoveMissingForSyncedStudents(existing, incomingKeys, snapshot, students);
         await SaveAsync(counter, ct);
     }

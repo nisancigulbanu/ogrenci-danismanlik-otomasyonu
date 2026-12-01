@@ -32,7 +32,7 @@ const count = (calls: { key: string }[], key: string) => calls.filter((c) => c.k
 const colorOf = (element: { props: { style?: unknown } }) => (StyleSheet.flatten(element.props.style as object) as { color?: string } | undefined)?.color
 
 describe('ana sayfa', () => {
-  it('shows advisor, next appointment, academic summary with a neutral GPA and the near-limit course', async () => {
+  it('shows advisor, next appointment and academic summary totals with a neutral GPA', async () => {
     await openAs('/ogrenci')
 
     expect(await screen.findByText('Hoş geldiniz, Mehmet')).toBeTruthy()
@@ -43,10 +43,9 @@ describe('ana sayfa', () => {
     // GANO 1.95 eşiğin altında olsa da öğrenciye nötr gösterilir (K-34): turuncu değil
     const gpa = screen.getByText('1.95')
     expect(colorOf(gpa)).not.toBe(colors.warning)
-    // Devamsızlığı sınıra yakın ders rozetle (renk tek başına anlam taşımaz)
-    expect(screen.getByText('Devamsızlık: 3 / 4')).toBeTruthy()
-    expect(screen.getAllByText('Sınıra yakın')).toHaveLength(1)
-    expect(screen.getByText('Tekrar')).toBeTruthy()
+    expect(screen.getByLabelText('Bu dönem (2026-2027 Güz): 30 AKTS')).toBeTruthy()
+    // Ders listesi, notlar ve devamsızlık kapsam dışıdır (5.9)
+    expect(screen.queryByText(/Devamsızlık|aldığınız dersler|zorunlu ders/)).toBeNull()
   })
 
   it('accepts a proposed time from the home screen and reloads the dashboard', async () => {

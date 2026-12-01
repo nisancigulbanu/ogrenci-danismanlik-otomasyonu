@@ -1003,21 +1003,58 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
   - **Kapsam:** Mobilde filtrelerin hepsi var, Excel yalnızca web'de.
 - **Neden:** Gerçek `.xlsx` dosyasında Türkçe karakter ve sayı biçimi sorunu yok. Dosya cihazdan çıktığı için içerik en aza indirildi ve izlenebilir.
 
+### K-137 · Ders listesi, ders notları, devamsızlık ve müfredat kapsam dışı
+- **Durum:** 5.9, hoca gereksinimi (kullanıcı kararları). K-40, K-41 ve K-111'deki geçici ders uçlarının yerine geçer.
+- **Karar:** Ders listesi, harf notları, transkript, devamsızlık ve müfredat (eksik zorunlu dersler) web, mobil ve API'den kaldırıldı.
+  - `Courses`, `StudentCourseEnrollments`, `Curricula` ve `CurriculumCourses` tabloları `RemoveCourseData` migration'ıyla silindi.
+  - Silmeden önce korunacak veri yeni yerine kopyalandı: mezuniyet AKTS'si ve bu dönem AKTS'si.
+  - "Ders seçimi" görüşme konusu ve "Ders muafiyet talebi" belge türü kalır; danışmanlık konusudur, not verisi değildir.
+  - Ekleme ve kayıt olma ekranları zaten yoktu (kontrol edildi).
+- **Neden:** "Not bilgisi çekemiyoruz." Kullanılmayan tabloyu bırakmak şemayla kodu ayırırdı.
+
+### K-138 · Tek uyarı türü: düşük GANO
+- **Durum:** 5.9. K-33'ün yaşam döngüsü aynen geçerli.
+- **Karar:** Devamsızlık, ders tekrarı ve eksik ders uyarıları kaldırıldı; yalnızca `LowGpa` kaldı.
+  - Uyarı anahtarı (öğrenci, tür, dönem) oldu; `Alerts.CourseId` silindi.
+  - Kaldırılan türlerdeki uyarı kayıtları migration'da silindi. Bağlı görüşme notları kaldı.
+  - Okunmamış eski bildirim özetinde kaldırılmış bir tür varsa özet okunamaz sayılır ve o günün özeti sıfırdan başlar. Hata verilmez.
+- **Neden:** Diğer uyarılar ders kaydına dayanıyordu. Panel, "Dikkat" durumu ve Senaryo 6 GANO ile çalışmaya devam eder.
+
+### K-139 · OBİS'ten yalnızca toplamlar: GANO, AKTS, bu dönem AKTS'si, dönem ortalamaları
+- **Durum:** 5.9 (kullanıcı kararı).
+- **Karar:**
+  - OBİS akademik durumuna "bu dönem kayıtlı AKTS" (`CurrentTermEcts`) eklendi ve `Students` tablosunda tutulur.
+  - Toplam AKTS ve dönem ortalamaları (`StudentTermResults`) kalır.
+  - Sahte servisin dönem ve dönem sonucu uçları kalıcı oldu: `GET /api/terms`, `GET /api/departments/{code}/term-results`.
+  - Ders uçları silindi.
+- **Neden:** Kullanıcı: "Kredi/AKTS'yi çekiyor gibi düşüneceğiz; yalnızca dersleri ve hangi dersten hangi notu aldığını bilmiyoruz."
+
+### K-140 · Bölüm ayarları ayrı tabloda: GANO eşiği ve mezuniyet AKTS'si
+- **Durum:** 5.9 (kullanıcı kararı). K-33'teki eşik tablosunun yerine geçer.
+- **Karar:**
+  - `DepartmentAlertSettings` yerine `DepartmentSettings` kullanılır: GANO eşiği ve mezuniyet AKTS'si. Varsayılan 2.00 / 240, sınırlar 0.01–4.00 ve 1–400.
+  - Uç `GET/PUT /api/settings/department`; yalnızca bölüm başkanı, yalnızca kendi bölümü.
+  - Web'de "Bölüm ayarları" sayfası. `Academic:GraduationEcts` ayarı kaldırıldı.
+- **Neden:** "/ 240" paydası müfredattan geliyordu. `Departments` OBİS'e ait ve uygulama ona yazmaz (ilke 1), bu yüzden ayar uygulamanın kendi tablosunda durur.
+
+### K-141 · Sahte veri notları içeride simüle eder, dışarı yalnızca toplam verir
+- **Durum:** 5.9.
+- **Karar:** `FakeObisDataSource`, GANO, dönem ortalaması ve AKTS'yi gerçekçi üretmek için iç ders planını (`FakeCoursePlan`, internal) kullanmaya devam eder. Ders ve not listesi dışarı verilmez.
+  - Eski devamsızlık çekilişi yalnızca rastgele sayı sırası korunsun diye durur.
+- **Neden:** Böylece demo öğrencilerin GANO'ları ve testlerdeki beklenen değerler değişmedi.
+
 ---
 
 ## Sonraki adımlara bırakılanlar
 
 | Konu | Adım |
 | --- | --- |
-| Öğrencinin eksik ders listesini görmesi (ana sayfada yalnızca sayı; K-41) | ileride |
 | Müsaitlikte belirli bir günü kapatma (izin, toplantı) | ileride |
 | E-posta ile bildirim | ileride |
 | Belgelerde virüs taraması, saklama süresi ve arşivleme | ileride |
-| Öğrenciye/gruba müfredat ataması, ders eşdeğerlik (intibak) tablosu, CSV içe aktarma | ileride |
 | Gerçek OBİS bağlantısı: Bilgi İşlem erişimi gelince `HttpObisDataSource`'un adresi/sözleşmesi uyarlanır ya da yeni bir `IObisDataSource` yazılır (`Obis:Source`) | ileride |
 | Web'de fotoğraf kırpma; mobil kamera akışının emülatörde denenmesi (5.6) | ileride |
 | Burs satırında düzenleme (şimdilik sil + yeniden ekle) | ileride |
-| Mock'taki geçici ders/not uçları (`/api/legacy`) ve ilgili ekranlar (K-111) | 5.9 |
 | Web testlerinde ara sıra düşen `students` / `notifications` testleri (zamanlamaya bağlı, 5.1 öncesinde de var) | ileride |
 | Birden çok sunucuda çalıştırılırsa senkronizasyon kilidinin veritabanına taşınması (K-103) | ileride |
 | Mobil "Randevularım": "Talebiniz iletildi" bilgisi, danışman yanıt verdikten sonra da ekranda kalıyor | ileride |

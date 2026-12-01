@@ -9,8 +9,8 @@ Akademik danışmanların öğrencilerini takip ettiği; görüşme, randevu ve 
 | Rol | Web | Mobil |
 | --- | --- | --- |
 | **Öğrenci** | Ana sayfa (danışman, akademik özet, yaklaşan randevu, belge durumu, paylaşılan notlar), randevu talebi ve önerilen saati kabul, belge yükleme ve düzeltilmiş sürüm, bildirimler | Aynı işler |
-| **Danışman** | Panel (dikkat gerektiren öğrenciler, bekleyen talepler, yaklaşan randevular, planlanan görüşmeler), öğrenci listesi ve detay (OBİS bilgileri, eksik dersler, uyarılar), görüşme notları, randevu yönetimi ve haftalık müsaitlik, belge inceleme | Panel, öğrenciler, detay, not ekleme/düzenleme, randevular, belgeler, bildirimler |
-| **Bölüm yetkilisi** | Bölüm öğrencilerinin temel listesi, danışman atama (toplu, değiştirme, OBİS uyuşmazlığı), uyarı eşikleri, müfredat | — (yönetim yalnızca web) |
+| **Danışman** | Panel (dikkat gerektiren öğrenciler, bekleyen talepler, yaklaşan randevular, planlanan görüşmeler), öğrenci listesi ve detay (OBİS bilgileri, dönem ortalamaları, GANO uyarısı, bilgi formu, burs puanı), görüşme notları, randevu yönetimi ve haftalık müsaitlik, belge inceleme | Panel, öğrenciler, detay, not ekleme/düzenleme, randevular, belgeler, bildirimler |
+| **Bölüm yetkilisi** | Bölüm öğrencilerinin temel listesi, danışman atama (toplu, değiştirme, OBİS uyuşmazlığı), bölüm ayarları (GANO eşiği, mezuniyet AKTS'si, burs puanlaması) | — (yönetim yalnızca web) |
 | **Sistem yöneticisi** | OBİS senkronizasyonu: durum, gece görevi, "Şimdi çalıştır", çalışma geçmişi, hata bildirimi | — |
 
 Tüm senaryoların uçtan uca denenmesi ve ekran görüntüleri: [`docs/senaryolar.md`](docs/senaryolar.md).
@@ -150,10 +150,10 @@ Kaydı silinmiş veya yatay geçişle ayrılmış öğrenci giriş yapamaz. Saht
 
 | Bölüm | Komut | Sayı |
 | --- | --- | --- |
-| Backend birim (iş kuralları) | `cd backend && dotnet test tests/OgrenciDanismanlik.UnitTests` | 292 |
-| Backend entegrasyon (API, yetki ve sahte OBİS servisi; Docker'daki SQL Server'da ayrı test veritabanı) | `cd backend && dotnet test tests/OgrenciDanismanlik.IntegrationTests` | 269 |
-| Web (Vitest + Testing Library) | `cd web && npm test` · `npm run lint && npm run build` | 138 |
-| Mobil (Jest) | `cd mobile && npm test` · `npm run lint && npm run typecheck` | 90 |
+| Backend birim (iş kuralları) | `cd backend && dotnet test tests/OgrenciDanismanlik.UnitTests` | 345 |
+| Backend entegrasyon (API, yetki ve sahte OBİS servisi; Docker'daki SQL Server'da ayrı test veritabanı) | `cd backend && dotnet test tests/OgrenciDanismanlik.IntegrationTests` | 350 |
+| Web (Vitest + Testing Library) | `cd web && npm test` · `npm run lint && npm run build` | 165 |
+| Mobil (Jest) | `cd mobile && npm test` · `npm run lint && npm run typecheck` | 111 |
 | Kabul testi (Senaryo 1–7, çalışan API'ye karşı) | `python tools/kabul-testi/senaryolar.py` — önce [okuyun](tools/kabul-testi/README.md) | 56 kontrol |
 
 Testlerin gerçekten hata yakaladığı her adımda mutasyonla (koda bilerek hata koyup testin düştüğünü görerek) denendi; sonuçlar `docs/planlar/` altındaki adım planlarında.

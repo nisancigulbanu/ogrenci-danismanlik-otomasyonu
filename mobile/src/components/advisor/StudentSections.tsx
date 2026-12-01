@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
-import { alertsApi, curriculumApi } from '../../api/alerts'
+import { alertsApi } from '../../api/alerts'
 import { appointmentsApi } from '../../api/appointments'
 import { documentsApi, openDocument } from '../../api/documents'
 import { infoFormsApi } from '../../api/infoForms'
@@ -19,7 +19,6 @@ import {
   isGpaBelow,
   meetingTopicLabels,
   meetingTypeLabels,
-  missingCourseStatusLabels,
   educationTypeLabels,
   studentStatusLabels,
 } from '../../lib/format'
@@ -70,30 +69,12 @@ export function ObsSection({ student }: { student: StudentDetail }) {
           warningText={thresholdText}
         />
         <StatTile label="AKTS" value={student.totalEcts} suffix={`/ ${student.graduationEcts}`} />
-        <StatTile label="Bu dönem" value={student.currentTermEcts} suffix="AKTS" />
+        <StatTile
+          label={student.currentTermLabel ? `Bu dönem (${student.currentTermLabel})` : 'Bu dönem'}
+          value={student.currentTermEcts}
+          suffix="AKTS"
+        />
       </View>
-
-      <SubTitle>{student.currentTermLabel ? `Bu dönem aldığı dersler (${student.currentTermLabel})` : 'Bu dönem aldığı dersler'}</SubTitle>
-      {student.currentCourses.length === 0 ? <EmptyText>Bu dönem ders kaydı yok.</EmptyText> : null}
-      {student.currentCourses.map((course) => (
-        <View key={course.code} style={styles.item}>
-          <View style={styles.row}>
-            <AppText weight="semibold" style={styles.flex}>
-              {course.name}
-            </AppText>
-            {course.isRepeat ? <Badge>Tekrar</Badge> : null}
-          </View>
-          <AppText style={styles.muted}>
-            {course.code} · {course.ects} AKTS{course.letterGrade ? ` · ${course.letterGrade}` : ''}
-          </AppText>
-          <View style={styles.row}>
-            <AppText style={course.absenceNearLimit ? styles.warningText : styles.secondary}>
-              Devamsızlık: {course.absenceCount === null ? '—' : `${course.absenceCount} / ${course.absenceLimit}`}
-            </AppText>
-            {course.absenceNearLimit ? <Badge tone="warning">Sınıra yakın</Badge> : null}
-          </View>
-        </View>
-      ))}
 
       <SubTitle>Dönem ortalamaları</SubTitle>
       {student.termResults.length === 0 ? <EmptyText>Dönem sonucu yok.</EmptyText> : null}
@@ -110,46 +91,9 @@ export function ObsSection({ student }: { student: StudentDetail }) {
         )
       })}
 
-      <CurriculumSection studentId={student.id} />
-      <EmptyText>Tam transkript ve dönem grafiği web uygulamasında.</EmptyText>
+      {/* Ders listesi, ders notları ve müfredat kapsam dışıdır (5.9); OBİS yalnızca toplamları verir */}
+      <EmptyText>Dönem grafiği web uygulamasında.</EmptyText>
     </ObsPanel>
-  )
-}
-
-/** OBS ders kayıtları + bölüm müfredatı karşılaştırması (rapor F8): eksik zorunlu dersler. */
-function CurriculumSection({ studentId }: { studentId: number }) {
-  const query = useQuery({ queryKey: ['curriculum-progress', studentId], queryFn: () => curriculumApi.progress(studentId) })
-  return (
-    <>
-      <SubTitle>Müfredat ve eksik dersler</SubTitle>
-      {query.isPending ? <EmptyText>Yükleniyor…</EmptyText> : null}
-      {query.isError ? <Alert>{errorText(query.error, 'Eksik dersler yüklenemedi.')}</Alert> : null}
-      {query.data && !query.data.hasCurriculum ? <EmptyText>Bölüm müfredatı henüz girilmedi.</EmptyText> : null}
-      {query.data?.hasCurriculum ? (
-        <>
-          <AppText style={styles.secondary}>
-            Geçilen zorunlu ders: {query.data.mandatoryPassed} / {query.data.mandatoryCount} · {query.data.currentSemester}. yarıyıl
-          </AppText>
-          {query.data.missing.length === 0 ? <EmptyText>Eksik zorunlu ders yok.</EmptyText> : null}
-          {query.data.missing.map((course) => (
-            <View key={course.code} style={styles.item}>
-              <View style={styles.row}>
-                <AppText weight="semibold" style={styles.flex}>
-                  {course.code} {course.name}
-                </AppText>
-                <Badge tone={course.status === 'EnrolledNow' ? 'info' : course.isOverdue ? 'warning' : 'neutral'}>
-                  {missingCourseStatusLabels[course.status]}
-                </Badge>
-              </View>
-              <AppText style={course.isOverdue ? styles.warningSmall : styles.muted}>
-                {course.semester}. yarıyıl · {course.ects} AKTS{course.isOverdue ? ' · planlandığı yarıyıl geçti' : ''}
-                {course.isOfferedThisTerm ? ' · bu dönem açık' : ''}
-              </AppText>
-            </View>
-          ))}
-        </>
-      ) : null}
-    </>
   )
 }
 

@@ -53,17 +53,15 @@ const dashboard: AdvisorDashboard = {
   minClassYear: 1,
   maxClassYear: 4,
   attentionCount: 7,
-  attentionAlertTypes: ['LowGpa', 'AbsenceNearLimit', 'CourseRepeat'],
+  attentionAlertTypes: ['LowGpa'],
   followUpCount: 3,
   overdueFollowUpCount: 1,
   attentionStudents: [
     student({
       id: 1,
       lastMeetingDate: null,
-      alerts: [
-        { type: 'LowGpa', count: 1, undiscussedCount: 1, gpa: 1.84, maxAttempt: null, missingCount: null },
-        { type: 'AbsenceNearLimit', count: 2, undiscussedCount: 2, gpa: null, maxAttempt: null, missingCount: null },
-      ],
+      requiresFollowUp: true,
+      alerts: [{ type: 'LowGpa', count: 1, undiscussedCount: 1, gpa: 1.84 }],
     }),
     student({
       id: 2,
@@ -72,13 +70,13 @@ const dashboard: AdvisorDashboard = {
       studentNumber: '210201087',
       classYear: 4,
       lastMeetingDate: '2026-09-18',
-      alerts: [{ type: 'CourseRepeat', count: 1, undiscussedCount: 1, gpa: null, maxAttempt: 2, missingCount: null }],
+      alerts: [{ type: 'LowGpa', count: 1, undiscussedCount: 1, gpa: 1.72 }],
     }),
     student({
       id: 3,
       firstName: 'Elif',
       lastName: 'Şahin',
-      alerts: [{ type: 'LowGpa', count: 1, undiscussedCount: 0, gpa: 1.96, maxAttempt: null, missingCount: null }],
+      alerts: [{ type: 'LowGpa', count: 1, undiscussedCount: 0, gpa: 1.96 }],
     }),
     student({ id: 4, firstName: 'Ece', lastName: 'Kurt', requiresFollowUp: true }),
   ],
@@ -115,7 +113,7 @@ describe('danışman paneli', () => {
     ).toBeInTheDocument()
     expect(screen.getByText('Danışmanlıktaki öğrenci').closest('div')?.parentElement).toHaveTextContent('42')
     expect(screen.getByText('1–4. sınıf')).toBeInTheDocument()
-    expect(screen.getByText('GANO, devamsızlık, ders tekrarı')).toBeInTheDocument()
+    expect(screen.getByText('GANO')).toBeInTheDocument()
     expect(screen.getByText('1 görüşme gecikti')).toBeInTheDocument()
     // Randevu KPI'sı (3.1); mesaj KPI'sı yok (mesajlaşma askıda)
     expect(screen.getByText('Bekleyen randevu talebi').closest('div')?.parentElement).toHaveTextContent('3')
@@ -136,10 +134,10 @@ describe('danışman paneli', () => {
     expect(rows[0]).toHaveTextContent('220201034 · 3. sınıf · Görüşme yok')
     expect(within(rows[0]!).getByText('GANO 1.84')).toBeInTheDocument()
     expect(rows[0]).toHaveTextContent('+1')
-    expect(rows[0]).toHaveTextContent('2 derste devamsızlık')       // ekran okuyucu metninde
+    expect(rows[0]).toHaveTextContent('Takip işareti')              // ekran okuyucu metninde
 
     expect(rows[1]).toHaveTextContent('Son görüşme 18 Eyl 2026')
-    expect(within(rows[1]!).getByText('Ders tekrarı (2.)')).toBeInTheDocument()
+    expect(within(rows[1]!).getByText('GANO 1.72')).toBeInTheDocument()
     expect(within(rows[2]!).getByText('GANO 1.96 · görüşüldü')).toBeInTheDocument()
     expect(within(rows[3]!).getByText('Takip')).toBeInTheDocument()
 
@@ -254,19 +252,16 @@ describe('danışman paneli', () => {
 
 describe('panel metinleri', () => {
   it('builds badge labels from alert values', () => {
-    const base = { count: 1, undiscussedCount: 1, gpa: null, maxAttempt: null, missingCount: null }
+    const base = { count: 1, undiscussedCount: 1, gpa: null }
     expect(alertBadgeLabel({ ...base, type: 'LowGpa', gpa: 1.9 })).toBe('GANO 1.90')
-    expect(alertBadgeLabel({ ...base, type: 'AbsenceNearLimit', count: 2 })).toBe('2 derste devamsızlık')
-    expect(alertBadgeLabel({ ...base, type: 'CourseRepeat', maxAttempt: 3 })).toBe('Ders tekrarı (3.)')
-    expect(alertBadgeLabel({ ...base, type: 'CourseRepeat', count: 2, maxAttempt: 3 })).toBe('2 derste tekrar')
-    expect(alertBadgeLabel({ ...base, type: 'MissingMandatoryCourses', missingCount: 3 })).toBe('3 zorunlu ders eksik')
+    expect(alertBadgeLabel({ ...base, type: 'LowGpa' })).toBe('GANO —')
   })
 
   it('counts follow-up as an extra reason', () => {
     const badge = studentBadge(
       student({
         requiresFollowUp: true,
-        alerts: [{ type: 'LowGpa', count: 1, undiscussedCount: 1, gpa: 1.5, maxAttempt: null, missingCount: null }],
+        alerts: [{ type: 'LowGpa', count: 1, undiscussedCount: 1, gpa: 1.5 }],
       }),
     )
     expect(badge).toEqual({ label: 'GANO 1.50', tone: 'warning', extraCount: 1, fullText: 'GANO 1.50, Takip işareti' })
@@ -276,7 +271,7 @@ describe('panel metinleri', () => {
     expect(classYearRange(3, 3)).toBe('3. sınıf')
     expect(classYearRange(null, null)).toBe('')
     expect(attentionReasons({ ...emptyDashboard, attentionCount: 2 })).toBe('Takip işaretli görüşmeler')
-    expect(attentionReasons({ ...emptyDashboard, attentionCount: 1, attentionAlertTypes: ['MissingMandatoryCourses'] })).toBe('Eksik ders')
+    expect(attentionReasons({ ...emptyDashboard, attentionCount: 1, attentionAlertTypes: ['LowGpa'] })).toBe('GANO')
     expect(dashboardSummary(emptyDashboard)).toBe('Dikkat gerektiren öğrenci yok')
   })
 

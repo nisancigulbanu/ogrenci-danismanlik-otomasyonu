@@ -22,6 +22,9 @@ public class Student
     public decimal? Gpa { get; set; }
     public int TotalEcts { get; set; }
 
+    /// <summary>Bu dönem kayıtlı olduğu derslerin toplam AKTS'si (OBİS toplam olarak verir; ders listesi alınmaz).</summary>
+    public int CurrentTermEcts { get; set; }
+
     /// <summary>I. / II. öğretim.</summary>
     public EducationType EducationType { get; set; }
 
@@ -48,6 +51,5 @@ public class Student
     public Department Department { get; set; } = null!;
     public Advisor? ObisAdvisor { get; set; }
     public ICollection<StudentTermResult> TermResults { get; set; } = [];
-    public ICollection<StudentCourseEnrollment> Enrollments { get; set; } = [];
     public ICollection<AdvisorAssignment> AdvisorAssignments { get; set; } = [];
 }

@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
-import { alertsApi } from '../../api/alerts'
 import { ApiError } from '../../api/client'
-import type { AlertSettings, AlertSettingsUpdateResult } from '../../api/types'
+import { departmentSettingsApi } from '../../api/departmentSettings'
+import type { DepartmentSettings, DepartmentSettingsUpdateResult } from '../../api/types'
 import { Alert } from '../../components/Alert'
 import { Button } from '../../components/Button'
 import { Card } from '../../components/Card'
@@ -10,32 +10,24 @@ import { PageHeader } from '../../components/PageHeader'
 import { Spinner } from '../../components/Spinner'
 import { TextField } from '../../components/TextField'
 import { formatDateTime } from '../../lib/format'
-import { CurriculumSection } from './CurriculumSection'
 import { ScholarshipScoringSection } from './ScholarshipScoringSection'
 import styles from './SettingsPage.module.css'
 
-// Sunucudaki AlertRules ile aynı sınırlar (asıl kontrol sunucudadır)
+// Sunucudaki DepartmentSettingsRules ile aynı sınırlar (asıl kontrol sunucudadır)
 const MAX_GPA = 4
-const MAX_MARGIN = 10
-const MIN_REPEAT = 2
-const MAX_REPEAT = 10
-const MAX_MISSING = 20
+const MAX_GRADUATION_ECTS = 400
 
 interface FormState {
   gpaThreshold: string
-  absenceMarginWeeks: string
-  repeatAttemptThreshold: string
-  missingCourseThreshold: string
+  graduationEcts: string
 }
 
 type FieldErrors = Partial<Record<keyof FormState, string>>
 
-function toForm(settings: AlertSettings): FormState {
+function toForm(settings: DepartmentSettings): FormState {
   return {
     gpaThreshold: settings.gpaThreshold.toFixed(2),
-    absenceMarginWeeks: String(settings.absenceMarginWeeks),
-    repeatAttemptThreshold: String(settings.repeatAttemptThreshold),
-    missingCourseThreshold: String(settings.missingCourseThreshold),
+    graduationEcts: String(settings.graduationEcts),
   }
 }
 
@@ -46,54 +38,45 @@ function validate(form: FormState): FieldErrors {
   if (!form.gpaThreshold || Number.isNaN(gpa) || gpa <= 0 || gpa > MAX_GPA || !/^\d+(\.\d{1,2})?$/.test(form.gpaThreshold)) {
     errors.gpaThreshold = `0.01 ile ${MAX_GPA.toFixed(2)} arasında, en fazla iki ondalıklı bir değer girin.`
   }
-  const margin = Number(form.absenceMarginWeeks)
-  if (!/^\d+$/.test(form.absenceMarginWeeks) || margin > MAX_MARGIN) {
-    errors.absenceMarginWeeks = `0 ile ${MAX_MARGIN} arasında tam sayı girin.`
-  }
-  const repeat = Number(form.repeatAttemptThreshold)
-  if (!/^\d+$/.test(form.repeatAttemptThreshold) || repeat < MIN_REPEAT || repeat > MAX_REPEAT) {
-    errors.repeatAttemptThreshold = `${MIN_REPEAT} ile ${MAX_REPEAT} arasında tam sayı girin.`
-  }
-  const missing = Number(form.missingCourseThreshold)
-  if (!/^\d+$/.test(form.missingCourseThreshold) || missing < 1 || missing > MAX_MISSING) {
-    errors.missingCourseThreshold = `1 ile ${MAX_MISSING} arasında tam sayı girin.`
+  const ects = Number(form.graduationEcts)
+  if (!/^\d+$/.test(form.graduationEcts) || ects < 1 || ects > MAX_GRADUATION_ECTS) {
+    errors.graduationEcts = `1 ile ${MAX_GRADUATION_ECTS} arasında tam sayı girin.`
   }
   return errors
 }
 
-function resultMessage(result: AlertSettingsUpdateResult): string {
+function resultMessage(result: DepartmentSettingsUpdateResult): string {
   const { created, reopened, resolved } = result.evaluation
-  return `Eşikler kaydedildi. Uyarılar yeniden değerlendirildi: ${created + reopened} yeni, ${resolved} kapandı.`
+  return `Ayarlar kaydedildi. Uyarılar yeniden değerlendirildi: ${created + reopened} yeni, ${resolved} kapandı.`
 }
 
 /**
- * Bölüm yetkilisinin ayarlar sayfası (rapor Bölüm 4: uyarı eşiklerini ve müfredatı ayarlar).
- * Eşikler kaydedilince bölümün uyarıları sunucuda hemen yeniden değerlendirilir. Müfredat: CurriculumSection.
+ * Bölüm yetkilisinin ayarlar sayfası (rapor Bölüm 4). GANO eşiği kaydedilince bölümün uyarıları sunucuda hemen
+ * yeniden değerlendirilir. Ders ve müfredat ekranları kapsam dışıdır (5.9).
  */
 export function SettingsPage() {
-  const query = useQuery({ queryKey: ['settings', 'alerts'], queryFn: alertsApi.settings })
+  const query = useQuery({ queryKey: ['settings', 'department'], queryFn: departmentSettingsApi.get })
 
   return (
     <>
-      <PageHeader title="Müfredat ve ayarlar" description="Bölümünüzün uyarı eşikleri, burs puanlaması ve müfredatı" />
+      <PageHeader title="Bölüm ayarları" description="Bölümünüzün GANO uyarı eşiği, mezuniyet AKTS'si ve burs puanlaması" />
       <div className={styles.layout}>
-        <Card title="Uyarı eşikleri">
+        <Card title="Uyarı ve mezuniyet">
           {query.isError ? (
             <Alert>{query.error instanceof ApiError ? query.error.message : 'Ayarlar yüklenemedi.'}</Alert>
           ) : query.isPending ? (
             <Spinner label="Ayarlar yükleniyor" />
           ) : (
-            <AlertSettingsForm settings={query.data} />
+            <DepartmentSettingsForm settings={query.data} />
           )}
         </Card>
         <ScholarshipScoringSection />
-        <CurriculumSection />
       </div>
     </>
   )
 }
 
-function AlertSettingsForm({ settings }: { settings: AlertSettings }) {
+function DepartmentSettingsForm({ settings }: { settings: DepartmentSettings }) {
   const queryClient = useQueryClient()
   const [form, setForm] = useState<FormState>(() => toForm(settings))
   const [errors, setErrors] = useState<FieldErrors>({})
@@ -101,15 +84,13 @@ function AlertSettingsForm({ settings }: { settings: AlertSettings }) {
 
   const mutation = useMutation({
     mutationFn: () =>
-      alertsApi.updateSettings({
+      departmentSettingsApi.update({
         gpaThreshold: Number(form.gpaThreshold),
-        absenceMarginWeeks: Number(form.absenceMarginWeeks),
-        repeatAttemptThreshold: Number(form.repeatAttemptThreshold),
-        missingCourseThreshold: Number(form.missingCourseThreshold),
+        graduationEcts: Number(form.graduationEcts),
       }),
     onSuccess: (result) => {
       setMessage(resultMessage(result))
-      queryClient.setQueryData(['settings', 'alerts'], result.settings)
+      queryClient.setQueryData(['settings', 'department'], result.settings)
     },
   })
 
@@ -149,28 +130,12 @@ function AlertSettingsForm({ settings }: { settings: AlertSettings }) {
           hint="GANO'su bu değerin altında olan öğrenciler için uyarı oluşturulur."
         />
         <TextField
-          label="Devamsızlık uyarı aralığı (hafta)"
+          label="Mezuniyet AKTS'si"
           inputMode="numeric"
-          value={form.absenceMarginWeeks}
-          onChange={(e) => update('absenceMarginWeeks', e.target.value)}
-          error={errors.absenceMarginWeeks}
-          hint="Bir derste devamsızlık sınırına bu kadar hafta veya daha az kalınca uyarı oluşturulur."
-        />
-        <TextField
-          label="Ders tekrarı eşiği (kaçıncı alış)"
-          inputMode="numeric"
-          value={form.repeatAttemptThreshold}
-          onChange={(e) => update('repeatAttemptThreshold', e.target.value)}
-          error={errors.repeatAttemptThreshold}
-          hint="Ders bu kadar kez veya daha fazla alınıyorsa uyarı oluşturulur (3 = ikinci tekrar)."
-        />
-        <TextField
-          label="Eksik ders eşiği"
-          inputMode="numeric"
-          value={form.missingCourseThreshold}
-          onChange={(e) => update('missingCourseThreshold', e.target.value)}
-          error={errors.missingCourseThreshold}
-          hint="Yarıyılı geçmiş, bu dönem açılmış ama alınmayan zorunlu ders sayısı buna ulaşınca uyarı oluşturulur (yaz dönemi hariç)."
+          value={form.graduationEcts}
+          onChange={(e) => update('graduationEcts', e.target.value)}
+          error={errors.graduationEcts}
+          hint="Mezuniyet için gereken toplam AKTS; öğrencinin AKTS'si bu değere göre gösterilir (ör. 182 / 240)."
         />
       </div>
 

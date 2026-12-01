@@ -80,7 +80,7 @@ public class StudentListQuery
 /// LastMeetingDate: en son görüşme notunun tarihi (öğrenci için yalnızca paylaşılan notlardan); sorguda hesaplanır, saklanmaz.
 /// RequiresAttention ("Dikkat"): kapanmamış uyarı veya en son notta takip işareti var. GpaAtRisk: GANO bölüm eşiğinin altında.
 /// Bu ikisi danışmana ve bölüm yetkilisine döner; öğrenci için boştur.
-/// GraduationEcts: öğrencinin müfredatına göre mezuniyet AKTS'si ("x / 240").
+/// GraduationEcts: bölüm ayarındaki mezuniyet AKTS'si ("x / 240").
 /// FormFilled, ScholarshipScore, NeedsMealScholarship (5.8): danışman ve bölüm yetkilisi için; öğrenciye boş döner.
 /// ScholarshipScore yalnızca hesaplanabiliyorsa (form dolu, net asgari ücret girilmiş) doludur.
 /// </summary>
@@ -141,18 +141,10 @@ public sealed record AdvisorSummary(int Id, string Title, string FirstName, stri
 
 public sealed record TermResultItem(string AcademicYear, TermSeason Season, string Label, decimal TermGpa, int EctsEarned);
 
-public sealed record CurrentCourseItem(
-    string Code,
-    string Name,
-    int Ects,
-    int AttemptNumber,
-    bool IsRepeat,
-    int? AbsenceCount,
-    int? AbsenceLimit,
-    string? LetterGrade,
-    bool AbsenceNearLimit);
-
-/// <summary>Öğrenci detay ekranının OBS (salt okunur) kısmı.</summary>
+/// <summary>
+/// Öğrenci detay ekranının OBS (salt okunur) kısmı. Ders ve not listesi kapsam dışıdır (5.9): OBİS yalnızca toplamları
+/// verir. CurrentTermEcts: bu dönem kayıtlı AKTS (OBİS); GraduationEcts: bölüm ayarı.
+/// </summary>
 public sealed record StudentDetail(
     int Id,
     string StudentNumber,
@@ -177,13 +169,5 @@ public sealed record StudentDetail(
     int CurrentTermEcts,
     string? CurrentTermLabel,
     IReadOnlyList<TermResultItem> TermResults,
-    IReadOnlyList<CurrentCourseItem> CurrentCourses,
     AdvisorSummary? Advisor,
     DateTime? ObisLastSyncedAt);
-
-public sealed record TranscriptCourse(
-    string Code, string Name, int Credit, int Ects, string? LetterGrade, EnrollmentStatus Status, int AttemptNumber);
-
-public sealed record TranscriptTerm(string AcademicYear, TermSeason Season, string Label, decimal? TermGpa, IReadOnlyList<TranscriptCourse> Courses);
-
-public sealed record Transcript(int StudentId, string StudentNumber, string FullName, decimal? Gpa, IReadOnlyList<TranscriptTerm> Terms);

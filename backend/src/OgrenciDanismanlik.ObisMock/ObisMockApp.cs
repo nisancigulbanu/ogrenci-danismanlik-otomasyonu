@@ -103,7 +103,7 @@ public class ObisMockApp
         api.MapGet("/students/{studentNumber}/academic-status", (string studentNumber, MockData data) =>
             data.Snapshot.Students.FirstOrDefault(s => s.StudentNumber == studentNumber) is { } s
                 ? Results.Ok(new AcademicStatusResponse(s.StudentNumber, s.DepartmentCode, s.Status, s.ClassYear, s.EducationType,
-                    s.Gpa, s.TotalEcts, s.CanGraduate, s.HasDisciplinaryPenalty, s.ExceedsNormalDuration))
+                    s.Gpa, s.TotalEcts, s.CanGraduate, s.HasDisciplinaryPenalty, s.ExceedsNormalDuration, s.CurrentTermEcts))
                 : Results.NotFound());
 
         // Kimlik doğrulama: kurumsal e-posta + şifre → yalnızca true/false. Şifre hiçbir yere yazılmaz ve loglanmaz.
@@ -125,30 +125,20 @@ public class ObisMockApp
             return Results.Ok(new VerifyCredentialsResponse(known & FixedTimeEquals(request.Password, password)));
         });
 
-        // Geçici uçlar: dönem, ders ve ders kayıtları (yol haritası 9. adımda kaldırılacak)
-        var legacy = api.MapGroup("/legacy");
-        legacy.MapGet("/terms", (MockData data) => data.Snapshot.Terms
-            .Select(t => new LegacyTermResponse(t.AcademicYear, t.Season, t.StartDate, t.EndDate)));
-        legacy.MapGet("/courses", (MockData data) => data.Snapshot.Courses
-            .Select(c => new LegacyCourseResponse(c.Code, c.Name, c.Credit, c.Ects)));
-        legacy.MapGet("/departments/{code}/term-results", (string code, MockData data) =>
+        // Akademik takvim (dönemler)
+        api.MapGet("/terms", (MockData data) => data.Snapshot.Terms
+            .Select(t => new TermResponse(t.AcademicYear, t.Season, t.StartDate, t.EndDate)));
+
+        // Bölüm öğrencilerinin dönem ortalamaları (DNO) ve dönemde kazanılan AKTS.
+        // Ders listesi ve ders notları kapsam dışıdır (5.9, hoca: "Not bilgisi çekemiyoruz").
+        api.MapGet("/departments/{code}/term-results", (string code, MockData data) =>
         {
             var snapshot = data.Snapshot;
             var numbers = DepartmentStudentNumbers(snapshot, code);
             return numbers is null
                 ? Results.NotFound()
                 : Results.Ok(snapshot.TermResults.Where(r => numbers.Contains(r.StudentNumber))
-                    .Select(r => new LegacyTermResultResponse(r.StudentNumber, r.AcademicYear, r.Season, r.TermGpa, r.EctsEarned)));
-        });
-        legacy.MapGet("/departments/{code}/enrollments", (string code, MockData data) =>
-        {
-            var snapshot = data.Snapshot;
-            var numbers = DepartmentStudentNumbers(snapshot, code);
-            return numbers is null
-                ? Results.NotFound()
-                : Results.Ok(snapshot.Enrollments.Where(e => numbers.Contains(e.StudentNumber))
-                    .Select(e => new LegacyEnrollmentResponse(e.StudentNumber, e.CourseCode, e.AcademicYear, e.Season,
-                        e.LetterGrade, e.Status, e.AttemptNumber, e.AbsenceCount, e.AbsenceLimit)));
+                    .Select(r => new TermResultResponse(r.StudentNumber, r.AcademicYear, r.Season, r.TermGpa, r.EctsEarned)));
         });
     }
 

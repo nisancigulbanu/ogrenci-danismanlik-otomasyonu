@@ -3,9 +3,9 @@ using Microsoft.Extensions.Options;
 using OgrenciDanismanlik.Application.Alerts;
 using OgrenciDanismanlik.Application.Auditing;
 using OgrenciDanismanlik.Application.Common;
-using OgrenciDanismanlik.Application.Curricula;
 using OgrenciDanismanlik.Application.InfoForms;
 using OgrenciDanismanlik.Application.Scholarships;
+using OgrenciDanismanlik.Application.Settings;
 using OgrenciDanismanlik.Application.Terms;
 using OgrenciDanismanlik.Domain;
 using OgrenciDanismanlik.Domain.Entities;
@@ -17,20 +17,18 @@ public interface IStudentQueryService
 {
     Task<ServiceResult<PagedResult<StudentListItem>>> ListAsync(StudentListQuery query, CancellationToken cancellationToken = default);
     Task<ServiceResult<StudentDetail>> GetDetailAsync(int studentId, CancellationToken cancellationToken = default);
-    Task<ServiceResult<Transcript>> GetTranscriptAsync(int studentId, CancellationToken cancellationToken = default);
 
     /// <summary>Excel'e aktarma (5.8): listeyle aynı filtre ve sıra, sayfalama yok. Yalnızca danışman ve bölüm yetkilisi.</summary>
     Task<ServiceResult<IReadOnlyList<StudentExportRow>>> ExportAsync(StudentListQuery query, CancellationToken cancellationToken = default);
 }
 
-/// <summary>Öğrenci listesi, detay (OBS bilgileri) ve transkript. Tüm erişimler IStudentAccessPolicy'den geçer.</summary>
+/// <summary>Öğrenci listesi ve detay (OBS bilgileri). Ders ve not listesi kapsam dışıdır (5.9). Tüm erişimler IStudentAccessPolicy'den geçer.</summary>
 public class StudentQueryService(
     IApplicationDbContext db,
     IStudentAccessPolicy accessPolicy,
     ICurrentUser currentUser,
     IAuditLogger audit,
     ITermCalendar termCalendar,
-    ICurriculumProgressCalculator curriculumProgress,
     IScholarshipScoreCalculator scoreCalculator) : IStudentQueryService
 {
     /// <summary>Türkçe harfler için (ı/I, i/İ eşleşmesi; Ç, Ş, Ü sıralaması) sorguda kullanılan karşılaştırma kuralı.</summary>
@@ -52,7 +50,7 @@ public class StudentQueryService(
 
         // Öğrenci kendi listesinde yalnızca kendisiyle paylaşılan görüşmeleri "son görüşme" olarak görür
         var sharedNotesOnly = currentUser.IsInRole(Roles.Student);
-        var defaultGpaThreshold = AlertRules.Defaults.GpaThreshold;
+        var defaults = DepartmentSettingsRules.Defaults;
 
         var page = Math.Max(1, query.Page);
         var pageSize = Math.Clamp(query.PageSize, 1, MaxPageSize);
@@ -81,16 +79,18 @@ public class StudentQueryService(
                     .Max(n => (DateOnly?)n.MeetingDate),
                 null,   // RequiresAttention: aşağıda tek noktadaki ifadeyle (StudentAttention) doldurulur
                 includeAlerts
-                    ? s.Gpa != null && s.Gpa < (db.DepartmentAlertSettings
+                    ? s.Gpa != null && s.Gpa < (db.DepartmentSettings
                         .Where(d => d.DepartmentId == s.DepartmentId)
                         .Select(d => (decimal?)d.GpaThreshold)
-                        .FirstOrDefault() ?? defaultGpaThreshold)
+                        .FirstOrDefault() ?? defaults.GpaThreshold)
                     : null,
-                0))
+                // Mezuniyet AKTS'si bölüm ayarından ("182 / 240")
+                db.DepartmentSettings
+                    .Where(d => d.DepartmentId == s.DepartmentId)
+                    .Select(d => (int?)d.GraduationEcts)
+                    .FirstOrDefault() ?? defaults.GraduationEcts))
             .ToListAsync(cancellationToken);
 
-        // Mezuniyet AKTS'si öğrencinin müfredatından (müfredat seçimi tek noktada: ICurriculumResolver)
-        var graduationEcts = await curriculumProgress.GetGraduationEctsAsync(items.Select(i => i.Id).ToList(), cancellationToken);
         // "Dikkat" yalnızca danışmana ve bölüm yetkilisine; sayfadaki öğrenciler için panelle aynı tanımla (StudentAttention)
         HashSet<int>? attentionIds = null;
         if (includeAlerts && items.Count > 0)
@@ -114,7 +114,6 @@ public class StudentQueryService(
         }
         items = items.Select(i => i with
         {
-            GraduationEcts = graduationEcts[i.Id],
             RequiresAttention = attentionIds?.Contains(i.Id),
             FormFilled = formIds?.Contains(i.Id),
             ScholarshipScore = scores?[i.Id].Total,
@@ -424,17 +423,8 @@ public class StudentQueryService(
             .Select(r => new TermResultItem(r.AcademicYear, r.Season, TermLabels.Format(r.AcademicYear, r.Season), r.TermGpa, r.EctsEarned))
             .ToList();
 
-        var thresholds = await db.GetThresholdsAsync(student.DepartmentId, cancellationToken);
+        var settings = await db.GetDepartmentSettingsAsync(student.DepartmentId, cancellationToken);
         var currentTerm = await termCalendar.GetCurrentTermAsync(cancellationToken);
-        var currentCourses = currentTerm is null
-            ? []
-            : await db.StudentCourseEnrollments.AsNoTracking()
-                .Where(e => e.StudentId == studentId && e.TermId == currentTerm.Id)
-                .OrderBy(e => e.Course.Code)
-                .Select(e => new CurrentCourseItem(e.Course.Code, e.Course.Name, e.Course.Ects, e.AttemptNumber,
-                    e.AttemptNumber > 1, e.AbsenceCount, e.AbsenceLimit, e.LetterGrade,
-                    AlertRules.IsAbsenceNearLimit(e.AbsenceCount, e.AbsenceLimit, thresholds.AbsenceMarginWeeks)))
-                .ToListAsync(cancellationToken);
 
         var lastSync = await db.SyncRuns.AsNoTracking()
             .Where(r => r.Succeeded)
@@ -463,56 +453,14 @@ public class StudentQueryService(
             student.ExceedsNormalDuration,
             student.Gpa,
             termResults.LastOrDefault()?.TermGpa,
-            thresholds.GpaThreshold,
+            settings.GpaThreshold,
             student.TotalEcts,
-            (await curriculumProgress.GetGraduationEctsAsync([studentId], cancellationToken))[studentId],
-            currentCourses.Sum(c => c.Ects),
+            settings.GraduationEcts,
+            student.CurrentTermEcts,
             currentTerm is null ? null : TermLabels.Format(currentTerm.AcademicYear, currentTerm.Season),
             termResults,
-            currentCourses,
             advisor,
             lastSync));
-    }
-
-    public async Task<ServiceResult<Transcript>> GetTranscriptAsync(int studentId, CancellationToken cancellationToken = default)
-    {
-        var denied = await CheckAccessAsync<Transcript>(studentId, cancellationToken);
-        if (denied is not null)
-        {
-            return denied;
-        }
-
-        var student = await db.Students.AsNoTracking().SingleAsync(s => s.Id == studentId, cancellationToken);
-        var termGpas = await db.StudentTermResults.AsNoTracking()
-            .Where(r => r.StudentId == studentId)
-            .ToDictionaryAsync(r => r.TermId, r => r.TermGpa, cancellationToken);
-
-        var enrollments = await db.StudentCourseEnrollments.AsNoTracking()
-            .Where(e => e.StudentId == studentId)
-            .Select(e => new
-            {
-                e.TermId, e.Term.AcademicYear, e.Term.Season, e.Term.StartDate,
-                Course = new TranscriptCourse(e.Course.Code, e.Course.Name, e.Course.Credit, e.Course.Ects,
-                    e.LetterGrade, e.Status, e.AttemptNumber)
-            })
-            .ToListAsync(cancellationToken);
-
-        var terms = enrollments
-            .GroupBy(e => new { e.TermId, e.AcademicYear, e.Season, e.StartDate })
-            .OrderBy(g => g.Key.StartDate)
-            .Select(g => new TranscriptTerm(
-                g.Key.AcademicYear,
-                g.Key.Season,
-                TermLabels.Format(g.Key.AcademicYear, g.Key.Season),
-                termGpas.TryGetValue(g.Key.TermId, out var gpa) ? gpa : null,
-                g.Select(e => e.Course).OrderBy(c => c.Code).ToList()))
-            .ToList();
-
-        await audit.LogAsync(AuditActions.StudentViewed, currentUser.UserId, nameof(Student), studentId.ToString(),
-            details: "Transkript", cancellationToken: cancellationToken);
-
-        return ServiceResult<Transcript>.Ok(new Transcript(
-            student.Id, student.StudentNumber, $"{student.FirstName} {student.LastName}", student.Gpa, terms));
     }
 
     private async Task<ServiceResult<T>?> CheckAccessAsync<T>(int studentId, CancellationToken cancellationToken) =>

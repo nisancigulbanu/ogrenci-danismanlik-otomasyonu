@@ -3,15 +3,15 @@ using Microsoft.Extensions.Options;
 using OgrenciDanismanlik.Application.Common;
 using OgrenciDanismanlik.Application.Obis;
 using OgrenciDanismanlik.Domain.Enums;
-using static OgrenciDanismanlik.Infrastructure.Obis.Fake.FakeCurriculum;
+using static OgrenciDanismanlik.Infrastructure.Obis.Fake.FakeCoursePlan;
 
 namespace OgrenciDanismanlik.Infrastructure.Obis.Fake;
 
 /// <summary>
 /// Bilgi İşlem erişimi gelene kadar gerçekçi SAHTE OBİS verisi üretir (gerçek kişi verisi içermez).
 /// Sabit tohum değeri sayesinde aynı gün için her çalıştırmada aynı veri üretilir.
-/// Uyarı ekranlarında gösterilecek veri olsun diye düşük ortalamalı, devamsızlık sınırına yakın
-/// ve ders tekrarı yapan öğrenciler bilerek eklenir.
+/// Notlar içeride bir ders planıyla simüle edilir; dışarı yalnızca toplamlar (GANO, dönem ortalaması, AKTS) verilir.
+/// Ders listesi ve ders notları kapsam dışıdır (5.9). Uyarı ekranında görünsün diye düşük ortalamalı öğrenciler de üretilir.
 /// </summary>
 public sealed class FakeObisDataSource(IAppClock clock, IOptionsMonitor<ObisOptions> options) : IObisDataSource
 {
@@ -24,6 +24,7 @@ public sealed class FakeObisDataSource(IAppClock clock, IOptionsMonitor<ObisOpti
 
     private const int Seed = 20261117;
     private const int StudentsPerClass = 42;
+    /// <summary>Eski devamsızlık simülasyonunun sınırı; yalnızca rastgele sayı sırası (ve böylece tüm notlar) değişmesin diye.</summary>
     private const int AbsenceLimit = 4;
 
     /// <summary>1. sınıfın son bu kadar öğrencisine OBİS'te danışman atanmamıştır (Senaryo 5: yeni kayıtlar).</summary>
@@ -51,12 +52,10 @@ public sealed class FakeObisDataSource(IAppClock clock, IOptionsMonitor<ObisOpti
         var currentStartYear = today.Month >= 9 ? today.Year : today.Year - 1;
 
         var terms = BuildTerms(currentStartYear, today);
-        var courses = Courses.Select(c => new ObisCourse(c.Code, c.Name, c.Credit, c.Ects)).ToList();
         var advisors = BuildAdvisors(random);
 
         var students = new List<ObisStudent>();
         var termResults = new List<ObisTermResult>();
-        var enrollments = new List<ObisEnrollment>();
         var assignments = new List<ObisAdvisorAssignment>();
 
         foreach (var profile in BuildStudentProfiles(random, currentStartYear))
@@ -64,12 +63,6 @@ public sealed class FakeObisDataSource(IAppClock clock, IOptionsMonitor<ObisOpti
             var history = SimulateHistory(profile, terms, today, random);
             students.Add(history.Student);
             termResults.AddRange(history.TermResults);
-
-            // Bu dönem okulda olmayanların (değişim programı, uzaklaştırma, ayrılmış) bu döneme ait ders kaydı olmaz.
-            // Ders kayıtları önce üretilip sonra çıkarılır ki rastgele sayı sırası değişmesin (diğer öğrencilerin verisi aynı kalsın).
-            enrollments.AddRange(history.Student.Status is StudentStatus.Active or StudentStatus.Graduated
-                ? history.Enrollments
-                : history.Enrollments.Where(e => e.Status != EnrollmentStatus.Enrolled));
 
             // Mezunların ve okuldan ayrılanların aktif danışmanı olmaz (danışman listelerinde görünmezler)
             if (!HasAdvisor(history.Student.Status) || IsUnassignedNewStudent(profile, currentStartYear))
@@ -84,7 +77,7 @@ public sealed class FakeObisDataSource(IAppClock clock, IOptionsMonitor<ObisOpti
 
         return new ObisSnapshot(
             [new ObisDepartment(DepartmentCode, "Bilgisayar Mühendisliği", "Teknoloji Fakültesi", HeadStaffCode)],
-            advisors, students, terms.Select(t => t.Term).ToList(), courses, termResults, enrollments, assignments);
+            advisors, students, terms.Select(t => t.Term).ToList(), termResults, assignments);
     }
 
     /// <summary>Mezun, kaydı silinmiş ve yatay geçişle ayrılmış öğrencinin danışmanı olmaz.</summary>
@@ -124,8 +117,7 @@ public sealed class FakeObisDataSource(IAppClock clock, IOptionsMonitor<ObisOpti
         string Number, string FirstName, string LastName, int EntryYear, int Sequence,
         double Ability, bool AbsenceRisk, bool Frozen);
 
-    private sealed record StudentHistory(
-        ObisStudent Student, List<ObisTermResult> TermResults, List<ObisEnrollment> Enrollments);
+    private sealed record StudentHistory(ObisStudent Student, List<ObisTermResult> TermResults);
 
     /// <summary>Son 7 akademik yılın Güz/Bahar dönemleri (yalnızca başlamış olanlar).</summary>
     private static List<TermInfo> BuildTerms(int currentStartYear, DateOnly today)
@@ -200,11 +192,14 @@ public sealed class FakeObisDataSource(IAppClock clock, IOptionsMonitor<ObisOpti
         return profiles;
     }
 
-    /// <summary>Öğrencinin girişinden bugüne her dönem aldığı dersleri, notlarını ve ortalamalarını üretir.</summary>
+    /// <summary>
+    /// Öğrencinin girişinden bugüne her dönem aldığı dersleri ve notlarını içeride simüle eder; dışarı yalnızca dönem
+    /// ortalamaları, GANO ve AKTS toplamları çıkar.
+    /// </summary>
     private static StudentHistory SimulateHistory(StudentProfile p, List<TermInfo> terms, DateOnly today, FakeRandom random)
     {
         var termResults = new List<ObisTermResult>();
-        var enrollments = new List<ObisEnrollment>();
+        var currentTermEcts = 0;
         var attempts = new Dictionary<string, int>();                 // ders kodu -> kaç kez alındı
         var latestGrade = new Dictionary<string, (decimal Points, bool Passed)>();
 
@@ -222,8 +217,7 @@ public sealed class FakeObisDataSource(IAppClock clock, IOptionsMonitor<ObisOpti
             var seasonParity = term.Season == TermSeason.Fall ? 1 : 0;
 
             // O yarıyılın dersleri + aynı dönemde açılan, daha önce kalınmış dersler (tekrar).
-            // Deterministik bir grup güncel dönemde kaldığı dersleri tekrar almaz: "geride kalmış, açık ama alınmamış"
-            // zorunlu ders örnekleri (eksik ders uyarısı) demoda görünsün.
+            // Deterministik bir grup güncel dönemde kaldığı dersleri tekrar almaz (üretilen verinin çeşitliliği için).
             var skipsRetake = isCurrent && SkipsRetakeThisTerm(p);
             var taken = Courses
                 .Where(c => c.Semester == semester ||
@@ -241,17 +235,17 @@ public sealed class FakeObisDataSource(IAppClock clock, IOptionsMonitor<ObisOpti
                 var attempt = attempts.GetValueOrDefault(course.Code) + 1;
                 attempts[course.Code] = attempt;
 
-                var absence = course.Code == absenceRiskCourse ? AbsenceLimit - 1 : random.Number(0, 2);
+                // Devamsızlık artık verilmez; çekiliş rastgele sayı sırası (ve böylece diğer öğrencilerin notları) değişmesin diye kalır
+                _ = course.Code == absenceRiskCourse ? AbsenceLimit - 1 : random.Number(0, 2);
                 if (isCurrent)
                 {
-                    enrollments.Add(new ObisEnrollment(p.Number, course.Code, term.AcademicYear, term.Season,
-                        null, EnrollmentStatus.Enrolled, attempt, absence, AbsenceLimit));
+                    currentTermEcts += course.Ects;
                     continue;
                 }
 
                 // Tekrar alınan derste biraz daha başarılı olunur
                 var score = p.Ability + (attempt - 1) * 0.08 + random.Double(-0.30, 0.30);
-                var (letter, points, _) = GradeScale.First(g => score >= g.MinScore);
+                var (_, points, _) = GradeScale.First(g => score >= g.MinScore);
                 var passed = points >= 1.0m;
 
                 latestGrade[course.Code] = (points, passed);
@@ -261,9 +255,6 @@ public sealed class FakeObisDataSource(IAppClock clock, IOptionsMonitor<ObisOpti
                 {
                     earnedEcts += course.Ects;
                 }
-
-                enrollments.Add(new ObisEnrollment(p.Number, course.Code, term.AcademicYear, term.Season,
-                    letter, passed ? EnrollmentStatus.Passed : EnrollmentStatus.Failed, attempt, absence, AbsenceLimit));
             }
 
             if (!isCurrent && gradedEcts > 0)
@@ -304,9 +295,11 @@ public sealed class FakeObisDataSource(IAppClock clock, IOptionsMonitor<ObisOpti
             EducationType: p.Sequence % 4 == 0 ? EducationType.Evening : EducationType.Day,
             CanGraduate: passedAll && status != StudentStatus.Graduated,
             HasDisciplinaryPenalty: status == StudentStatus.DisciplinarySuspension || key == PastDisciplinaryPenalty,
-            ExceedsNormalDuration: yearsStudied > 4 && status != StudentStatus.Graduated);
+            ExceedsNormalDuration: yearsStudied > 4 && status != StudentStatus.Graduated,
+            // Bu dönem okulda olmayanların (değişim programı, uzaklaştırma, ayrılmış, dondurmuş) kayıtlı AKTS'si olmaz
+            CurrentTermEcts: status is StudentStatus.Active or StudentStatus.Graduated ? currentTermEcts : 0);
 
-        return new StudentHistory(student, termResults, enrollments);
+        return new StudentHistory(student, termResults);
     }
 
     /// <summary>E-posta adresleri için Türkçe karakterleri ASCII'ye çevirir.</summary>

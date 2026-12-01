@@ -36,13 +36,8 @@ public class StudentsController(IStudentQueryService students, IStudentListExcel
     public async Task<ActionResult<PagedResult<StudentListItem>>> List([FromQuery] StudentListQuery query, CancellationToken cancellationToken) =>
         FromResult(await students.ListAsync(query, cancellationToken));
 
-    /// <summary>Öğrenci detayı: kimlik, GANO, dönem ortalamaları, bu dönemki dersler, devamsızlık, danışman.</summary>
+    /// <summary>Öğrenci detayı: kimlik, GANO, dönem ortalamaları, AKTS, danışman. Ders ve not listesi kapsam dışıdır (5.9).</summary>
     [HttpGet("{id:int}")]
     public async Task<ActionResult<StudentDetail>> Detail(int id, CancellationToken cancellationToken) =>
         FromResult(await students.GetDetailAsync(id, cancellationToken));
-
-    /// <summary>Tüm dönemlerin dersleri ve harf notları.</summary>
-    [HttpGet("{id:int}/transcript")]
-    public async Task<ActionResult<Transcript>> Transcript(int id, CancellationToken cancellationToken) =>
-        FromResult(await students.GetTranscriptAsync(id, cancellationToken));
 }

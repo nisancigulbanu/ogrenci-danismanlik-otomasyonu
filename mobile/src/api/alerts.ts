@@ -1,11 +1,7 @@
 import { apiFetch } from './client'
-import type { CurriculumProgress, StudentAlerts } from './types'
+import type { StudentAlerts } from './types'
 
-/** Öğrencinin uyarıları ve eksik dersleri (yalnızca danışman; yetki kontrolü sunucudadır). */
+/** Öğrencinin uyarıları (danışman; bölüm başkanı salt okunur). Yetki kontrolü sunucudadır. */
 export const alertsApi = {
   forStudent: (studentId: number) => apiFetch<StudentAlerts>(`/api/students/${studentId}/alerts`),
-}
-
-export const curriculumApi = {
-  progress: (studentId: number) => apiFetch<CurriculumProgress>(`/api/students/${studentId}/curriculum-progress`),
 }

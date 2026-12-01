@@ -63,15 +63,8 @@
   gap: 12px;
 }
 
-.fullWidth {
+.termChart {
   margin-top: 20px;
-}
-
-.obsGrid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
-  gap: 20px;
-  align-items: start;
 }
 
 .advisingGrid {
@@ -79,17 +72,6 @@
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   gap: 20px;
   align-items: start;
-}
-
-.linkButton {
-  margin-top: 16px;
-  background: none;
-  border: none;
-  padding: 0;
-  color: var(--primary);
-  text-decoration: underline;
-  cursor: pointer;
-  font-size: var(--font-size-lg);
 }
 
 .placeholder {
@@ -104,7 +86,6 @@
 
 @media (max-width: 1200px) {
   .identityCard,
-  .obsGrid,
   .advisingGrid {
     grid-template-columns: minmax(0, 1fr);
   }

@@ -60,7 +60,7 @@ public class StudentDashboardApiTests(TestDatabaseFixture fixture) : IAsyncLifet
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var json = await response.Content.ReadAsStringAsync();
         // Danışmanın iç bilgileri ve risk eşikleri alan olarak hiç yok (K-20, K-34)
-        foreach (var hidden in new[] { "gpaRiskThreshold", "alerts", "requiresAttention", "gpaAtRisk", "requiresFollowUp", "nextMeetingDate", "discussedAlertIds" })
+        foreach (var hidden in new[] { "gpaRiskThreshold", "alerts", "requiresAttention", "gpaAtRisk", "requiresFollowUp", "nextMeetingDate", "discussedAlertIds", "currentCourses" })
         {
             Assert.DoesNotContain($"\"{hidden}\"", json, StringComparison.OrdinalIgnoreCase);
         }
@@ -74,12 +74,8 @@ public class StudentDashboardApiTests(TestDatabaseFixture fixture) : IAsyncLifet
         Assert.Equal(1.50m, academic.Gpa);
         Assert.Equal(1.70m, academic.LastTermGpa);                        // en son dönem
         Assert.Equal((240, 90), (academic.GraduationEcts, academic.TotalEcts));
-        Assert.Equal(11, academic.CurrentTermEcts);
-        Assert.Equal(["BM301", "BM305", "BM309"], academic.CurrentCourses.Select(c => c.Code));
-        Assert.Equal([true, false, false], academic.CurrentCourses.Select(c => c.AbsenceNearLimit));   // 3/4 sınıra yakın
-        Assert.Null(academic.CurrentCourses[2].AbsenceCount);              // OBİS'te devamsızlık tutulmayan ders
-        Assert.True(academic.HasCurriculum);
-        Assert.Equal((2, 0, 2, 1), (academic.MandatoryCount, academic.MandatoryPassed, academic.MissingMandatoryCount, academic.OverdueMandatoryCount));
+        Assert.Equal(11, academic.CurrentTermEcts);                        // OBİS'ten toplam olarak; ders listesi yok (5.9)
+        Assert.Equal("2026 Güz", academic.CurrentTermLabel);
     }
 
     [Fact]
@@ -188,7 +184,7 @@ public class StudentDashboardApiTests(TestDatabaseFixture fixture) : IAsyncLifet
     private sealed record Seed(Student Mehmet, Advisor A1, int NearestApproved, int OpenProposal);
 
     /// <summary>
-    /// Mehmet (A1'in öğrencisi, 3. sınıf): bu dönem 3 ders, 2 zorunlu dersli müfredat; randevu, belge ve notların her
+    /// Mehmet (A1'in öğrencisi, 3. sınıf): bu dönem 11 AKTS; randevu, belge ve notların her
     /// dışlama durumundan bir örnek. Elif de A1'in öğrencisi (başkasının verisi). Can'ın ataması bitmiş (danışmanı yok).
     /// </summary>
     private async Task<Seed> SeedAsync()
@@ -198,11 +194,6 @@ public class StudentDashboardApiTests(TestDatabaseFixture fixture) : IAsyncLifet
         var older = new Term { AcademicYear = "2025-2026", Season = TermSeason.Fall, StartDate = Today.AddDays(-420), EndDate = Today.AddDays(-300) };
         var previous = new Term { AcademicYear = "2025-2026", Season = TermSeason.Spring, StartDate = Today.AddDays(-250), EndDate = Today.AddDays(-120) };
         var current = new Term { AcademicYear = "2026-2027", Season = TermSeason.Fall, StartDate = Today.AddDays(-60), EndDate = Today.AddDays(60) };
-        var math = new Course { Code = "MAT101", Name = "Matematik I", Credit = 4, Ects = 6 };
-        var programming = new Course { Code = "BM102", Name = "Programlama", Credit = 4, Ects = 6 };
-        var c1 = new Course { Code = "BM301", Name = "İşletim Sistemleri", Credit = 3, Ects = 4 };
-        var c2 = new Course { Code = "BM305", Name = "Veritabanı", Credit = 3, Ects = 4 };
-        var c3 = new Course { Code = "BM309", Name = "Seminer", Credit = 1, Ects = 3 };
         var a1 = TestData.Advisor("A1", bm);
         var a2 = TestData.Advisor("A2", bm);
         var mehmet = TestData.Student(MehmetUser, bm);
@@ -210,9 +201,10 @@ public class StudentDashboardApiTests(TestDatabaseFixture fixture) : IAsyncLifet
         mehmet.ClassYear = 3;
         mehmet.Gpa = 1.50m;                                                 // eşiğin altında; yine de eşik bilgisi dönmez
         mehmet.TotalEcts = 90;
+        mehmet.CurrentTermEcts = 11;
         var elif = TestData.Student("230201012", bm);
         var can = TestData.Student(NoAdvisorUser, bm);
-        db.AddRange(bm, older, previous, current, math, programming, c1, c2, c3, a1, a2, mehmet, elif, can);
+        db.AddRange(bm, older, previous, current, a1, a2, mehmet, elif, can);
 
         var ended = TestData.Assignment(can, a2);
         ended.EndDate = Today.AddDays(-5);
@@ -221,14 +213,6 @@ public class StudentDashboardApiTests(TestDatabaseFixture fixture) : IAsyncLifet
         db.StudentTermResults.AddRange(
             new StudentTermResult { Student = mehmet, Term = previous, TermGpa = 1.70m, EctsEarned = 30 },
             new StudentTermResult { Student = mehmet, Term = older, TermGpa = 1.20m, EctsEarned = 30 });
-        db.StudentCourseEnrollments.AddRange(
-            Enrollment(mehmet, c1, current, absence: 3, limit: 4),
-            Enrollment(mehmet, c2, current, absence: 0, limit: 4),
-            Enrollment(mehmet, c3, current, absence: null, limit: null));
-        var curriculum = new Curriculum { Department = bm, Name = "BM Lisans", GraduationEcts = 240, UpdatedAt = DateTime.UtcNow };
-        curriculum.Courses.Add(new CurriculumCourse { Course = math, Semester = 1, IsMandatory = true });         // gecikmiş
-        curriculum.Courses.Add(new CurriculumCourse { Course = programming, Semester = 8, IsMandatory = true });  // ileride
-        db.Curricula.Add(curriculum);
         await db.SaveChangesAsync();
 
         var nearest = Appointment(mehmet, a1, Today.AddDays(2), new TimeOnly(10, 0), AppointmentStatus.Approved);
@@ -270,10 +254,4 @@ public class StudentDashboardApiTests(TestDatabaseFixture fixture) : IAsyncLifet
 
         return new Seed(mehmet, a1, nearest.Id, proposal.Id);
     }
-
-    private static StudentCourseEnrollment Enrollment(Student student, Course course, Term term, int? absence, int? limit) => new()
-    {
-        Student = student, Course = course, Term = term, Status = EnrollmentStatus.Enrolled, AttemptNumber = 1,
-        AbsenceCount = absence, AbsenceLimit = limit
-    };
 }

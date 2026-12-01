@@ -6,12 +6,6 @@ export function alertBadgeLabel(group: DashboardAlertGroup): string {
   switch (group.type) {
     case 'LowGpa':
       return `GANO ${formatGpa(group.gpa)}`
-    case 'AbsenceNearLimit':
-      return `${group.count} derste devamsızlık`
-    case 'CourseRepeat':
-      return group.count > 1 ? `${group.count} derste tekrar` : `Ders tekrarı (${group.maxAttempt ?? '?'}.)`
-    case 'MissingMandatoryCourses':
-      return group.missingCount === null ? 'Zorunlu ders eksik' : `${group.missingCount} zorunlu ders eksik`
   }
 }
 
@@ -26,7 +20,7 @@ export interface StudentBadge {
 }
 
 /**
- * Satırın ana rozeti. Sunucu uyarıları öncelik sırasıyla verir (görüşülmemiş önce, sonra GANO > devamsızlık > tekrar > eksik ders);
+ * Satırın ana rozeti. Sunucu uyarıları öncelik sırasıyla verir (görüşülmemiş önce; 5.9'dan beri tek tür: GANO);
  * ilki ana rozettir. Uyarı yoksa öğrenci yalnızca takip işareti nedeniyle listededir.
  */
 export function studentBadge(student: DashboardStudent): StudentBadge {
@@ -48,12 +42,9 @@ export function studentBadge(student: DashboardStudent): StudentBadge {
 
 const alertTypeWords: Record<AlertType, string> = {
   LowGpa: 'GANO',
-  AbsenceNearLimit: 'devamsızlık',
-  CourseRepeat: 'ders tekrarı',
-  MissingMandatoryCourses: 'eksik ders',
 }
 
-/** KPI alt satırı: "GANO, devamsızlık, ders tekrarı". Yalnızca takip varsa "Takip işaretli görüşmeler". */
+/** KPI alt satırı: uyarı türleri ("GANO"). Yalnızca takip varsa "Takip işaretli görüşmeler". */
 export function attentionReasons(dashboard: AdvisorDashboard): string {
   if (dashboard.attentionCount === 0) return 'Şu an uyarı yok'
   if (dashboard.attentionAlertTypes.length === 0) return 'Takip işaretli görüşmeler'

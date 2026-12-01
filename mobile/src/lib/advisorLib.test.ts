@@ -95,20 +95,19 @@ describe('panel metinleri (web kopyası)', () => {
     expect(dashboardSummary(data)).toBe(
       'Önümüzdeki 7 günde 1 randevunuz ve 1 bekleyen talebiniz var · 2 öğrenci dikkat gerektiriyor · 1 takip görüşmesi gecikti',
     )
-    expect(attentionReasons(data)).toBe('GANO, devamsızlık')
+    expect(attentionReasons(data)).toBe('GANO')
     expect(studentBadge(data.attentionStudents[0])).toEqual({
       label: 'GANO 1.95',
       tone: 'warning',
-      extraCount: 2,
-      fullText: 'GANO 1.95, 1 derste devamsızlık (görüşüldü), Takip işareti',
+      extraCount: 1,
+      fullText: 'GANO 1.95, Takip işareti',
     })
     expect(oldestPendingNote(null, '2026-11-20')).toBe('Bekleyen talep yok')
   })
 
   it('describes alerts with their current values', () => {
-    const [gpa, absence] = studentAlerts().items
+    const [gpa] = studentAlerts().items
     expect(describeAlert(gpa, 2)).toEqual({ title: 'GANO 2.00 altına düştü', detail: 'GANO 1.95' })
-    expect(describeAlert(absence, 2)).toEqual({ title: 'Devamsızlık sınırına yakın', detail: 'Bitirme Projesi I: 3 / 4 hafta' })
   })
 })
 
