@@ -28,7 +28,8 @@ public class ScholarshipScoreService(
     IStudentAccessPolicy accessPolicy,
     ICurrentUser currentUser,
     IAuditLogger audit,
-    IAppClock clock) : IScholarshipScoreService
+    IAppClock clock,
+    IScholarshipScoreCalculator calculator) : IScholarshipScoreService
 {
     public async Task<ServiceResult<ScholarshipScoringSettingsResponse>> GetSettingsAsync(CancellationToken cancellationToken = default)
     {
@@ -79,18 +80,8 @@ public class ScholarshipScoreService(
                 return ServiceResult<ScholarshipScore>.Fail(ServiceError.Forbidden, "Bu öğrencinin bilgilerini görme yetkiniz yok.");
         }
 
-        var student = await db.Students.AsNoTracking()
-            .Where(s => s.Id == studentId)
-            .Select(s => new { s.DepartmentId, s.ClassYear, s.Gpa, s.HasDisciplinaryPenalty, s.ExceedsNormalDuration })
-            .SingleAsync(cancellationToken);
-        var form = await db.StudentInfoForms.AsNoTracking().SingleOrDefaultAsync(f => f.StudentId == studentId, cancellationToken);
-        var scholarships = await db.StudentScholarships.AsNoTracking().Where(s => s.StudentId == studentId).ToListAsync(cancellationToken);
-        var settings = await db.ScholarshipScoringSettings.AsNoTracking()
-            .SingleOrDefaultAsync(s => s.DepartmentId == student.DepartmentId, cancellationToken);
-        var config = settings is null ? ScholarshipScoringConfig.Defaults : ScholarshipScoringSettingsMap.ToConfig(settings);
-
-        var score = ScholarshipScoring.Calculate(config, new ScoringInput(
-            studentId, student.ClassYear, student.Gpa, student.HasDisciplinaryPenalty, student.ExceedsNormalDuration, form, scholarships));
+        // Hesap tek noktada (liste, filtreler ve Excel de aynı hesaplayıcıyı kullanır)
+        var score = (await calculator.CalculateAsync([studentId], cancellationToken))[studentId];
 
         await audit.LogAsync(AuditActions.StudentViewed, currentUser.UserId, nameof(Student), studentId.ToString(),
             details: "Burs puanı", cancellationToken: cancellationToken);

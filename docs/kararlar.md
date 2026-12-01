@@ -989,6 +989,20 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
   - **Asgari ücret:** Net asgari ücretin kodda varsayılanı yok. Bölüm başkanı girene kadar gelir kategorisi ve toplam puan hesaplanmaz, nedeni ekranda yazar.
 - **Neden:** Hocanın maddesi: "her şey değiştirilebilir olmalı, asgari ücret TL olarak sabit yazılmamalı". Güncel asgari ücreti tahmin etmek yerine bölüm başkanına bırakıldı.
 
+### K-135 · Liste ve Excel aynı filtre kodunu kullanır; puan tek noktada hesaplanır
+- **Durum:** 5.8.
+- **Karar:** Öğrenci listesinin filtrelemesi tek bir metotta (`StudentQueryService.FilterAsync`). Liste (sayfalı) ve Excel (sayfasız) aynı metodu ve aynı sırayı kullanır. Burs puanı `IScholarshipScoreCalculator`'da hesaplanır; öğrenci detayı, liste sütunu, puan filtreleri ve Excel aynı sonucu verir. Puan filtreleri, veritabanı filtrelerinden sonra kalan öğrencilerde bellekte uygulanır. Formu olmayan öğrenci form ve puan filtrelerine girmez; "burs almayanlar" formu doldurmuş ve burs satırı olmayan öğrencilerdir.
+- **Neden:** Hocanın maddesi: "Excel'deki satırlar ekrandaki filtreli listeyle aynı olmalı". İki ayrı sorgu er geç birbirinden ayrılırdı.
+
+### K-136 · Excel: ClosedXML, kişisel veri en aza indirilir, dışa aktarma kayda geçer
+- **Durum:** 5.8 (kullanıcı kararları; yeni paket ClosedXML 0.105.1, onaylı).
+- **Karar:** Excel dosyası Infrastructure'da ClosedXML ile üretilir (Application yalnızca `IStudentListExcelWriter` arayüzünü bilir).
+  - **İçerik:** Liste sütunları ve filtre alanları; telefon, adres ve sağlık açıklamaları yok. Dosyada bir KVKK uyarısı sayfası var.
+  - **Yetki:** Danışman yalnızca kendi öğrencilerini, bölüm başkanı bölümünü aktarır; öğrenci ve sistem yöneticisi 403 alır.
+  - **Kayıt:** Her dışa aktarma `StudentListExported` olarak işlem kaydına yazılır (satır sayısı ve filtreler).
+  - **Kapsam:** Mobilde filtrelerin hepsi var, Excel yalnızca web'de.
+- **Neden:** Gerçek `.xlsx` dosyasında Türkçe karakter ve sayı biçimi sorunu yok. Dosya cihazdan çıktığı için içerik en aza indirildi ve izlenebilir.
+
 ---
 
 ## Sonraki adımlara bırakılanlar
@@ -1001,8 +1015,6 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 | Belgelerde virüs taraması, saklama süresi ve arşivleme | ileride |
 | Öğrenciye/gruba müfredat ataması, ders eşdeğerlik (intibak) tablosu, CSV içe aktarma | ileride |
 | Gerçek OBİS bağlantısı: Bilgi İşlem erişimi gelince `HttpObisDataSource`'un adresi/sözleşmesi uyarlanır ya da yeni bir `IObisDataSource` yazılır (`Obis:Source`) | ileride |
-| Öğrenci listesinde "formu doldurmuş / doldurmamış" bilgisi ve filtresi (5.4'te yalnızca form uçları ve detay kartı yapıldı) | 5.8 |
-| Öğrenci listesinde burs puanı ve "yemek bursu ihtiyacı" filtreleri | 5.8 |
 | Web'de fotoğraf kırpma; mobil kamera akışının emülatörde denenmesi (5.6) | ileride |
 | Burs satırında düzenleme (şimdilik sil + yeniden ekle) | ileride |
 | Mock'taki geçici ders/not uçları (`/api/legacy`) ve ilgili ekranlar (K-111) | 5.9 |

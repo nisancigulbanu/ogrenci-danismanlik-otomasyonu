@@ -2548,6 +2548,65 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/students/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    Search?: string;
+                    ClassYear?: number;
+                    GpaMin?: number;
+                    GpaMax?: number;
+                    Status?: string;
+                    ObisStatus?: components["schemas"]["StudentStatus"];
+                    CanGraduate?: boolean;
+                    IncludeInactive?: boolean;
+                    AdvisorId?: number;
+                    FormFilled?: boolean;
+                    MartyrOrVeteranRelative?: boolean;
+                    BirthProvinceCode?: number;
+                    FamilyProvinceCode?: number;
+                    ReportedDisability?: boolean;
+                    UnreportedHealthIssue?: boolean;
+                    BloodType?: components["schemas"]["BloodType"];
+                    Scholarship?: string;
+                    ScoreMin?: number;
+                    NeedsMealScholarship?: boolean;
+                    HasCounselingFilters?: boolean;
+                    Sort?: string;
+                    Page?: number;
+                    PageSize?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": components["schemas"]["FileContentResult"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/students": {
         parameters: {
             query?: never;
@@ -2566,6 +2625,18 @@ export interface paths {
                     ObisStatus?: components["schemas"]["StudentStatus"];
                     CanGraduate?: boolean;
                     IncludeInactive?: boolean;
+                    AdvisorId?: number;
+                    FormFilled?: boolean;
+                    MartyrOrVeteranRelative?: boolean;
+                    BirthProvinceCode?: number;
+                    FamilyProvinceCode?: number;
+                    ReportedDisability?: boolean;
+                    UnreportedHealthIssue?: boolean;
+                    BloodType?: components["schemas"]["BloodType"];
+                    Scholarship?: string;
+                    ScoreMin?: number;
+                    NeedsMealScholarship?: boolean;
+                    HasCounselingFilters?: boolean;
                     Sort?: string;
                     Page?: number;
                     PageSize?: number;
@@ -3207,6 +3278,16 @@ export interface components {
         };
         /** @enum {unknown} */
         FamilyHome: "Owned" | "Rented" | "RentFree" | "Mortgaged" | null;
+        FileContentResult: {
+            /** Format: byte */
+            fileContents?: string;
+            contentType?: null | string;
+            fileDownloadName?: null | string;
+            /** Format: date-time */
+            lastModified?: null | string;
+            entityTag?: null | components["schemas"]["EntityTagHeaderValue"];
+            enableRangeProcessing?: boolean;
+        };
         FileStreamResult: {
             fileStream?: components["schemas"]["Stream"];
             contentType?: null | string;
@@ -3853,6 +3934,10 @@ export interface components {
             gpaAtRisk: null | boolean;
             /** Format: int32 */
             graduationEcts: number;
+            formFilled?: null | boolean;
+            /** Format: int32 */
+            scholarshipScore?: null | number;
+            needsMealScholarship?: null | boolean;
         };
         /** @enum {unknown} */
         StudentStatus: "Active" | "Frozen" | "Graduated" | "Withdrawn" | "Erasmus" | "Farabi" | "Mevlana" | "TransferredOut" | "DisciplinarySuspension";

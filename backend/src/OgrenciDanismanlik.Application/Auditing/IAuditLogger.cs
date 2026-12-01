@@ -31,6 +31,9 @@ public static class AuditActions
     /// <summary>Sistem yöneticisi OBİS senkronizasyonunu elle başlattı.</summary>
     public const string SyncTriggered = "SyncTriggered";
 
+    /// <summary>Filtrelenmiş öğrenci listesinin Excel'e aktarılması (5.8); detayda satır sayısı ve filtreler.</summary>
+    public const string StudentListExported = "StudentListExported";
+
     /// <summary>Öğrencinin yüklediği belgenin indirilmesi / görüntülenmesi (EntityId = belge Id).</summary>
     public const string DocumentDownloaded = "DocumentDownloaded";
 

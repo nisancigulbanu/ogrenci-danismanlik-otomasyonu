@@ -32,6 +32,8 @@ const defaultHandlers: Record<string, Handler> = {
       [`GET /api/students/${id}/scholarship-score`, () => ({ status: 200, body: noFormScore(id) })],
     ]),
   ),
+  // Bölüm başkanının öğrenci listesindeki danışman filtresi (5.8)
+  'GET /api/advisors': () => ({ status: 200, body: { items: [], totalCount: 0, page: 1, pageSize: 100 } }),
   // Ayarlar sayfasındaki burs puanlaması bölümü (5.7): kaydedilmemiş, varsayılan ayarlar
   'GET /api/settings/scholarship-scoring': () => ({ status: 200, body: { settings: defaultScoringSettings, updatedAt: null } }),
   // Öğrenci ana sayfasındaki "formu doldur" hatırlatması (5.4)

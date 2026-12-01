@@ -1,12 +1,28 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { Lock } from 'lucide-react'
+import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
+import { Download, Lock, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { ApiError } from '../../api/client'
 import { studentsApi, type StudentListParams } from '../../api/students'
 import type { StudentListItem, StudentStatus } from '../../api/types'
 import { Alert } from '../../components/Alert'
+import { advisorAssignmentsApi } from '../../api/advisorAssignments'
+import { infoFormsApi } from '../../api/infoForms'
 import { Badge } from '../../components/Badge'
+import { Button } from '../../components/Button'
+import { Checkbox } from '../../components/Checkbox'
+import { TextField } from '../../components/TextField'
+import { saveBlob } from '../../lib/documents'
+import {
+  activeFilterChips,
+  advancedKeys,
+  advancedParams,
+  bloodTypeFilters,
+  flagValue,
+  scholarshipFilters,
+  yesNoOptions,
+} from '../../lib/studentFilters'
+import { errorText } from '../appointments/useAppointmentMutation'
 import { PageHeader } from '../../components/PageHeader'
 import { Pagination } from '../../components/Pagination'
 import { SearchInput } from '../../components/SearchInput'
@@ -110,10 +126,16 @@ export function StudentListPage({ mode }: { mode: 'advisor' | 'department' }) {
   }, [debouncedSearch])
 
   const range = gpaRanges[gpaRange]
+  const advanced = advancedParams(searchParams)
+  // Danışman filtresi yalnızca bölüm başkanında (danışman zaten yalnızca kendi öğrencilerini görür)
+  if (isAdvisor) advanced.advisorId = undefined
+  // "GANO en az" (ör. 3,5) hazır aralıkla birlikte seçilirse büyük olan alt sınır geçerlidir
+  const gpaMin = Math.max(range.min ?? 0, advanced.gpaMin ?? 0) || undefined
   const params: StudentListParams = {
+    ...advanced,
     search: searchParams.get('ara') ?? undefined,
     classYear: classYear ? Number(classYear) : undefined,
-    gpaMin: range.min,
+    gpaMin,
     gpaMax: range.max,
     status: followUpFilters[followUpKey].value,
     obisStatus: obisStatusFilters[obisStatusKey].value,
@@ -130,11 +152,47 @@ export function StudentListPage({ mode }: { mode: 'advisor' | 'department' }) {
   const total = query.data?.totalCount
   const description =
     total === undefined ? undefined : isAdvisor ? `Danışmanlığınızdaki ${total} öğrenci` : `Bölümünüzdeki ${total} öğrenci`
-  const filtered = Boolean(params.search || params.classYear || gpaRange || followUpKey || obisStatusKey || canGraduateKey)
+  const hasAdvanced = advancedKeys.some((key) => searchParams.get(key)) || (!isAdvisor && Boolean(searchParams.get('danisman')))
+  const filtered = Boolean(params.search || params.classYear || gpaRange || followUpKey || obisStatusKey || canGraduateKey || hasAdvanced)
+  const [showMore, setShowMore] = useState(hasAdvanced)
+
+  // İl ve danışman adları (filtre seçenekleri ve etiketler için); danışman listesi yalnızca bölüm başkanında
+  const provinces = useQuery({ queryKey: ['provinces'], queryFn: infoFormsApi.provinces, staleTime: Infinity, enabled: showMore || hasAdvanced })
+  const advisors = useQuery({ queryKey: ['advisors'], queryFn: advisorAssignmentsApi.advisors, enabled: !isAdvisor })
+  const provinceOptions = [{ value: '', label: 'Tümü' }, ...(provinces.data ?? []).map((p) => ({ value: String(p.code), label: p.name }))]
+  const advisorOptions = [
+    { value: '', label: 'Tümü' },
+    ...(advisors.data?.items ?? []).map((a) => ({ value: String(a.id), label: `${a.title} ${a.firstName} ${a.lastName}` })),
+  ]
+  const chips = activeFilterChips(searchParams, {
+    province: (code) => provinces.data?.find((p) => p.code === code)?.name,
+    advisor: (id) => advisorOptions.find((o) => o.value === String(id))?.label,
+  }).filter((chip) => !(isAdvisor && chip.key === 'danisman'))
+
+  // Excel: ekrandaki filtrelerle aynı istek, sayfalama yok (satırlar listeyle aynı)
+  const exportExcel = useMutation({
+    mutationFn: () => studentsApi.exportExcel(params),
+    onSuccess: (blob) => saveBlob(blob, `ogrenciler-${new Date().toISOString().slice(0, 10)}.xlsx`),
+  })
+  const [gpaMinText, setGpaMinText] = useState(searchParams.get('ganoMin') ?? '')
+  const [scoreText, setScoreText] = useState(searchParams.get('puan') ?? '')
 
   return (
     <>
-      <PageHeader title={isAdvisor ? 'Öğrencilerim' : 'Öğrenciler'} description={description} />
+      <PageHeader
+        title={isAdvisor ? 'Öğrencilerim' : 'Öğrenciler'}
+        description={description}
+        actions={
+          <Button variant="secondary" onClick={() => exportExcel.mutate()} loading={exportExcel.isPending} disabled={!total}>
+            <Download size={16} aria-hidden="true" /> Excel'e aktar
+          </Button>
+        }
+      />
+      {exportExcel.isError ? (
+        <div className={styles.notice}>
+          <Alert>{errorText(exportExcel.error, 'Excel dosyası oluşturulamadı.')}</Alert>
+        </div>
+      ) : null}
 
       <section className={styles.filters} aria-label="Filtreler">
         <div className={styles.searchCell}>
@@ -170,7 +228,103 @@ export function StudentListPage({ mode }: { mode: 'advisor' | 'department' }) {
           value={followUpKey}
           onChange={(e) => updateParams({ durum: e.target.value })}
         />
+        {isAdvisor ? null : (
+          <Select label="Danışman" options={advisorOptions} value={searchParams.get('danisman') ?? ''} onChange={(e) => updateParams({ danisman: e.target.value })} />
+        )}
+        <div className={styles.moreToggle}>
+          <button type="button" className={styles.linkButton} aria-expanded={showMore} aria-controls="daha-fazla-filtre" onClick={() => setShowMore(!showMore)}>
+            {showMore ? 'Daha az filtre' : 'Daha fazla filtre'}
+          </button>
+        </div>
+
+        {showMore ? (
+          <div id="daha-fazla-filtre" className={styles.more} role="group" aria-label="Bilgi formu ve burs filtreleri">
+            <Select
+              label="Bilgi formu"
+              options={[{ value: '', label: 'Tümü' }, { value: 'evet', label: 'Doldurmuş' }, { value: 'hayir', label: 'Doldurmamış' }]}
+              value={searchParams.get('form') ?? ''}
+              onChange={(e) => updateParams({ form: e.target.value })}
+            />
+            <Select label="Doğum yeri (il)" options={provinceOptions} value={searchParams.get('dogumIli') ?? ''} onChange={(e) => updateParams({ dogumIli: e.target.value })} />
+            <Select label="Ailenin yaşadığı il" options={provinceOptions} value={searchParams.get('aileIli') ?? ''} onChange={(e) => updateParams({ aileIli: e.target.value })} />
+            <Select
+              label="Kan grubu"
+              options={Object.entries(bloodTypeFilters).map(([value, f]) => ({ value, label: f.label }))}
+              value={searchParams.get('kanGrubu') ?? ''}
+              onChange={(e) => updateParams({ kanGrubu: e.target.value })}
+            />
+            <Select
+              label="Burs"
+              options={Object.entries(scholarshipFilters).map(([value, f]) => ({ value, label: f.label }))}
+              value={searchParams.get('burs') ?? ''}
+              onChange={(e) => updateParams({ burs: e.target.value })}
+            />
+            <Select
+              label="Yemek bursu ihtiyacı"
+              options={Object.entries(yesNoOptions).map(([value, f]) => ({ value, label: f.label }))}
+              value={searchParams.get('yemekBursu') ?? ''}
+              onChange={(e) => updateParams({ yemekBursu: e.target.value })}
+            />
+            <TextField
+              label="GANO en az"
+              inputMode="decimal"
+              placeholder="ör. 3,50"
+              value={gpaMinText}
+              onChange={(e) => setGpaMinText(e.target.value)}
+              onBlur={() => updateParams({ ganoMin: gpaMinText.trim() })}
+              onKeyDown={(e) => e.key === 'Enter' && updateParams({ ganoMin: gpaMinText.trim() })}
+            />
+            <TextField
+              label="Burs puanı en az"
+              inputMode="numeric"
+              placeholder="ör. 70"
+              value={scoreText}
+              onChange={(e) => setScoreText(e.target.value)}
+              onBlur={() => updateParams({ puan: scoreText.trim() })}
+              onKeyDown={(e) => e.key === 'Enter' && updateParams({ puan: scoreText.trim() })}
+            />
+            <div className={styles.checks}>
+              <Checkbox
+                label="Şehit/gazi yakını"
+                checked={searchParams.get('sehitGazi') === flagValue}
+                onChange={(e) => updateParams({ sehitGazi: e.target.checked ? flagValue : '' })}
+              />
+              <Checkbox
+                label="Resmi (raporlu) engelli"
+                checked={searchParams.get('resmiEngel') === flagValue}
+                onChange={(e) => updateParams({ resmiEngel: e.target.checked ? flagValue : '' })}
+              />
+              <Checkbox
+                label="Gayriresmi engelli (raporsuz sağlık sorunu)"
+                checked={searchParams.get('gayriresmiEngel') === flagValue}
+                onChange={(e) => updateParams({ gayriresmiEngel: e.target.checked ? flagValue : '' })}
+              />
+            </div>
+          </div>
+        ) : null}
       </section>
+
+      {chips.length > 0 ? (
+        <ul className={styles.chips} aria-label="Seçili filtreler">
+          {chips.map((chip) => (
+            <li key={chip.key}>
+              <button
+                type="button"
+                className={styles.chip}
+                onClick={() => {
+                  if (chip.key === 'ganoMin') setGpaMinText('')
+                  if (chip.key === 'puan') setScoreText('')
+                  updateParams({ [chip.key]: '' })
+                }}
+              >
+                {chip.label}
+                <X size={14} aria-hidden="true" />
+                <span className="visually-hidden"> filtresini kaldır</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
 
       <section className={styles.tableCard}>
         {query.isError ? (
@@ -200,6 +354,18 @@ export function StudentListPage({ mode }: { mode: 'advisor' | 'department' }) {
   )
 }
 
+/** Burs puanı: formu yoksa "Form yok", puan hesaplanamıyorsa "—", ihtiyaç varsa rozet (renk tek başına anlam taşımaz). */
+function ScoreCell({ student }: { student: StudentListItem }) {
+  if (student.formFilled === false) return <span className={styles.muted}>Form yok</span>
+  if (student.scholarshipScore === null || student.scholarshipScore === undefined) return <span className={styles.muted}>—</span>
+  return (
+    <span className={styles.badges}>
+      <span className={tableStyles.numeric}>{student.scholarshipScore}</span>
+      {student.needsMealScholarship ? <Badge tone="info">Yemek bursu</Badge> : null}
+    </span>
+  )
+}
+
 /**
  * Öğrenci tablosu: OBS sütunları (gri başlık) + danışmanlık kayıtları sütunları.
  * Bölüm başkanı görünümünde danışmanlık grubunda "Danışman" sütunu da vardır.
@@ -217,7 +383,7 @@ function StudentTable({ rows, mode }: { rows: StudentListItem[]; mode: 'advisor'
               <Lock size={13} aria-hidden="true" /> OBS'den gelen bilgiler
             </span>
           </th>
-          <th colSpan={showAdvisor ? 4 : 3} className={`${tableStyles.groupAdvising} ${tableStyles.divider}`} scope="colgroup">
+          <th colSpan={showAdvisor ? 5 : 4} className={`${tableStyles.groupAdvising} ${tableStyles.divider}`} scope="colgroup">
             Danışmanlık kayıtları
           </th>
         </tr>
@@ -237,6 +403,7 @@ function StudentTable({ rows, mode }: { rows: StudentListItem[]; mode: 'advisor'
             Takip
           </th>
           <th scope="col">Son görüşme</th>
+          <th scope="col">Burs puanı</th>
           <th scope="col">
             <span className="visually-hidden">İşlem</span>
           </th>
@@ -274,6 +441,9 @@ function StudentTable({ rows, mode }: { rows: StudentListItem[]; mode: 'advisor'
               </td>
               <td>
                 {student.lastMeetingDate ? formatDate(student.lastMeetingDate) : <span className={styles.muted}>Görüşme yok</span>}
+              </td>
+              <td>
+                <ScoreCell student={student} />
               </td>
               <td>
                 {/* Liste filtreleri detay sayfasından listeye dönüşte korunur */}

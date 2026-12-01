@@ -1,7 +1,9 @@
-import { apiFetch } from './client'
+import type { AdvancedFilterParams } from '../lib/studentFilters'
+import { apiDownload, apiFetch } from './client'
 import type { CurrentTerm, StudentDetail, StudentPage, StudentStatus, Transcript } from './types'
 
-export interface StudentListParams {
+/** Liste filtreleri; bilgi formu, burs ve puan filtreleri (5.8) AdvancedFilterParams'ta. */
+export interface StudentListParams extends AdvancedFilterParams {
   search?: string
   classYear?: number
   gpaMin?: number
@@ -32,6 +34,11 @@ export const studentsApi = {
   list: (params: StudentListParams) => apiFetch<StudentPage>(`/api/students${toQuery(params)}`),
   detail: (id: number) => apiFetch<StudentDetail>(`/api/students/${id}`),
   transcript: (id: number) => apiFetch<Transcript>(`/api/students/${id}/transcript`),
+  /** Filtrelenmiş listenin Excel dosyası (5.8): listeyle aynı filtreler, sayfalama yok. */
+  exportExcel: (params: StudentListParams) => {
+    const { page: _page, pageSize: _pageSize, ...filters } = params
+    return apiDownload(`/api/students/export${toQuery(filters)}`)
+  },
 }
 
 export const termsApi = {

@@ -1,18 +1,20 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.DependencyInjection;
 using OgrenciDanismanlik.Application.Auditing;
 using OgrenciDanismanlik.Application.Auth;
 using OgrenciDanismanlik.Application.Common;
 using OgrenciDanismanlik.Application.Documents;
 using OgrenciDanismanlik.Application.Obis;
+using OgrenciDanismanlik.Application.Students;
 using OgrenciDanismanlik.Infrastructure.Auditing;
+using OgrenciDanismanlik.Infrastructure.Export;
 using OgrenciDanismanlik.Infrastructure.Identity;
-using OgrenciDanismanlik.Infrastructure.Obis;
 using OgrenciDanismanlik.Infrastructure.Obis.Fake;
 using OgrenciDanismanlik.Infrastructure.Obis.Http;
+using OgrenciDanismanlik.Infrastructure.Obis;
 using OgrenciDanismanlik.Infrastructure.Persistence;
 using OgrenciDanismanlik.Infrastructure.Storage;
 
@@ -43,6 +45,7 @@ public static class DependencyInjection
         // Yüklenen belgeler sunucu diskinde (CLAUDE.md ilke 8)
         services.Configure<DocumentOptions>(configuration.GetSection(DocumentOptions.SectionName));
         services.AddSingleton<IDocumentStorage, LocalDocumentStorage>();
+        services.AddSingleton<IStudentListExcelWriter, StudentListExcelWriter>();
 
         AddIdentity(services, configuration);
         AddObis(services, configuration);

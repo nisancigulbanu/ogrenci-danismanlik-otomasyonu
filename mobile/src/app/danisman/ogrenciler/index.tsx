@@ -4,7 +4,8 @@ import { useState } from 'react'
 import { Pressable, StyleSheet, TextInput, View } from 'react-native'
 import { studentsApi, type StudentListParams } from '../../../api/students'
 import type { StudentListItem } from '../../../api/types'
-import { Badge, Card, ChipGroup, EmptyText, LoadMore } from '../../../components/kit'
+import { activeFilterCount, emptyStudentFilters, StudentFilters, studentFilterParams, type StudentFilterState } from '../../../components/advisor/StudentFilters'
+import { Badge, Card, ChipGroup, EmptyText, LinkButton, LoadMore } from '../../../components/kit'
 import { Alert, AppText, Loading, Screen } from '../../../components/ui'
 import { errorText } from '../../../hooks/mutations'
 import { useDebouncedValue } from '../../../hooks/useDebouncedValue'
@@ -28,16 +29,21 @@ const classOptions = [{ value: '', label: 'Tümü' }, ...[1, 2, 3, 4].map((y) =>
 
 /**
  * Öğrencilerim (tasarım 5, rapor Senaryo 1 adım 4; web'deki StudentListPage). Sunucu yalnızca danışmanın aktif
- * öğrencilerini döner. Arama ad veya numaraya göre, 300 ms bekledikten sonra gider. GANO aralığı filtresi web'dedir.
+ * öğrencilerini döner. Arama ad veya numaraya göre, 300 ms bekledikten sonra gider. "Daha fazla filtre" (5.8): OBİS,
+ * bilgi formu, burs ve puan filtreleri; Excel'e aktarma yalnızca web'de.
  */
 export default function AdvisorStudents() {
   const params = useLocalSearchParams<{ durum?: string }>()
   const [status, setStatus] = useState<StatusKey>(params.durum === 'dikkat' || params.durum === 'normal' ? params.durum : '')
   const [classYear, setClassYear] = useState('')
+  const [showFilters, setShowFilters] = useState(false)
+  const [more, setMore] = useState<StudentFilterState>(emptyStudentFilters)
+  const moreCount = activeFilterCount(more)
   const [searchText, setSearchText] = useState('')
   const search = useDebouncedValue(searchText.trim())
 
   const filters: StudentListParams = {
+    ...studentFilterParams(more),
     search: search || undefined,
     status: statusValue[status],
     classYear: classYear ? Number(classYear) : undefined,
@@ -67,6 +73,14 @@ export default function AdvisorStudents() {
       />
       <ChipGroup label="Durum" options={statusOptions} value={status} onChange={setStatus} />
       <ChipGroup label="Sınıf" options={classOptions} value={classYear} onChange={setClassYear} />
+      <View style={styles.filterBar}>
+        <LinkButton
+          title={`${showFilters ? 'Filtreleri gizle' : 'Daha fazla filtre'}${moreCount > 0 ? ` (${moreCount})` : ''}`}
+          onPress={() => setShowFilters(!showFilters)}
+        />
+        {moreCount > 0 ? <LinkButton title="Filtreleri temizle" onPress={() => setMore(emptyStudentFilters)} /> : null}
+      </View>
+      {showFilters ? <StudentFilters value={more} onChange={setMore} /> : null}
 
       {query.isError ? <Alert>{errorText(query.error, 'Öğrenciler yüklenemedi.')}</Alert> : null}
       {query.isPending ? (
@@ -130,6 +144,13 @@ function StudentRow({ student, last }: { student: StudentListItem; last: boolean
           </AppText>
         ) : null}
       </View>
+      {student.formFilled === false ? <AppText style={styles.muted}>Bilgi formu yok</AppText> : null}
+      {typeof student.scholarshipScore === 'number' ? (
+        <View style={styles.rowTop}>
+          <AppText style={styles.secondary}>{`Burs puanı ${student.scholarshipScore}`}</AppText>
+          {student.needsMealScholarship ? <Badge tone="info">Yemek bursu</Badge> : null}
+        </View>
+      ) : null}
     </Pressable>
   )
 }
@@ -148,6 +169,7 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   count: { fontSize: fontSizes.sm, color: colors.textMuted },
+  filterBar: { flexDirection: 'row', gap: spacing.lg, flexWrap: 'wrap' },
   row: { gap: 2, paddingVertical: spacing.md },
   divider: { borderBottomWidth: 1, borderBottomColor: colors.divider },
   pressed: { opacity: 0.7 },

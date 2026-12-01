@@ -48,6 +48,7 @@ public static class DependencyInjection
         services.AddScoped<IInfoFormService, InfoFormService>();
         services.AddScoped<IPhotoService, PhotoService>();
         services.AddScoped<IScholarshipScoreService, ScholarshipScoreService>();
+        services.AddScoped<IScholarshipScoreCalculator, ScholarshipScoreCalculator>();
         return services;
     }
 }

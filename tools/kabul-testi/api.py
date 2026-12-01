@@ -83,7 +83,12 @@ class Client:
         parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{filename}"\r\n'
                      f"Content-Type: {content_type}\r\n\r\n".encode() + content + b"\r\n")
         parts.append(f"--{boundary}--\r\n".encode())
-        return self.call("POST", path, raw=b"".join(parts), content_type=f"multipart/form-data; boundary={boundary}")
+        try:
+            return self.call("POST", path, raw=b"".join(parts), content_type=f"multipart/form-data; boundary={boundary}")
+        except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
+            # Sunucu boyut sınırını aşan isteği gövdeyi okumadan reddedip bağlantıyı kapatabilir; istemci gönderimi
+            # bitirmeden bu olursa 413 yanıtını göremez. Bu durum "çok büyük" (413) reddi sayılır (zamanlamaya bağlıydı).
+            return 413, None
 
 
 RESULTS: list[tuple[str, bool]] = []

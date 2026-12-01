@@ -1,5 +1,5 @@
 import { apiFetch } from './client'
-import type { StudentDetail, StudentPage } from './types'
+import type { BloodType, StudentDetail, StudentPage, StudentStatus } from './types'
 
 export interface StudentListParams {
   search?: string
@@ -8,6 +8,20 @@ export interface StudentListParams {
   pageSize?: number
   /** Yalnızca danışman: uyarısı/takip işareti olanlar veya olmayanlar */
   status?: 'attention' | 'normal'
+  // OBİS ve 5.8 filtreleri (web'deki StudentListParams ile aynı adlar)
+  obisStatus?: StudentStatus
+  canGraduate?: boolean
+  gpaMin?: number
+  formFilled?: boolean
+  martyrOrVeteranRelative?: boolean
+  birthProvinceCode?: number
+  familyProvinceCode?: number
+  reportedDisability?: boolean
+  unreportedHealthIssue?: boolean
+  bloodType?: BloodType
+  scholarship?: 'any' | 'none' | 'kyk'
+  scoreMin?: number
+  needsMealScholarship?: boolean
 }
 
 function toQuery(params: StudentListParams): string {
