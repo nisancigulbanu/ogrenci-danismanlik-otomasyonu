@@ -60,6 +60,24 @@ describe('giriş ve yönlendirme', () => {
     expect(loginBody).toEqual({ email: 'ayse.kaya@selcuk.edu.tr', password: 'Demo123!', rememberMe: true })
   })
 
+  it('logs in with one click from the demo quick login buttons', async () => {
+    let loginBody: unknown
+    mockFetch({
+      ...anonymous,
+      ...kvkkNotice,
+      'POST /api/auth/login': ({ body }) => {
+        loginBody = body
+        return { status: 200, body: session(user({ kvkkConsentRequired: true })) }
+      },
+    })
+    renderApp('/giris')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Bölüm başkanı olarak giriş yap (Furkan Sarı)' }))
+
+    expect(await screen.findByRole('heading', { name: 'Kişisel verilerin korunması' })).toBeInTheDocument()
+    expect(loginBody).toEqual({ email: 'furkan.sari2@selcuk.edu.tr', password: 'Demo123!', rememberMe: false })
+  })
+
   it('asks for the full institutional email instead of an old user name', async () => {
     const calls = mockFetch(anonymous)
     renderApp('/giris')

@@ -107,3 +107,65 @@
     display: none;
   }
 }
+
+/* Hızlı giriş (yalnızca demo/geliştirme) */
+.demo {
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-md);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.demoTitle {
+  font-size: var(--font-size-md);
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.demoButtons {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.demoButton {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+}
+
+.demoButton:hover:not(:disabled) {
+  border-color: var(--primary);
+}
+
+.demoButton:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.demoRole {
+  font-weight: 600;
+  font-size: var(--font-size-md);
+}
+
+.demoName {
+  font-size: var(--font-size-sm);
+  color: var(--text-muted);
+}
+
+@media (max-width: 480px) {
+  .demoButtons {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

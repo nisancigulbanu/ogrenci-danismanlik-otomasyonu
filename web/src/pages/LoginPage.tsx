@@ -9,6 +9,7 @@ import { Button } from '../components/Button'
 import { Checkbox } from '../components/Checkbox'
 import { Logo } from '../components/Logo'
 import { TextField } from '../components/TextField'
+import { DEMO_PASSWORD, demoAccounts, showDemoLogin, type DemoAccount } from '../lib/demoAccounts'
 import styles from './LoginPage.module.css'
 
 /**
@@ -44,11 +45,22 @@ export function LoginPage() {
     if (errors.email || errors.password) {
       return
     }
+    await signIn(trimmed, password)
+  }
 
+  /** Hızlı giriş: demo hesabın bilgilerini alanlara yazar ve hemen giriş yapar. */
+  const quickLogin = async (account: DemoAccount) => {
+    setEmail(account.email)
+    setPassword(DEMO_PASSWORD)
+    setFieldErrors({})
+    await signIn(account.email, DEMO_PASSWORD)
+  }
+
+  const signIn = async (trimmed: string, secret: string) => {
     setError(null)
     setSubmitting(true)
     try {
-      const loggedIn = await login({ email: trimmed, password, rememberMe })
+      const loggedIn = await login({ email: trimmed, password: secret, rememberMe })
       // Giriş öncesi açılmak istenen sayfaya dön (hesap kurulumu tamamsa)
       const from = (location.state as { from?: string } | null)?.from
       const landing = landingPathFor(loggedIn)
@@ -129,6 +141,28 @@ export function LoginPage() {
             Giriş yap
           </Button>
 
+          {showDemoLogin ? (
+            <section className={styles.demo} aria-labelledby="demo-login-title">
+              <h2 id="demo-login-title" className={styles.demoTitle}>
+                Hızlı giriş (demo hesaplar)
+              </h2>
+              <div className={styles.demoButtons}>
+                {demoAccounts.map((account) => (
+                  <button
+                    key={account.email}
+                    type="button"
+                    className={styles.demoButton}
+                    disabled={submitting}
+                    aria-label={`${account.role} olarak giriş yap (${account.name})`}
+                    onClick={() => void quickLogin(account)}
+                  >
+                    <span className={styles.demoRole}>{account.role}</span>
+                    <span className={styles.demoName}>{account.name}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          ) : null}
         </form>
       </section>
     </div>

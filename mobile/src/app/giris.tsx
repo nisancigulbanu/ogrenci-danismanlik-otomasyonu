@@ -5,6 +5,7 @@ import { useAuth } from '../auth/AuthContext'
 import { Guard } from '../auth/Guard'
 import { paths } from '../auth/paths'
 import { Alert, AppText, Button, Screen, TextField } from '../components/ui'
+import { DEMO_PASSWORD, demoAccounts, showDemoLogin, type DemoAccount } from '../lib/demoAccounts'
 import { colors, fontSizes, radii, spacing } from '../theme'
 
 /**
@@ -36,10 +37,22 @@ function LoginForm() {
     setErrors(next)
     setServerError(null)
     if (next.email || next.password) return
+    await signIn(trimmed, password)
+  }
 
+  /** Hızlı giriş: demo hesabın bilgilerini alanlara yazar ve hemen giriş yapar. */
+  async function quickLogin(account: DemoAccount) {
+    setEmail(account.email)
+    setPassword(DEMO_PASSWORD)
+    setErrors({})
+    setServerError(null)
+    await signIn(account.email, DEMO_PASSWORD)
+  }
+
+  async function signIn(address: string, secret: string) {
     setBusy(true)
     try {
-      await login({ email: trimmed, password, rememberMe: false })
+      await login({ email: address, password: secret, rememberMe: false })
       // Yönlendirmeyi Guard yapar (oturum değişince beklenen ekran değişir)
     } catch (error) {
       setServerError(
@@ -93,6 +106,25 @@ function LoginForm() {
           Bu uygulama şifrenizi saklamaz. Şifrenizi unuttuysanız OBİS'in şifre yenileme adımlarını izleyin.
         </AppText>
       </View>
+
+      {showDemoLogin ? (
+        <View style={styles.demo}>
+          <AppText weight="semibold" style={styles.demoTitle} accessibilityRole="header">
+            Hızlı giriş (demo hesaplar)
+          </AppText>
+          {demoAccounts.map((account) => (
+            <Button
+              key={account.email}
+              title={`${account.role} · ${account.name}`}
+              accessibilityLabel={`${account.role} olarak giriş yap (${account.name})`}
+              variant="secondary"
+              small
+              disabled={busy}
+              onPress={() => void quickLogin(account)}
+            />
+          ))}
+        </View>
+      ) : null}
     </Screen>
   )
 }
@@ -118,5 +150,14 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     gap: spacing.lg,
   },
+  demo: {
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: colors.border,
+    borderRadius: radii.lg,
+    padding: spacing.md,
+    gap: spacing.sm,
+  },
+  demoTitle: { fontSize: fontSizes.sm, color: colors.textMuted },
   note: { fontSize: fontSizes.sm, color: colors.textMuted, textAlign: 'center' },
 })

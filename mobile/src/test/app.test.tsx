@@ -103,6 +103,25 @@ describe('giriş ve rol yönlendirmesi', () => {
     expect(screen.getByLabelText('Şifre').props.secureTextEntry).toBe(true)
   })
 
+  it('logs in with one click from the demo quick login buttons', async () => {
+    resetMobileState()
+    let loginBody: unknown
+    mockFetch({
+      ...studentHomeHandlers,
+      'POST /api/auth/login': ({ body }) => {
+        loginBody = body
+        return ok(session(user()))
+      },
+    })
+    const app = await renderApp('/giris')
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Öğrenci olarak giriş yap (Mehmet Yılmaz)' }))
+
+    expect(await screen.findByText('Hoş geldiniz, Mehmet')).toBeTruthy()
+    expect(app.getPathname()).toBe('/ogrenci')
+    expect(loginBody).toEqual({ email: '220201034@ogr.selcuk.edu.tr', password: 'Demo123!', rememberMe: false })
+  })
+
   it('shows the server message when the login fails', async () => {
     resetMobileState()
     mockFetch({ 'POST /api/auth/login': () => ({ status: 401, body: { title: 'E-posta veya şifre hatalı.' } }) })

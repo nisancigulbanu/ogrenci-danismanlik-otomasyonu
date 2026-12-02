@@ -1112,6 +1112,11 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
   - **Kabul testi:** Senaryo 5 "bölüm başkanı görür, kimse atama yapamaz" olarak yeniden yazıldı (53 kontrol).
 - **Neden:** Hoca: danışman ataması bölüm başkanının bu sistemden yapacağı bir iş değil; resmî atama OBİS'te. Sistemle OBİS'in farklı danışman göstermesi de böylece imkânsız hâle gelir (ilke 1: OBİS resmî verinin sahibi).
 
+### K-147 · Giriş ekranında demo hızlı giriş düğmeleri
+- **Durum:** Sunum kolaylığı (kullanıcı isteği, 2 Ara 2026).
+- **Karar:** Giriş ekranında öğrenci (Mehmet Yılmaz), danışman (Ayşe Kaya) ve bölüm başkanı (Furkan Sarı) için tek tıkla giriş düğmeleri var. Düğme normal giriş isteğini demo hesap ve ortak demo şifresiyle gönderir; sunucuda hiçbir şey değişmedi (şifreyi yine sahte OBİS doğrular). Yalnızca geliştirme sürümünde görünür (web `import.meta.env.DEV`, mobil `__DEV__`); üretim derlemesinde kod tamamen atılır. İstenirse `VITE_DEMO_LOGIN=true` / `EXPO_PUBLIC_DEMO_LOGIN=true` ile açılır.
+- **Neden:** Sunumda hesaplar arasında geçerken e-posta ve şifreyi kopyalayıp yapıştırmamak için. Demo hesaplar zaten README'de açık; gerçek kurulumda düğmeler olmadığı için güvenlik etkisi yok.
+
 ---
 
 ## Sonraki adımlara bırakılanlar
