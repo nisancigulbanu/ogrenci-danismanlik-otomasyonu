@@ -31,14 +31,11 @@ export type ScholarshipScoringSettingsResponse = Schemas['ScholarshipScoringSett
 export type ScholarshipRequest = Schemas['ScholarshipRequest']
 export type ScholarshipType = Schemas['ScholarshipType']
 export type ProvinceItem = Schemas['ProvinceItem']
-export type Gender = NonNullable<Schemas['Gender']>
-export type MaritalStatus = NonNullable<Schemas['MaritalStatus']>
 export type BloodType = NonNullable<Schemas['BloodType']>
 export type StudentHousing = NonNullable<Schemas['StudentHousing']>
 export type ParentsRelationship = NonNullable<Schemas['ParentsRelationship']>
 export type FamilyHome = NonNullable<Schemas['FamilyHome']>
 export type EducationLevel = NonNullable<Schemas['EducationLevel']>
-export type EmploymentStatus = NonNullable<Schemas['EmploymentStatus']>
 export type StudentEmployment = NonNullable<Schemas['StudentEmployment']>
 
 export type MeetingNote = Schemas['MeetingNoteItem']

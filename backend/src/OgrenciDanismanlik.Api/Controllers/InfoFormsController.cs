@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using OgrenciDanismanlik.Application.Common;
 using OgrenciDanismanlik.Application.InfoForms;
 using OgrenciDanismanlik.Domain;
 
@@ -9,7 +10,7 @@ namespace OgrenciDanismanlik.Api.Controllers;
 /// Öğrenci bilgi formu (5.4). Rol kontrolü burada kaba olarak yapılır; asıl kurallar (öğrenci yalnızca kendi formu,
 /// aktif danışman / bölüm yetkilisi salt okunur) InfoFormService'tedir.
 /// </summary>
-public class InfoFormsController(IInfoFormService forms) : ApiControllerBase
+public class InfoFormsController(IInfoFormService forms, IInfoFormPdfWriter pdf) : ApiControllerBase
 {
     /// <summary>Giriş yapmış öğrencinin bilgi formu (henüz doldurulmadıysa fields boş döner).</summary>
     [HttpGet("api/student/info-form")]
@@ -45,6 +46,32 @@ public class InfoFormsController(IInfoFormService forms) : ApiControllerBase
     [Authorize(Roles = $"{Roles.Advisor},{Roles.DepartmentAdmin}")]
     public async Task<ActionResult<InfoFormResponse>> GetForStudent(int studentId, CancellationToken cancellationToken) =>
         FromResult(await forms.GetForStudentAsync(studentId, cancellationToken));
+
+    /// <summary>Öğrencinin kendi bilgi formu, fakülte formu (TF-ÖİŞL-13) düzeninde PDF.</summary>
+    [HttpGet("api/student/info-form/pdf")]
+    [Authorize(Roles = Roles.Student)]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, "application/pdf")]
+    public async Task<ActionResult> GetMinePdf(CancellationToken cancellationToken) =>
+        Pdf(await forms.GetPdfDataMineAsync(cancellationToken));
+
+    /// <summary>Öğrencinin bilgi formu PDF olarak (aktif danışmanı ve bölüm yetkilisi); indirme kayda geçer.</summary>
+    [HttpGet("api/students/{studentId:int}/info-form/pdf")]
+    [Authorize(Roles = $"{Roles.Advisor},{Roles.DepartmentAdmin}")]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, "application/pdf")]
+    public async Task<ActionResult> GetPdfForStudent(int studentId, CancellationToken cancellationToken) =>
+        Pdf(await forms.GetPdfDataForStudentAsync(studentId, cancellationToken));
+
+    private ActionResult Pdf(ServiceResult<InfoFormPdfData> result)
+    {
+        if (!result.Succeeded)
+        {
+            return FromResult(result).Result!;
+        }
+        var data = result.Value!;
+        // Kişisel veri: tarayıcı/ara sunucu önbelleğinde kalmasın
+        Response.Headers.CacheControl = "private, no-store";
+        return File(pdf.Write(data), "application/pdf", $"ogrenci-bilgi-formu-{data.StudentNumber}.pdf");
+    }
 
     /// <summary>81 il (plaka kodu ve ad); formdaki il seçimleri ve filtreler için.</summary>
     [HttpGet("api/reference/provinces")]

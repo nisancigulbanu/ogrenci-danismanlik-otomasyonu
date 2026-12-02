@@ -1611,6 +1611,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/student/info-form/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/pdf": components["schemas"]["FileContentResult"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/students/{studentId}/info-form/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    studentId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/pdf": components["schemas"]["FileContentResult"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/reference/provinces": {
         parameters: {
             query?: never;
@@ -2886,8 +2958,6 @@ export interface components {
         EffectiveAppointmentStatus: "Pending" | "Proposed" | "Approved" | "Rejected" | "Cancelled" | "Completed" | "NoShow" | "Expired" | "AwaitingOutcome";
         /** @enum {unknown} */
         EffectiveDocumentStatus: "Pending" | "Reviewed" | "CorrectionRequested" | "Replaced";
-        /** @enum {unknown} */
-        EmploymentStatus: "Working" | "NotWorking" | "Retired" | null;
         EntityTagHeaderValue: {
             tag?: components["schemas"]["StringSegment"];
             isWeak?: boolean;
@@ -2921,67 +2991,72 @@ export interface components {
             /** Format: date */
             nextMeetingDate: null | string;
         };
-        /** @enum {unknown} */
-        Gender: "Female" | "Male" | null;
         /** Format: binary */
         IFormFile: string;
         InfoFormFields: {
-            /** Format: date */
-            birthDate: null | string;
-            /** Format: int32 */
-            birthProvinceCode: null | number;
-            gender: null | components["schemas"]["Gender"];
-            maritalStatus: null | components["schemas"]["MaritalStatus"];
+            nationalId: null | string;
             bloodType: null | components["schemas"]["BloodType"];
             mobilePhone: null | string;
             personalEmail: null | string;
+            /** Format: int32 */
+            birthProvinceCode: null | number;
+            /** Format: date */
+            birthDate: null | string;
+            nationality: null | string;
             housing: null | components["schemas"]["StudentHousing"];
-            currentAddress: null | string;
+            housingOtherDescription: null | string;
+            /** Format: int32 */
+            familyProvinceCode: null | number;
+            familyAddress: null | string;
+            familyPhone: null | string;
             highSchool: null | string;
-            foreignLanguages: null | string;
-            hobbies: null | string;
             hasReportedDisability: null | boolean;
             /** Format: int32 */
             disabilityPercentage: null | number;
             disabilityDescription: null | string;
-            hasUnreportedHealthIssue: null | boolean;
-            unreportedHealthIssueDescription: null | string;
             hasChronicCondition: null | boolean;
             chronicConditionDescription: null | string;
             isMartyrOrVeteranRelative: null | boolean;
             grewUpInStateCare: null | boolean;
-            isNationalAthlete: null | boolean;
-            isDisasterVictim: null | boolean;
             mother: null | components["schemas"]["ParentInfo"];
             father: null | components["schemas"]["ParentInfo"];
             parentsRelationship: null | components["schemas"]["ParentsRelationship"];
-            /** Format: int32 */
-            familyProvinceCode: null | number;
-            familyAddress: null | string;
-            /** Format: int32 */
-            householdSize: null | number;
+            hasDisabledFamilyMember: null | boolean;
+            disabledFamilyMemberIsMother: null | boolean;
+            disabledFamilyMemberIsFather: null | boolean;
+            disabledFamilyMemberIsSibling: null | boolean;
+            disabledSiblingDescription: null | string;
             /** Format: double */
             householdMonthlyIncome: null | number;
             familyHome: null | components["schemas"]["FamilyHome"];
+            ownsSummerHouse: null | boolean;
+            ownsShop: null | boolean;
+            ownsRentalHouse: null | boolean;
+            ownsCar: null | boolean;
+            /** Format: int32 */
+            siblingsInPrimarySchool: null | number;
+            /** Format: int32 */
+            siblingsInHighSchool: null | number;
+            /** Format: int32 */
+            siblingsInUniversityInCity: null | number;
+            /** Format: int32 */
+            siblingsInUniversityOutOfCity: null | number;
+            /** Format: int32 */
+            siblingCount: null | number;
+            receivesScholarship: null | boolean;
+            employment: null | components["schemas"]["StudentEmployment"];
+            /** Format: double */
+            studentMonthlyIncome: null | number;
+            /** Format: int32 */
+            householdSize: null | number;
             /** Format: int32 */
             realEstateCount: null | number;
             /** Format: int32 */
             vehicleCount: null | number;
-            hasDisabledOrDependentFamilyMember: null | boolean;
-            disabledOrDependentFamilyMemberDescription: null | string;
-            /** Format: int32 */
-            siblingCount: null | number;
-            /** Format: int32 */
-            siblingsInUniversity: null | number;
-            /** Format: int32 */
-            siblingsInHighSchool: null | number;
-            /** Format: int32 */
-            siblingsInPrimarySchool: null | number;
-            employment: null | components["schemas"]["StudentEmployment"];
-            /** Format: double */
-            studentMonthlyIncome: null | number;
-            otherNotes: null | string;
-            receivesScholarship: null | boolean;
+            hasUnreportedHealthIssue: null | boolean;
+            unreportedHealthIssueDescription: null | string;
+            isNationalAthlete: null | boolean;
+            isDisasterVictim: null | boolean;
         };
         InfoFormRequest: {
             fields: components["schemas"]["InfoFormFields"];
@@ -3012,8 +3087,6 @@ export interface components {
             /** @default false */
             rememberMe: boolean;
         };
-        /** @enum {unknown} */
-        MaritalStatus: "Single" | "Married" | null;
         MeetingNoteItem: {
             /** Format: int32 */
             id: number;
@@ -3140,15 +3213,16 @@ export interface components {
         };
         ParentInfo: {
             fullName: null | string;
+            phone: null | string;
+            occupation: null | string;
+            hasSocialSecurity: null | boolean;
+            workplace: null | string;
+            /** Format: double */
+            monthlyIncome: null | number;
+            education: null | components["schemas"]["EducationLevel"];
             isAlive: null | boolean;
             /** Format: int32 */
             deathYear: null | number;
-            phone: null | string;
-            education: null | components["schemas"]["EducationLevel"];
-            employment: null | components["schemas"]["EmploymentStatus"];
-            occupation: null | string;
-            /** Format: double */
-            monthlyIncome: null | number;
         };
         /** @enum {unknown} */
         ParentsRelationship: "Together" | "Divorced" | "Separated" | null;

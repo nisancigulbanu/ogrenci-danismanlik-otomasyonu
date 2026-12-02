@@ -1,3 +1,4 @@
+import * as Sharing from 'expo-sharing'
 import { apiDownloadToCache, apiFetch, apiUpload } from './client'
 import type { InfoFormRequest, InfoFormResponse, PhotoInfo, ProvinceItem, ScholarshipItem, ScholarshipRequest } from './types'
 
@@ -27,4 +28,19 @@ export const infoFormsApi = {
   downloadPhoto: (path: string, uploadedAt: string) =>
     apiDownloadToCache(path, `foto-${path.replace(/\D/g, '') || 'ben'}-${Date.parse(uploadedAt)}.jpg`),
   provinces: () => apiFetch<ProvinceItem[]>('/api/reference/provinces'),
+}
+
+/**
+ * Bilgi formunu fakülte formu (TF-ÖİŞL-13) düzeninde PDF olarak açar (6.1): önbelleğe indirir, sonra telefonun
+ * "Birlikte aç / Paylaş" sayfasını gösterir. studentId verilmezse öğrencinin kendi formu. Danışman/bölüm başkanı
+ * indirmesi sunucuda kayda geçer.
+ */
+export async function openInfoFormPdf(studentId?: number, studentNumber?: string): Promise<void> {
+  const path = studentId === undefined ? '/api/student/info-form/pdf' : `/api/students/${studentId}/info-form/pdf`
+  const fileName = `ogrenci-bilgi-formu${studentNumber ? `-${studentNumber}` : ''}-${Date.now()}.pdf`
+  const uri = await apiDownloadToCache(path, fileName)
+  if (!(await Sharing.isAvailableAsync())) {
+    throw new Error('Bu cihazda dosya açılamıyor.')
+  }
+  await Sharing.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: 'Öğrenci bilgi formu' })
 }

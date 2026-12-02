@@ -20,7 +20,7 @@ Tüm senaryoların uçtan uca denenmesi ve ekran görüntüleri: [`docs/senaryol
 1. **OBİS salt okunurdur.** Resmi öğrenci verisinin sahibi OBİS'tir; sistem OBİS'e hiçbir zaman yazmaz. OBİS verisi yalnızca gece senkronizasyonuyla yerel veritabanına kopyalanır.
 2. **Veri kaynağı soyutlanmıştır.** OBİS erişimi `IObisDataSource` arayüzünün arkasındadır. Okulun gerçek servisi olmadığı için onu taklit eden ayrı bir **sahte OBİS servisi** (`OgrenciDanismanlik.ObisMock`) çalışır; uygulama veriyi ondan HTTP ile çeker (`HttpObisDataSource`). Gerçek servis gelince yalnızca adres ve gerekirse JSON alan adları değişir.
 3. **Yetki sunucuda denetlenir.** "Danışman yalnızca aktif olarak atanmış öğrencilerini görür" gibi kurallar API'de uygulanır; web ve mobil yalnızca arayüzü gizler.
-4. **En az yetki ve KVKK.** TC kimlik no, adres, telefon, sağlık bilgisi modelde yoktur. Giriş, öğrenci kaydı görüntüleme ve kayıt değişiklikleri işlem kaydına (audit) yazılır; serbest metinler kayda kopyalanmaz.
+4. **En az yetki ve KVKK.** Öğrenci bilgi formundaki kişisel ve sağlık verileri (TC kimlik no dahil) açık rızayla, yalnızca danışmanlık ve burs değerlendirmesi için tutulur; yalnızca öğrenci, aktif danışmanı ve bölüm başkanı görür, TC Excel'e girmez. Giriş, öğrenci kaydı görüntüleme ve kayıt değişiklikleri işlem kaydına (audit) yazılır; serbest metinler kayda kopyalanmaz.
 5. **Gerçek öğrenci verisi kullanılmaz.** Tüm demo ve test verisi üretilmiştir.
 
 Kararların gerekçeleriyle tam listesi: [`docs/kararlar.md`](docs/kararlar.md) (K-1 … K-120).

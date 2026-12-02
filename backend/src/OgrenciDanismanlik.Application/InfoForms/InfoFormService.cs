@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using OgrenciDanismanlik.Application.Auditing;
 using OgrenciDanismanlik.Application.Common;
+using OgrenciDanismanlik.Application.Documents;
 using OgrenciDanismanlik.Application.Students;
 using OgrenciDanismanlik.Domain;
 using OgrenciDanismanlik.Domain.Entities;
@@ -14,6 +15,8 @@ public interface IInfoFormService
     Task<ServiceResult<InfoFormResponse>> GetForStudentAsync(int studentId, CancellationToken cancellationToken = default);
     Task<ServiceResult<ScholarshipItem>> AddScholarshipAsync(ScholarshipRequest request, CancellationToken cancellationToken = default);
     Task<ServiceResult<bool>> DeleteScholarshipAsync(int id, CancellationToken cancellationToken = default);
+    Task<ServiceResult<InfoFormPdfData>> GetPdfDataMineAsync(CancellationToken cancellationToken = default);
+    Task<ServiceResult<InfoFormPdfData>> GetPdfDataForStudentAsync(int studentId, CancellationToken cancellationToken = default);
 }
 
 /// <summary>
@@ -30,7 +33,8 @@ public class InfoFormService(
     IStudentAccessPolicy accessPolicy,
     ICurrentUser currentUser,
     IAuditLogger audit,
-    IAppClock clock) : IInfoFormService
+    IAppClock clock,
+    IDocumentStorage storage) : IInfoFormService
 {
     public async Task<ServiceResult<InfoFormResponse>> GetMineAsync(CancellationToken cancellationToken = default)
     {
@@ -163,6 +167,90 @@ public class InfoFormService(
         db.StudentScholarships.Remove(scholarship);
         await db.SaveChangesAsync(cancellationToken);
         return ServiceResult<bool>.Ok(true);
+    }
+
+    /// <summary>Öğrencinin kendi formunun PDF'i (fakülte formu düzeninde).</summary>
+    public async Task<ServiceResult<InfoFormPdfData>> GetPdfDataMineAsync(CancellationToken cancellationToken = default)
+    {
+        if (CurrentStudentId() is not { } studentId)
+        {
+            return Fail<InfoFormPdfData>(ServiceError.Forbidden, "Bu formun çıktısını alma yetkiniz yok.");
+        }
+        return await BuildPdfDataAsync(studentId, cancellationToken);
+    }
+
+    /// <summary>
+    /// Aktif danışman ve bölüm yetkilisi için PDF. Erişim, formu görüntülemeyle aynı kuraldan geçer;
+    /// her indirme "Bilgi formu PDF" olarak kayda geçer (formun değerleri yazılmaz).
+    /// </summary>
+    public async Task<ServiceResult<InfoFormPdfData>> GetPdfDataForStudentAsync(int studentId, CancellationToken cancellationToken = default)
+    {
+        if (!currentUser.IsInRole(Roles.Advisor) && !currentUser.IsInRole(Roles.DepartmentAdmin))
+        {
+            return Fail<InfoFormPdfData>(ServiceError.Forbidden, "Bilgi formunu yalnızca öğrencinin danışmanı ve bölüm yetkilisi görebilir.");
+        }
+        switch (await accessPolicy.CheckDetailAccessAsync(studentId, cancellationToken))
+        {
+            case StudentAccessResult.NotFound:
+                return Fail<InfoFormPdfData>(ServiceError.NotFound, "Öğrenci bulunamadı.");
+            case StudentAccessResult.Forbidden:
+                return Fail<InfoFormPdfData>(ServiceError.Forbidden, "Bu öğrencinin bilgilerini görme yetkiniz yok.");
+        }
+        var result = await BuildPdfDataAsync(studentId, cancellationToken);
+        if (result.Succeeded)
+        {
+            await audit.LogAsync(AuditActions.InfoFormPdfExported, currentUser.UserId, nameof(Student), studentId.ToString(),
+                details: "Bilgi formu PDF", cancellationToken: cancellationToken);
+        }
+        return result;
+    }
+
+    private async Task<ServiceResult<InfoFormPdfData>> BuildPdfDataAsync(int studentId, CancellationToken cancellationToken)
+    {
+        var form = await db.StudentInfoForms.AsNoTracking().SingleOrDefaultAsync(f => f.StudentId == studentId, cancellationToken);
+        if (form is null)
+        {
+            return Fail<InfoFormPdfData>(ServiceError.NotFound, "Öğrenci bilgi formunu henüz doldurmamış.");
+        }
+        var student = await db.Students.AsNoTracking()
+            .Where(s => s.Id == studentId)
+            .Select(s => new { s.FirstName, s.LastName, s.StudentNumber, s.EducationType, s.Gpa, s.Department.Name, s.Department.FacultyName })
+            .SingleAsync(cancellationToken);
+        var scholarships = await db.StudentScholarships.AsNoTracking()
+            .Where(s => s.StudentId == studentId)
+            .Select(s => new { s.MonthlyAmount, s.IsRepayable })
+            .ToListAsync(cancellationToken);
+        var grants = scholarships.Where(s => !s.IsRepayable).ToList();
+        var loans = scholarships.Where(s => s.IsRepayable).ToList();
+
+        byte[]? photo = null;
+        var storedPhoto = await db.StudentPhotos.AsNoTracking()
+            .Where(p => p.StudentId == studentId).Select(p => p.StoredName).SingleOrDefaultAsync(cancellationToken);
+        if (storedPhoto is not null && storage.OpenRead(storedPhoto) is { } stream)
+        {
+            await using (stream)
+            {
+                using var buffer = new MemoryStream();
+                await stream.CopyToAsync(buffer, cancellationToken);
+                photo = buffer.ToArray();
+            }
+        }
+
+        var formDate = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(form.UpdatedAt ?? form.SubmittedAt, clock.TimeZone));
+        return ServiceResult<InfoFormPdfData>.Ok(new InfoFormPdfData(
+            student.FacultyName,
+            $"{student.FirstName} {student.LastName}",
+            student.StudentNumber,
+            student.Name,
+            student.EducationType,
+            student.Gpa,
+            InfoFormRules.ToFields(form),
+            Provinces.NameOf(form.BirthProvinceCode),
+            Provinces.NameOf(form.FamilyProvinceCode),
+            formDate,
+            grants.Count > 0 ? grants.Sum(s => s.MonthlyAmount) : null,
+            loans.Count > 0 ? loans.Sum(s => s.MonthlyAmount) : null,
+            photo));
     }
 
     private int? CurrentStudentId() =>

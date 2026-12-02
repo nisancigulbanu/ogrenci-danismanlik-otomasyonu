@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native'
 import { ApiError } from '../../api/client'
 import { infoFormsApi } from '../../api/infoForms'
 import type { InfoFormResponse, ProvinceItem } from '../../api/types'
-import { choices, ChoiceField, ProvinceField, YesNoField } from '../../components/infoForm'
+import { choices, ChoiceField, InfoFormPdfButton, ProvinceField, YesNoField } from '../../components/infoForm'
 import { Card, Checkbox, DateField, SubTitle, TextArea } from '../../components/kit'
 import { StudentPhotoSection } from '../../components/photo'
 import { ScholarshipsEditor } from '../../components/scholarships'
@@ -14,11 +14,8 @@ import { formatLocalDate } from '../../lib/format'
 import {
   bloodTypeLabels,
   educationLevelLabels,
-  employmentStatusLabels,
   familyHomeLabels,
-  genderLabels,
   housingLabels,
-  maritalStatusLabels,
   parentsRelationshipLabels,
   studentEmploymentLabels,
   toDraft,
@@ -30,7 +27,8 @@ import {
 import { colors, fontSizes, spacing } from '../../theme'
 
 /**
- * Öğrenci bilgi formu (5.4; web'deki StudentInfoFormPage). Formu yalnızca öğrenci doldurur; danışmanı ve bölüm başkanı
+ * Öğrenci bilgi formu (web'deki StudentInfoFormPage). İki bölüm (6.1): fakültenin basılı formu (TF-ÖİŞL-13) satırları
+ * aynı sırada, ardından burs değerlendirme bilgileri. Formu yalnızca öğrenci doldurur; danışmanı ve bölüm başkanı
  * salt okunur görür. Doğrulama sunucudadır; buradaki ön kontrol yalnızca hızlı geri bildirim içindir.
  */
 export default function InfoFormScreen() {
@@ -118,6 +116,10 @@ function Editor({
   const area = (key: keyof InfoFormDraft, label: string, maxLength: number) => (
     <TextArea label={label} value={draft[key] as string} maxLength={maxLength} onChangeText={(v) => set(key, v)} error={errors[key]} />
   )
+  // Formdaki işaret kutuları: işaretli = 'true', boş = ''
+  const check = (key: keyof InfoFormDraft, label: string) => (
+    <Checkbox label={label} checked={draft[key] === 'true'} onChange={(checked) => set(key, checked ? 'true' : '')} />
+  )
   const errorCount = Object.keys(errors).length
   const errorSummary =
     errorCount > 0 ? <Alert>{`Formda düzeltilmesi gereken ${errorCount} alan var. Hatalar ilgili alanların altında gösteriliyor.`}</Alert> : null
@@ -134,9 +136,24 @@ function Editor({
 
       <StudentPhotoSection uploadedAt={saved.photoUploadedAt} />
 
-      <Card title="Kişisel bilgiler">
+      <Card title="Öğrenci bilgi formu">
         <View style={styles.stack}>
-          <DateField label="Doğum tarihi" value={draft.birthDate} onChange={(v) => set('birthDate', v)} quick={[]} error={errors.birthDate} />
+          <AppText style={styles.note}>
+            Fakültenin "Öğrenci Bilgi Formu" (TF-ÖİŞL-13) ile aynıdır. Adınız, numaranız, bölümünüz, öğretim türünüz ve GANO'nuz
+            OBİS'ten alınır.
+          </AppText>
+          {saved.fields ? <InfoFormPdfButton /> : null}
+          <TextField
+            label="T.C. kimlik no"
+            value={draft.nationalId}
+            onChangeText={(v) => set('nationalId', v)}
+            error={errors.nationalId}
+            keyboardType="number-pad"
+            maxLength={11}
+          />
+          {choice('bloodType', 'Kan grubu', bloodTypeLabels)}
+          {text('mobilePhone', 'Cep tel no', 'phone-pad')}
+          {text('personalEmail', 'E-posta', 'email-address')}
           <ProvinceField
             label="Doğum yeri (il)"
             provinces={provinces}
@@ -144,51 +161,12 @@ function Editor({
             onChange={(v) => set('birthProvinceCode', v)}
             error={errors.birthProvinceCode}
           />
-          {choice('gender', 'Cinsiyet', genderLabels)}
-          {choice('maritalStatus', 'Medeni hâl', maritalStatusLabels)}
-          {choice('bloodType', 'Kan grubu', bloodTypeLabels)}
-          {text('mobilePhone', 'Cep telefonu', 'phone-pad')}
-          {text('personalEmail', 'Kişisel e-posta', 'email-address')}
+          <DateField label="Doğum tarihi" value={draft.birthDate} onChange={(v) => set('birthDate', v)} quick={[]} error={errors.birthDate} />
+          {text('nationality', 'Uyruğu')}
+          <SubTitle>Adres</SubTitle>
           {choice('housing', 'Kaldığınız yer *', housingLabels)}
-          {area('currentAddress', 'Şu anki adresiniz', 500)}
-          {text('highSchool', 'Mezun olduğunuz lise')}
-          {text('foreignLanguages', 'Yabancı dil ve seviyesi')}
-          {area('hobbies', 'Hobileriniz ve becerileriniz', 500)}
-        </View>
-      </Card>
-
-      <Card title="Sağlık ve özel durumlar">
-        <View style={styles.stack}>
-          <AppText style={styles.note}>
-            Bu bölüm özel nitelikli kişisel veri içerir; yalnızca danışmanınız ve bölüm başkanınız görür.
-          </AppText>
-          {yesNo('hasReportedDisability', 'Resmi (raporlu) bir engeliniz var mı? *')}
-          {draft.hasReportedDisability === 'true' ? (
-            <>
-              {text('disabilityPercentage', 'Engel oranı (%) *', 'number-pad')}
-              {text('disabilityDescription', 'Açıklama')}
-            </>
-          ) : null}
-          {yesNo('hasUnreportedHealthIssue', 'Raporu olmayan bir sağlık sorununuz var mı? *')}
-          {draft.hasUnreportedHealthIssue === 'true' ? area('unreportedHealthIssueDescription', 'Açıklama', 500) : null}
-          {yesNo('hasChronicCondition', 'Kronik bir hastalığınız ya da sürekli kullandığınız bir ilaç var mı? *')}
-          {draft.hasChronicCondition === 'true' ? area('chronicConditionDescription', 'Açıklama', 500) : null}
-          <SubTitle>Öncelikli gruplar</SubTitle>
-          {yesNo('isMartyrOrVeteranRelative', 'Şehit veya gazi yakını mısınız? *')}
-          {yesNo('grewUpInStateCare', 'Devlet korumasında / yetiştirme yurdunda mı büyüdünüz? *')}
-          {yesNo('isNationalAthlete', 'Milli sporcu musunuz? *')}
-          {yesNo('isDisasterVictim', 'Son bir yıl içinde afetzede oldunuz mu? *')}
-        </View>
-      </Card>
-
-      <ParentCard title="Anne bilgileri" prefix="mother" parent={draft.mother} errors={errors} onChange={setParent} />
-      <ParentCard title="Baba bilgileri" prefix="father" parent={draft.father} errors={errors} onChange={setParent} />
-
-      <Card title="Aile ve ekonomik durum">
-        <View style={styles.stack}>
-          {draft.mother.isAlive === 'true' && draft.father.isAlive === 'true'
-            ? choice('parentsRelationship', 'Anne-babanızın durumu *', parentsRelationshipLabels)
-            : null}
+          {draft.housing === 'Other' ? text('housingOtherDescription', 'Diğer: kaldığınız yer *') : null}
+          {area('familyAddress', 'Ailenizin halen oturmakta olduğu ev adresi', 500)}
           <ProvinceField
             label="Ailenizin yaşadığı il"
             provinces={provinces}
@@ -196,35 +174,78 @@ function Editor({
             onChange={(v) => set('familyProvinceCode', v)}
             error={errors.familyProvinceCode}
           />
-          {area('familyAddress', 'Ailenizin adresi', 500)}
-          {text('householdSize', 'Hanede yaşayan kişi sayısı (siz dahil) *', 'number-pad')}
-          {text('householdMonthlyIncome', 'Hanenin aylık toplam net geliri (TL) *', 'decimal-pad')}
+          {text('familyPhone', 'Ailenizin telefon numarası', 'phone-pad')}
+          {text('highSchool', 'Önceki mezun olduğunuz okul')}
+          <SubTitle>Sağlık ve özel durumlar</SubTitle>
+          <AppText style={styles.note}>Bu bölüm özel nitelikli kişisel veri içerir; yalnızca danışmanınız ve bölüm başkanınız görür.</AppText>
+          {yesNo('hasReportedDisability', 'Engel durumu: raporlu bir engeliniz var mı? *')}
+          {draft.hasReportedDisability === 'true' ? (
+            <>
+              {text('disabilityPercentage', 'Engel oranı (%) *', 'number-pad')}
+              {text('disabilityDescription', 'Engel türü')}
+            </>
+          ) : null}
+          {yesNo('hasChronicCondition', 'Kronik hastalığınız var mı? *')}
+          {draft.hasChronicCondition === 'true' ? area('chronicConditionDescription', 'Kronik hastalık', 500) : null}
+          {yesNo('isMartyrOrVeteranRelative', 'Şehit veya gazi çocuğu musunuz? *')}
+          {yesNo('grewUpInStateCare', 'Yetiştirme yurdunda kaldınız mı? *')}
+        </View>
+      </Card>
+
+      <ParentCard title="Anne" prefix="mother" parent={draft.mother} errors={errors} onChange={setParent} />
+      <ParentCard title="Baba" prefix="father" parent={draft.father} errors={errors} onChange={setParent} />
+
+      <Card title="Aile">
+        <View style={styles.stack}>
+          {draft.mother.isAlive === 'true' && draft.father.isAlive === 'true'
+            ? choice('parentsRelationship', 'Anne-baba birlikte mi yaşıyor? *', parentsRelationshipLabels)
+            : null}
+          {yesNo('hasDisabledFamilyMember', 'Ailede engelli birey var mı? *')}
+          {draft.hasDisabledFamilyMember === 'true' ? (
+            <>
+              {check('disabledFamilyMemberIsMother', 'Anne')}
+              {check('disabledFamilyMemberIsFather', 'Baba')}
+              {check('disabledFamilyMemberIsSibling', 'Kardeş')}
+              {draft.disabledFamilyMemberIsSibling === 'true' ? text('disabledSiblingDescription', 'Kardeş: açıklama') : null}
+            </>
+          ) : null}
+          {text('householdMonthlyIncome', 'Ailenizin ortalama aylık geliri (TL) *', 'decimal-pad')}
           {choice('familyHome', 'Ailenizin oturduğu ev *', familyHomeLabels)}
+          <SubTitle>Ailenizin sahip olduğu (hisseli ya da bütün)</SubTitle>
+          {check('ownsSummerHouse', 'Yazlık ev')}
+          {check('ownsShop', 'Dükkân')}
+          {check('ownsRentalHouse', 'Kira getiren ev')}
+          {check('ownsCar', 'Araba')}
+          <SubTitle>Kardeş sayısı</SubTitle>
+          {text('siblingsInPrimarySchool', 'Okul öncesi, ilköğretim ve ortaokulda okuyan *', 'number-pad')}
+          {text('siblingsInHighSchool', 'Lise ve açık öğretimde okuyan *', 'number-pad')}
+          {text('siblingsInUniversityInCity', 'Üniversitede (kent içi) okuyan *', 'number-pad')}
+          {text('siblingsInUniversityOutOfCity', 'Üniversitede (kent dışı) okuyan *', 'number-pad')}
+          {text('siblingCount', 'Toplam kardeş sayısı *', 'number-pad')}
+        </View>
+      </Card>
+
+      <Card title="Burs değerlendirme bilgileri">
+        <View style={styles.stack}>
+          <AppText style={styles.note}>
+            Burs puanınız bu bilgilerle hesaplanır. Burs, kredi ve çalışma bilgileri fakülte formunun son satırlarına da yazılır.
+          </AppText>
+          {yesNo('receivesScholarship', 'Burs veya öğrenim kredisi alıyor musunuz? *')}
+          {draft.receivesScholarship === 'true' || saved.scholarships.length > 0 ? <ScholarshipsEditor items={saved.scholarships} /> : null}
+          {choice('employment', 'Çalışıyor musunuz? *', studentEmploymentLabels)}
+          {draft.employment && draft.employment !== 'None' ? text('studentMonthlyIncome', 'Aylık geliriniz (TL)', 'decimal-pad') : null}
+          {text('householdSize', 'Hanede yaşayan kişi sayısı (siz dahil) *', 'number-pad')}
           {text('realEstateCount', 'Oturulan ev dışındaki gayrimenkul sayısı', 'number-pad')}
           {text('vehicleCount', 'Ailenin araç sayısı', 'number-pad')}
-          {yesNo('hasDisabledOrDependentFamilyMember', 'Ailenizde %40 ve üzeri engelli ya da bakıma muhtaç hasta biri var mı? *')}
-          {draft.hasDisabledOrDependentFamilyMember === 'true' ? area('disabledOrDependentFamilyMemberDescription', 'Açıklama', 500) : null}
-          <SubTitle>Kardeşler</SubTitle>
-          {text('siblingCount', 'Kardeş sayısı *', 'number-pad')}
-          {text('siblingsInUniversity', 'Üniversitede okuyan *', 'number-pad')}
-          {text('siblingsInHighSchool', 'Lisede okuyan *', 'number-pad')}
-          {text('siblingsInPrimarySchool', 'İlkokul veya ortaokulda okuyan *', 'number-pad')}
+          {yesNo('hasUnreportedHealthIssue', 'Raporu olmayan bir sağlık sorununuz var mı? *')}
+          {draft.hasUnreportedHealthIssue === 'true' ? area('unreportedHealthIssueDescription', 'Açıklama', 500) : null}
+          {yesNo('isNationalAthlete', 'Milli sporcu musunuz? *')}
+          {yesNo('isDisasterVictim', 'Son bir yıl içinde afetzede oldunuz mu? *')}
         </View>
       </Card>
-
-      <Card title="Geliriniz">
-        <View style={styles.stack}>
-          {choice('employment', 'Çalışma durumunuz *', studentEmploymentLabels)}
-          {draft.employment && draft.employment !== 'None' ? text('studentMonthlyIncome', 'Aylık geliriniz (TL)', 'decimal-pad') : null}
-          {yesNo('receivesScholarship', 'Burs veya kredi alıyor musunuz? *')}
-          {draft.receivesScholarship === 'true' || saved.scholarships.length > 0 ? <ScholarshipsEditor items={saved.scholarships} /> : null}
-        </View>
-      </Card>
-
-      <Card title="Diğer">{area('otherNotes', 'Belirtmek istediğiniz diğer hususlar', 1000)}</Card>
 
       <Checkbox
-        label="Yukarıdaki bilgilerin doğru olduğunu ve değişiklikleri güncel tutacağımı beyan ederim. *"
+        label="Yukarıda yer alan bilgilerin tarafımdan doğru ve eksiksiz olarak doldurulduğunu beyan ederim. *"
         checked={draft.declarationAccepted}
         onChange={(checked) => {
           setDraft((current) => ({ ...current, declarationAccepted: checked }))
@@ -275,6 +296,20 @@ function ParentCard({
           error={errors[`${prefix}.isAlive`]}
         />
         {parent.isAlive === 'false' ? field('deathYear', 'Vefat yılı', 'number-pad') : null}
+        {parent.isAlive === 'true' ? (
+          <>
+            {field('phone', 'Cep tel no', 'phone-pad')}
+            {field('occupation', 'Mesleği')}
+            <YesNoField
+              label={`${title}: sosyal güvencesi var mı?`}
+              value={parent.hasSocialSecurity}
+              onChange={(v) => onChange(prefix, 'hasSocialSecurity', v)}
+              error={errors[`${prefix}.hasSocialSecurity`]}
+            />
+            {field('workplace', 'İş yerinin adı')}
+            {field('monthlyIncome', 'Aylık geliri (TL)', 'decimal-pad')}
+          </>
+        ) : null}
         <ChoiceField
           label={`${title}: öğrenim durumu`}
           options={choices(educationLevelLabels)}
@@ -282,20 +317,6 @@ function ParentCard({
           onChange={(v) => onChange(prefix, 'education', v)}
           error={errors[`${prefix}.education`]}
         />
-        {parent.isAlive === 'true' ? (
-          <>
-            {field('phone', 'Telefonu', 'phone-pad')}
-            <ChoiceField
-              label={`${title}: çalışma durumu`}
-              options={choices(employmentStatusLabels)}
-              value={parent.employment}
-              onChange={(v) => onChange(prefix, 'employment', v)}
-              error={errors[`${prefix}.employment`]}
-            />
-            {field('occupation', 'Mesleği')}
-            {field('monthlyIncome', 'Aylık geliri (TL)', 'decimal-pad')}
-          </>
-        ) : null}
       </View>
     </Card>
   )

@@ -3,77 +3,84 @@ using OgrenciDanismanlik.Domain.Enums;
 namespace OgrenciDanismanlik.Application.InfoForms;
 
 /// <summary>
-/// Anne veya baba bilgileri. IsAlive zorunludur (burs puanlaması); diğerleri isteğe bağlıdır.
+/// Anne veya baba bilgileri (fakülte formundaki satırlar). IsAlive zorunludur (burs puanlaması); diğerleri isteğe bağlıdır.
 /// Hayatta değilse iletişim, iş ve gelir alanları kaydedilmez.
 /// </summary>
 public sealed record ParentInfo(
     string? FullName,
-    bool? IsAlive,
-    int? DeathYear,
     string? Phone,
-    EducationLevel? Education,
-    EmploymentStatus? Employment,
     string? Occupation,
-    decimal? MonthlyIncome);
+    bool? HasSocialSecurity,
+    string? Workplace,
+    decimal? MonthlyIncome,
+    EducationLevel? Education,
+    bool? IsAlive,
+    int? DeathYear);
 
 /// <summary>
-/// Bilgi formunun alanları; hem kaydetme isteği hem yanıt için kullanılır.
+/// Bilgi formunun alanları; hem kaydetme isteği hem yanıt için kullanılır. Sıra, fakültenin basılı formuyla (TF-ÖİŞL-13)
+/// aynıdır; ardından burs değerlendirmesi için ek alanlar gelir.
 /// Zorunlu alanlar (burs puanlamasında kullanılanlar) burada boş olabilir (nullable): eksikse sunucu alan bazında
-/// Türkçe hata döner. Zorunlu: barınma, öncelikli grup ve sağlık soruları (evet/hayır), anne ve babanın hayatta olup
-/// olmadığı, (ikisi de hayattaysa) birliktelikleri, hane kişi sayısı ve geliri, ailenin evi, kardeş sayıları,
-/// çalışma durumu ve doğruluk beyanı.
+/// Türkçe hata döner. Zorunlu: barınma, sağlık ve öncelikli grup soruları (evet/hayır), anne ve babanın hayatta olup
+/// olmadığı, (ikisi de hayattaysa) birliktelikleri, ailede engelli birey sorusu, aile geliri, ailenin evi, kardeş sayıları,
+/// burs sorusu, çalışma durumu, hane kişi sayısı ve doğruluk beyanı.
 /// </summary>
 public sealed record InfoFormFields(
-    // Kişisel
-    DateOnly? BirthDate,
-    int? BirthProvinceCode,
-    Gender? Gender,
-    MaritalStatus? MaritalStatus,
+    // ---- Fakülte formu: kimlik ve iletişim ----
+    string? NationalId,
     BloodType? BloodType,
     string? MobilePhone,
     string? PersonalEmail,
+    int? BirthProvinceCode,
+    DateOnly? BirthDate,
+    string? Nationality,
     StudentHousing? Housing,
-    string? CurrentAddress,
+    string? HousingOtherDescription,
+    int? FamilyProvinceCode,
+    string? FamilyAddress,
+    string? FamilyPhone,
     string? HighSchool,
-    string? ForeignLanguages,
-    string? Hobbies,
-    // Sağlık ve özel durumlar
+    // ---- Fakülte formu: sağlık ve özel durumlar ----
     bool? HasReportedDisability,
     int? DisabilityPercentage,
     string? DisabilityDescription,
-    bool? HasUnreportedHealthIssue,
-    string? UnreportedHealthIssueDescription,
     bool? HasChronicCondition,
     string? ChronicConditionDescription,
     bool? IsMartyrOrVeteranRelative,
     bool? GrewUpInStateCare,
-    bool? IsNationalAthlete,
-    bool? IsDisasterVictim,
-    // Anne-baba
+    // ---- Fakülte formu: anne-baba ----
     ParentInfo? Mother,
     ParentInfo? Father,
-    // Aile ve ekonomik durum
+    // ---- Fakülte formu: aile ----
     ParentsRelationship? ParentsRelationship,
-    int? FamilyProvinceCode,
-    string? FamilyAddress,
-    int? HouseholdSize,
+    bool? HasDisabledFamilyMember,
+    bool? DisabledFamilyMemberIsMother,
+    bool? DisabledFamilyMemberIsFather,
+    bool? DisabledFamilyMemberIsSibling,
+    string? DisabledSiblingDescription,
     decimal? HouseholdMonthlyIncome,
     FamilyHome? FamilyHome,
-    int? RealEstateCount,
-    int? VehicleCount,
-    bool? HasDisabledOrDependentFamilyMember,
-    string? DisabledOrDependentFamilyMemberDescription,
-    int? SiblingCount,
-    int? SiblingsInUniversity,
-    int? SiblingsInHighSchool,
+    bool? OwnsSummerHouse,
+    bool? OwnsShop,
+    bool? OwnsRentalHouse,
+    bool? OwnsCar,
     int? SiblingsInPrimarySchool,
-    // Öğrencinin geliri
+    int? SiblingsInHighSchool,
+    int? SiblingsInUniversityInCity,
+    int? SiblingsInUniversityOutOfCity,
+    int? SiblingCount,
+    // ---- Burs değerlendirme bilgileri ----
+    // Burslar (5.5): satırlar ayrı uçlardan eklenir/silinir; bu soru yalnızca "alıyor mu"
+    bool? ReceivesScholarship,
     StudentEmployment? Employment,
     decimal? StudentMonthlyIncome,
-    // Diğer
-    string? OtherNotes,
-    // Burslar (5.5): satırlar ayrı uçlardan eklenir/silinir; bu soru yalnızca "alıyor mu"
-    bool? ReceivesScholarship);
+    int? HouseholdSize,
+    int? RealEstateCount,
+    int? VehicleCount,
+    bool? HasUnreportedHealthIssue,
+    string? UnreportedHealthIssueDescription,
+    bool? IsNationalAthlete,
+    bool? IsDisasterVictim);
 
 /// <summary>Formu kaydetme isteği: alanlar + "bilgilerin doğru olduğunu beyan ederim" onayı (zorunlu).</summary>
 public sealed record InfoFormRequest(InfoFormFields Fields, bool DeclarationAccepted);

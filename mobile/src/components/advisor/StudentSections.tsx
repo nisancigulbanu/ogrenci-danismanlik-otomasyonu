@@ -26,7 +26,7 @@ import { noteFormParams } from '../../lib/meetingNotes'
 import { nextPageParam } from '../../lib/paging'
 import { colors, fontSizes, spacing } from '../../theme'
 import { DocumentCard, ReviewActions } from '../DocumentCard'
-import { InfoFormView } from '../infoForm'
+import { InfoFormPdfButton, InfoFormView } from '../infoForm'
 import { Badge, Card, Dialog, DialogActions, EmptyText, LinkButton, LoadMore, ObsPanel, StatTile, SubTitle } from '../kit'
 import { Alert, AppText, Button, Loading } from '../ui'
 import { go } from '../../lib/nav'
@@ -128,7 +128,7 @@ export function AlertsSection({ studentId }: { studentId: number }) {
   )
 }
 
-/** Öğrencinin doldurduğu bilgi formu (5.4), salt okunur; bölümler kapalı başlar. */
+/** Öğrencinin doldurduğu bilgi formu, salt okunur; bölümler kapalı başlar. Doluysa fakülte formu PDF'i açılabilir (6.1). */
 export function InfoFormSection({ studentId }: { studentId: number }) {
   const query = useQuery({ queryKey: ['info-form', studentId], queryFn: () => infoFormsApi.getForStudent(studentId) })
   return (
@@ -136,6 +136,7 @@ export function InfoFormSection({ studentId }: { studentId: number }) {
       {query.isPending ? <Loading label="Bilgi formu yükleniyor" /> : null}
       {query.isError ? <Alert>{errorText(query.error, 'Bilgi formu yüklenemedi.')}</Alert> : null}
       {query.data ? <InfoFormView form={query.data} /> : null}
+      {query.data?.fields ? <InfoFormPdfButton studentId={studentId} /> : null}
     </Card>
   )
 }

@@ -37,6 +37,9 @@ public static class AuditActions
     /// <summary>Öğrencinin yüklediği belgenin indirilmesi / görüntülenmesi (EntityId = belge Id).</summary>
     public const string DocumentDownloaded = "DocumentDownloaded";
 
+    /// <summary>Öğrenci bilgi formunun PDF çıktısı (6.1, danışman / bölüm yetkilisi); formun değerleri yazılmaz.</summary>
+    public const string InfoFormPdfExported = "InfoFormPdfExported";
+
     // Kayıt değişiklikleri (AuditSaveChangesInterceptor otomatik yazar)
     public const string Created = "Created";
     public const string Updated = "Updated";

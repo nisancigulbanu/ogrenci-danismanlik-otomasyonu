@@ -110,9 +110,9 @@ public static class ScholarshipScoring
         {
             parts.Add(("anne-baba boşanmış/ayrı", c.ParentsSeparatedPoints));
         }
-        if (f.HasDisabledOrDependentFamilyMember)
+        if (f.HasDisabledFamilyMember)
         {
-            parts.Add(("ailede engelli/bakıma muhtaç birey", c.DisabledFamilyMemberPoints));
+            parts.Add(("ailede engelli birey", c.DisabledFamilyMemberPoints));
         }
         return Summed("B", "Aile ve sosyal durum", parts, c.FamilyMax, "anne ve baba sağ ve birlikte");
     }

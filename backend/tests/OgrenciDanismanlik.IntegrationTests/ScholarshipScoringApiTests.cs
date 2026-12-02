@@ -180,7 +180,7 @@ public class ScholarshipScoringApiTests(TestDatabaseFixture fixture) : IAsyncLif
             FamilyHome = FamilyHome.Rented,
             Housing = StudentHousing.KykDormitory,
             SiblingCount = 1,
-            SiblingsInUniversity = 1,
+            SiblingsInUniversityOutOfCity = 1,
             SiblingsInHighSchool = 0,
             SiblingsInPrimarySchool = 0,
             ReceivesScholarship = false

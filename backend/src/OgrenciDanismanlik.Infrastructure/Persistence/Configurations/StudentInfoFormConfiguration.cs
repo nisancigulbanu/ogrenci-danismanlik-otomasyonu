@@ -16,24 +16,29 @@ public class StudentInfoFormConfiguration : IEntityTypeConfiguration<StudentInfo
             .HasForeignKey<StudentInfoForm>(f => f.StudentId)
             .OnDelete(DeleteBehavior.Restrict);
 
+        builder.Property(f => f.NationalId).HasMaxLength(InfoFormRules.NationalIdLength).IsFixedLength();
         builder.Property(f => f.MobilePhone).HasMaxLength(InfoFormRules.PhoneMaxLength);
         builder.Property(f => f.PersonalEmail).HasMaxLength(InfoFormRules.EmailMaxLength);
-        builder.Property(f => f.CurrentAddress).HasMaxLength(InfoFormRules.AddressMaxLength);
+        builder.Property(f => f.Nationality).HasMaxLength(InfoFormRules.NationalityMaxLength);
+        builder.Property(f => f.HousingOtherDescription).HasMaxLength(InfoFormRules.ShortTextMaxLength);
+        builder.Property(f => f.FamilyAddress).HasMaxLength(InfoFormRules.AddressMaxLength);
+        builder.Property(f => f.FamilyPhone).HasMaxLength(InfoFormRules.PhoneMaxLength);
         builder.Property(f => f.HighSchool).HasMaxLength(InfoFormRules.ShortTextMaxLength);
-        builder.Property(f => f.ForeignLanguages).HasMaxLength(InfoFormRules.ShortTextMaxLength);
-        builder.Property(f => f.Hobbies).HasMaxLength(InfoFormRules.DescriptionMaxLength);
         builder.Property(f => f.DisabilityDescription).HasMaxLength(InfoFormRules.DescriptionMaxLength);
-        builder.Property(f => f.UnreportedHealthIssueDescription).HasMaxLength(InfoFormRules.DescriptionMaxLength);
         builder.Property(f => f.ChronicConditionDescription).HasMaxLength(InfoFormRules.DescriptionMaxLength);
         builder.Property(f => f.MotherFullName).HasMaxLength(InfoFormRules.NameMaxLength);
         builder.Property(f => f.MotherPhone).HasMaxLength(InfoFormRules.PhoneMaxLength);
         builder.Property(f => f.MotherOccupation).HasMaxLength(InfoFormRules.NameMaxLength);
+        builder.Property(f => f.MotherWorkplace).HasMaxLength(InfoFormRules.NameMaxLength);
         builder.Property(f => f.FatherFullName).HasMaxLength(InfoFormRules.NameMaxLength);
         builder.Property(f => f.FatherPhone).HasMaxLength(InfoFormRules.PhoneMaxLength);
         builder.Property(f => f.FatherOccupation).HasMaxLength(InfoFormRules.NameMaxLength);
-        builder.Property(f => f.FamilyAddress).HasMaxLength(InfoFormRules.AddressMaxLength);
-        builder.Property(f => f.DisabledOrDependentFamilyMemberDescription).HasMaxLength(InfoFormRules.DescriptionMaxLength);
-        builder.Property(f => f.OtherNotes).HasMaxLength(InfoFormRules.NotesMaxLength);
+        builder.Property(f => f.FatherWorkplace).HasMaxLength(InfoFormRules.NameMaxLength);
+        builder.Property(f => f.DisabledSiblingDescription).HasMaxLength(InfoFormRules.DescriptionMaxLength);
+        builder.Property(f => f.UnreportedHealthIssueDescription).HasMaxLength(InfoFormRules.DescriptionMaxLength);
+
+        // Kent içi + kent dışı toplamı; hesaplanır, sütunu yok
+        builder.Ignore(f => f.SiblingsInUniversity);
 
         // Varsayılan decimal hassasiyeti (3,2) not ortalaması içindir; gelirler TL tutarıdır
         builder.Property(f => f.MotherMonthlyIncome).HasPrecision(12, 2);

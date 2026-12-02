@@ -77,7 +77,7 @@ public class ScholarshipScoringTests
             FatherIsAlive = fatherAlive,
             GrewUpInStateCare = stateCare,
             ParentsRelationship = relationship,
-            HasDisabledOrDependentFamilyMember = disabledMember
+            HasDisabledFamilyMember = disabledMember
         });
 
         Assert.Equal(expected, Category(score, "B").Points);
@@ -113,6 +113,16 @@ public class ScholarshipScoringTests
         });
 
         Assert.Equal(expected, Category(score, "D").Points);
+    }
+
+    [Fact]
+    public void University_siblings_in_and_out_of_the_city_are_counted_together()
+    {
+        // Fakülte formu (6.1) üniversitedeki kardeşleri kent içi / kent dışı ayırır; puanlama toplamı kullanır
+        var score = Calculate(Form() with { SiblingCount = 2, SiblingsInUniversity = 1, SiblingsInUniversityInCity = 1 });
+
+        Assert.Equal(8, Category(score, "D").Points);
+        Assert.Contains("üniversitede 2", Category(score, "D").Detail);
     }
 
     [Fact]
@@ -280,11 +290,13 @@ public class ScholarshipScoringTests
         public bool FatherIsAlive { get; init; } = true;
         public ParentsRelationship? ParentsRelationship { get; init; } = Domain.Enums.ParentsRelationship.Together;
         public bool GrewUpInStateCare { get; init; }
-        public bool HasDisabledOrDependentFamilyMember { get; init; }
+        public bool HasDisabledFamilyMember { get; init; }
         public FamilyHome FamilyHome { get; init; } = FamilyHome.Owned;
         public StudentHousing Housing { get; init; } = StudentHousing.KykDormitory;
         public int SiblingCount { get; init; }
+        /// <summary>Kent dışı üniversitede okuyan kardeşler (testlerde "üniversitede" toplamı yerine geçer).</summary>
         public int SiblingsInUniversity { get; init; }
+        public int SiblingsInUniversityInCity { get; init; }
         public int SiblingsInHighSchool { get; init; }
         public int SiblingsInPrimarySchool { get; init; }
         public StudentEmployment Employment { get; init; } = StudentEmployment.None;
@@ -299,9 +311,10 @@ public class ScholarshipScoringTests
         {
             HouseholdMonthlyIncome = r.HouseholdMonthlyIncome, HouseholdSize = r.HouseholdSize,
             MotherIsAlive = r.MotherIsAlive, FatherIsAlive = r.FatherIsAlive, ParentsRelationship = r.ParentsRelationship,
-            GrewUpInStateCare = r.GrewUpInStateCare, HasDisabledOrDependentFamilyMember = r.HasDisabledOrDependentFamilyMember,
+            GrewUpInStateCare = r.GrewUpInStateCare, HasDisabledFamilyMember = r.HasDisabledFamilyMember,
             FamilyHome = r.FamilyHome, Housing = r.Housing, SiblingCount = r.SiblingCount,
-            SiblingsInUniversity = r.SiblingsInUniversity, SiblingsInHighSchool = r.SiblingsInHighSchool,
+            SiblingsInUniversityOutOfCity = r.SiblingsInUniversity, SiblingsInUniversityInCity = r.SiblingsInUniversityInCity,
+            SiblingsInHighSchool = r.SiblingsInHighSchool,
             SiblingsInPrimarySchool = r.SiblingsInPrimarySchool, Employment = r.Employment,
             IsMartyrOrVeteranRelative = r.IsMartyrOrVeteranRelative, IsDisasterVictim = r.IsDisasterVictim,
             HasReportedDisability = r.HasReportedDisability, DisabilityPercentage = r.DisabilityPercentage,

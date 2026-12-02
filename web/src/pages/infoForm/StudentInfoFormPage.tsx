@@ -17,11 +17,8 @@ import { formatDateTimeWithYear } from '../../lib/format'
 import {
   bloodTypeLabels,
   educationLevelLabels,
-  employmentStatusLabels,
   familyHomeLabels,
-  genderLabels,
   housingLabels,
-  maritalStatusLabels,
   optionsOf,
   parentsRelationshipLabels,
   studentEmploymentLabels,
@@ -33,11 +30,15 @@ import {
 } from '../../lib/infoForm'
 import { errorText } from '../appointments/useAppointmentMutation'
 import styles from './InfoForm.module.css'
+import { InfoFormPdfButton } from './InfoFormPdfButton'
 import { StudentPhotoCard } from './PhotoCard'
 import { ScholarshipsEditor } from './ScholarshipsEditor'
 
 /**
- * Öğrenci bilgi formu (5.4): kişisel bilgiler, sağlık ve özel durumlar, anne-baba, aile ve ekonomik durum, öğrencinin geliri.
+ * Öğrenci bilgi formu. İki bölüm (6.1):
+ * 1. Fakültenin basılı "Öğrenci Bilgi Formu" (TF-ÖİŞL-13): satırlar formdakiyle aynı sırada ve ifadede; PDF çıktısı bu düzende.
+ *    Ad, öğrenci no, bölüm, öğretim türü ve GANO OBİS'ten gelir, burada sorulmaz.
+ * 2. Burs değerlendirme bilgileri: burs puanı için gereken, fakülte formunda olmayan alanlar ve burs satırları.
  * Formu yalnızca öğrenci doldurur; danışmanı ve bölüm başkanı salt okunur görür. KVKK onayı hesap kapısında alınır.
  * Burs satırları (5.5) formdan bağımsız, hemen kaydedilir (ScholarshipsEditor). Fotoğraf (5.6) da ayrı, seçildiği anda yüklenir (StudentPhotoCard).
  */
@@ -135,6 +136,10 @@ function InfoFormEditor({
   const area = (key: keyof InfoFormDraft, label: string, maxLength: number) => (
     <TextArea label={label} value={draft[key] as string} maxLength={maxLength} onChange={(e) => set(key, e.target.value)} error={errors[key]} />
   )
+  // Formdaki işaret kutuları (ailede engelli birey, ailenin sahip oldukları): işaretli = 'true', boş = ''
+  const check = (key: keyof InfoFormDraft, label: string) => (
+    <Checkbox label={label} checked={draft[key] === 'true'} onChange={(e) => set(key, e.target.checked ? 'true' : '')} />
+  )
 
   return (
     <>
@@ -158,105 +163,136 @@ function InfoFormEditor({
       <form className={styles.form} onSubmit={submit} noValidate>
         <StudentPhotoCard uploadedAt={saved.photoUploadedAt} />
 
-        <Card title="Kişisel bilgiler">
+        <Card
+          title="Öğrenci bilgi formu"
+          actions={
+            saved.fields ? <InfoFormPdfButton load={infoFormsApi.pdfMine} fileName="ogrenci-bilgi-formu.pdf" /> : null
+          }
+        >
+          <p className={styles.note}>
+            Fakültenin "Öğrenci Bilgi Formu" (TF-ÖİŞL-13) ile aynıdır; danışmanınız formu bu düzende PDF olarak alabilir. Adınız,
+            öğrenci numaranız, bölümünüz, öğretim türünüz ve GANO'nuz OBİS'ten otomatik alınır.
+          </p>
           <div className={styles.grid}>
-            {text('birthDate', 'Doğum tarihi', { type: 'date' })}
-            {select('birthProvinceCode', 'Doğum yeri (il)', provinceOptions)}
-            {select('gender', 'Cinsiyet', optionsOf(genderLabels))}
-            {select('maritalStatus', 'Medeni hâl', optionsOf(maritalStatusLabels))}
+            {text('nationalId', 'T.C. kimlik no', { inputMode: 'numeric', maxLength: 11, autoComplete: 'off' })}
             {select('bloodType', 'Kan grubu', optionsOf(bloodTypeLabels))}
-            {text('mobilePhone', 'Cep telefonu', { type: 'tel', placeholder: '0532 123 45 67', autoComplete: 'tel' })}
-            {text('personalEmail', 'Kişisel e-posta', { type: 'email', autoComplete: 'email' })}
+            {text('mobilePhone', 'Cep tel no', { type: 'tel', placeholder: '0532 123 45 67', autoComplete: 'tel' })}
+            {text('personalEmail', 'E-posta', { type: 'email', autoComplete: 'email' })}
+            {select('birthProvinceCode', 'Doğum yeri (il)', provinceOptions)}
+            {text('birthDate', 'Doğum tarihi', { type: 'date' })}
+            {text('nationality', 'Uyruğu', { placeholder: 'ör. T.C.' })}
+          </div>
+
+          <h3 className={styles.subheading}>Adres</h3>
+          <div className={styles.grid}>
             {select('housing', 'Kaldığınız yer *', optionsOf(housingLabels))}
+            {draft.housing === 'Other' ? text('housingOtherDescription', 'Diğer: kaldığınız yer *') : null}
           </div>
           <div className={styles.stack}>
-            {area('currentAddress', 'Şu anki adresiniz', 500)}
+            {area('familyAddress', 'Ailenizin halen oturmakta olduğu ev adresi', 500)}
             <div className={styles.grid}>
-              {text('highSchool', 'Mezun olduğunuz lise')}
-              {text('foreignLanguages', 'Yabancı dil ve seviyesi', { placeholder: 'ör. İngilizce B1' })}
+              {select('familyProvinceCode', 'Ailenizin yaşadığı il', provinceOptions)}
+              {text('familyPhone', 'Ailenizin telefon numarası', { type: 'tel' })}
+              {text('highSchool', 'Önceki mezun olduğunuz okul')}
             </div>
-            {area('hobbies', 'Hobileriniz ve becerileriniz', 500)}
           </div>
-        </Card>
 
-        <Card title="Sağlık ve özel durumlar">
+          <h3 className={styles.subheading}>Sağlık ve özel durumlar</h3>
           <p className={styles.note}>
-            Bu bölüm özel nitelikli kişisel veri içerir; yalnızca danışmanınız ve bölüm başkanınız görür. Bilgiler burs
-            değerlendirmesinde ve size destek olmak için kullanılır.
+            Bu bölüm özel nitelikli kişisel veri içerir; yalnızca danışmanınız ve bölüm başkanınız görür.
           </p>
           <div className={styles.stack}>
-            {yesNo('hasReportedDisability', 'Resmi (raporlu) bir engeliniz var mı? *')}
+            {yesNo('hasReportedDisability', 'Engel durumu: raporlu bir engeliniz var mı? *')}
             {draft.hasReportedDisability === 'true' ? (
               <div className={styles.grid}>
                 {text('disabilityPercentage', 'Engel oranı (%) *', { inputMode: 'numeric' })}
-                {text('disabilityDescription', 'Açıklama')}
+                {text('disabilityDescription', 'Engel türü', { placeholder: 'ör. görme' })}
               </div>
             ) : null}
+            {yesNo('hasChronicCondition', 'Kronik hastalığınız var mı? *')}
+            {draft.hasChronicCondition === 'true' ? area('chronicConditionDescription', 'Kronik hastalık', 500) : null}
+            {yesNo('isMartyrOrVeteranRelative', 'Şehit veya gazi çocuğu musunuz? *')}
+            {yesNo('grewUpInStateCare', 'Yetiştirme yurdunda kaldınız mı? *')}
+          </div>
+        </Card>
+
+        <div className={styles.parents}>
+          <ParentCard title="Anne" prefix="mother" parent={draft.mother} errors={errors} onChange={setParent} />
+          <ParentCard title="Baba" prefix="father" parent={draft.father} errors={errors} onChange={setParent} />
+        </div>
+
+        <Card title="Aile">
+          <div className={styles.grid}>
+            {draft.mother.isAlive === 'true' && draft.father.isAlive === 'true'
+              ? select('parentsRelationship', 'Anne-baba birlikte mi yaşıyor? *', optionsOf(parentsRelationshipLabels))
+              : null}
+            {text('householdMonthlyIncome', 'Ailenizin ortalama aylık geliri (TL) *', {
+              inputMode: 'decimal',
+              placeholder: 'ör. 25.000',
+              hint: 'Maaş/ücret, kira, yan gelir vb. toplamı',
+            })}
+            {select('familyHome', 'Ailenizin oturduğu ev *', optionsOf(familyHomeLabels))}
+          </div>
+          <div className={styles.stack}>
+            {yesNo('hasDisabledFamilyMember', 'Ailede engelli birey var mı? *')}
+            {draft.hasDisabledFamilyMember === 'true' ? (
+              <fieldset className={styles.checks}>
+                <legend>Kim?</legend>
+                {check('disabledFamilyMemberIsMother', 'Anne')}
+                {check('disabledFamilyMemberIsFather', 'Baba')}
+                {check('disabledFamilyMemberIsSibling', 'Kardeş')}
+              </fieldset>
+            ) : null}
+            {draft.hasDisabledFamilyMember === 'true' && draft.disabledFamilyMemberIsSibling === 'true'
+              ? text('disabledSiblingDescription', 'Kardeş: açıklama', { placeholder: 'ör. %60 zihinsel' })
+              : null}
+            <fieldset className={styles.checks}>
+              <legend>Ailenizin sahip olduğu (hisseli ya da bütün)</legend>
+              {check('ownsSummerHouse', 'Yazlık ev')}
+              {check('ownsShop', 'Dükkân')}
+              {check('ownsRentalHouse', 'Kira getiren ev')}
+              {check('ownsCar', 'Araba')}
+            </fieldset>
+          </div>
+          <h3 className={styles.subheading}>Kardeş sayısı</h3>
+          <div className={styles.grid}>
+            {text('siblingsInPrimarySchool', 'Okul öncesi, ilköğretim ve ortaokulda okuyan *', { inputMode: 'numeric' })}
+            {text('siblingsInHighSchool', 'Lise ve açık öğretimde okuyan *', { inputMode: 'numeric' })}
+            {text('siblingsInUniversityInCity', 'Üniversitede (kent içi) okuyan *', { inputMode: 'numeric' })}
+            {text('siblingsInUniversityOutOfCity', 'Üniversitede (kent dışı) okuyan *', { inputMode: 'numeric' })}
+            {text('siblingCount', 'Toplam kardeş sayısı *', { inputMode: 'numeric' })}
+          </div>
+        </Card>
+
+        <Card title="Burs değerlendirme bilgileri">
+          <p className={styles.note}>
+            Burs puanınız bu bilgilerle hesaplanır. Burs, kredi ve çalışma bilgileri fakülte formunun son satırlarına da yazılır;
+            diğerleri PDF'e girmez.
+          </p>
+          <div className={styles.stack}>
+            {yesNo('receivesScholarship', 'Burs veya öğrenim kredisi alıyor musunuz? *')}
+          </div>
+          {draft.receivesScholarship === 'true' || saved.scholarships.length > 0 ? <ScholarshipsEditor items={saved.scholarships} /> : null}
+          <div className={`${styles.grid} ${styles.spaced}`}>
+            {select('employment', 'Çalışıyor musunuz? *', optionsOf(studentEmploymentLabels))}
+            {draft.employment && draft.employment !== 'None'
+              ? text('studentMonthlyIncome', 'Aylık geliriniz (TL)', { inputMode: 'decimal' })
+              : null}
+            {text('householdSize', 'Hanede yaşayan kişi sayısı (siz dahil) *', { inputMode: 'numeric' })}
+            {text('realEstateCount', 'Oturulan ev dışındaki gayrimenkul sayısı', { inputMode: 'numeric', placeholder: '0' })}
+            {text('vehicleCount', 'Ailenin araç sayısı', { inputMode: 'numeric', placeholder: '0' })}
+          </div>
+          <div className={styles.stack}>
             {yesNo('hasUnreportedHealthIssue', 'Raporu olmayan bir sağlık sorununuz var mı? *')}
             {draft.hasUnreportedHealthIssue === 'true' ? area('unreportedHealthIssueDescription', 'Açıklama', 500) : null}
-            {yesNo('hasChronicCondition', 'Kronik bir hastalığınız ya da sürekli kullandığınız bir ilaç var mı? *')}
-            {draft.hasChronicCondition === 'true' ? area('chronicConditionDescription', 'Açıklama', 500) : null}
-          </div>
-          <h3 className={styles.subheading}>Öncelikli gruplar</h3>
-          <div className={styles.grid}>
-            {yesNo('isMartyrOrVeteranRelative', 'Şehit veya gazi yakını mısınız? *')}
-            {yesNo('grewUpInStateCare', 'Devlet korumasında / yetiştirme yurdunda mı büyüdünüz? *')}
             {yesNo('isNationalAthlete', 'Milli sporcu musunuz? *')}
             {yesNo('isDisasterVictim', 'Son bir yıl içinde afetzede oldunuz mu? *')}
           </div>
         </Card>
 
-        <div className={styles.parents}>
-          <ParentCard title="Anne bilgileri" prefix="mother" parent={draft.mother} errors={errors} onChange={setParent} />
-          <ParentCard title="Baba bilgileri" prefix="father" parent={draft.father} errors={errors} onChange={setParent} />
-        </div>
-
-        <Card title="Aile ve ekonomik durum">
-          <div className={styles.grid}>
-            {draft.mother.isAlive === 'true' && draft.father.isAlive === 'true'
-              ? select('parentsRelationship', 'Anne-babanızın durumu *', optionsOf(parentsRelationshipLabels))
-              : null}
-            {select('familyProvinceCode', 'Ailenizin yaşadığı il', provinceOptions)}
-            {text('householdSize', 'Hanede yaşayan kişi sayısı (siz dahil) *', { inputMode: 'numeric' })}
-            {text('householdMonthlyIncome', 'Hanenin aylık toplam net geliri (TL) *', { inputMode: 'decimal', placeholder: 'ör. 25.000' })}
-            {select('familyHome', 'Ailenizin oturduğu ev *', optionsOf(familyHomeLabels))}
-            {text('realEstateCount', 'Oturulan ev dışındaki gayrimenkul sayısı', { inputMode: 'numeric', placeholder: '0' })}
-            {text('vehicleCount', 'Ailenin araç sayısı', { inputMode: 'numeric', placeholder: '0' })}
-          </div>
-          <div className={styles.stack}>
-            {area('familyAddress', 'Ailenizin adresi', 500)}
-            {yesNo('hasDisabledOrDependentFamilyMember', 'Ailenizde %40 ve üzeri engelli ya da bakıma muhtaç hasta biri var mı? *')}
-            {draft.hasDisabledOrDependentFamilyMember === 'true' ? area('disabledOrDependentFamilyMemberDescription', 'Açıklama', 500) : null}
-          </div>
-          <h3 className={styles.subheading}>Kardeşler</h3>
-          <div className={styles.grid}>
-            {text('siblingCount', 'Kardeş sayısı *', { inputMode: 'numeric' })}
-            {text('siblingsInUniversity', 'Üniversitede okuyan *', { inputMode: 'numeric' })}
-            {text('siblingsInHighSchool', 'Lisede okuyan *', { inputMode: 'numeric' })}
-            {text('siblingsInPrimarySchool', 'İlkokul veya ortaokulda okuyan *', { inputMode: 'numeric' })}
-          </div>
-        </Card>
-
-        <Card title="Geliriniz">
-          <div className={styles.grid}>
-            {select('employment', 'Çalışma durumunuz *', optionsOf(studentEmploymentLabels))}
-            {draft.employment && draft.employment !== 'None'
-              ? text('studentMonthlyIncome', 'Aylık geliriniz (TL)', { inputMode: 'decimal' })
-              : null}
-          </div>
-          <div className={styles.stack}>
-            {yesNo('receivesScholarship', 'Burs veya kredi alıyor musunuz? *')}
-          </div>
-          {draft.receivesScholarship === 'true' || saved.scholarships.length > 0 ? <ScholarshipsEditor items={saved.scholarships} /> : null}
-        </Card>
-
-        <Card title="Diğer">
-          {area('otherNotes', 'Belirtmek istediğiniz diğer hususlar', 1000)}
-        </Card>
-
         <div className={styles.footer}>
           <Checkbox
-            label="Yukarıdaki bilgilerin doğru olduğunu ve değişiklikleri güncel tutacağımı beyan ederim. *"
+            label="Yukarıda yer alan bilgilerin tarafımdan doğru ve eksiksiz olarak doldurulduğunu beyan ederim. *"
             checked={draft.declarationAccepted}
             onChange={(e) => {
               setDraft((current) => ({ ...current, declarationAccepted: e.target.checked }))
@@ -306,15 +342,22 @@ function ParentCard({
           error={errors[`${prefix}.isAlive`]}
         />
         {parent.isAlive === 'false' ? field('deathYear', 'Vefat yılı', { inputMode: 'numeric' }) : null}
-        {select('education', 'Öğrenim durumu', optionsOf(educationLevelLabels))}
         {parent.isAlive === 'true' ? (
           <>
-            {field('phone', 'Telefonu', { type: 'tel' })}
-            {select('employment', 'Çalışma durumu', optionsOf(employmentStatusLabels))}
+            {field('phone', 'Cep tel no', { type: 'tel' })}
             {field('occupation', 'Mesleği')}
+            <YesNoField
+              label="Sosyal güvencesi var mı?"
+              name={`${prefix}-hasSocialSecurity`}
+              value={parent.hasSocialSecurity}
+              onChange={(v) => onChange(prefix, 'hasSocialSecurity', v)}
+              error={errors[`${prefix}.hasSocialSecurity`]}
+            />
+            {field('workplace', 'İş yerinin adı')}
             {field('monthlyIncome', 'Aylık geliri (TL)', { inputMode: 'decimal' })}
           </>
         ) : null}
+        {select('education', 'Öğrenim durumu', optionsOf(educationLevelLabels))}
       </div>
     </Card>
   )

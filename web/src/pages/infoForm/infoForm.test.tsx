@@ -1,8 +1,8 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { InfoFormRequest } from '../../api/types'
-import { parseAmount, toDraft, toRequest, validateDraft } from '../../lib/infoForm'
+import { isValidNationalId, parseAmount, toDraft, toRequest, validateDraft } from '../../lib/infoForm'
 import { filledFields, filledForm, provinces } from '../../test/infoFormFixtures'
 import { emptyInfoForm, emptyStudentDashboard, mockFetch, renderApp, session, user } from '../../test/utils'
 
@@ -28,28 +28,29 @@ function parentCard(title: string) {
 async function fillRequired(u: User) {
   await u.selectOptions(screen.getByLabelText('Kaldığınız yer *'), 'KykDormitory')
   for (const question of [
-    /Resmi \(raporlu\) bir engeliniz/,
+    /Engel durumu/,
+    /Kronik hastalığınız/,
+    /Şehit veya gazi çocuğu/,
+    /Yetiştirme yurdunda/,
+    /Ailede engelli birey/,
+    /Burs veya öğrenim kredisi alıyor musunuz/,
     /Raporu olmayan bir sağlık sorununuz/,
-    /Kronik bir hastalığınız/,
-    /Şehit veya gazi yakını/,
-    /Devlet korumasında/,
     /Milli sporcu/,
     /afetzede/,
-    /Ailenizde %40/,
-    /Burs veya kredi alıyor musunuz/,
   ]) {
     await u.click(group(question).getByLabelText('Hayır'))
   }
-  await u.click(group('Hayatta mı? *', parentCard('Anne bilgileri')).getByLabelText('Evet'))
-  await u.click(group('Hayatta mı? *', parentCard('Baba bilgileri')).getByLabelText('Hayır'))
-  await u.type(screen.getByLabelText('Hanede yaşayan kişi sayısı (siz dahil) *'), '4')
-  await u.type(screen.getByLabelText('Hanenin aylık toplam net geliri (TL) *'), '25.000,50')
+  await u.click(group('Hayatta mı? *', parentCard('Anne')).getByLabelText('Evet'))
+  await u.click(group('Hayatta mı? *', parentCard('Baba')).getByLabelText('Hayır'))
+  await u.type(screen.getByLabelText('Ailenizin ortalama aylık geliri (TL) *'), '25.000,50')
   await u.selectOptions(screen.getByLabelText('Ailenizin oturduğu ev *'), 'Rented')
-  await u.type(screen.getByLabelText('Kardeş sayısı *'), '2')
-  await u.type(screen.getByLabelText('Üniversitede okuyan *'), '1')
-  await u.type(screen.getByLabelText('Lisede okuyan *'), '0')
-  await u.type(screen.getByLabelText('İlkokul veya ortaokulda okuyan *'), '0')
-  await u.selectOptions(screen.getByLabelText('Çalışma durumunuz *'), 'None')
+  await u.type(screen.getByLabelText('Okul öncesi, ilköğretim ve ortaokulda okuyan *'), '0')
+  await u.type(screen.getByLabelText('Lise ve açık öğretimde okuyan *'), '0')
+  await u.type(screen.getByLabelText('Üniversitede (kent içi) okuyan *'), '1')
+  await u.type(screen.getByLabelText('Üniversitede (kent dışı) okuyan *'), '0')
+  await u.type(screen.getByLabelText('Toplam kardeş sayısı *'), '2')
+  await u.selectOptions(screen.getByLabelText('Çalışıyor musunuz? *'), 'None')
+  await u.type(screen.getByLabelText('Hanede yaşayan kişi sayısı (siz dahil) *'), '4')
 }
 
 describe('Bilgi formum (öğrenci)', () => {
@@ -83,10 +84,14 @@ describe('Bilgi formum (öğrenci)', () => {
     await fillRequired(u)
     await u.selectOptions(screen.getByLabelText('Doğum yeri (il)'), '42')
     await u.selectOptions(screen.getByLabelText('Kan grubu'), 'AbPositive')
-    // Vefat eden babanın telefon ve gelir alanları sorulmaz; ikisi hayatta olmadığı için birliktelik de sorulmaz
-    expect(within(parentCard('Baba bilgileri')).queryByLabelText('Telefonu')).not.toBeInTheDocument()
-    expect(screen.queryByLabelText('Anne-babanızın durumu *')).not.toBeInTheDocument()
-    await u.click(screen.getByLabelText(/doğru olduğunu .* beyan ederim/))
+    await u.type(screen.getByLabelText('T.C. kimlik no'), '10000000146')
+    // Formdaki işaret kutusu: ailenin sahip olduğu araba
+    await u.click(screen.getByLabelText('Araba'))
+    // Vefat eden babanın telefon, sosyal güvence ve gelir alanları sorulmaz; ikisi hayatta olmadığı için birliktelik de sorulmaz
+    expect(within(parentCard('Baba')).queryByLabelText('Cep tel no')).not.toBeInTheDocument()
+    expect(within(parentCard('Baba')).queryByRole('group', { name: 'Sosyal güvencesi var mı?' })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Anne-baba birlikte mi yaşıyor? *')).not.toBeInTheDocument()
+    await u.click(screen.getByLabelText(/doğru ve eksiksiz olarak doldurulduğunu beyan ederim/))
     await u.click(screen.getByRole('button', { name: 'Formu gönder' }))
 
     expect(await screen.findByText(/Formunuz kaydedildi/)).toBeInTheDocument()
@@ -95,10 +100,14 @@ describe('Bilgi formum (öğrenci)', () => {
       housing: 'KykDormitory',
       birthProvinceCode: 42,
       bloodType: 'AbPositive',
+      nationalId: '10000000146',
       hasReportedDisability: false,
       householdSize: 4,
       householdMonthlyIncome: 25000.5,
       siblingCount: 2,
+      siblingsInUniversityInCity: 1,
+      ownsCar: true,
+      ownsShop: null,
       employment: 'None',
       receivesScholarship: false,
       mobilePhone: null,
@@ -125,11 +134,11 @@ describe('Bilgi formum (öğrenci)', () => {
     const u = userEvent.setup()
     renderApp('/bilgi-formum')
 
-    await u.click(await screen.findByLabelText(/doğru olduğunu .* beyan ederim/))
+    await u.click(await screen.findByLabelText(/doğru ve eksiksiz olarak doldurulduğunu beyan ederim/))
     await u.click(screen.getByRole('button', { name: 'Değişiklikleri kaydet' }))
 
     expect(await screen.findByText('Cep telefonu geçerli bir telefon numarası olmalıdır (ör. 0532 123 45 67).')).toBeInTheDocument()
-    expect(within(parentCard('Anne bilgileri')).getByLabelText('Telefonu')).toHaveAttribute('aria-invalid', 'true')
+    expect(within(parentCard('Anne')).getByLabelText('Cep tel no')).toHaveAttribute('aria-invalid', 'true')
     expect(screen.getByText('Formda düzeltilmesi gereken 2 alan var. Hatalar ilgili alanların altında gösteriliyor.')).toBeInTheDocument()
   })
 
@@ -137,14 +146,63 @@ describe('Bilgi formum (öğrenci)', () => {
     mockFetch({ ...studentSession, 'GET /api/student/info-form': () => ({ status: 200, body: filledForm(1, true) }) })
     renderApp('/bilgi-formum')
 
-    expect(await screen.findByLabelText('Mezun olduğunuz lise')).toHaveValue('Konya Anadolu Lisesi')
+    expect(await screen.findByLabelText('Önceki mezun olduğunuz okul')).toHaveValue('Konya Anadolu Lisesi')
+    expect(screen.getByLabelText('T.C. kimlik no')).toHaveValue('10000000146')
     expect(screen.getByLabelText('Doğum yeri (il)')).toHaveValue('42')
     expect(screen.getByLabelText('Engel oranı (%) *')).toHaveValue('40')
-    expect(screen.getByLabelText('Hanenin aylık toplam net geliri (TL) *')).toHaveValue('25000,5')
-    expect(group(/Şehit veya gazi yakını/).getByLabelText('Evet')).toBeChecked()
+    expect(screen.getByLabelText('Ailenizin ortalama aylık geliri (TL) *')).toHaveValue('25000,5')
+    expect(screen.getByLabelText('Üniversitede (kent dışı) okuyan *')).toHaveValue('1')
+    expect(screen.getByLabelText('Araba')).toBeChecked()
+    expect(screen.getByLabelText('Dükkân')).not.toBeChecked()
+    expect(group(/Şehit veya gazi çocuğu/).getByLabelText('Evet')).toBeChecked()
     expect(screen.getByText(/İlk gönderim/)).toBeInTheDocument()
     // Beyan her kaydetmede yeniden istenir
-    expect(screen.getByLabelText(/doğru olduğunu .* beyan ederim/)).not.toBeChecked()
+    expect(screen.getByLabelText(/doğru ve eksiksiz olarak doldurulduğunu beyan ederim/)).not.toBeChecked()
+  })
+
+  it('checks the national id and asks who the disabled family member is', async () => {
+    const calls = mockFetch({ ...studentSession })
+    const u = userEvent.setup()
+    renderApp('/bilgi-formum')
+    await screen.findByRole('button', { name: 'Formu gönder' })
+
+    await fillRequired(u)
+    await u.type(screen.getByLabelText('T.C. kimlik no'), '12345678951')
+    await u.click(group(/Ailede engelli birey/).getByLabelText('Evet'))
+    // "Kardeş" seçilince açıklaması sorulur
+    expect(screen.queryByLabelText('Kardeş: açıklama')).not.toBeInTheDocument()
+    await u.click(within(screen.getByRole('group', { name: 'Kim?' })).getByLabelText('Kardeş'))
+    expect(screen.getByLabelText('Kardeş: açıklama')).toBeInTheDocument()
+    await u.click(within(screen.getByRole('group', { name: 'Kim?' })).getByLabelText('Kardeş'))
+    await u.click(screen.getByLabelText(/doğru ve eksiksiz olarak doldurulduğunu beyan ederim/))
+    await u.click(screen.getByRole('button', { name: 'Formu gönder' }))
+
+    expect(screen.getByText('Geçerli bir T.C. kimlik numarası girin (11 hane).')).toBeInTheDocument()
+    expect(screen.getByText('Engelli bireyin anne, baba ya da kardeş olduğunu işaretleyin.')).toBeInTheDocument()
+    expect(calls.some((c) => c.key === 'PUT /api/student/info-form')).toBe(false)
+  })
+
+  it('downloads the faculty form pdf once the form is saved', async () => {
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:sahte-pdf'), revokeObjectURL: vi.fn() }))
+    const calls = mockFetch({
+      ...studentSession,
+      'GET /api/student/info-form': () => ({ status: 200, body: filledForm(1, true) }),
+      'GET /api/student/info-form/pdf': () => ({ status: 200, body: '%PDF' }),
+    })
+    const u = userEvent.setup()
+    renderApp('/bilgi-formum')
+
+    await u.click(await screen.findByRole('button', { name: 'PDF indir' }))
+
+    await waitFor(() => expect(calls.some((c) => c.key === 'GET /api/student/info-form/pdf')).toBe(true))
+  })
+
+  it('has no pdf button before the form is filled', async () => {
+    mockFetch({ ...studentSession })
+    renderApp('/bilgi-formum')
+
+    await screen.findByRole('button', { name: 'Formu gönder' })
+    expect(screen.queryByRole('button', { name: 'PDF indir' })).not.toBeInTheDocument()
   })
 
   it('is listed in the student menu and reminded on the home page until filled', async () => {
@@ -182,7 +240,7 @@ describe('Burslarım (öğrenci)', () => {
     const u = userEvent.setup()
     renderApp('/bilgi-formum')
     await screen.findByRole('button', { name: 'Formu gönder' })
-    await u.click(group(/Burs veya kredi alıyor musunuz/).getByLabelText('Evet'))
+    await u.click(group(/Burs veya öğrenim kredisi alıyor musunuz/).getByLabelText('Evet'))
 
     const add = screen.getByRole('group', { name: 'Burs ekle' })
     await u.click(within(add).getByRole('button', { name: 'Burs ekle' }))
@@ -232,8 +290,8 @@ describe('Burslarım (öğrenci)', () => {
     await screen.findByRole('button', { name: 'Formu gönder' })
 
     await fillRequired(u)
-    await u.click(group(/Burs veya kredi alıyor musunuz/).getByLabelText('Evet'))
-    await u.click(screen.getByLabelText(/doğru olduğunu .* beyan ederim/))
+    await u.click(group(/Burs veya öğrenim kredisi alıyor musunuz/).getByLabelText('Evet'))
+    await u.click(screen.getByLabelText(/doğru ve eksiksiz olarak doldurulduğunu beyan ederim/))
     await u.click(screen.getByRole('button', { name: 'Formu gönder' }))
 
     expect(screen.getByText('Aldığınız burs ve kredileri aşağıdaki listeye ekleyin.')).toBeInTheDocument()
@@ -258,6 +316,14 @@ describe('bilgi formu dönüşümleri', () => {
     expect(validateDraft({ ...draft, father: { ...draft.father, isAlive: 'true' } }, 2)).toEqual({
       parentsRelationship: 'Anne-babanın durumu zorunludur.',
     })
+  })
+
+  it('checks national id check digits like the server', () => {
+    expect(isValidNationalId('10000000146')).toBe(true)
+    expect(isValidNationalId('12345678950')).toBe(true)
+    expect(isValidNationalId('12345678951')).toBe(false)
+    expect(isValidNationalId('02345678950')).toBe(false)
+    expect(isValidNationalId('1234567895')).toBe(false)
   })
 
   it('reports values that are not numbers', () => {

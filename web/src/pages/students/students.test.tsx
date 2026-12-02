@@ -295,22 +295,46 @@ describe('Öğrenci detay', () => {
 
     const card = (await screen.findByRole('heading', { name: 'Bilgi formu' })).closest('section') as HTMLElement
     expect(await within(card).findByText(/İlk gönderim/)).toBeInTheDocument()
-    expect(within(within(card).getByRole('list', { name: 'Öncelikli gruplar' })).getByText('Şehit/gazi yakını')).toBeInTheDocument()
+    expect(within(within(card).getByRole('list', { name: 'Öncelikli gruplar' })).getByText('Şehit veya gazi çocuğu')).toBeInTheDocument()
+    const identity = within(card).getByText('Kimlik, iletişim ve adres').closest('details')!
+    expect(identity).not.toHaveAttribute('open')
+    expect(within(identity).getByText('10000000146')).toBeInTheDocument()
     const health = within(card).getByText('Sağlık ve özel durumlar').closest('details')!
     expect(health).not.toHaveAttribute('open')
     await u.click(within(card).getByText('Sağlık ve özel durumlar'))
     expect(health).toHaveAttribute('open')
-    expect(within(health).getByText('Evet, %40')).toBeInTheDocument()
-    const family = within(card).getByText('Aile ve ekonomik durum').closest('details')!
+    expect(within(health).getByText('%40 İşitme')).toBeInTheDocument()
+    const family = within(card).getByText('Aile').closest('details')!
     expect(within(family).getByText('25.000,5 TL')).toBeInTheDocument()
-    expect(within(family).getByText('Ankara')).toBeInTheDocument()
-    expect(within(card).getByText('Baba').closest('details')).toHaveTextContent('Hayır (vefat 2020)')
+    expect(within(family).getByText('Araba')).toBeInTheDocument()
+    expect(family).toHaveTextContent('kent dışı 1')
+    expect(identity).toHaveTextContent('Ankara')
+    expect(within(card).getByText('Baba').closest('details')).toHaveTextContent('Vefat etti (2020)')
     // Burslar (5.5): her kurum ayrı satır, burs/kredi metinle
-    const income = within(card).getByText('Geliri, bursları ve diğer').closest('details')!
+    const income = within(card).getByText('Burs değerlendirme bilgileri').closest('details')!
     expect(within(income).getByText('KYK Öğrenim Kredisi')).toBeInTheDocument()
     expect(within(income).getByText('Türkiye Diyanet Vakfı')).toBeInTheDocument()
     expect(within(income).getByText('Kredi')).toBeInTheDocument()
-    expect(within(card).queryByRole('button')).not.toBeInTheDocument()
+    // Form doldurulmuş: fakülte formu PDF'i indirilebilir (6.1); başka düğme yok (salt okunur)
+    expect(within(card).getAllByRole('button').map((b) => b.textContent?.trim())).toEqual(['PDF indir'])
+  })
+
+  it('downloads the info form pdf of the student', async () => {
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:sahte-pdf'), revokeObjectURL: vi.fn() }))
+    const calls = mockFetch({
+      ...advisorSession,
+      'GET /api/students/1': () => ({ status: 200, body: detail }),
+      ...noNotes,
+      'GET /api/students/1/info-form': () => ({ status: 200, body: filledForm(1, false) }),
+      'GET /api/students/1/info-form/pdf': () => ({ status: 200, body: '%PDF' }),
+    })
+    const u = userEvent.setup()
+    renderApp('/ogrencilerim/1')
+
+    const card = (await screen.findByRole('heading', { name: 'Bilgi formu' })).closest('section') as HTMLElement
+    await u.click(await within(card).findByRole('button', { name: 'PDF indir' }))
+
+    await waitFor(() => expect(calls.some((c) => c.key === 'GET /api/students/1/info-form/pdf')).toBe(true))
   })
 
   it('shows the student photo from the protected endpoint only when there is one', async () => {

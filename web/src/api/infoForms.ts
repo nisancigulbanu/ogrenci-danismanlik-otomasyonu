@@ -1,4 +1,4 @@
-import { apiFetch } from './client'
+import { apiDownload, apiFetch } from './client'
 import type { InfoFormRequest, InfoFormResponse, PhotoInfo, ProvinceItem, ScholarshipItem, ScholarshipRequest } from './types'
 
 export const infoFormsApi = {
@@ -20,4 +20,8 @@ export const infoFormsApi = {
   },
   removePhoto: () => apiFetch<void>('/api/student/photo', { method: 'DELETE' }),
   provinces: () => apiFetch<ProvinceItem[]>('/api/reference/provinces'),
+  /** Fakülte formu (TF-ÖİŞL-13) düzeninde PDF (6.1). Öğrencinin kendisi: */
+  pdfMine: () => apiDownload('/api/student/info-form/pdf'),
+  /** Aktif danışman ve bölüm başkanı; indirme sunucuda kayda geçer. */
+  pdfForStudent: (studentId: number) => apiDownload(`/api/students/${studentId}/info-form/pdf`),
 }

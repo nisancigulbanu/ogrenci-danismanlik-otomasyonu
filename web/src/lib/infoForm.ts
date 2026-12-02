@@ -1,12 +1,9 @@
 import type {
   BloodType,
   EducationLevel,
-  EmploymentStatus,
   FamilyHome,
-  Gender,
   InfoFormFields,
   InfoFormRequest,
-  MaritalStatus,
   ParentInfo,
   ParentsRelationship,
   ScholarshipItem,
@@ -15,11 +12,9 @@ import type {
   StudentHousing,
 } from '../api/types'
 
-// Öğrenci bilgi formu (5.4): seçenek etiketleri, form taslağı ↔ API dönüşümü ve istemci tarafı ön kontrol.
-// Asıl doğrulama sunucudadır; buradaki kontrol yalnızca kullanıcıya hızlı geri bildirim içindir.
+// Öğrenci bilgi formu (5.4; fakülte formu TF-ÖİŞL-13 ile aynı hâli 6.1): seçenek etiketleri, form taslağı ↔ API
+// dönüşümü ve istemci tarafı ön kontrol. Asıl doğrulama sunucudadır; buradaki kontrol yalnızca hızlı geri bildirim içindir.
 
-export const genderLabels: Record<Gender, string> = { Female: 'Kadın', Male: 'Erkek' }
-export const maritalStatusLabels: Record<MaritalStatus, string> = { Single: 'Bekâr', Married: 'Evli' }
 export const bloodTypeLabels: Record<BloodType, string> = {
   APositive: 'A Rh+',
   ANegative: 'A Rh-',
@@ -42,11 +37,12 @@ export const parentsRelationshipLabels: Record<ParentsRelationship, string> = {
   Divorced: 'Boşanmış',
   Separated: 'Ayrı yaşıyor',
 }
+// Fakülte formundaki sırayla ve ifadelerle
 export const familyHomeLabels: Record<FamilyHome, string> = {
   Owned: 'Kendi evi',
+  RentFree: 'Lojman, kira ödemeden oturulan yakının evi',
+  Mortgaged: 'Kredi ödemeli kendi evi',
   Rented: 'Kira',
-  RentFree: 'Lojman / kira ödemeden',
-  Mortgaged: 'Kredi ile alınmış ev',
 }
 export const educationLevelLabels: Record<EducationLevel, string> = {
   None: 'Okur-yazar değil / okul bitirmedi',
@@ -56,11 +52,6 @@ export const educationLevelLabels: Record<EducationLevel, string> = {
   Associate: 'Ön lisans',
   Bachelor: 'Lisans',
   Postgraduate: 'Yüksek lisans / doktora',
-}
-export const employmentStatusLabels: Record<EmploymentStatus, string> = {
-  Working: 'Çalışıyor',
-  NotWorking: 'Çalışmıyor',
-  Retired: 'Emekli',
 }
 export const studentEmploymentLabels: Record<StudentEmployment, string> = {
   None: 'Çalışmıyorum',
@@ -89,7 +80,8 @@ const integerKeys = new Set<string>([
   'realEstateCount',
   'vehicleCount',
   'siblingCount',
-  'siblingsInUniversity',
+  'siblingsInUniversityInCity',
+  'siblingsInUniversityOutOfCity',
   'siblingsInHighSchool',
   'siblingsInPrimarySchool',
   'deathYear',
@@ -103,54 +95,79 @@ const booleanKeys = new Set<string>([
   'grewUpInStateCare',
   'isNationalAthlete',
   'isDisasterVictim',
-  'hasDisabledOrDependentFamilyMember',
+  'hasDisabledFamilyMember',
+  'disabledFamilyMemberIsMother',
+  'disabledFamilyMemberIsFather',
+  'disabledFamilyMemberIsSibling',
+  'ownsSummerHouse',
+  'ownsShop',
+  'ownsRentalHouse',
+  'ownsCar',
   'isAlive',
+  'hasSocialSecurity',
   'receivesScholarship',
 ])
 
-const parentKeys: (keyof ParentInfo)[] = ['fullName', 'isAlive', 'deathYear', 'phone', 'education', 'employment', 'occupation', 'monthlyIncome']
+const parentKeys: (keyof ParentInfo)[] = [
+  'fullName',
+  'phone',
+  'occupation',
+  'hasSocialSecurity',
+  'workplace',
+  'monthlyIncome',
+  'education',
+  'isAlive',
+  'deathYear',
+]
+// Fakülte formunun sırası, ardından burs değerlendirme alanları
 const scalarKeys: ScalarKey[] = [
-  'birthDate',
-  'birthProvinceCode',
-  'gender',
-  'maritalStatus',
+  'nationalId',
   'bloodType',
   'mobilePhone',
   'personalEmail',
+  'birthProvinceCode',
+  'birthDate',
+  'nationality',
   'housing',
-  'currentAddress',
+  'housingOtherDescription',
+  'familyProvinceCode',
+  'familyAddress',
+  'familyPhone',
   'highSchool',
-  'foreignLanguages',
-  'hobbies',
   'hasReportedDisability',
   'disabilityPercentage',
   'disabilityDescription',
-  'hasUnreportedHealthIssue',
-  'unreportedHealthIssueDescription',
   'hasChronicCondition',
   'chronicConditionDescription',
   'isMartyrOrVeteranRelative',
   'grewUpInStateCare',
-  'isNationalAthlete',
-  'isDisasterVictim',
   'parentsRelationship',
-  'familyProvinceCode',
-  'familyAddress',
-  'householdSize',
+  'hasDisabledFamilyMember',
+  'disabledFamilyMemberIsMother',
+  'disabledFamilyMemberIsFather',
+  'disabledFamilyMemberIsSibling',
+  'disabledSiblingDescription',
   'householdMonthlyIncome',
   'familyHome',
-  'realEstateCount',
-  'vehicleCount',
-  'hasDisabledOrDependentFamilyMember',
-  'disabledOrDependentFamilyMemberDescription',
-  'siblingCount',
-  'siblingsInUniversity',
-  'siblingsInHighSchool',
+  'ownsSummerHouse',
+  'ownsShop',
+  'ownsRentalHouse',
+  'ownsCar',
   'siblingsInPrimarySchool',
+  'siblingsInHighSchool',
+  'siblingsInUniversityInCity',
+  'siblingsInUniversityOutOfCity',
+  'siblingCount',
+  'receivesScholarship',
   'employment',
   'studentMonthlyIncome',
-  'otherNotes',
-  'receivesScholarship',
+  'householdSize',
+  'realEstateCount',
+  'vehicleCount',
+  'hasUnreportedHealthIssue',
+  'unreportedHealthIssueDescription',
+  'isNationalAthlete',
+  'isDisasterVictim',
 ]
 
 function toText(key: string, value: unknown): string {
@@ -203,22 +220,34 @@ export function toRequest(draft: InfoFormDraft): InfoFormRequest {
 const requiredLabels: Partial<Record<ScalarKey, string>> = {
   housing: 'Kaldığınız yer',
   hasReportedDisability: 'Bu soru',
-  hasUnreportedHealthIssue: 'Bu soru',
   hasChronicCondition: 'Bu soru',
   isMartyrOrVeteranRelative: 'Bu soru',
   grewUpInStateCare: 'Bu soru',
+  hasDisabledFamilyMember: 'Bu soru',
+  householdMonthlyIncome: 'Ailenizin ortalama aylık geliri',
+  familyHome: 'Ailenizin oturduğu ev',
+  siblingsInPrimarySchool: 'Bu sayı',
+  siblingsInHighSchool: 'Bu sayı',
+  siblingsInUniversityInCity: 'Bu sayı',
+  siblingsInUniversityOutOfCity: 'Bu sayı',
+  siblingCount: 'Toplam kardeş sayısı',
+  receivesScholarship: 'Bu soru',
+  employment: 'Çalışma durumunuz',
+  householdSize: 'Hanedeki kişi sayısı',
+  hasUnreportedHealthIssue: 'Bu soru',
   isNationalAthlete: 'Bu soru',
   isDisasterVictim: 'Bu soru',
-  householdSize: 'Hanedeki kişi sayısı',
-  householdMonthlyIncome: 'Hanenin aylık toplam geliri',
-  familyHome: 'Ailenin oturduğu ev',
-  hasDisabledOrDependentFamilyMember: 'Bu soru',
-  siblingCount: 'Kardeş sayısı',
-  siblingsInUniversity: 'Üniversitede okuyan kardeş sayısı',
-  siblingsInHighSchool: 'Lisede okuyan kardeş sayısı',
-  siblingsInPrimarySchool: 'İlköğretimde okuyan kardeş sayısı',
-  employment: 'Çalışma durumunuz',
-  receivesScholarship: 'Bu soru',
+}
+
+/** T.C. kimlik no: 11 hane, ilki 0 değil, 10. ve 11. haneler algoritmaya uygun (sunucudaki kuralın aynısı). */
+export function isValidNationalId(value: string): boolean {
+  if (!/^[1-9]\d{10}$/.test(value)) return false
+  const d = [...value].map(Number)
+  const odd = d[0] + d[2] + d[4] + d[6] + d[8]
+  const even = d[1] + d[3] + d[5] + d[7]
+  const tenth = (((odd * 7 - even) % 10) + 10) % 10
+  const eleventh = d.slice(0, 10).reduce((a, b) => a + b, 0) % 10
+  return d[9] === tenth && d[10] === eleventh
 }
 
 /**
@@ -250,6 +279,20 @@ export function validateDraft(draft: InfoFormDraft, scholarshipCount = 0): Recor
         errors[`${prefix}.${key}`] = 'Geçerli bir sayı girin.'
       }
     }
+  }
+  if (typeof fields.nationalId === 'string' && !isValidNationalId(fields.nationalId)) {
+    errors.nationalId = 'Geçerli bir T.C. kimlik numarası girin (11 hane).'
+  }
+  if (fields.housing === 'Other' && fields.housingOtherDescription === null) {
+    errors.housingOtherDescription = 'Kaldığınız yeri yazın.'
+  }
+  if (
+    fields.hasDisabledFamilyMember === true &&
+    fields.disabledFamilyMemberIsMother !== true &&
+    fields.disabledFamilyMemberIsFather !== true &&
+    fields.disabledFamilyMemberIsSibling !== true
+  ) {
+    errors.hasDisabledFamilyMember = 'Engelli bireyin anne, baba ya da kardeş olduğunu işaretleyin.'
   }
   if (fields.hasReportedDisability === true && fields.disabilityPercentage === null) {
     errors.disabilityPercentage = 'Engel oranı zorunludur.'

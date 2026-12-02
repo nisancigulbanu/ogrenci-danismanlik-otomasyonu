@@ -10,30 +10,35 @@ import { formatDate, formatDateTimeWithYear } from '../../lib/format'
 import {
   bloodTypeLabels,
   educationLevelLabels,
-  employmentStatusLabels,
   familyHomeLabels,
   formatAmount,
-  genderLabels,
   housingLabels,
-  maritalStatusLabels,
   parentsRelationshipLabels,
   studentEmploymentLabels,
   yesNo,
 } from '../../lib/infoForm'
 import { errorText } from '../appointments/useAppointmentMutation'
 import styles from './InfoForm.module.css'
+import { InfoFormPdfButton } from './InfoFormPdfButton'
 import { StudentPhotoView } from './PhotoCard'
 import { ScholarshipList } from './ScholarshipsEditor'
 
 /**
- * Öğrenci detayında bilgi formu (5.4), salt okunur. Danışman kendi aktif öğrencisi için, bölüm başkanı bölümündeki
+ * Öğrenci detayında bilgi formu, salt okunur. Danışman kendi aktif öğrencisi için, bölüm başkanı bölümündeki
  * her öğrenci için görür (yetki sunucuda; her görüntüleme kayda geçer). Bölümler kapalı başlar: sağlık gibi özel
- * nitelikli bilgiler ekranda ancak açıkça istenince görünür.
+ * nitelikli bilgiler ekranda ancak açıkça istenince görünür. Form doldurulmuşsa fakülte formu düzeninde PDF indirilebilir (6.1).
  */
-export function InfoFormCard({ studentId }: { studentId: number }) {
+export function InfoFormCard({ studentId, studentNumber }: { studentId: number; studentNumber: string }) {
   const query = useQuery({ queryKey: ['info-form', studentId], queryFn: () => infoFormsApi.getForStudent(studentId) })
   return (
-    <Card title="Bilgi formu">
+    <Card
+      title="Bilgi formu"
+      actions={
+        query.data?.fields ? (
+          <InfoFormPdfButton load={() => infoFormsApi.pdfForStudent(studentId)} fileName={`ogrenci-bilgi-formu-${studentNumber}.pdf`} />
+        ) : null
+      }
+    >
       {query.isError ? (
         <Alert>{errorText(query.error, 'Bilgi formu yüklenemedi.')}</Alert>
       ) : query.isPending ? (
@@ -71,20 +76,32 @@ function ParentItems({ parent }: { parent: ParentInfo | null | undefined }) {
   return (
     <>
       <Item label="Adı soyadı">{parent?.fullName}</Item>
-      <Item label="Hayatta mı?">
-        {parent?.isAlive === false ? `Hayır${parent.deathYear ? ` (vefat ${parent.deathYear})` : ''}` : yesNo(parent?.isAlive)}
-      </Item>
-      <Item label="Öğrenim durumu">{label(educationLevelLabels, parent?.education)}</Item>
       {parent?.isAlive ? (
         <>
-          <Item label="Telefonu">{parent.phone}</Item>
-          <Item label="Çalışma durumu">{label(employmentStatusLabels, parent.employment)}</Item>
+          <Item label="Cep tel no">{parent.phone}</Item>
           <Item label="Mesleği">{parent.occupation}</Item>
+          <Item label="Sosyal güvence">{parent.hasSocialSecurity === null ? null : parent.hasSocialSecurity ? 'Var' : 'Yok'}</Item>
+          <Item label="İş yerinin adı">{parent.workplace}</Item>
           <Item label="Aylık geliri">{parent.monthlyIncome === null ? null : formatAmount(parent.monthlyIncome)}</Item>
         </>
       ) : null}
+      <Item label="Öğrenim durumu">{label(educationLevelLabels, parent?.education)}</Item>
+      <Item label="Hayatta olma durumu">
+        {parent?.isAlive === false ? `Vefat etti${parent.deathYear ? ` (${parent.deathYear})` : ''}` : parent?.isAlive ? 'Sağ' : null}
+      </Item>
     </>
   )
+}
+
+/** "Anne, kardeş (açıklama)" */
+function disabledMembers(f: NonNullable<InfoFormResponse['fields']>): string {
+  if (!f.hasDisabledFamilyMember) return 'Yok'
+  const who = [
+    f.disabledFamilyMemberIsMother && 'Anne',
+    f.disabledFamilyMemberIsFather && 'Baba',
+    f.disabledFamilyMemberIsSibling && `Kardeş${f.disabledSiblingDescription ? ` (${f.disabledSiblingDescription})` : ''}`,
+  ].filter(Boolean)
+  return who.join(', ')
 }
 
 export function InfoFormView({ form }: { form: InfoFormResponse }) {
@@ -98,8 +115,8 @@ export function InfoFormView({ form }: { form: InfoFormResponse }) {
     )
   }
   const priority = [
-    f.isMartyrOrVeteranRelative && 'Şehit/gazi yakını',
-    f.grewUpInStateCare && 'Devlet korumasında büyüdü',
+    f.isMartyrOrVeteranRelative && 'Şehit veya gazi çocuğu',
+    f.grewUpInStateCare && 'Yetiştirme yurdunda kaldı',
     f.isNationalAthlete && 'Milli sporcu',
     f.isDisasterVictim && 'Afetzede (son 1 yıl)',
   ].filter((x): x is string => Boolean(x))
@@ -121,36 +138,31 @@ export function InfoFormView({ form }: { form: InfoFormResponse }) {
         </ul>
       ) : null}
 
-      <Section title="Kişisel bilgiler">
-        <Item label="Doğum tarihi">{f.birthDate ? formatDate(f.birthDate) : null}</Item>
-        <Item label="Doğum yeri">{form.birthProvinceName}</Item>
-        <Item label="Cinsiyet">{label(genderLabels, f.gender)}</Item>
-        <Item label="Medeni hâl">{label(maritalStatusLabels, f.maritalStatus)}</Item>
+      <Section title="Kimlik, iletişim ve adres">
+        <Item label="T.C. kimlik no">{f.nationalId}</Item>
         <Item label="Kan grubu">{label(bloodTypeLabels, f.bloodType)}</Item>
-        <Item label="Cep telefonu">{f.mobilePhone}</Item>
-        <Item label="Kişisel e-posta">{f.personalEmail}</Item>
-        <Item label="Kaldığı yer">{label(housingLabels, f.housing)}</Item>
-        <Item label="Adresi" wide>
-          {f.currentAddress}
+        <Item label="Cep tel no">{f.mobilePhone}</Item>
+        <Item label="E-posta">{f.personalEmail}</Item>
+        <Item label="Doğum yeri / tarihi">
+          {[form.birthProvinceName, f.birthDate ? formatDate(f.birthDate) : null].filter(Boolean).join(' / ')}
         </Item>
-        <Item label="Mezun olduğu lise">{f.highSchool}</Item>
-        <Item label="Yabancı dil">{f.foreignLanguages}</Item>
-        <Item label="Hobileri ve becerileri" wide>
-          {f.hobbies}
+        <Item label="Uyruğu">{f.nationality}</Item>
+        <Item label="Kaldığı yer">
+          {f.housing === 'Other' ? `Diğer: ${f.housingOtherDescription ?? ''}` : label(housingLabels, f.housing)}
+        </Item>
+        <Item label="Önceki mezun olduğu okul">{f.highSchool}</Item>
+        <Item label="Ailesinin adresi ve telefonu" wide>
+          {[f.familyAddress, form.familyProvinceName, f.familyPhone ? `Tel: ${f.familyPhone}` : null].filter(Boolean).join(' · ')}
         </Item>
       </Section>
 
       <Section title="Sağlık ve özel durumlar">
-        <Item label="Raporlu engel">{f.hasReportedDisability ? `Evet, %${f.disabilityPercentage}` : yesNo(f.hasReportedDisability)}</Item>
-        {f.hasReportedDisability ? <Item label="Engel açıklaması">{f.disabilityDescription}</Item> : null}
-        <Item label="Raporsuz sağlık sorunu">{yesNo(f.hasUnreportedHealthIssue)}</Item>
-        {f.hasUnreportedHealthIssue ? <Item label="Açıklama">{f.unreportedHealthIssueDescription}</Item> : null}
-        <Item label="Kronik hastalık / sürekli ilaç">{yesNo(f.hasChronicCondition)}</Item>
-        {f.hasChronicCondition ? <Item label="Açıklama">{f.chronicConditionDescription}</Item> : null}
-        <Item label="Şehit/gazi yakını">{yesNo(f.isMartyrOrVeteranRelative)}</Item>
-        <Item label="Devlet korumasında büyüdü">{yesNo(f.grewUpInStateCare)}</Item>
-        <Item label="Milli sporcu">{yesNo(f.isNationalAthlete)}</Item>
-        <Item label="Afetzede (son 1 yıl)">{yesNo(f.isDisasterVictim)}</Item>
+        <Item label="Engel durumu">
+          {f.hasReportedDisability ? `%${f.disabilityPercentage}${f.disabilityDescription ? ` ${f.disabilityDescription}` : ''}` : 'Yok'}
+        </Item>
+        <Item label="Kronik hastalık">{f.hasChronicCondition ? `Var: ${f.chronicConditionDescription ?? ''}` : 'Yok'}</Item>
+        <Item label="Şehit veya gazi çocuğu">{yesNo(f.isMartyrOrVeteranRelative)}</Item>
+        <Item label="Yetiştirme yurdunda kaldı">{yesNo(f.grewUpInStateCare)}</Item>
       </Section>
 
       <Section title="Anne">
@@ -160,33 +172,34 @@ export function InfoFormView({ form }: { form: InfoFormResponse }) {
         <ParentItems parent={f.father} />
       </Section>
 
-      <Section title="Aile ve ekonomik durum">
-        <Item label="Anne-babanın durumu">{label(parentsRelationshipLabels, f.parentsRelationship)}</Item>
-        <Item label="Ailenin yaşadığı il">{form.familyProvinceName}</Item>
-        <Item label="Aile adresi" wide>
-          {f.familyAddress}
-        </Item>
-        <Item label="Hanedeki kişi sayısı">{f.householdSize}</Item>
-        <Item label="Hanenin aylık geliri">{formatAmount(f.householdMonthlyIncome)}</Item>
+      <Section title="Aile">
+        <Item label="Anne-baba birlikte mi?">{label(parentsRelationshipLabels, f.parentsRelationship)}</Item>
+        <Item label="Ailede engelli birey">{disabledMembers(f)}</Item>
+        <Item label="Ailenin ortalama aylık geliri">{formatAmount(f.householdMonthlyIncome)}</Item>
         <Item label="Ailenin oturduğu ev">{label(familyHomeLabels, f.familyHome)}</Item>
-        <Item label="Gayrimenkul / araç">{`${f.realEstateCount ?? 0} gayrimenkul, ${f.vehicleCount ?? 0} araç`}</Item>
-        <Item label="Ailede engelli/bakıma muhtaç birey">{yesNo(f.hasDisabledOrDependentFamilyMember)}</Item>
-        {f.hasDisabledOrDependentFamilyMember ? <Item label="Açıklama">{f.disabledOrDependentFamilyMemberDescription}</Item> : null}
+        <Item label="Ailenin sahip olduğu" wide>
+          {[f.ownsSummerHouse && 'Yazlık ev', f.ownsShop && 'Dükkân', f.ownsRentalHouse && 'Kira getiren ev', f.ownsCar && 'Araba']
+            .filter(Boolean)
+            .join(', ') || 'Hiçbiri'}
+        </Item>
         <Item label="Kardeşler" wide>
-          {`${f.siblingCount} kardeş · üniversitede ${f.siblingsInUniversity}, lisede ${f.siblingsInHighSchool}, ilköğretimde ${f.siblingsInPrimarySchool}`}
+          {`Toplam ${f.siblingCount} · okul öncesi/ilköğretim/ortaokul ${f.siblingsInPrimarySchool}, lise ${f.siblingsInHighSchool}, ` +
+            `üniversite kent içi ${f.siblingsInUniversityInCity}, kent dışı ${f.siblingsInUniversityOutOfCity}`}
         </Item>
       </Section>
 
-      <Section title="Geliri, bursları ve diğer">
-        <Item label="Çalışma durumu">{label(studentEmploymentLabels, f.employment)}</Item>
-        {f.employment && f.employment !== 'None' ? <Item label="Aylık geliri">{formatAmount(f.studentMonthlyIncome)}</Item> : null}
+      <Section title="Burs değerlendirme bilgileri">
         <Item label="Burs veya kredi alıyor mu?">{yesNo(f.receivesScholarship)}</Item>
+        <Item label="Çalışma durumu">{label(studentEmploymentLabels, f.employment)}</Item>
         <Item label="Burslar ve krediler" wide>
           <ScholarshipList items={form.scholarships} />
         </Item>
-        <Item label="Belirtmek istedikleri" wide>
-          {f.otherNotes}
-        </Item>
+        {f.employment && f.employment !== 'None' ? <Item label="Aylık geliri">{formatAmount(f.studentMonthlyIncome)}</Item> : null}
+        <Item label="Hanedeki kişi sayısı">{f.householdSize}</Item>
+        <Item label="Gayrimenkul / araç">{`${f.realEstateCount ?? 0} gayrimenkul, ${f.vehicleCount ?? 0} araç`}</Item>
+        <Item label="Raporsuz sağlık sorunu">{f.hasUnreportedHealthIssue ? `Var: ${f.unreportedHealthIssueDescription ?? ''}` : 'Yok'}</Item>
+        <Item label="Milli sporcu">{yesNo(f.isNationalAthlete)}</Item>
+        <Item label="Afetzede (son 1 yıl)">{yesNo(f.isDisasterVictim)}</Item>
       </Section>
     </div>
   )

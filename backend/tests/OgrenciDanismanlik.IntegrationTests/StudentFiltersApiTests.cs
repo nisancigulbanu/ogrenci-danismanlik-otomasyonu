@@ -161,6 +161,7 @@ public class StudentFiltersApiTests(TestDatabaseFixture fixture) : IAsyncLifetim
         var text = string.Join("|", workbook.Worksheet("Öğrenciler").CellsUsed().Select(c => c.GetString()));
         Assert.DoesNotContain("0532", text);
         Assert.DoesNotContain("GİZLİ-ADRES", text);
+        Assert.DoesNotContain("10000000146", text);      // TC kimlik no Excel'e girmez (6.1)
         Assert.DoesNotContain("GİZLİ-SAĞLIK", text);
     }
 
@@ -265,7 +266,8 @@ public class StudentFiltersApiTests(TestDatabaseFixture fixture) : IAsyncLifetim
         HasUnreportedHealthIssue = unreported,
         UnreportedHealthIssueDescription = unreported ? "GİZLİ-SAĞLIK" : null,
         MobilePhone = mobile,
-        CurrentAddress = "GİZLİ-ADRES",
+        FamilyAddress = "GİZLİ-ADRES",
+        NationalId = "10000000146",
         Housing = StudentHousing.KykDormitory,
         MotherIsAlive = true,
         FatherIsAlive = true,

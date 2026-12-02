@@ -1070,10 +1070,6 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
-                    b.Property<string>("CurrentAddress")
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
-
                     b.Property<string>("DisabilityDescription")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
@@ -1081,7 +1077,16 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                     b.Property<int?>("DisabilityPercentage")
                         .HasColumnType("int");
 
-                    b.Property<string>("DisabledOrDependentFamilyMemberDescription")
+                    b.Property<bool>("DisabledFamilyMemberIsFather")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("DisabledFamilyMemberIsMother")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("DisabledFamilyMemberIsSibling")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("DisabledSiblingDescription")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
@@ -1099,6 +1104,10 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<string>("FamilyPhone")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
                     b.Property<int?>("FamilyProvinceCode")
                         .HasColumnType("int");
 
@@ -1109,13 +1118,12 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
-                    b.Property<string>("FatherEmployment")
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
-
                     b.Property<string>("FatherFullName")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
+
+                    b.Property<bool?>("FatherHasSocialSecurity")
+                        .HasColumnType("bit");
 
                     b.Property<bool>("FatherIsAlive")
                         .HasColumnType("bit");
@@ -1132,13 +1140,9 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
-                    b.Property<string>("ForeignLanguages")
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
-
-                    b.Property<string>("Gender")
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
+                    b.Property<string>("FatherWorkplace")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<bool>("GrewUpInStateCare")
                         .HasColumnType("bit");
@@ -1146,7 +1150,7 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                     b.Property<bool>("HasChronicCondition")
                         .HasColumnType("bit");
 
-                    b.Property<bool>("HasDisabledOrDependentFamilyMember")
+                    b.Property<bool>("HasDisabledFamilyMember")
                         .HasColumnType("bit");
 
                     b.Property<bool>("HasReportedDisability")
@@ -1158,10 +1162,6 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                     b.Property<string>("HighSchool")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
-
-                    b.Property<string>("Hobbies")
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
 
                     b.Property<decimal>("HouseholdMonthlyIncome")
                         .HasPrecision(12, 2)
@@ -1175,6 +1175,10 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
 
+                    b.Property<string>("HousingOtherDescription")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
                     b.Property<bool>("IsDisasterVictim")
                         .HasColumnType("bit");
 
@@ -1183,10 +1187,6 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
 
                     b.Property<bool>("IsNationalAthlete")
                         .HasColumnType("bit");
-
-                    b.Property<string>("MaritalStatus")
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
 
                     b.Property<string>("MobilePhone")
                         .HasMaxLength(20)
@@ -1199,13 +1199,12 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
-                    b.Property<string>("MotherEmployment")
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
-
                     b.Property<string>("MotherFullName")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
+
+                    b.Property<bool?>("MotherHasSocialSecurity")
+                        .HasColumnType("bit");
 
                     b.Property<bool>("MotherIsAlive")
                         .HasColumnType("bit");
@@ -1222,9 +1221,30 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
-                    b.Property<string>("OtherNotes")
-                        .HasMaxLength(1000)
-                        .HasColumnType("nvarchar(1000)");
+                    b.Property<string>("MotherWorkplace")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("NationalId")
+                        .HasMaxLength(11)
+                        .HasColumnType("nchar(11)")
+                        .IsFixedLength();
+
+                    b.Property<string>("Nationality")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<bool>("OwnsCar")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("OwnsRentalHouse")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("OwnsShop")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("OwnsSummerHouse")
+                        .HasColumnType("bit");
 
                     b.Property<string>("ParentsRelationship")
                         .HasMaxLength(20)
@@ -1249,7 +1269,10 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                     b.Property<int>("SiblingsInPrimarySchool")
                         .HasColumnType("int");
 
-                    b.Property<int>("SiblingsInUniversity")
+                    b.Property<int>("SiblingsInUniversityInCity")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SiblingsInUniversityOutOfCity")
                         .HasColumnType("int");
 
                     b.Property<decimal?>("StudentMonthlyIncome")

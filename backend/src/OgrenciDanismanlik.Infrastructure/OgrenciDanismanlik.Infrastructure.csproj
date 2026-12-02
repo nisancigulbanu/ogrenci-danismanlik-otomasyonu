@@ -9,6 +9,12 @@
     <PackageReference Include="ClosedXML" Version="0.105.1" />
     <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.15" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.15" />
+    <PackageReference Include="QuestPDF" Version="2026.9.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Fakülte bilgi formu PDF'inin başlığındaki üniversite logosu (6.1) -->
+    <EmbeddedResource Include="Export\Assets\selcuk-logo.png" LogicalName="OgrenciDanismanlik.Infrastructure.Export.selcuk-logo.png" />
   </ItemGroup>
 
   <PropertyGroup>

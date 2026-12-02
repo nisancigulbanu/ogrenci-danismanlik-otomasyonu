@@ -2,18 +2,6 @@ namespace OgrenciDanismanlik.Domain.Enums;
 
 // Öğrenci bilgi formundaki (5.4) seçenekli alanlar. Veritabanında ad olarak (metin) saklanır.
 
-public enum Gender
-{
-    Female,
-    Male
-}
-
-public enum MaritalStatus
-{
-    Single,
-    Married
-}
-
 public enum BloodType
 {
     APositive,
@@ -26,7 +14,10 @@ public enum BloodType
     ZeroNegative
 }
 
-/// <summary>Öğrencinin şu an kaldığı yer (burs puanlaması C kategorisi).</summary>
+/// <summary>
+/// Öğrencinin şu an kaldığı yer (burs puanlaması C kategorisi). Fakülte formunda "EV" tek seçenektir;
+/// ailesinin yanı ve öğrenci evi puanlamada farklı olduğu için ayrı tutulur, PDF'te ikisi de "EV" işaretlenir.
+/// </summary>
 public enum StudentHousing
 {
     WithFamily,
@@ -62,13 +53,6 @@ public enum EducationLevel
     Associate,
     Bachelor,
     Postgraduate
-}
-
-public enum EmploymentStatus
-{
-    Working,
-    NotWorking,
-    Retired
 }
 
 /// <summary>Öğrencinin çalışma durumu (burs puanlaması E kategorisi).</summary>

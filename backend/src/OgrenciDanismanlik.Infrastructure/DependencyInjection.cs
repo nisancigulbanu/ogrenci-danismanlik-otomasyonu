@@ -17,6 +17,7 @@ using OgrenciDanismanlik.Infrastructure.Obis.Http;
 using OgrenciDanismanlik.Infrastructure.Obis;
 using OgrenciDanismanlik.Infrastructure.Persistence;
 using OgrenciDanismanlik.Infrastructure.Storage;
+using OgrenciDanismanlik.Application.InfoForms;
 
 namespace OgrenciDanismanlik.Infrastructure;
 
@@ -46,6 +47,7 @@ public static class DependencyInjection
         services.Configure<DocumentOptions>(configuration.GetSection(DocumentOptions.SectionName));
         services.AddSingleton<IDocumentStorage, LocalDocumentStorage>();
         services.AddSingleton<IStudentListExcelWriter, StudentListExcelWriter>();
+        services.AddSingleton<IInfoFormPdfWriter, InfoFormPdfWriter>();
 
         AddIdentity(services, configuration);
         AddObis(services, configuration);

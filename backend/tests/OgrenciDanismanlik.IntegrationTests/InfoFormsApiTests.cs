@@ -1,7 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using OgrenciDanismanlik.Application.Auditing;
 using OgrenciDanismanlik.Application.InfoForms;
 using OgrenciDanismanlik.Domain;
@@ -11,7 +13,7 @@ using OgrenciDanismanlik.Infrastructure.Auditing;
 
 namespace OgrenciDanismanlik.IntegrationTests;
 
-/// <summary>Öğrenci bilgi formu API'si ve yetki kuralları (5.4).</summary>
+/// <summary>Öğrenci bilgi formu API'si, PDF çıktısı ve yetki kuralları (5.4, 6.1).</summary>
 [Collection(DatabaseCollection.Name)]
 public class InfoFormsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
 {
@@ -48,14 +50,14 @@ public class InfoFormsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
         var response = await client.PutAsJsonAsync(MyFormUrl, new InfoFormRequest(ValidFields() with
         {
             HighSchool = "  Konya Anadolu Lisesi  ",
-            Hobbies = "   ",
+            Nationality = "   ",
             // Engel yokken gönderilen oran ve açıklama kaydedilmez
             HasReportedDisability = false,
             DisabilityPercentage = 50,
             DisabilityDescription = "yok sayılır",
             // Vefat eden babanın telefonu/geliri tutulmaz; ikisi hayatta olmadığı için birliktelik de boş kalır
-            Father = new ParentInfo("Ali Yılmaz", false, 2020, "0532 111 22 33", EducationLevel.HighSchool,
-                EmploymentStatus.Working, "Çiftçi", 20000m),
+            Father = new ParentInfo("Ali Yılmaz", "0532 111 22 33", "Çiftçi", true, "Tarla", 20000m,
+                EducationLevel.HighSchool, false, 2020),
             ParentsRelationship = ParentsRelationship.Together,
             Employment = StudentEmployment.None,
             StudentMonthlyIncome = 5000m
@@ -65,13 +67,16 @@ public class InfoFormsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
         var saved = (await client.GetFromJsonAsync<InfoFormResponse>(MyFormUrl, TestUsers.Json))!;
         var f = saved.Fields!;
         Assert.Equal("Konya Anadolu Lisesi", f.HighSchool);
-        Assert.Null(f.Hobbies);
+        Assert.Null(f.Nationality);
+        Assert.Equal("10000000146", f.NationalId);
         Assert.Null(f.DisabilityPercentage);
         Assert.Null(f.DisabilityDescription);
         Assert.False(f.Father!.IsAlive);
         Assert.Equal(2020, f.Father.DeathYear);
         Assert.Null(f.Father.Phone);
         Assert.Null(f.Father.MonthlyIncome);
+        Assert.Null(f.Father.HasSocialSecurity);
+        Assert.Null(f.Father.Workplace);
         Assert.Equal(EducationLevel.HighSchool, f.Father.Education);   // öğrenim durumu vefat edende de tutulur
         Assert.Null(f.ParentsRelationship);
         Assert.Null(f.StudentMonthlyIncome);
@@ -117,8 +122,8 @@ public class InfoFormsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
             "housing", "hasReportedDisability", "hasUnreportedHealthIssue", "hasChronicCondition",
             "isMartyrOrVeteranRelative", "grewUpInStateCare", "isNationalAthlete", "isDisasterVictim",
             "mother.isAlive", "father.isAlive", "householdSize", "householdMonthlyIncome", "familyHome",
-            "hasDisabledOrDependentFamilyMember", "siblingCount", "siblingsInUniversity", "siblingsInHighSchool",
-            "siblingsInPrimarySchool", "employment", "receivesScholarship", "declarationAccepted"
+            "hasDisabledFamilyMember", "siblingCount", "siblingsInUniversityInCity", "siblingsInUniversityOutOfCity",
+            "siblingsInHighSchool", "siblingsInPrimarySchool", "employment", "receivesScholarship", "declarationAccepted"
         ];
         Assert.Equal(required.Order(), errors.Keys.Order());
         Assert.Equal("Hanedeki kişi sayısı zorunludur.", errors["householdSize"]);
@@ -137,9 +142,12 @@ public class InfoFormsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
             DisabilityPercentage = null,
             ParentsRelationship = null,                 // ikisi de hayattayken zorunlu
             SiblingCount = 1,
-            SiblingsInUniversity = 1,
+            SiblingsInUniversityInCity = 1,
             SiblingsInHighSchool = 1,
             BirthProvinceCode = 82,
+            NationalId = "12345678951",
+            Housing = StudentHousing.Other,             // "Diğer" açıklaması zorunlu
+            HasDisabledFamilyMember = true,             // kim olduğu işaretlenmeli
             BirthDate = TestClock.Today.AddDays(1),
             MobilePhone = "abc",
             PersonalEmail = "gecersiz",
@@ -149,8 +157,8 @@ public class InfoFormsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var errors = await ErrorsAsync(response);
         Assert.Equal(
-            ["birthDate", "birthProvinceCode", "disabilityPercentage", "householdMonthlyIncome", "mobilePhone",
-             "parentsRelationship", "personalEmail", "siblingCount"],
+            ["birthDate", "birthProvinceCode", "disabilityPercentage", "hasDisabledFamilyMember", "householdMonthlyIncome",
+             "housingOtherDescription", "mobilePhone", "nationalId", "parentsRelationship", "personalEmail", "siblingCount"],
             errors.Keys.Order());
     }
 
@@ -265,6 +273,94 @@ public class InfoFormsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
         Assert.Contains("\"ChronicConditionDescription\":{\"Changed\":true}", updated.Details);
         Assert.False(await db.AuditLogs.AnyAsync(l => l.Details!.Contains(SecretText)));
         Assert.False(await db.AuditLogs.AnyAsync(l => l.Details!.Contains("Konya")));
+        Assert.False(await db.AuditLogs.AnyAsync(l => l.Details!.Contains("10000000146")));
+    }
+
+    [Fact]
+    public async Task Advisor_downloads_pdf_of_own_student_and_download_is_audited()
+    {
+        await SaveAsync(await TestUsers.ClientForAsync(fixture.Factory, "mehmet"), ValidFields());
+        var client = await TestUsers.ClientForAsync(fixture.Factory, "a1");
+
+        var response = await client.GetAsync(StudentPdfUrl(_seed.Mehmet));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("application/pdf", response.Content.Headers.ContentType!.MediaType);
+        Assert.Equal($"ogrenci-bilgi-formu-{_seed.Mehmet.StudentNumber}.pdf", response.Content.Headers.ContentDisposition!.FileName);
+        Assert.Contains("no-store", response.Headers.CacheControl!.ToString());
+        var bytes = await response.Content.ReadAsByteArrayAsync();
+        Assert.Equal("%PDF", System.Text.Encoding.ASCII.GetString(bytes, 0, 4));
+        await using var db = fixture.CreateContext();
+        var log = await db.AuditLogs.SingleAsync(l => l.Action == AuditActions.InfoFormPdfExported);
+        Assert.Equal(_seed.Mehmet.Id.ToString(), log.EntityId);
+        Assert.Equal("Bilgi formu PDF", log.Details);
+    }
+
+    [Fact]
+    public async Task Student_downloads_own_pdf_and_department_admin_downloads_pdf_in_own_department()
+    {
+        await SaveAsync(await TestUsers.ClientForAsync(fixture.Factory, "zeynep"), ValidFields());
+
+        var own = await (await TestUsers.ClientForAsync(fixture.Factory, "zeynep")).GetAsync(MyFormUrl + "/pdf");
+        var admin = await (await TestUsers.ClientForAsync(fixture.Factory, "bolum.admin")).GetAsync(StudentPdfUrl(_seed.Zeynep));
+
+        Assert.Equal(HttpStatusCode.OK, own.StatusCode);
+        Assert.Equal("application/pdf", own.Content.Headers.ContentType!.MediaType);
+        Assert.Equal(HttpStatusCode.OK, admin.StatusCode);
+    }
+
+    [Fact]
+    public async Task Pdf_is_not_found_until_the_form_is_filled()
+    {
+        var advisor = await TestUsers.ClientForAsync(fixture.Factory, "a1");
+        var student = await TestUsers.ClientForAsync(fixture.Factory, "mehmet");
+
+        Assert.Equal(HttpStatusCode.NotFound, (await advisor.GetAsync(StudentPdfUrl(_seed.Mehmet))).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await student.GetAsync(MyFormUrl + "/pdf")).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("a1")]            // başka danışmanın öğrencisi
+    [InlineData("ee.admin")]      // başka bölümün başkanı
+    [InlineData("sistem.admin")]
+    [InlineData("mehmet")]        // başka öğrenci
+    public async Task Pdf_of_another_users_student_is_forbidden(string user)
+    {
+        await SaveAsync(await TestUsers.ClientForAsync(fixture.Factory, "zeynep"), ValidFields());
+        var client = await TestUsers.ClientForAsync(fixture.Factory, user);
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(StudentPdfUrl(_seed.Zeynep))).StatusCode);
+        await using var db = fixture.CreateContext();
+        Assert.False(await db.AuditLogs.AnyAsync(l => l.Action == AuditActions.InfoFormPdfExported));
+    }
+
+    [Fact]
+    public async Task Pdf_rows_are_derived_from_scholarships_and_work()
+    {
+        var student = await TestUsers.ClientForAsync(fixture.Factory, "mehmet");
+        Assert.Equal(HttpStatusCode.Created, (await student.PostAsJsonAsync("/api/student/scholarships",
+            new ScholarshipRequest(ScholarshipType.KykLoan, null, 3000m, null), TestUsers.Json)).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await student.PostAsJsonAsync("/api/student/scholarships",
+            new ScholarshipRequest(ScholarshipType.Other, "Vakıf", 1500m, false), TestUsers.Json)).StatusCode);
+        await SaveAsync(student, ValidFields() with { ReceivesScholarship = true, Employment = StudentEmployment.PartTime, StudentMonthlyIncome = 6000m });
+        // PDF yazıcısı araya girilen sahte yazıcıyla değiştirilir: servisin yazıcıya verdiği veri doğrudan denetlenir
+        var capture = new CapturingPdfWriter();
+        await using var factory = fixture.Factory.WithWebHostBuilder(b =>
+            b.ConfigureTestServices(services => services.AddSingleton<IInfoFormPdfWriter>(capture)));
+        var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = student.DefaultRequestHeaders.Authorization;
+
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(MyFormUrl + "/pdf")).StatusCode);
+
+        var data = capture.Last!;
+        Assert.Equal(1500m, data.GrantMonthlyTotal);     // karşılıksız burslar
+        Assert.Equal(3000m, data.LoanMonthlyTotal);      // geri ödemeli krediler
+        Assert.Equal(6000m, data.Fields.StudentMonthlyIncome);
+        Assert.Equal(_seed.Mehmet.StudentNumber, data.StudentNumber);
+        Assert.Equal("Mühendislik Fakültesi", data.FacultyName);
+        Assert.Equal("Bilgisayar Mühendisliği", data.DepartmentName);
+        Assert.Equal("10000000146", data.Fields.NationalId);
+        Assert.Null(data.Photo);
     }
 
     [Fact]
@@ -283,44 +379,46 @@ public class InfoFormsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
     /// <summary>Tüm zorunlu alanları dolu, geçerli bir form (Konya doğumlu, ailesi Ankara'da).</summary>
     internal static InfoFormFields ValidFields() => EmptyFields() with
     {
-        BirthDate = new DateOnly(2003, 5, 10),
-        BirthProvinceCode = 42,
-        Gender = Gender.Male,
+        NationalId = "10000000146",
         BloodType = BloodType.AbPositive,
         MobilePhone = "0532 123 45 67",
         PersonalEmail = "mehmet@example.com",
+        BirthProvinceCode = 42,
+        BirthDate = new DateOnly(2003, 5, 10),
         Housing = StudentHousing.KykDormitory,
+        FamilyProvinceCode = 6,
         HasReportedDisability = false,
-        HasUnreportedHealthIssue = false,
         HasChronicCondition = false,
         IsMartyrOrVeteranRelative = false,
         GrewUpInStateCare = false,
-        IsNationalAthlete = false,
-        IsDisasterVictim = false,
-        Mother = new ParentInfo("Ayşe Yılmaz", true, null, null, EducationLevel.Primary, EmploymentStatus.NotWorking, null, null),
-        Father = new ParentInfo("Ali Yılmaz", true, null, null, EducationLevel.HighSchool, EmploymentStatus.Working, "Memur", 25000m),
+        Mother = new ParentInfo("Ayşe Yılmaz", null, null, false, null, null, EducationLevel.Primary, true, null),
+        Father = new ParentInfo("Ali Yılmaz", null, "Memur", true, "Valilik", 25000m, EducationLevel.HighSchool, true, null),
         ParentsRelationship = ParentsRelationship.Together,
-        FamilyProvinceCode = 6,
-        HouseholdSize = 4,
+        HasDisabledFamilyMember = false,
         HouseholdMonthlyIncome = 25000m,
         FamilyHome = FamilyHome.Rented,
+        OwnsCar = true,
+        SiblingsInPrimarySchool = 0,
+        SiblingsInHighSchool = 1,
+        SiblingsInUniversityInCity = 0,
+        SiblingsInUniversityOutOfCity = 1,
+        SiblingCount = 2,
+        ReceivesScholarship = false,
+        Employment = StudentEmployment.None,
+        HouseholdSize = 4,
         RealEstateCount = 0,
         VehicleCount = 1,
-        HasDisabledOrDependentFamilyMember = false,
-        SiblingCount = 2,
-        SiblingsInUniversity = 1,
-        SiblingsInHighSchool = 1,
-        SiblingsInPrimarySchool = 0,
-        Employment = StudentEmployment.None,
-        ReceivesScholarship = false
+        HasUnreportedHealthIssue = false,
+        IsNationalAthlete = false,
+        IsDisasterVictim = false
     };
 
     internal static InfoFormFields EmptyFields() => new(
-        null, null, null, null, null, null, null, null, null, null, null, null,
-        null, null, null, null, null, null, null, null, null, null, null,
+        null, null, null, null, null, null, null, null, null, null, null, null, null,
+        null, null, null, null, null, null, null,
         null, null,
-        null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-        null, null, null, null);
+        null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+        null, null, null, null, null, null, null, null, null, null);
 
     private async Task SaveAsync(HttpClient client, InfoFormFields fields)
     {
@@ -336,7 +434,20 @@ public class InfoFormsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
 
     private static string StudentFormUrl(Student student) => $"/api/students/{student.Id}/info-form";
 
+    private static string StudentPdfUrl(Student student) => $"/api/students/{student.Id}/info-form/pdf";
+
     private sealed record Seed(Student Mehmet, Student Elif, Student Zeynep);
+
+    private sealed class CapturingPdfWriter : IInfoFormPdfWriter
+    {
+        public InfoFormPdfData? Last { get; private set; }
+
+        public byte[] Write(InfoFormPdfData data)
+        {
+            Last = data;
+            return "%PDF-test"u8.ToArray();
+        }
+    }
 
     /// <summary>BM bölümü: A1'in öğrencileri Mehmet ve Elif, A2'nin öğrencisi Zeynep; ayrıca EE bölümünün başkanı.</summary>
     private async Task<Seed> SeedAsync()

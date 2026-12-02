@@ -1043,6 +1043,54 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
   - Eski devamsızlık çekilişi yalnızca rastgele sayı sırası korunsun diye durur.
 - **Neden:** Böylece demo öğrencilerin GANO'ları ve testlerdeki beklenen değerler değişmedi.
 
+### K-142 · Bilgi formu fakültenin basılı formuyla (TF-ÖİŞL-13) aynı; burs alanları ayrı bölümde
+- **Durum:** 6.1 (kullanıcı kararı; migration `AlignInfoFormWithFacultyForm`, onaylı).
+- **Karar:**
+  - **Yapı:** Form iki bölümdür. Birincisi fakülte formunun satırlarıdır, aynı sıra ve ifadelerle. İkincisi "Burs değerlendirme bilgileri"dir: hane kişi sayısı, gayrimenkul ve araç sayısı, çalışma türü ve geliri, milli sporcu, afetzede, raporsuz sağlık sorunu ve burs satırları.
+  - **Eklenen alanlar:** uyruk, "Diğer" barınma açıklaması, aile telefonu, anne/baba sosyal güvence ve iş yeri, ailede engelli birey (anne/baba/kardeş + kardeş açıklaması), ailenin sahip oldukları (yazlık, dükkân, kira getiren ev, araba), üniversitedeki kardeş için kent içi/kent dışı ayrımı.
+  - **Kaldırılan alanlar (verisiyle):** cinsiyet, medeni hâl, açık adres, yabancı dil, hobiler, anne/baba çalışma durumu, diğer notlar.
+  - **Kalanlar:** "Ailenin ili" ve raporsuz sağlık sorunu, 5.8 filtreleri kullandığı için kalır.
+  - **Migration:** EF'in otomatik tahmini yanlış sütunları bağladığı için elle yazıldı.
+    - Üniversitedeki kardeş sayısı "kent dışı"na taşındı.
+    - "Ailede engelli/bakıma muhtaç birey" "kardeş" olarak işaretlendi, açıklaması korundu.
+    - "Diğer" barınmanın adresi açıklamaya taşındı.
+  - **Burs puanı:** Kent içi + kent dışı toplamını kullanır (`SiblingsInUniversity` hesaplanan özelliktir, sütunu yoktur). Puan sonuçları değişmedi.
+  - **Fakülte formundaki "EV":** Puanlama "ailesinin yanında" ile "öğrenci evi"ni ayırdığı için iki seçenek kalır; PDF'te ikisi de "EV" işaretlenir.
+  - **Son üç satır** (burs, öğrenim kredisi, çalışma ve miktarları) saklanmaz; burs satırlarından ve çalışma bilgisinden türetilir.
+- **Neden:** Hoca, formu fakültenin kendi formatında çıktı olarak almak istiyor. Kaldırılan alanlar ne fakülte formunda ne puanlamada kullanılıyordu (en az veri).
+
+### K-143 · TC kimlik no saklanır (CLAUDE.md ilke 4 değişti, KVKK 3.0)
+- **Durum:** 6.1 (kullanıcı kararı; önerilen seçenek PDF'te boş kutuydu, kullanıcı saklamayı seçti).
+- **Karar:**
+  - **Alan ve doğrulama:** `StudentInfoForms.NationalId` (nchar(11), isteğe bağlı). Sunucu 11 haneyi, ilk hanenin 0 olmamasını ve iki kontrol hanesini doğrular; web ve mobil aynı kuralı ön kontrol olarak tekrarlar.
+  - **Görünürlük:** Formun geri kalanıyla aynı: öğrenci, aktif danışman, bölüm başkanı. Sistem yöneticisi göremez.
+  - **Sınırlar:** Excel'e girmez (testle doğrulandı). İşlem kaydına değeri yazılmaz (sınıf `[AuditMasked]`).
+  - **KVKK:** Aydınlatma metni 3.0 oldu: TC kimlik no, fakülte formunun yeni satırları ve PDF çıktısı eklendi. Herkes bir sonraki girişte yeniden onaylar.
+  - **Sahte veri:** Demo ve test verisindeki numaralar algoritmaya uygun ama uydurmadır.
+- **Neden:** Fakülte formunda TC satırı var ve kullanıcı PDF'in tam dolu çıkmasını istedi.
+
+### K-144 · PDF sunucuda QuestPDF ile, fakülte formu düzeninde ve tek sayfa
+- **Durum:** 6.1 (yeni paket QuestPDF 2026.9.2, Community lisansı, onaylı).
+- **Karar:**
+  - **Katman:** PDF Infrastructure'da `InfoFormPdfWriter` ile üretilir; Application yalnızca `IInfoFormPdfWriter` ve `InfoFormPdfData`'yı bilir (Excel'deki desen).
+  - **Uçlar:** `GET /api/student/info-form/pdf` (öğrenci) ve `GET /api/students/{id}/info-form/pdf` (aktif danışman, bölüm başkanı).
+    - Erişim formu görüntülemeyle aynı kurala bağlıdır.
+    - Danışman/başkan indirmesi `InfoFormPdfExported` olarak kayda geçer.
+    - Yanıt `private, no-store` başlığıyla döner. Form doldurulmamışsa 404.
+  - **Düzen:** A4, 1 cm kenar boşluğu. Sütun oranları docx tablolarından alındı.
+    - **Başlık:** Logo (gömülü kaynak), "TF-ÖİŞL-13", revizyon tarihi ve gerçek sayfa numarası.
+    - **İşaret kutuları:** Kutu ve yazısı bölünmez bir parçadır, satır sonunda bütün olarak alta geçer.
+    - **Tek sayfa:** İçerik sığmazsa orantılı küçültülür (`ScaleToFit`); en uzun izinli metinlerle test edildi.
+    - **Yazı tipi:** Lato (QuestPDF ile gelir). Calibri lisanslıdır, dağıtılamaz.
+    - **Tarih:** Basılı resmî form gibi `dd.MM.yyyy`.
+    - **Boş kalanlar:** Doldurulmamış alanlar ve imza kutusu boş bırakılır, elle doldurulabilir.
+- **Neden:** Web ve mobilden aynı çıktı alınır, indirme kayda geçer. Tarayıcıdan yazdırma mobilde olmazdı ve görünüm tarayıcıya göre değişirdi.
+
+### K-145 · Mobilde PDF "Birlikte aç / Paylaş" ile açılır
+- **Durum:** 6.1.
+- **Karar:** Mobilde PDF önbelleğe indirilir ve `expo-sharing` ile açılır (belgelerdeki yöntem). Dosya adına zaman damgası eklenir; böylece form güncellenince eski önbellek dosyası açılmaz. Yeni paket eklenmedi.
+- **Neden:** Belgelerle aynı deneyim; erişim token'ı bellekte olduğu için düz bağlantı kullanılamaz.
+
 ---
 
 ## Sonraki adımlara bırakılanlar

@@ -20,7 +20,8 @@ public static partial class InfoFormRules
     public const int AddressMaxLength = 500;
     public const int ShortTextMaxLength = 200;
     public const int DescriptionMaxLength = 500;
-    public const int NotesMaxLength = 1000;
+    public const int NationalIdLength = 11;
+    public const int NationalityMaxLength = 50;
 
     /// <summary>Hane kişi sayısı ve kardeş sayıları için makul üst sınır.</summary>
     public const int MaxPeople = 30;
@@ -98,14 +99,11 @@ public static partial class InfoFormRules
             }
         }
 
-        // ---- Kişisel ----
-        if (f.BirthDate is { } birthDate && (birthDate > today || birthDate.Year < MinYear))
+        // ---- Fakülte formu: kimlik ve iletişim ----
+        if (!string.IsNullOrWhiteSpace(f.NationalId) && !IsValidNationalId(f.NationalId.Trim()))
         {
-            errors["birthDate"] = "Doğum tarihi geçerli bir geçmiş tarih olmalıdır.";
+            errors["nationalId"] = "Geçerli bir T.C. kimlik numarası girin (11 hane).";
         }
-        Province(f.BirthProvinceCode, "birthProvinceCode", "Doğum yeri");
-        Enum(f.Gender, "gender", "Cinsiyet");
-        Enum(f.MaritalStatus, "maritalStatus", "Medeni hâl");
         Enum(f.BloodType, "bloodType", "Kan grubu");
         Phone(f.MobilePhone, "mobilePhone", "Cep telefonu");
         if (!string.IsNullOrWhiteSpace(f.PersonalEmail))
@@ -116,15 +114,26 @@ public static partial class InfoFormRules
                 errors["personalEmail"] = "Geçerli bir e-posta adresi girin.";
             }
         }
+        Province(f.BirthProvinceCode, "birthProvinceCode", "Doğum yeri");
+        if (f.BirthDate is { } birthDate && (birthDate > today || birthDate.Year < MinYear))
+        {
+            errors["birthDate"] = "Doğum tarihi geçerli bir geçmiş tarih olmalıdır.";
+        }
+        MaxLength(f.Nationality, NationalityMaxLength, "nationality", "Uyruk");
         Required(f.Housing, "housing", "Kaldığınız yer");
         Enum(f.Housing, "housing", "Kaldığınız yer");
-        MaxLength(f.CurrentAddress, AddressMaxLength, "currentAddress", "Adres");
-        MaxLength(f.HighSchool, ShortTextMaxLength, "highSchool", "Mezun olunan lise");
-        MaxLength(f.ForeignLanguages, ShortTextMaxLength, "foreignLanguages", "Yabancı dil");
-        MaxLength(f.Hobbies, DescriptionMaxLength, "hobbies", "Hobiler");
+        if (f.Housing == StudentHousing.Other && string.IsNullOrWhiteSpace(f.HousingOtherDescription))
+        {
+            errors["housingOtherDescription"] = "Kaldığınız yeri yazın.";
+        }
+        MaxLength(f.HousingOtherDescription, ShortTextMaxLength, "housingOtherDescription", "Kaldığınız yer");
+        Province(f.FamilyProvinceCode, "familyProvinceCode", "Ailenin yaşadığı il");
+        MaxLength(f.FamilyAddress, AddressMaxLength, "familyAddress", "Aile adresi");
+        Phone(f.FamilyPhone, "familyPhone", "Ailenin telefonu");
+        MaxLength(f.HighSchool, ShortTextMaxLength, "highSchool", "Önceki mezun olduğu okul");
 
-        // ---- Sağlık ve özel durumlar ----
-        Required(f.HasReportedDisability, "hasReportedDisability", "Raporlu engel sorusu");
+        // ---- Fakülte formu: sağlık ve özel durumlar ----
+        Required(f.HasReportedDisability, "hasReportedDisability", "Engel durumu");
         if (f.HasReportedDisability == true)
         {
             if (f.DisabilityPercentage is null)
@@ -137,16 +146,12 @@ public static partial class InfoFormRules
             }
         }
         MaxLength(f.DisabilityDescription, DescriptionMaxLength, "disabilityDescription", "Açıklama");
-        Required(f.HasUnreportedHealthIssue, "hasUnreportedHealthIssue", "Raporsuz sağlık sorunu sorusu");
-        MaxLength(f.UnreportedHealthIssueDescription, DescriptionMaxLength, "unreportedHealthIssueDescription", "Açıklama");
-        Required(f.HasChronicCondition, "hasChronicCondition", "Kronik hastalık sorusu");
+        Required(f.HasChronicCondition, "hasChronicCondition", "Kronik hastalık durumu");
         MaxLength(f.ChronicConditionDescription, DescriptionMaxLength, "chronicConditionDescription", "Açıklama");
-        Required(f.IsMartyrOrVeteranRelative, "isMartyrOrVeteranRelative", "Şehit/gazi yakını sorusu");
-        Required(f.GrewUpInStateCare, "grewUpInStateCare", "Devlet koruması sorusu");
-        Required(f.IsNationalAthlete, "isNationalAthlete", "Milli sporcu sorusu");
-        Required(f.IsDisasterVictim, "isDisasterVictim", "Afetzede sorusu");
+        Required(f.IsMartyrOrVeteranRelative, "isMartyrOrVeteranRelative", "Şehit veya gazi çocuğu sorusu");
+        Required(f.GrewUpInStateCare, "grewUpInStateCare", "Yetiştirme yurdu sorusu");
 
-        // ---- Anne-baba ----
+        // ---- Fakülte formu: anne-baba ----
         ValidateParent(f.Mother, "mother", "Anne", today, errors);
         ValidateParent(f.Father, "father", "Baba", today, errors);
         var bothAlive = f.Mother?.IsAlive == true && f.Father?.IsAlive == true;
@@ -156,9 +161,34 @@ public static partial class InfoFormRules
         }
         Enum(f.ParentsRelationship, "parentsRelationship", "Anne-babanın durumu");
 
-        // ---- Aile ve ekonomik durum ----
-        Province(f.FamilyProvinceCode, "familyProvinceCode", "Ailenin yaşadığı il");
-        MaxLength(f.FamilyAddress, AddressMaxLength, "familyAddress", "Aile adresi");
+        // ---- Fakülte formu: aile ----
+        Required(f.HasDisabledFamilyMember, "hasDisabledFamilyMember", "Ailede engelli birey sorusu");
+        if (f.HasDisabledFamilyMember == true
+            && f.DisabledFamilyMemberIsMother != true && f.DisabledFamilyMemberIsFather != true && f.DisabledFamilyMemberIsSibling != true)
+        {
+            errors["hasDisabledFamilyMember"] = "Engelli bireyin anne, baba ya da kardeş olduğunu işaretleyin.";
+        }
+        MaxLength(f.DisabledSiblingDescription, DescriptionMaxLength, "disabledSiblingDescription", "Açıklama");
+        Required(f.HouseholdMonthlyIncome, "householdMonthlyIncome", "Ailenin ortalama aylık geliri");
+        Income(f.HouseholdMonthlyIncome, "householdMonthlyIncome", "Ailenin ortalama aylık geliri");
+        Required(f.FamilyHome, "familyHome", "Ailenin oturduğu ev");
+        Enum(f.FamilyHome, "familyHome", "Ailenin oturduğu ev");
+        Count(f.SiblingsInPrimarySchool, "siblingsInPrimarySchool", "Okul öncesi, ilköğretim ve ortaokulda okuyan kardeş sayısı", required: true);
+        Count(f.SiblingsInHighSchool, "siblingsInHighSchool", "Lise ve açık öğretimde okuyan kardeş sayısı", required: true);
+        Count(f.SiblingsInUniversityInCity, "siblingsInUniversityInCity", "Üniversitede (kent içi) okuyan kardeş sayısı", required: true);
+        Count(f.SiblingsInUniversityOutOfCity, "siblingsInUniversityOutOfCity", "Üniversitede (kent dışı) okuyan kardeş sayısı", required: true);
+        Count(f.SiblingCount, "siblingCount", "Toplam kardeş sayısı", required: true);
+        if (f.SiblingCount is { } siblings && f.SiblingsInPrimarySchool is { } p && f.SiblingsInHighSchool is { } h
+            && f.SiblingsInUniversityInCity is { } ui && f.SiblingsInUniversityOutOfCity is { } uo && p + h + ui + uo > siblings)
+        {
+            errors["siblingCount"] = "Okuyan kardeşlerin toplamı kardeş sayısından fazla olamaz.";
+        }
+
+        // ---- Burs değerlendirme bilgileri ----
+        Required(f.ReceivesScholarship, "receivesScholarship", "Burs/kredi sorusu");
+        Required(f.Employment, "employment", "Çalışma durumunuz");
+        Enum(f.Employment, "employment", "Çalışma durumunuz");
+        Income(f.StudentMonthlyIncome, "studentMonthlyIncome", "Aylık geliriniz");
         if (f.HouseholdSize is null)
         {
             errors["householdSize"] = "Hanedeki kişi sayısı zorunludur.";
@@ -167,31 +197,12 @@ public static partial class InfoFormRules
         {
             errors["householdSize"] = $"Hanedeki kişi sayısı 1 ile {MaxPeople} arasında olmalıdır.";
         }
-        Required(f.HouseholdMonthlyIncome, "householdMonthlyIncome", "Hanenin aylık toplam geliri");
-        Income(f.HouseholdMonthlyIncome, "householdMonthlyIncome", "Hanenin aylık toplam geliri");
-        Required(f.FamilyHome, "familyHome", "Ailenin oturduğu ev");
-        Enum(f.FamilyHome, "familyHome", "Ailenin oturduğu ev");
         Count(f.RealEstateCount, "realEstateCount", "Gayrimenkul sayısı", required: false);
         Count(f.VehicleCount, "vehicleCount", "Araç sayısı", required: false);
-        Required(f.HasDisabledOrDependentFamilyMember, "hasDisabledOrDependentFamilyMember", "Ailede engelli/bakıma muhtaç birey sorusu");
-        MaxLength(f.DisabledOrDependentFamilyMemberDescription, DescriptionMaxLength, "disabledOrDependentFamilyMemberDescription", "Açıklama");
-        Count(f.SiblingCount, "siblingCount", "Kardeş sayısı", required: true);
-        Count(f.SiblingsInUniversity, "siblingsInUniversity", "Üniversitede okuyan kardeş sayısı", required: true);
-        Count(f.SiblingsInHighSchool, "siblingsInHighSchool", "Lisede okuyan kardeş sayısı", required: true);
-        Count(f.SiblingsInPrimarySchool, "siblingsInPrimarySchool", "İlköğretimde okuyan kardeş sayısı", required: true);
-        if (f.SiblingCount is { } siblings && f.SiblingsInUniversity is { } u && f.SiblingsInHighSchool is { } h
-            && f.SiblingsInPrimarySchool is { } p && u + h + p > siblings)
-        {
-            errors["siblingCount"] = "Okuyan kardeşlerin toplamı kardeş sayısından fazla olamaz.";
-        }
-
-        // ---- Öğrencinin geliri ----
-        Required(f.Employment, "employment", "Çalışma durumunuz");
-        Enum(f.Employment, "employment", "Çalışma durumunuz");
-        Income(f.StudentMonthlyIncome, "studentMonthlyIncome", "Aylık geliriniz");
-
-        MaxLength(f.OtherNotes, NotesMaxLength, "otherNotes", "Belirtmek istedikleriniz");
-        Required(f.ReceivesScholarship, "receivesScholarship", "Burs/kredi sorusu");
+        Required(f.HasUnreportedHealthIssue, "hasUnreportedHealthIssue", "Raporsuz sağlık sorunu sorusu");
+        MaxLength(f.UnreportedHealthIssueDescription, DescriptionMaxLength, "unreportedHealthIssueDescription", "Açıklama");
+        Required(f.IsNationalAthlete, "isNationalAthlete", "Milli sporcu sorusu");
+        Required(f.IsDisasterVictim, "isDisasterVictim", "Afetzede sorusu");
 
         if (!request.DeclarationAccepted)
         {
@@ -227,9 +238,9 @@ public static partial class InfoFormRules
         {
             errors[$"{prefix}.education"] = "Öğrenim durumu için geçersiz seçim.";
         }
-        if (parent.Employment is { } employment && !Enum.IsDefined(employment))
+        if (parent.Workplace?.Trim().Length > NameMaxLength)
         {
-            errors[$"{prefix}.employment"] = "Çalışma durumu için geçersiz seçim.";
+            errors[$"{prefix}.workplace"] = $"İş yerinin adı en fazla {NameMaxLength} karakter olabilir.";
         }
         if (parent.Occupation?.Trim().Length > NameMaxLength)
         {
@@ -247,90 +258,117 @@ public static partial class InfoFormRules
     /// </summary>
     public static void Apply(StudentInfoForm form, InfoFormFields f)
     {
-        form.BirthDate = f.BirthDate;
-        form.BirthProvinceCode = f.BirthProvinceCode;
-        form.Gender = f.Gender;
-        form.MaritalStatus = f.MaritalStatus;
+        form.NationalId = Clean(f.NationalId);
         form.BloodType = f.BloodType;
         form.MobilePhone = Clean(f.MobilePhone);
         form.PersonalEmail = Clean(f.PersonalEmail);
+        form.BirthProvinceCode = f.BirthProvinceCode;
+        form.BirthDate = f.BirthDate;
+        form.Nationality = Clean(f.Nationality);
         form.Housing = f.Housing!.Value;
-        form.CurrentAddress = Clean(f.CurrentAddress);
+        form.HousingOtherDescription = form.Housing == StudentHousing.Other ? Clean(f.HousingOtherDescription) : null;
+        form.FamilyProvinceCode = f.FamilyProvinceCode;
+        form.FamilyAddress = Clean(f.FamilyAddress);
+        form.FamilyPhone = Clean(f.FamilyPhone);
         form.HighSchool = Clean(f.HighSchool);
-        form.ForeignLanguages = Clean(f.ForeignLanguages);
-        form.Hobbies = Clean(f.Hobbies);
 
         form.HasReportedDisability = f.HasReportedDisability!.Value;
         form.DisabilityPercentage = form.HasReportedDisability ? f.DisabilityPercentage : null;
         form.DisabilityDescription = form.HasReportedDisability ? Clean(f.DisabilityDescription) : null;
-        form.HasUnreportedHealthIssue = f.HasUnreportedHealthIssue!.Value;
-        form.UnreportedHealthIssueDescription = form.HasUnreportedHealthIssue ? Clean(f.UnreportedHealthIssueDescription) : null;
         form.HasChronicCondition = f.HasChronicCondition!.Value;
         form.ChronicConditionDescription = form.HasChronicCondition ? Clean(f.ChronicConditionDescription) : null;
         form.IsMartyrOrVeteranRelative = f.IsMartyrOrVeteranRelative!.Value;
         form.GrewUpInStateCare = f.GrewUpInStateCare!.Value;
-        form.IsNationalAthlete = f.IsNationalAthlete!.Value;
-        form.IsDisasterVictim = f.IsDisasterVictim!.Value;
 
         var mother = f.Mother!;
         form.MotherFullName = Clean(mother.FullName);
         form.MotherIsAlive = mother.IsAlive!.Value;
         form.MotherDeathYear = form.MotherIsAlive ? null : mother.DeathYear;
         form.MotherPhone = form.MotherIsAlive ? Clean(mother.Phone) : null;
-        form.MotherEducation = mother.Education;
-        form.MotherEmployment = form.MotherIsAlive ? mother.Employment : null;
         form.MotherOccupation = form.MotherIsAlive ? Clean(mother.Occupation) : null;
+        form.MotherHasSocialSecurity = form.MotherIsAlive ? mother.HasSocialSecurity : null;
+        form.MotherWorkplace = form.MotherIsAlive ? Clean(mother.Workplace) : null;
         form.MotherMonthlyIncome = form.MotherIsAlive ? mother.MonthlyIncome : null;
+        form.MotherEducation = mother.Education;
 
         var father = f.Father!;
         form.FatherFullName = Clean(father.FullName);
         form.FatherIsAlive = father.IsAlive!.Value;
         form.FatherDeathYear = form.FatherIsAlive ? null : father.DeathYear;
         form.FatherPhone = form.FatherIsAlive ? Clean(father.Phone) : null;
-        form.FatherEducation = father.Education;
-        form.FatherEmployment = form.FatherIsAlive ? father.Employment : null;
         form.FatherOccupation = form.FatherIsAlive ? Clean(father.Occupation) : null;
+        form.FatherHasSocialSecurity = form.FatherIsAlive ? father.HasSocialSecurity : null;
+        form.FatherWorkplace = form.FatherIsAlive ? Clean(father.Workplace) : null;
         form.FatherMonthlyIncome = form.FatherIsAlive ? father.MonthlyIncome : null;
+        form.FatherEducation = father.Education;
 
         // Birliktelik yalnızca ikisi de hayattayken anlamlıdır
         form.ParentsRelationship = form.MotherIsAlive && form.FatherIsAlive ? f.ParentsRelationship : null;
-        form.FamilyProvinceCode = f.FamilyProvinceCode;
-        form.FamilyAddress = Clean(f.FamilyAddress);
-        form.HouseholdSize = f.HouseholdSize!.Value;
+        form.HasDisabledFamilyMember = f.HasDisabledFamilyMember!.Value;
+        form.DisabledFamilyMemberIsMother = form.HasDisabledFamilyMember && f.DisabledFamilyMemberIsMother == true;
+        form.DisabledFamilyMemberIsFather = form.HasDisabledFamilyMember && f.DisabledFamilyMemberIsFather == true;
+        form.DisabledFamilyMemberIsSibling = form.HasDisabledFamilyMember && f.DisabledFamilyMemberIsSibling == true;
+        form.DisabledSiblingDescription = form.DisabledFamilyMemberIsSibling ? Clean(f.DisabledSiblingDescription) : null;
         form.HouseholdMonthlyIncome = f.HouseholdMonthlyIncome!.Value;
         form.FamilyHome = f.FamilyHome!.Value;
-        form.RealEstateCount = f.RealEstateCount ?? 0;
-        form.VehicleCount = f.VehicleCount ?? 0;
-        form.HasDisabledOrDependentFamilyMember = f.HasDisabledOrDependentFamilyMember!.Value;
-        form.DisabledOrDependentFamilyMemberDescription =
-            form.HasDisabledOrDependentFamilyMember ? Clean(f.DisabledOrDependentFamilyMemberDescription) : null;
-        form.SiblingCount = f.SiblingCount!.Value;
-        form.SiblingsInUniversity = f.SiblingsInUniversity!.Value;
-        form.SiblingsInHighSchool = f.SiblingsInHighSchool!.Value;
+        form.OwnsSummerHouse = f.OwnsSummerHouse == true;
+        form.OwnsShop = f.OwnsShop == true;
+        form.OwnsRentalHouse = f.OwnsRentalHouse == true;
+        form.OwnsCar = f.OwnsCar == true;
         form.SiblingsInPrimarySchool = f.SiblingsInPrimarySchool!.Value;
+        form.SiblingsInHighSchool = f.SiblingsInHighSchool!.Value;
+        form.SiblingsInUniversityInCity = f.SiblingsInUniversityInCity!.Value;
+        form.SiblingsInUniversityOutOfCity = f.SiblingsInUniversityOutOfCity!.Value;
+        form.SiblingCount = f.SiblingCount!.Value;
 
+        form.ReceivesScholarship = f.ReceivesScholarship!.Value;
         form.Employment = f.Employment!.Value;
         form.StudentMonthlyIncome = form.Employment == StudentEmployment.None ? null : f.StudentMonthlyIncome;
-        form.OtherNotes = Clean(f.OtherNotes);
-        form.ReceivesScholarship = f.ReceivesScholarship!.Value;
+        form.HouseholdSize = f.HouseholdSize!.Value;
+        form.RealEstateCount = f.RealEstateCount ?? 0;
+        form.VehicleCount = f.VehicleCount ?? 0;
+        form.HasUnreportedHealthIssue = f.HasUnreportedHealthIssue!.Value;
+        form.UnreportedHealthIssueDescription = form.HasUnreportedHealthIssue ? Clean(f.UnreportedHealthIssueDescription) : null;
+        form.IsNationalAthlete = f.IsNationalAthlete!.Value;
+        form.IsDisasterVictim = f.IsDisasterVictim!.Value;
     }
 
     public static InfoFormFields ToFields(StudentInfoForm form) => new(
-        form.BirthDate, form.BirthProvinceCode, form.Gender, form.MaritalStatus, form.BloodType,
-        form.MobilePhone, form.PersonalEmail, form.Housing, form.CurrentAddress, form.HighSchool, form.ForeignLanguages, form.Hobbies,
+        form.NationalId, form.BloodType, form.MobilePhone, form.PersonalEmail, form.BirthProvinceCode, form.BirthDate,
+        form.Nationality, form.Housing, form.HousingOtherDescription, form.FamilyProvinceCode, form.FamilyAddress, form.FamilyPhone,
+        form.HighSchool,
         form.HasReportedDisability, form.DisabilityPercentage, form.DisabilityDescription,
-        form.HasUnreportedHealthIssue, form.UnreportedHealthIssueDescription,
-        form.HasChronicCondition, form.ChronicConditionDescription,
-        form.IsMartyrOrVeteranRelative, form.GrewUpInStateCare, form.IsNationalAthlete, form.IsDisasterVictim,
-        new ParentInfo(form.MotherFullName, form.MotherIsAlive, form.MotherDeathYear, form.MotherPhone, form.MotherEducation,
-            form.MotherEmployment, form.MotherOccupation, form.MotherMonthlyIncome),
-        new ParentInfo(form.FatherFullName, form.FatherIsAlive, form.FatherDeathYear, form.FatherPhone, form.FatherEducation,
-            form.FatherEmployment, form.FatherOccupation, form.FatherMonthlyIncome),
-        form.ParentsRelationship, form.FamilyProvinceCode, form.FamilyAddress,
-        form.HouseholdSize, form.HouseholdMonthlyIncome, form.FamilyHome, form.RealEstateCount, form.VehicleCount,
-        form.HasDisabledOrDependentFamilyMember, form.DisabledOrDependentFamilyMemberDescription,
-        form.SiblingCount, form.SiblingsInUniversity, form.SiblingsInHighSchool, form.SiblingsInPrimarySchool,
-        form.Employment, form.StudentMonthlyIncome, form.OtherNotes, form.ReceivesScholarship);
+        form.HasChronicCondition, form.ChronicConditionDescription, form.IsMartyrOrVeteranRelative, form.GrewUpInStateCare,
+        new ParentInfo(form.MotherFullName, form.MotherPhone, form.MotherOccupation, form.MotherHasSocialSecurity,
+            form.MotherWorkplace, form.MotherMonthlyIncome, form.MotherEducation, form.MotherIsAlive, form.MotherDeathYear),
+        new ParentInfo(form.FatherFullName, form.FatherPhone, form.FatherOccupation, form.FatherHasSocialSecurity,
+            form.FatherWorkplace, form.FatherMonthlyIncome, form.FatherEducation, form.FatherIsAlive, form.FatherDeathYear),
+        form.ParentsRelationship, form.HasDisabledFamilyMember, form.DisabledFamilyMemberIsMother,
+        form.DisabledFamilyMemberIsFather, form.DisabledFamilyMemberIsSibling, form.DisabledSiblingDescription,
+        form.HouseholdMonthlyIncome, form.FamilyHome, form.OwnsSummerHouse, form.OwnsShop, form.OwnsRentalHouse, form.OwnsCar,
+        form.SiblingsInPrimarySchool, form.SiblingsInHighSchool, form.SiblingsInUniversityInCity, form.SiblingsInUniversityOutOfCity,
+        form.SiblingCount,
+        form.ReceivesScholarship, form.Employment, form.StudentMonthlyIncome, form.HouseholdSize, form.RealEstateCount,
+        form.VehicleCount, form.HasUnreportedHealthIssue, form.UnreportedHealthIssueDescription, form.IsNationalAthlete,
+        form.IsDisasterVictim);
+
+    /// <summary>
+    /// T.C. kimlik numarası denetimi: 11 rakam, ilki 0 değil; 10. hane = ((1,3,5,7,9. hanelerin toplamı × 7)
+    /// − (2,4,6,8. hanelerin toplamı)) mod 10; 11. hane = ilk 10 hanenin toplamı mod 10.
+    /// </summary>
+    public static bool IsValidNationalId(string value)
+    {
+        if (value.Length != NationalIdLength || !value.All(char.IsAsciiDigit) || value[0] == '0')
+        {
+            return false;
+        }
+        var d = value.Select(c => c - '0').ToArray();
+        var odd = d[0] + d[2] + d[4] + d[6] + d[8];
+        var even = d[1] + d[3] + d[5] + d[7];
+        var tenth = ((odd * 7 - even) % 10 + 10) % 10;
+        var eleventh = d.Take(10).Sum() % 10;
+        return d[9] == tenth && d[10] == eleventh;
+    }
 
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 

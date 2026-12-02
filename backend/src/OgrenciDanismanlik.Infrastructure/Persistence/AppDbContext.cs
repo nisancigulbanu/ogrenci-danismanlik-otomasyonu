@@ -61,14 +61,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
         configurationBuilder.Properties<DocumentType>().HaveConversion<string>().HaveMaxLength(20);
         configurationBuilder.Properties<DocumentStatus>().HaveConversion<string>().HaveMaxLength(20);
         // Bilgi formu (5.4) seçenekleri
-        configurationBuilder.Properties<Gender>().HaveConversion<string>().HaveMaxLength(20);
-        configurationBuilder.Properties<MaritalStatus>().HaveConversion<string>().HaveMaxLength(20);
         configurationBuilder.Properties<BloodType>().HaveConversion<string>().HaveMaxLength(20);
         configurationBuilder.Properties<StudentHousing>().HaveConversion<string>().HaveMaxLength(30);
         configurationBuilder.Properties<ParentsRelationship>().HaveConversion<string>().HaveMaxLength(20);
         configurationBuilder.Properties<FamilyHome>().HaveConversion<string>().HaveMaxLength(20);
         configurationBuilder.Properties<EducationLevel>().HaveConversion<string>().HaveMaxLength(20);
-        configurationBuilder.Properties<EmploymentStatus>().HaveConversion<string>().HaveMaxLength(20);
         configurationBuilder.Properties<StudentEmployment>().HaveConversion<string>().HaveMaxLength(20);
         configurationBuilder.Properties<ScholarshipType>().HaveConversion<string>().HaveMaxLength(20);
 
