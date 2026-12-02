@@ -1,5 +1,5 @@
-import { AlertTriangle, Info } from 'lucide-react-native'
-import type { ReactNode } from 'react'
+import { AlertTriangle, Eye, EyeOff, Info } from 'lucide-react-native'
+import { useState, type ReactNode } from 'react'
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -116,18 +116,46 @@ export function Button({
 }
 
 /** Etiketli metin alanı; hata metni alanın altında, ekran okuyucuya da okunur. */
-export function TextField({ label, error, ...props }: TextInputProps & { label: string; error?: string }) {
+/** revealable: şifre alanında "Şifreyi göster" düğmesi (secureTextEntry ile birlikte kullanılır). */
+export function TextField({
+  label,
+  error,
+  revealable,
+  secureTextEntry,
+  ...props
+}: TextInputProps & { label: string; error?: string; revealable?: boolean }) {
+  const [revealed, setRevealed] = useState(false)
+  const input = (
+    <TextInput
+      accessibilityLabel={label}
+      placeholderTextColor={colors.textMuted}
+      style={[styles.input, revealable ? styles.inputWithButton : null, error ? styles.inputError : null]}
+      secureTextEntry={secureTextEntry && !(revealable && revealed)}
+      {...props}
+    />
+  )
   return (
     <View style={styles.field}>
       <AppText weight="medium" style={styles.label}>
         {label}
       </AppText>
-      <TextInput
-        accessibilityLabel={label}
-        placeholderTextColor={colors.textMuted}
-        style={[styles.input, error ? styles.inputError : null]}
-        {...props}
-      />
+      {revealable ? (
+        <View style={styles.inputWrap}>
+          {input}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Şifreyi göster"
+            accessibilityState={{ selected: revealed }}
+            hitSlop={4}
+            onPress={() => setRevealed((v) => !v)}
+            style={styles.revealButton}
+          >
+            {revealed ? <EyeOff size={20} color={colors.textMuted} /> : <Eye size={20} color={colors.textMuted} />}
+          </Pressable>
+        </View>
+      ) : (
+        input
+      )}
       {error ? <AppText style={styles.fieldError}>{error}</AppText> : null}
     </View>
   )
@@ -189,6 +217,16 @@ const styles = StyleSheet.create({
     fontSize: fontSizes.lg,
     fontFamily: fonts.regular,
     color: colors.text,
+  },
+  inputWrap: { justifyContent: 'center' },
+  inputWithButton: { paddingRight: controlHeight },
+  revealButton: {
+    position: 'absolute',
+    right: 0,
+    width: controlHeight,
+    height: controlHeight,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   inputError: { borderColor: colors.warning },
   fieldError: { color: colors.warning, fontSize: fontSizes.sm },

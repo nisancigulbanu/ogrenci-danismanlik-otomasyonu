@@ -87,6 +87,22 @@ describe('giriş ve rol yönlendirmesi', () => {
     expect(calls).toHaveLength(0)
   })
 
+  it('shows and hides the password with the reveal button', async () => {
+    resetMobileState()
+    mockFetch({})
+    await renderApp('/giris')
+
+    const password = await screen.findByLabelText('Şifre')
+    expect(password.props.secureTextEntry).toBe(true)
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Şifreyi göster' }))
+    expect(screen.getByLabelText('Şifre').props.secureTextEntry).toBe(false)
+    expect(screen.getByRole('button', { name: 'Şifreyi göster' }).props.accessibilityState).toMatchObject({ selected: true })
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Şifreyi göster' }))
+    expect(screen.getByLabelText('Şifre').props.secureTextEntry).toBe(true)
+  })
+
   it('shows the server message when the login fails', async () => {
     resetMobileState()
     mockFetch({ 'POST /api/auth/login': () => ({ status: 401, body: { title: 'E-posta veya şifre hatalı.' } }) })

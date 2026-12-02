@@ -105,6 +105,7 @@ export function LoginPage() {
           <TextField
             label="Şifre"
             type="password"
+            revealable
             autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}

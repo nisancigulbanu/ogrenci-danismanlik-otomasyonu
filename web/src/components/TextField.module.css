@@ -24,6 +24,43 @@
   color: var(--text-muted);
 }
 
+/* Şifreyi göster düğmesi alanın içinde, sağda */
+.inputWrap {
+  position: relative;
+  display: flex;
+}
+
+.inputWithButton {
+  flex: 1;
+  min-width: 0;
+  padding-right: var(--control-height);
+}
+
+.revealButton {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: var(--control-height);
+  height: var(--control-height);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: none;
+  border-radius: var(--radius-md);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.revealButton:hover {
+  color: var(--text);
+}
+
+.revealButton:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -4px;
+}
+
 .invalid {
   border-color: var(--warning);
 }

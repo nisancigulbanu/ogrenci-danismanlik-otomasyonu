@@ -82,6 +82,7 @@ function LoginForm() {
           value={password}
           onChangeText={setPassword}
           secureTextEntry
+          revealable
           autoComplete="password"
           textContentType="password"
           onSubmitEditing={submit}

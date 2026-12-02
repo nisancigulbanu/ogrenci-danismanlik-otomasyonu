@@ -72,6 +72,25 @@ describe('giriş ve yönlendirme', () => {
     expect(calls.some((c) => c.key === 'POST /api/auth/login')).toBe(false)
   })
 
+  it('shows and hides the password with the reveal button', async () => {
+    mockFetch(anonymous)
+    renderApp('/giris')
+
+    const password = await screen.findByLabelText('Şifre')
+    await userEvent.type(password, 'Demo123!')
+    expect(password).toHaveAttribute('type', 'password')
+
+    const reveal = screen.getByRole('button', { name: 'Şifreyi göster' })
+    expect(reveal).toHaveAttribute('aria-pressed', 'false')
+    await userEvent.click(reveal)
+    expect(password).toHaveAttribute('type', 'text')
+    expect(password).toHaveValue('Demo123!')
+    expect(reveal).toHaveAttribute('aria-pressed', 'true')
+
+    await userEvent.click(reveal)
+    expect(password).toHaveAttribute('type', 'password')
+  })
+
   it('explains that the password belongs to OBİS and has no password change page', async () => {
     mockFetch(anonymous)
     renderApp('/giris')
