@@ -1,8 +1,6 @@
 import { apiFetch } from './client'
 import type {
   AdvisorPage,
-  AssignAdvisorRequest,
-  AssignAdvisorResult,
   AssignmentHistory,
   AssignmentState,
   AssignmentStudentList,
@@ -29,13 +27,11 @@ function toQuery(params: object): string {
   return text ? `?${text}` : ''
 }
 
-/** Danışman atama (yalnızca bölüm yetkilisi; yetki kontrolü sunucudadır). */
+/** Danışman atamaları, salt okunur (yalnızca bölüm yetkilisi; atamalar OBİS'ten gelir, 6.2). */
 export const advisorAssignmentsApi = {
   students: (params: AssignmentStudentParams) =>
     apiFetch<AssignmentStudentList>(`/api/advisor-assignments/students${toQuery(params)}`),
-  assign: (request: AssignAdvisorRequest) =>
-    apiFetch<AssignAdvisorResult>('/api/advisor-assignments', { method: 'POST', body: JSON.stringify(request) }),
   history: (studentId: number) => apiFetch<AssignmentHistory>(`/api/students/${studentId}/advisor-assignments`),
-  /** Bölümün danışmanları (pasifler dahil; atama penceresi yalnızca aktifleri gösterir). */
+  /** Bölümün danışmanları (pasifler dahil; filtrede "(pasif)" etiketiyle). */
   advisors: () => apiFetch<AdvisorPage>('/api/advisors?includeInactive=true&pageSize=100'),
 }

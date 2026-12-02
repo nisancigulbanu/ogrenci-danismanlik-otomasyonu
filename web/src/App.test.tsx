@@ -177,7 +177,7 @@ describe('menü', () => {
     expect(switchBody).toEqual({ role: 'DepartmentAdmin' })
     expect(await screen.findByRole('button', { name: 'Danışman görünümüne geç' })).toBeInTheDocument()
     const nav = screen.getByRole('navigation')
-    expect(nav).toHaveTextContent('Danışman atama')
+    expect(nav).toHaveTextContent('Danışman atamaları')
     expect(nav).not.toHaveTextContent('Öğrencilerim')
   })
 })

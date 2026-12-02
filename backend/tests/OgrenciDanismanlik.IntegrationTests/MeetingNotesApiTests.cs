@@ -517,14 +517,8 @@ public class MeetingNotesApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
         return note.Id;
     }
 
-    /// <summary>Danışman değişikliği: bölüm yetkilisi atama API'siyle yapar (Senaryo 5, adım 4).</summary>
-    private async Task ReassignAsync(Student student, Advisor to)
-    {
-        var admin = await TestUsers.ClientForAsync(fixture.Factory, "bolum.admin");
-        var response = await admin.PostAsJsonAsync("/api/advisor-assignments",
-            new AssignAdvisorRequest([student.Id], to.Id, null), TestUsers.Json);
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-    }
+    /// <summary>Danışman değişikliği: yalnızca OBİS senkronizasyonuyla gelir (6.2).</summary>
+    private Task ReassignAsync(Student student, Advisor to) => TestObis.ReassignAsync(fixture.Factory, [student.Id], to.Id);
 
     private sealed record Seed(Student Mehmet, Student Elif, Student Zeynep, Advisor A1, Advisor A2, string A1UserId, string A2UserId);
 

@@ -169,7 +169,7 @@ public class NotificationsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
     [Fact]
     public async Task Document_notification_goes_to_current_advisor_after_reassignment()
     {
-        await AssignAsync(await Client(Admin), [_seed.Elif.Id], _seed.A2.Id);
+        await AssignAsync([_seed.Elif.Id], _seed.A2.Id);
         await (await Client(AdvisorA2)).PostAsync("/api/notifications/read-all", null);
 
         await UploadAsync(await Client(StudentElif), "e.pdf");
@@ -185,9 +185,7 @@ public class NotificationsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
     public async Task Reassignment_notifies_student_and_summarises_for_new_advisor()
     {
         await AddAppointmentAsync(_seed.Elif, Future[0], AppointmentStatus.Approved);   // A1 ile; iptal edilecek
-        var admin = await Client(Admin);
-
-        await AssignAsync(admin, [_seed.Elif.Id], _seed.A2.Id);
+        await AssignAsync([_seed.Elif.Id], _seed.A2.Id);
         var studentNote = Assert.Single((await ListAsync(await Client(StudentElif))).Items);
         Assert.Equal(NotificationType.AdvisorChanged, studentNote.Type);
         Assert.Equal("Yeni danışmanınız: Dr. Öğr. Üyesi Test A2 · Önceki danışmanınızla olan 1 randevunuz iptal edildi", studentNote.Body);
@@ -197,14 +195,14 @@ public class NotificationsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
         Assert.Equal("1 öğrenci danışmanlığınıza atandı", summary.Body);
 
         // Aynı gün ikinci atama: okunmamış özet güncellenir, yeni bildirim açılmaz
-        await AssignAsync(admin, [_seed.Mehmet.Id], _seed.A2.Id);
+        await AssignAsync([_seed.Mehmet.Id], _seed.A2.Id);
         var updated = Assert.Single((await ListAsync(a2)).Items);
         Assert.Equal(summary.Id, updated.Id);
         Assert.Equal("2 öğrenci danışmanlığınıza atandı", updated.Body);
 
         // Okunduktan sonraki atama yeni özet açar
         Assert.Equal(HttpStatusCode.NoContent, (await a2.PostAsync($"/api/notifications/{summary.Id}/read", null)).StatusCode);
-        await AssignAsync(admin, [_seed.NoAdvisor.Id], _seed.A2.Id);
+        await AssignAsync([_seed.NoAdvisor.Id], _seed.A2.Id);
         var items = (await ListAsync(a2)).Items;
         Assert.Equal(2, items.Count);
         Assert.Equal("1 öğrenci danışmanlığınıza atandı", items[0].Body);
@@ -219,7 +217,7 @@ public class NotificationsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
         var a1 = await Client(AdvisorA1);
         Assert.Single((await ListAsync(a1)).Items);
 
-        await AssignAsync(await Client(Admin), [_seed.Elif.Id], _seed.A2.Id);
+        await AssignAsync([_seed.Elif.Id], _seed.A2.Id);
 
         var after = await ListAsync(a1);
         Assert.Empty(after.Items);
@@ -401,9 +399,8 @@ public class NotificationsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
         return (await response.Content.ReadFromJsonAsync<DocumentItem>(TestUsers.Json))!.Id;
     }
 
-    private static async Task AssignAsync(HttpClient admin, IReadOnlyList<int> studentIds, int advisorId) =>
-        Assert.Equal(HttpStatusCode.OK, (await admin.PostAsJsonAsync("/api/advisor-assignments",
-            new AssignAdvisorRequest(studentIds, advisorId, null), TestUsers.Json)).StatusCode);
+    /// <summary>Danışman değişikliği OBİS senkronizasyonuyla gelir (6.2).</summary>
+    private Task AssignAsync(IReadOnlyList<int> studentIds, int advisorId) => TestObis.ReassignAsync(fixture.Factory, studentIds, advisorId);
 
     private static async Task PutThresholdsAsync(HttpClient admin, decimal gpa) =>
         Assert.Equal(HttpStatusCode.OK, (await admin.PutAsJsonAsync("/api/settings/department",

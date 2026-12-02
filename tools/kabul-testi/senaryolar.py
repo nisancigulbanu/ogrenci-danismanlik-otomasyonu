@@ -1,7 +1,7 @@
 """Kabul testi: rapor Bölüm 7, Senaryo 1–7, çalışan API'ye karşı gerçek rol hesaplarıyla.
 
 Yetki sınırları da aynı akış içinde denenir (ör. başka danışmanın öğrencisi 403).
-UYARI: Veriyi değiştirir (not, randevu, belge, danışman ataması, uyarı eşiği). Yalnızca YENİ KURULMUŞ demo
+UYARI: Veriyi değiştirir (not, randevu, belge, uyarı eşiği). Yalnızca YENİ KURULMUŞ demo
 veritabanında çalıştırın (bkz. tools/kabul-testi/README.md). Yalnızca Python standart kütüphanesini kullanır.
 
 Kullanım:  python tools/kabul-testi/senaryolar.py [--api http://localhost:5249]
@@ -156,30 +156,19 @@ s, done = advisor.post(f"/api/documents/{fixed['id']}/review", {"status": "Revie
 check("danışman 'incelendi' der", s == 200 and done["status"] == "Reviewed", s)
 check("öğrenciye 'incelendi' bildirimi", items(student.get("/api/notifications?pageSize=5"))[0]["type"] == "DocumentReviewed")
 
-print("\n== Senaryo 5: bölüm yetkilisi danışman atar ve değiştirir")
-unassigned = items(admin.get("/api/advisor-assignments/students?State=Unassigned&pageSize=50"))
-check("danışmanı olmayan öğrenciler listelenir", len(unassigned) > 0)
-pick = [u["id"] for u in unassigned if u["canAssign"]][:2]
-s, result = admin.post("/api/advisor-assignments", {"studentIds": pick, "advisorId": ayse["id"], "note": None})
-check("toplu atama yapılır", s == 200 and result["assigned"] == len(pick), (s, result))
-after = next(a for a in items(admin.get("/api/advisors?pageSize=100")) if a["id"] == ayse["id"])["activeStudentCount"]
-check("danışmanın öğrenci sayısı arttı", after == ayse["activeStudentCount"] + len(pick))
-check("danışmana atama bildirimi", items(advisor.get("/api/notifications?pageSize=5"))[0]["type"] == "StudentsAssigned")
-moved = next(st for st in dept_students if st["firstName"] == "Esra" and (st.get("assignment") or {}).get("advisorId") == ayse["id"])
-s, old_note = advisor.post(f"/api/students/{moved['id']}/meeting-notes", {**private, "summary": "Kabul testi: staj görüşmesi"})
-s, result = admin.post("/api/advisor-assignments", {"studentIds": [moved["id"]], "advisorId": other_adv["id"], "note": "Kabul testi"})
-check("danışman değişikliği yapılır", s == 200 and result["assigned"] == 1, (s, result))
-history = admin.get(f"/api/students/{moved['id']}/advisor-assignments")[1]["items"]
-check("eski atama kapandı, yeni atama açık", len(history) >= 2 and sum(1 for h in history if h.get("endDate") is None) == 1)
-seen = next((x for x in other_adv_client.get(f"/api/students/{moved['id']}/meeting-notes")[1]["items"] if x["id"] == old_note["id"]), None)
-check("eski danışmanın notu yeni danışmana görünür ama düzenlenemez", seen is not None and seen["isByFormerAdvisor"] and not seen["canEdit"])
-check("eski danışman artık erişemez (403)", advisor.get(f"/api/students/{moved['id']}")[0] == 403)
-moved_client = Client(moved["studentNumber"])
-appointments = items(moved_client.get("/api/appointments"))
-check("eski danışmanla açık randevular iptal edildi",
-      all(a["status"] != "Pending" for a in appointments) and any(a["cancelledByRole"] == "System" for a in appointments))
-check("öğrenciye 'danışmanınız değişti' bildirimi",
-      any(x["type"] == "AdvisorChanged" for x in items(moved_client.get("/api/notifications?pageSize=5"))))
+print("\n== Senaryo 5: danışman atamaları OBİS'ten gelir; bölüm başkanı yalnızca görür (6.2)")
+listing = admin.get("/api/advisor-assignments/students?pageSize=50")
+check("bölüm başkanı öğrencilerin danışmanlarını görür", listing[0] == 200 and listing[1]["summary"]["totalStudents"] > 0, listing[0])
+advisors_before = {a["id"]: a["activeStudentCount"] for a in items(admin.get("/api/advisors?pageSize=100"))}
+check("danışmanların öğrenci sayıları görünür", advisors_before.get(ayse["id"], 0) > 0)
+assigned = next(st for st in listing[1]["items"] if st.get("assignment"))
+check("atama geçmişi görünür", admin.get(f"/api/students/{assigned['id']}/advisor-assignments")[0] == 200)
+attempt = {"studentIds": [assigned["id"]], "advisorId": other_adv["id"], "note": None}
+check("bölüm başkanı atama yapamaz (uç yok)", admin.post("/api/advisor-assignments", attempt)[0] == 404)
+check("danışman da atama yapamaz", advisor.post("/api/advisor-assignments", attempt)[0] == 404)
+advisors_after = {a["id"]: a["activeStudentCount"] for a in items(admin.get("/api/advisors?pageSize=100"))}
+check("hiçbir atama değişmedi", advisors_after == advisors_before)
+check("'OBİS'ten farklı' filtresi yok (400)", admin.get("/api/advisor-assignments/students?state=ObisMismatch")[0] == 400)
 
 print("\n== Senaryo 6: riskli öğrencilerin otomatik tespiti")
 settings = admin.get("/api/settings/department")[1]

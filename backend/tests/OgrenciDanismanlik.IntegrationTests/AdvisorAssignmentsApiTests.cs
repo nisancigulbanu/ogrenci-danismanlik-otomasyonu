@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Http.Json;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using OgrenciDanismanlik.Application.AdvisorAssignments;
 using OgrenciDanismanlik.Application.Auditing;
@@ -8,18 +7,18 @@ using OgrenciDanismanlik.Application.Common;
 using OgrenciDanismanlik.Domain;
 using OgrenciDanismanlik.Domain.Entities;
 using OgrenciDanismanlik.Domain.Enums;
-using OgrenciDanismanlik.Infrastructure.Auditing;
 
 namespace OgrenciDanismanlik.IntegrationTests;
 
-/// <summary>Danışman atama API'si ve yetki kuralları (rapor F11, Senaryo 5).</summary>
+/// <summary>
+/// Danışman atamaları API'si, salt okunur (6.2): atamalar yalnızca OBİS'ten gelir; bölüm yetkilisi kendi bölümünü görür,
+/// hiçbir rol atama yapamaz.
+/// </summary>
 [Collection(DatabaseCollection.Name)]
 public class AdvisorAssignmentsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
 {
     private const string DepartmentAdmin = "bolum.admin";
-    private const string AssignUrl = "/api/advisor-assignments";
     private const string StudentsUrl = "/api/advisor-assignments/students";
-    private const string SecretNote = "GİZLİ-ATAMA-NOTU";
 
     private static readonly DateOnly Today = TestClock.Today;
     private Seed _seed = null!;
@@ -34,117 +33,32 @@ public class AdvisorAssignmentsApiTests(TestDatabaseFixture fixture) : IAsyncLif
 
     public Task DisposeAsync() => Task.CompletedTask;
 
-    [Fact]
-    public async Task Unassigned_student_gets_manual_assignment()
+    [Theory]
+    [InlineData(DepartmentAdmin)]
+    [InlineData("ayse.kaya")]
+    [InlineData("220201034")]
+    [InlineData("sistem.admin")]
+    public async Task No_role_can_assign_or_change_an_advisor(string userName)
     {
-        var result = await AssignOkAsync([_seed.New1.Id], _seed.A1, "  İlk atama  ");
+        var client = await TestUsers.ClientForAsync(fixture.Factory, userName);
+        var body = new { studentIds = new[] { _seed.New1.Id }, advisorId = _seed.A1.Id, note = (string?)null };
 
-        Assert.Equal(new AssignAdvisorResult(Assigned: 1, Unchanged: 0), result);
-        await using var db = fixture.CreateContext();
-        var assignment = await db.AdvisorAssignments.SingleAsync(a => a.StudentId == _seed.New1.Id);
-        Assert.Equal(_seed.A1.Id, assignment.AdvisorId);
-        Assert.Equal(AssignmentSource.Manual, assignment.Source);
-        Assert.Equal(Today, assignment.StartDate);
-        Assert.Null(assignment.EndDate);
-        Assert.Equal("İlk atama", assignment.Note);
-    }
-
-    [Fact]
-    public async Task Reassignment_closes_old_assignment_and_keeps_history()
-    {
-        await AssignOkAsync([_seed.Mehmet.Id], _seed.A2);
+        // Atama ucu kaldırıldı (6.2): hiçbir yöntemle atama yapılamaz
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsJsonAsync("/api/advisor-assignments", body)).StatusCode);
+        Assert.Equal(HttpStatusCode.MethodNotAllowed, (await client.PostAsJsonAsync(StudentsUrl, body)).StatusCode);
+        Assert.Equal(HttpStatusCode.MethodNotAllowed, (await client.PutAsJsonAsync(HistoryUrl(_seed.Mehmet), body)).StatusCode);
+        Assert.Equal(HttpStatusCode.MethodNotAllowed, (await client.DeleteAsync(HistoryUrl(_seed.Mehmet))).StatusCode);
 
         await using var db = fixture.CreateContext();
-        var history = await db.AdvisorAssignments.Where(a => a.StudentId == _seed.Mehmet.Id).OrderBy(a => a.Id).ToListAsync();
-        Assert.Equal(2, history.Count);                                  // eski kayıt silinmedi
-        Assert.Equal(_seed.A1.Id, history[0].AdvisorId);
-        Assert.Equal(Today, history[0].EndDate);                         // kapatıldı
-        Assert.Equal(_seed.A2.Id, history[1].AdvisorId);
-        Assert.Null(history[1].EndDate);                                 // tek aktif atama
-        Assert.Equal(Today, history[1].StartDate);
-    }
-
-    [Fact]
-    public async Task Bulk_assignment_counts_assigned_and_unchanged()
-    {
-        var result = await AssignOkAsync([_seed.Mehmet.Id, _seed.Elif.Id, _seed.New1.Id, _seed.New2.Id], _seed.A1);
-
-        Assert.Equal(new AssignAdvisorResult(Assigned: 2, Unchanged: 2), result);
-        await using var db = fixture.CreateContext();
-        // Zaten A1'de olanlar için yeni kayıt açılmadı
-        Assert.Equal(1, await db.AdvisorAssignments.CountAsync(a => a.StudentId == _seed.Mehmet.Id));
-        Assert.Equal(4, await db.AdvisorAssignments.CountAsync(a => a.AdvisorId == _seed.A1.Id && a.EndDate == null));
-    }
-
-    [Fact]
-    public async Task Bulk_assignment_is_all_or_nothing()
-    {
-        // Mehmet'in ataması kapatılacak, New1 atanacaktı; ama mezun öğrenci olduğu için hiçbiri yapılmamalı
-        var response = await PostAsync([_seed.Mehmet.Id, _seed.New1.Id, _seed.Graduate.Id], _seed.A2);
-
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Contains(_seed.Graduate.StudentNumber, (await ProblemAsync(response)).Title);
-        await AssertNoAssignmentChangeAsync();
-    }
-
-    [Fact]
-    public async Task Inactive_student_cannot_be_assigned()
-    {
-        var response = await PostAsync([_seed.Inactive.Id], _seed.A1);
-
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        await AssertNoAssignmentChangeAsync();
-    }
-
-    [Fact]
-    public async Task Frozen_student_can_be_assigned()
-    {
-        var result = await AssignOkAsync([_seed.Frozen.Id], _seed.A1);
-        Assert.Equal(1, result.Assigned);
-    }
-
-    [Fact]
-    public async Task Inactive_advisor_cannot_receive_students()
-    {
-        var response = await PostAsync([_seed.New1.Id], _seed.InactiveAdvisor);
-
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal("Pasif danışmana atama yapılamaz.", (await ProblemAsync(response)).Title);
-        await AssertNoAssignmentChangeAsync();
-    }
-
-    [Fact]
-    public async Task Other_department_student_is_not_found_and_nothing_changes()
-    {
-        var response = await PostAsync([_seed.New1.Id, _seed.OtherDeptStudent.Id], _seed.A1);
-
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-        await AssertNoAssignmentChangeAsync();
-    }
-
-    [Fact]
-    public async Task Other_department_advisor_is_not_found()
-    {
-        var response = await PostAsync([_seed.New1.Id], _seed.OtherDeptAdvisor);
-
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-        await AssertNoAssignmentChangeAsync();
-    }
-
-    [Fact]
-    public async Task Invalid_request_returns_400()
-    {
-        Assert.Equal(HttpStatusCode.BadRequest, (await PostAsync([], _seed.A1)).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await PostAsync([_seed.New1.Id, _seed.New1.Id], _seed.A1)).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest,
-            (await PostAsync([_seed.New1.Id], _seed.A1, new string('x', AdvisorAssignmentRules.NoteMaxLength + 1))).StatusCode);
+        Assert.False(await db.AdvisorAssignments.AnyAsync(a => a.Source == AssignmentSource.Manual || a.EndDate != null));
+        Assert.Equal(4, await db.AdvisorAssignments.CountAsync());
     }
 
     [Theory]
     [InlineData("ayse.kaya")]
     [InlineData("220201034")]
     [InlineData("sistem.admin")]
-    public async Task Other_roles_cannot_use_assignment_endpoints(string userName)
+    public async Task Other_roles_cannot_see_assignment_lists(string userName)
     {
         var client = await TestUsers.ClientForAsync(fixture.Factory, userName);
 
@@ -154,30 +68,23 @@ public class AdvisorAssignmentsApiTests(TestDatabaseFixture fixture) : IAsyncLif
         {
             Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(HistoryUrl(_seed.Mehmet))).StatusCode);
         }
-        var post = await client.PostAsJsonAsync(AssignUrl, new AssignAdvisorRequest([_seed.New1.Id], _seed.A1.Id, null), TestUsers.Json);
-        Assert.Equal(HttpStatusCode.Forbidden, post.StatusCode);
-        await AssertNoAssignmentChangeAsync();
     }
 
     [Fact]
-    public async Task Assignment_is_audited_without_note_text()
+    public async Task History_lists_active_first_then_newest_including_old_manual_assignments()
     {
-        await AssignOkAsync([_seed.Mehmet.Id], _seed.A2, SecretNote);
-
-        await using var db = fixture.CreateContext();
-        var logs = await db.AuditLogs.Where(l => l.EntityType == nameof(AdvisorAssignment)).ToListAsync();
-        Assert.Contains(logs, l => l.Action == AuditActions.Updated && l.Details!.Contains("EndDate"));   // eski atama kapatıldı
-        var created = Assert.Single(logs, l => l.Action == AuditActions.Created);
-        Assert.Equal(_seed.AdminUserId, created.UserId);
-        Assert.Contains("\"Source\":\"Manual\"", created.Details);
-        Assert.Contains($"\"Note\":\"{AuditSaveChangesInterceptor.MaskedValue}\"", created.Details);
-        Assert.False(await db.AuditLogs.AnyAsync(l => l.Details!.Contains(SecretNote)));
-    }
-
-    [Fact]
-    public async Task History_lists_active_first_then_newest()
-    {
-        await AssignOkAsync([_seed.Mehmet.Id], _seed.A2, "Değişiklik");
+        // 6.2 öncesinde elle yapılmış eski bir atama geçmişte kalır; aktif atama OBİS'ten
+        await using (var db = fixture.CreateContext())
+        {
+            var active = await db.AdvisorAssignments.SingleAsync(a => a.StudentId == _seed.Mehmet.Id);
+            active.StartDate = Today.AddDays(-10);
+            db.AdvisorAssignments.Add(new AdvisorAssignment
+            {
+                StudentId = _seed.Mehmet.Id, AdvisorId = _seed.A2.Id, StartDate = Today.AddDays(-40), EndDate = Today.AddDays(-10),
+                Source = AssignmentSource.Manual, Note = "Eski elle atama"
+            });
+            await db.SaveChangesAsync();
+        }
 
         var history = await _admin.GetFromJsonAsync<AssignmentHistory>(HistoryUrl(_seed.Mehmet), TestUsers.Json);
 
@@ -186,20 +93,19 @@ public class AdvisorAssignmentsApiTests(TestDatabaseFixture fixture) : IAsyncLif
             active =>
             {
                 Assert.True(active.IsActive);
-                Assert.Equal(_seed.A2.Id, active.AdvisorId);
-                Assert.Equal(AssignmentSource.Manual, active.Source);
-                Assert.Equal("Değişiklik", active.Note);
+                Assert.Equal(_seed.A1.Id, active.AdvisorId);
+                Assert.Equal(AssignmentSource.Obis, active.Source);
             },
             old =>
             {
                 Assert.False(old.IsActive);
-                Assert.Equal(_seed.A1.Id, old.AdvisorId);
-                Assert.Equal(Today, old.EndDate);
-                Assert.Equal(AssignmentSource.Obis, old.Source);
+                Assert.Equal(_seed.A2.Id, old.AdvisorId);
+                Assert.Equal(AssignmentSource.Manual, old.Source);
+                Assert.Equal("Eski elle atama", old.Note);
             });
 
-        await using var db = fixture.CreateContext();
-        Assert.True(await db.AuditLogs.AnyAsync(l => l.Action == AuditActions.StudentViewed && l.EntityId == _seed.Mehmet.Id.ToString()));
+        await using var check = fixture.CreateContext();
+        Assert.True(await check.AuditLogs.AnyAsync(l => l.Action == AuditActions.StudentViewed && l.EntityId == _seed.Mehmet.Id.ToString()));
     }
 
     [Fact]
@@ -212,7 +118,7 @@ public class AdvisorAssignmentsApiTests(TestDatabaseFixture fixture) : IAsyncLif
     [Fact]
     public async Task Advisor_sees_history_of_own_active_student_only()
     {
-        await AssignOkAsync([_seed.Elif.Id], _seed.A2, null);   // Elif artık A2'de; geçmişinde A1 de var
+        await TestObis.ReassignAsync(fixture.Factory, [_seed.Elif.Id], _seed.A2.Id);   // OBİS'te Elif A2'ye geçti
         var a1 = await TestUsers.ClientForAsync(fixture.Factory, "ayse.kaya");
 
         var history = (await a1.GetFromJsonAsync<AssignmentHistory>(HistoryUrl(_seed.Mehmet), TestUsers.Json))!;
@@ -225,7 +131,7 @@ public class AdvisorAssignmentsApiTests(TestDatabaseFixture fixture) : IAsyncLif
     }
 
     [Fact]
-    public async Task Student_list_shows_only_assignable_students_of_own_department_with_summary()
+    public async Task Student_list_shows_enrolled_students_of_own_department_with_summary()
     {
         var list = await ListAsync("");
 
@@ -233,8 +139,7 @@ public class AdvisorAssignmentsApiTests(TestDatabaseFixture fixture) : IAsyncLif
         Assert.Equal(
             new[] { _seed.Can, _seed.Elif, _seed.Frozen, _seed.Mehmet, _seed.New1, _seed.New2, _seed.Zeynep }.Select(s => s.StudentNumber).Order(),
             list.Items.Select(i => i.StudentNumber).Order());
-        Assert.All(list.Items, i => Assert.True(i.CanAssign));
-        Assert.Equal(new AssignmentSummary(TotalStudents: 7, Unassigned: 3, InactiveAdvisor: 1, ObisMismatch: 0), list.Summary);
+        Assert.Equal(new AssignmentSummary(TotalStudents: 7, Unassigned: 3, InactiveAdvisor: 1), list.Summary);
 
         var mehmet = list.Items.Single(i => i.Id == _seed.Mehmet.Id);
         Assert.Equal(_seed.A1.Id, mehmet.Assignment!.AdvisorId);
@@ -243,12 +148,12 @@ public class AdvisorAssignmentsApiTests(TestDatabaseFixture fixture) : IAsyncLif
     }
 
     [Fact]
-    public async Task Student_list_can_include_inactive_students_which_cannot_be_assigned()
+    public async Task Student_list_can_include_inactive_students()
     {
         var list = await ListAsync("?includeInactive=true");
 
-        Assert.False(list.Items.Single(i => i.Id == _seed.Graduate.Id).CanAssign);
-        Assert.False(list.Items.Single(i => i.Id == _seed.Inactive.Id).CanAssign);
+        Assert.Null(list.Items.Single(i => i.Id == _seed.Graduate.Id).Assignment);
+        Assert.Contains(list.Items, i => i.Id == _seed.Inactive.Id);
         Assert.DoesNotContain(list.Items, i => i.Id == _seed.OtherDeptStudent.Id);
     }
 
@@ -263,30 +168,8 @@ public class AdvisorAssignmentsApiTests(TestDatabaseFixture fixture) : IAsyncLif
         Assert.Equal(new[] { _seed.Elif.Id, _seed.Mehmet.Id }.Order(),
             (await ListAsync($"?advisorId={_seed.A1.Id}")).Items.Select(i => i.Id).Order());
         Assert.Equal(HttpStatusCode.BadRequest, (await _admin.GetAsync($"{StudentsUrl}?state=Yok")).StatusCode);
-    }
-
-    [Fact]
-    public async Task Manual_assignment_differing_from_obis_is_listed_as_mismatch()
-    {
-        // OBİS'e göre Mehmet'in danışmanı A1; yönetici A2'ye atadı
-        await using (var db = fixture.CreateContext())
-        {
-            await db.Students.Where(s => s.Id == _seed.Mehmet.Id).ExecuteUpdateAsync(u => u.SetProperty(s => s.ObisAdvisorId, _seed.A1.Id));
-            await db.Students.Where(s => s.Id == _seed.Elif.Id).ExecuteUpdateAsync(u => u.SetProperty(s => s.ObisAdvisorId, _seed.A1.Id));
-        }
-        Assert.Empty((await ListAsync("?state=ObisMismatch")).Items);    // OBİS ile aynıysa uyuşmazlık yok
-
-        await AssignOkAsync([_seed.Mehmet.Id], _seed.A2);
-
-        var list = await ListAsync("?state=ObisMismatch");
-        var item = Assert.Single(list.Items);
-        Assert.Equal(_seed.Mehmet.Id, item.Id);
-        Assert.Equal("Dr. Öğr. Üyesi Test A1", item.ObisAdvisorName);
-        Assert.Equal(1, list.Summary.ObisMismatch);
-
-        // Yönetici OBİS'teki danışmana geri atarsa uyuşmazlık kalkar
-        await AssignOkAsync([_seed.Mehmet.Id], _seed.A1);
-        Assert.Empty((await ListAsync("?state=ObisMismatch")).Items);
+        // "OBİS'ten farklı" filtresi kalktı: elle atama olmadığı için sistem her zaman OBİS ile aynıdır
+        Assert.Equal(HttpStatusCode.BadRequest, (await _admin.GetAsync($"{StudentsUrl}?state=ObisMismatch")).StatusCode);
     }
 
     [Fact]
@@ -304,35 +187,15 @@ public class AdvisorAssignmentsApiTests(TestDatabaseFixture fixture) : IAsyncLif
         Assert.Equal("A2", Assert.Single(paged!.Items).StaffCode);
     }
 
-    private async Task AssertNoAssignmentChangeAsync()
-    {
-        await using var db = fixture.CreateContext();
-        Assert.False(await db.AdvisorAssignments.AnyAsync(a => a.Source == AssignmentSource.Manual || a.EndDate != null));
-        Assert.Equal(4, await db.AdvisorAssignments.CountAsync());
-    }
-
     private async Task<AssignmentStudentList> ListAsync(string query) =>
         (await _admin.GetFromJsonAsync<AssignmentStudentList>(StudentsUrl + query, TestUsers.Json))!;
-
-    private Task<HttpResponseMessage> PostAsync(IReadOnlyList<int> studentIds, Advisor advisor, string? note = null) =>
-        _admin.PostAsJsonAsync(AssignUrl, new AssignAdvisorRequest(studentIds, advisor.Id, note), TestUsers.Json);
-
-    private async Task<AssignAdvisorResult> AssignOkAsync(IReadOnlyList<int> studentIds, Advisor advisor, string? note = null)
-    {
-        var response = await PostAsync(studentIds, advisor, note);
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        return (await response.Content.ReadFromJsonAsync<AssignAdvisorResult>(TestUsers.Json))!;
-    }
-
-    private static async Task<ProblemDetails> ProblemAsync(HttpResponseMessage response) =>
-        (await response.Content.ReadFromJsonAsync<ProblemDetails>())!;
 
     private static string HistoryUrl(Student student) => $"/api/students/{student.Id}/advisor-assignments";
 
     private sealed record Seed(
         Student Mehmet, Student Elif, Student Zeynep, Student Can, Student New1, Student New2, Student Frozen,
         Student Graduate, Student Inactive, Student OtherDeptStudent,
-        Advisor A1, Advisor A2, Advisor InactiveAdvisor, Advisor OtherDeptAdvisor, string AdminUserId);
+        Advisor A1, Advisor A2, Advisor InactiveAdvisor, Advisor OtherDeptAdvisor);
 
     /// <summary>
     /// BM bölümü: A1 (Mehmet, Elif), A2 (Zeynep), A3 pasif (Can). Danışmansız: New1, New2, Frozen (kaydı dondurulmuş).
@@ -370,9 +233,9 @@ public class AdvisorAssignmentsApiTests(TestDatabaseFixture fixture) : IAsyncLif
 
         await TestUsers.CreateAsync(fixture.Factory, "ayse.kaya", Roles.Advisor, advisorId: a1.Id);
         await TestUsers.CreateAsync(fixture.Factory, "220201034", Roles.Student, studentId: mehmet.Id);
-        var admin = await TestUsers.CreateAsync(fixture.Factory, DepartmentAdmin, Roles.DepartmentAdmin, departmentId: bm.Id);
+        await TestUsers.CreateAsync(fixture.Factory, DepartmentAdmin, Roles.DepartmentAdmin, departmentId: bm.Id);
         await TestUsers.CreateAsync(fixture.Factory, "sistem.admin", Roles.SystemAdmin);
 
-        return new Seed(mehmet, elif, zeynep, can, new1, new2, frozen, graduate, inactive, otherDept, a1, a2, a3, e1, admin.Id);
+        return new Seed(mehmet, elif, zeynep, can, new1, new2, frozen, graduate, inactive, otherDept, a1, a2, a3, e1);
     }
 }

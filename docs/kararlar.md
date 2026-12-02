@@ -34,11 +34,11 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 | K-19 | Not silme yalnızca ilk 24 saat | 2.1 | Raporda yoktu |
 | K-20 | Öğrenci yalnızca paylaşılan notları görür, takip bilgisini görmez | 2.1 | Rapordan |
 | K-21 | Görüşme tarihi ileri olamaz, en fazla 1 yıl geri | 2.1 | Raporda yoktu |
-| K-22 | Elle yapılan atama OBİS senkronizasyonunda korunur | 2.2 | Raporda yoktu |
-| K-23 | Toplu atama: hepsi ya da hiçbiri | 2.2 | Raporda yoktu |
+| K-22 | Elle yapılan atama OBİS senkronizasyonunda korunur (**geçersiz, K-146**) | 2.2 | Raporda yoktu |
+| K-23 | Toplu atama: hepsi ya da hiçbiri (**geçersiz, K-146**) | 2.2 | Raporda yoktu |
 | K-24 | Atama geçmişini yalnızca bölüm yetkilisi görür | 2.2 | Raporda yoktu |
-| K-25 | Kime atama yapılabilir | 2.2 | Raporda yoktu |
-| K-26 | Tekli ve toplu atama aynı işlem | 2.2 | Rapordan |
+| K-25 | Kime atama yapılabilir (**geçersiz, K-146**) | 2.2 | Raporda yoktu |
+| K-26 | Tekli ve toplu atama aynı işlem (**geçersiz, K-146**) | 2.2 | Rapordan |
 | K-27 | Sahte veride danışmansız yeni öğrenciler | 2.2 | Rapordan |
 | K-28 | Uyarı eşikleri bölüm bazında, yönetici ayarından | 2.3 | Rapordan |
 | K-29 | Ders tekrarı uyarısı varsayılan olarak 3. alışta | 2.3 | Raporda yoktu |
@@ -263,6 +263,8 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 ## Aşama 2.2: Danışman atama
 
 ### K-22 · Elle yapılan atama OBİS senkronizasyonunda korunur
+> **Geçersiz (6.2):** Elle atama kaldırıldı; senkronizasyonda her zaman OBİS kazanır (K-146).
+
 - **Durum:** Raporda yoktu. Senaryo 5 (yöneticinin ataması) ile Senaryo 7 (OBİS'ten güncelleme) çakışıyordu.
 - **Değerlendirilen seçenekler:**
   1. OBİS kazanır: elle atama ilk gece senkronizasyonunda geri alınır.
@@ -278,6 +280,8 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 - **Nerede:** `ObisSyncService.SyncAssignmentsAsync`, `AdvisorAssignmentService`, migration `AddStudentObisAdvisor`
 
 ### K-23 · Toplu atama: hepsi ya da hiçbiri
+> **Geçersiz (6.2):** Uygulamadan atama yapılmıyor (K-146).
+
 - **Durum:** Raporda yoktu. F11 "toplu veya tek tek" diyor, hata durumunu söylemiyor.
 - **Değerlendirilen seçenekler:**
   1. Hepsi ya da hiçbiri. **(seçildi)**
@@ -294,6 +298,8 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 - **Neden:** En az yetki ilkesi. Atama notu yönetimsel bir bilgidir; görüşme geçmişi zaten yeni danışmana açık (K-18).
 
 ### K-25 · Kime atama yapılabilir
+> **Geçersiz (6.2):** Uygulamadan atama yapılmıyor (K-146). "Bölümle kaydı süren öğrenci" tanımı (`AdvisorAssignmentRules.IsEnrolledStatus`) senkronizasyonda ve atama listesinde kullanılmaya devam ediyor.
+
 - **Durum:** Raporda yoktu.
 - **Karar:**
   - Mezun, ilişiği kesilmiş veya OBİS'te pasif öğrenciye atama yapılamaz.
@@ -305,6 +311,8 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
   - Atamaları otomatik kapatmak öğrencileri sessizce danışmansız bırakırdı. Uyarıyla yöneticinin bilinçli olarak yeniden ataması daha güvenli.
 
 ### K-26 · Tekli ve toplu atama aynı işlem
+> **Geçersiz (6.2):** Uygulamadan atama yapılmıyor (K-146).
+
 - **Durum:** Rapordan (F11, Senaryo 5 adım 3–4).
 - **Karar:**
   - Tek öğrenci atamak, bir öğrencilik toplu atamadır; ikisi de aynı endpoint'i kullanır.
@@ -1090,6 +1098,19 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 - **Durum:** 6.1.
 - **Karar:** Mobilde PDF önbelleğe indirilir ve `expo-sharing` ile açılır (belgelerdeki yöntem). Dosya adına zaman damgası eklenir; böylece form güncellenince eski önbellek dosyası açılmaz. Yeni paket eklenmedi.
 - **Neden:** Belgelerle aynı deneyim; erişim token'ı bellekte olduğu için düz bağlantı kullanılamaz.
+
+### K-146 · Danışman atamaları yalnızca OBİS'ten; bölüm başkanı salt okunur görür
+- **Durum:** 6.2 (hocanın kararı, kullanıcı onaylı). Rapordaki F11 ve Senaryo 5'ten (yöneticinin atama yapması) bilinçli sapma. K-22, K-23, K-25 ve K-26 geçersiz oldu.
+- **Karar:**
+  - **Uç ve servis:** `POST /api/advisor-assignments` ve atama servisi kaldırıldı. Hiçbir rol uygulamadan danışman atayamaz ya da değiştiremez; uç 404 döner.
+  - **Bölüm başkanının ekranı:** "Danışman atamaları" ekranı salt okunur oldu. Kalanlar: öğrenci listesi, filtreler (danışmanı yok / danışmanı pasif), danışmanların öğrenci sayıları, atama geçmişi.
+  - **Senkronizasyon:** Her zaman OBİS kazanır. 6.2 öncesinde elle yapılmış atamalar, OBİS'teki danışmandan farklıysa ilk senkronizasyonda kapatılır ve OBİS'teki danışman atanır. Geçmiş silinmez; eski kayıtlar geçmişte "Elle (eski)" olarak görünür. Geliştirme veritabanında 2 elle atama bu şekilde OBİS'e döndü.
+  - **Kalkan filtre:** "OBİS'ten farklı" filtresi ve uyarısı kaldırıldı, çünkü artık bu durum oluşamaz. `Students.ObisAdvisorId` sütunu kaldı; OBİS'ten gelen bilgi olarak duruyor.
+  - **Veritabanı:** Migration yok. `AssignmentSource.Manual` değeri eski kayıtlar için enum'da kaldı; `AdvisorAssignment.Note` alanı da eski kayıtların notları için duruyor.
+  - **Danışman değişikliğinin sonuçları değişmedi:** Eski danışmanın açık randevuları iptal edilir, "danışmanınız değişti" ve "yeni öğrenci atandı" bildirimleri gider, eski notlar yeni danışmana salt okunur görünür. Hepsi senkronizasyonda olur.
+  - **Testler:** Bu sonuçları sınayan testler değişikliği `TestObis.ReassignAsync` ile kurar; bu yardımcı senkronizasyonun adımlarını aynı sırayla uygular.
+  - **Kabul testi:** Senaryo 5 "bölüm başkanı görür, kimse atama yapamaz" olarak yeniden yazıldı (53 kontrol).
+- **Neden:** Hoca: danışman ataması bölüm başkanının bu sistemden yapacağı bir iş değil; resmî atama OBİS'te. Sistemle OBİS'in farklı danışman göstermesi de böylece imkânsız hâle gelir (ilke 1: OBİS resmî verinin sahibi).
 
 ---
 

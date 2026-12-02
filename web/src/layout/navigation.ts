@@ -40,7 +40,7 @@ export const navigationByRole: Record<Role, NavItem[]> = {
   ],
   DepartmentAdmin: [
     { path: '/ogrenciler', label: 'Öğrenciler', icon: Users },
-    { path: '/danisman-atama', label: 'Danışman atama', icon: UserCog },
+    { path: '/danisman-atama', label: 'Danışman atamaları', icon: UserCog },
     { path: '/ayarlar', label: 'Bölüm ayarları', icon: Settings },
   ],
   SystemAdmin: [

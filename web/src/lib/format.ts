@@ -80,7 +80,8 @@ export const meetingTopicLabels: Record<MeetingTopic, string> = {
 /** Atamanın kaynağı: OBİS senkronizasyonu veya bölüm yetkilisinin elle ataması. */
 export const assignmentSourceLabels: Record<AssignmentSource, string> = {
   Obis: 'OBS',
-  Manual: 'Elle',
+  // 6.2 öncesinde bölüm yetkilisinin elle yaptığı atama; yalnızca geçmişte görünür
+  Manual: 'Elle (eski)',
 }
 
 /** "Doç. Dr. Ali Demir" */

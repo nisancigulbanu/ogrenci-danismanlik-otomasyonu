@@ -186,9 +186,7 @@ public class DocumentsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
     {
         var reviewed = await AddAsync(_seed.Mehmet, DocumentStatus.Reviewed);
         var pending = await AddAsync(_seed.Mehmet, DocumentStatus.Pending);
-        var admin = await TestUsers.ClientForAsync(fixture.Factory, "bolum.admin");
-        Assert.Equal(HttpStatusCode.OK, (await admin.PostAsJsonAsync("/api/advisor-assignments",
-            new AssignAdvisorRequest([_seed.Mehmet.Id], _seed.A2.Id, null), TestUsers.Json)).StatusCode);
+        await TestObis.ReassignAsync(fixture.Factory, [_seed.Mehmet.Id], _seed.A2.Id);   // OBİS'te danışman değişti
         var oldAdvisor = await TestUsers.ClientForAsync(fixture.Factory, AdvisorA1);
         var newAdvisor = await TestUsers.ClientForAsync(fixture.Factory, AdvisorA2);
 

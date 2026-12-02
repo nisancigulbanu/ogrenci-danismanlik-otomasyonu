@@ -4,10 +4,9 @@ import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { advisorAssignmentsApi, type AssignmentStudentParams } from '../../api/advisorAssignments'
 import { ApiError } from '../../api/client'
-import type { AdvisorListItem, AssignAdvisorResult, AssignmentState, AssignmentStudent, AssignmentSummary } from '../../api/types'
+import type { AssignmentState, AssignmentStudent, AssignmentSummary } from '../../api/types'
 import { Alert } from '../../components/Alert'
 import { Badge } from '../../components/Badge'
-import { Button } from '../../components/Button'
 import { Checkbox } from '../../components/Checkbox'
 import { PageHeader } from '../../components/PageHeader'
 import { Pagination } from '../../components/Pagination'
@@ -15,9 +14,8 @@ import { SearchInput } from '../../components/SearchInput'
 import { Select } from '../../components/Select'
 import { Spinner } from '../../components/Spinner'
 import tableStyles from '../../components/Table.module.css'
-import { advisorFullName, assignmentSourceLabels, formatDate, studentStatusLabels } from '../../lib/format'
+import { advisorFullName, formatDate, studentStatusLabels } from '../../lib/format'
 import { useDebouncedValue } from '../../lib/useDebouncedValue'
-import { AssignAdvisorDialog, type SelectedStudent } from './AssignAdvisorDialog'
 import styles from './AdvisorAssignmentPage.module.css'
 import { AssignmentHistoryDialog } from './AssignmentHistoryDialog'
 
@@ -28,7 +26,6 @@ const stateFilters: Record<string, { label: string; state: AssignmentState }> = 
   '': { label: 'Tümü', state: 'All' },
   'danismani-yok': { label: 'Danışmanı yok', state: 'Unassigned' },
   'danismani-pasif': { label: 'Danışmanı pasif', state: 'InactiveAdvisor' },
-  'obis-farkli': { label: "OBİS'ten farklı", state: 'ObisMismatch' },
 }
 
 const classOptions = [
@@ -36,23 +33,15 @@ const classOptions = [
   ...[1, 2, 3, 4].map((year) => ({ value: String(year), label: `${year}. sınıf` })),
 ]
 
-function toSelected(student: AssignmentStudent): SelectedStudent {
-  return {
-    id: student.id,
-    name: `${student.firstName} ${student.lastName}`,
-    studentNumber: student.studentNumber,
-    currentAdvisorId: student.assignment?.advisorId ?? null,
-  }
-}
-
 function headerDescription(summary: AssignmentSummary): string {
   const unassigned = summary.unassigned === 0 ? 'tüm öğrencilerin danışmanı var' : `${summary.unassigned} öğrencinin danışmanı yok`
   return `Bölümünüzdeki ${summary.totalStudents} öğrenci · ${unassigned}`
 }
 
 /**
- * Danışman atama ekranı (rapor F11, Senaryo 5; yalnızca bölüm yetkilisi). Tasarımı yok; öğrenci listesinin filtre ve tablo
- * yapısını izler. Öğrenciler sayfalar arasında seçilebilir; seçilenler tek seferde bir danışmana atanır.
+ * Danışman atamaları, salt okunur (yalnızca bölüm yetkilisi; 6.2). Atamalar yalnızca OBİS'ten gelir ve gece
+ * senkronizasyonuyla güncellenir; bu ekrandan atama yapılmaz (hocanın kararı, rapordaki F11'den sapma).
+ * Bölüm başkanı öğrencilerin danışmanlarını, danışmanı olmayan ya da danışmanı pasif öğrencileri ve atama geçmişini görür.
  * Filtreler adres çubuğunda tutulur.
  */
 export function AdvisorAssignmentPage() {
@@ -65,12 +54,7 @@ export function AdvisorAssignmentPage() {
 
   const [searchText, setSearchText] = useState(searchParams.get('ara') ?? '')
   const debouncedSearch = useDebouncedValue(searchText.trim())
-
-  // Seçim sayfa değişince korunur (Map: öğrenci Id → pencerede gösterilecek bilgi)
-  const [selected, setSelected] = useState<Map<number, SelectedStudent>>(new Map())
-  const [assignTarget, setAssignTarget] = useState<SelectedStudent[] | null>(null)
   const [historyStudentId, setHistoryStudentId] = useState<number | null>(null)
-  const [successMessage, setSuccessMessage] = useState<string | null>(null)
 
   const updateParams = (changes: Record<string, string>) => {
     setSearchParams(
@@ -113,35 +97,6 @@ export function AdvisorAssignmentPage() {
 
   const summary = query.data?.summary
   const pageRows = query.data?.items ?? []
-  const selectableRows = pageRows.filter((s) => s.canAssign)
-  const allOnPageSelected = selectableRows.length > 0 && selectableRows.every((s) => selected.has(s.id))
-
-  const toggle = (student: AssignmentStudent) => {
-    setSelected((current) => {
-      const next = new Map(current)
-      if (next.has(student.id)) next.delete(student.id)
-      else next.set(student.id, toSelected(student))
-      return next
-    })
-  }
-
-  const togglePage = () => {
-    setSelected((current) => {
-      const next = new Map(current)
-      for (const student of selectableRows) {
-        if (allOnPageSelected) next.delete(student.id)
-        else next.set(student.id, toSelected(student))
-      }
-      return next
-    })
-  }
-
-  const onAssigned = (result: AssignAdvisorResult, advisor: AdvisorListItem) => {
-    const unchanged = result.unchanged > 0 ? ` ${result.unchanged} öğrenci zaten bu danışmandaydı.` : ''
-    setSuccessMessage(`Atama tamamlandı: ${result.assigned} öğrenci → ${advisorFullName(advisor)}.${unchanged}`)
-    setSelected(new Map())
-    setAssignTarget(null)
-  }
 
   const advisorFilterOptions = [
     { value: '', label: 'Tümü' },
@@ -151,31 +106,19 @@ export function AdvisorAssignmentPage() {
 
   return (
     <>
-      <PageHeader title="Danışman atama" description={summary ? headerDescription(summary) : undefined} />
+      <PageHeader title="Danışman atamaları" description={summary ? headerDescription(summary) : undefined} />
 
-      {successMessage ? (
-        <div className={styles.notice}>
-          <Alert variant="info">{successMessage}</Alert>
-        </div>
-      ) : null}
+      <div className={styles.notice}>
+        <Alert variant="info">
+          Danışman atamaları OBİS'ten gelir ve her gece güncellenir; bu ekrandan atama yapılmaz. Bir öğrencinin danışmanı
+          değişecekse değişiklik OBİS'te yapılır.
+        </Alert>
+      </div>
 
-      {summary && summary.obisMismatch > 0 && stateKey !== 'obis-farkli' ? (
-        <div className={styles.notice}>
-          <Alert>
-            <span>
-              OBİS ile uyuşmayan {summary.obisMismatch} atama var: bu öğrencilerin danışmanı elle değiştirilmiş, OBİS'te farklı danışman
-              görünüyor.{' '}
-            </span>
-            <button type="button" className={styles.linkButton} onClick={() => updateParams({ durum: 'obis-farkli' })}>
-              Göster
-            </button>
-          </Alert>
-        </div>
-      ) : null}
       {summary && summary.inactiveAdvisor > 0 && stateKey !== 'danismani-pasif' ? (
         <div className={styles.notice}>
           <Alert>
-            <span>{summary.inactiveAdvisor} öğrencinin danışmanı OBİS'te pasif; yeni danışman atanmalı. </span>
+            <span>{summary.inactiveAdvisor} öğrencinin danışmanı OBİS'te pasif; OBİS'te yeni danışman atanmalı. </span>
             <button type="button" className={styles.linkButton} onClick={() => updateParams({ durum: 'danismani-pasif' })}>
               Göster
             </button>
@@ -215,24 +158,6 @@ export function AdvisorAssignmentPage() {
       </section>
 
       <section className={styles.tableCard}>
-        <div className={styles.selectionBar} aria-live="polite">
-          {selected.size > 0 ? (
-            <>
-              <span className={styles.selectionCount}>{selected.size} öğrenci seçildi</span>
-              <div className={styles.selectionActions}>
-                <Button type="button" variant="secondary" onClick={() => setSelected(new Map())}>
-                  Seçimi temizle
-                </Button>
-                <Button type="button" onClick={() => setAssignTarget([...selected.values()])} disabled={advisorsQuery.isPending}>
-                  Danışmana ata
-                </Button>
-              </div>
-            </>
-          ) : (
-            <span className={styles.muted}>Toplu atama için öğrencileri seçin; seçim sayfalar arasında korunur.</span>
-          )}
-        </div>
-
         {query.isError ? (
           <div className={styles.message}>
             <Alert>{query.error instanceof ApiError ? query.error.message : 'Öğrenci listesi yüklenemedi.'}</Alert>
@@ -247,51 +172,28 @@ export function AdvisorAssignmentPage() {
               <table className={tableStyles.table}>
                 <thead>
                   <tr className={tableStyles.groupHeader}>
-                    <th className={tableStyles.groupObs} aria-hidden="true" />
-                    <th colSpan={4} className={tableStyles.groupObs} scope="colgroup">
+                    <th colSpan={6} className={tableStyles.groupObs} scope="colgroup">
                       <span className={tableStyles.groupLabel}>
                         <Lock size={13} aria-hidden="true" /> OBS'den gelen bilgiler
                       </span>
                     </th>
-                    <th colSpan={4} className={`${tableStyles.groupAdvising} ${tableStyles.divider}`} scope="colgroup">
-                      Danışman ataması
-                    </th>
+                    <th className={`${tableStyles.groupAdvising} ${tableStyles.divider}`} aria-hidden="true" />
                   </tr>
                   <tr>
-                    <th scope="col" className={styles.checkCell}>
-                      <input
-                        type="checkbox"
-                        className={styles.check}
-                        aria-label="Bu sayfadaki öğrencilerin tümünü seç"
-                        checked={allOnPageSelected}
-                        disabled={selectableRows.length === 0}
-                        onChange={togglePage}
-                      />
-                    </th>
                     <th scope="col">Öğrenci no</th>
                     <th scope="col">Ad soyad</th>
                     <th scope="col">Sınıf</th>
                     <th scope="col">Öğrenim durumu</th>
-                    <th scope="col" className={tableStyles.divider}>
-                      Danışman
-                    </th>
+                    <th scope="col">Danışman</th>
                     <th scope="col">Atama tarihi</th>
-                    <th scope="col">Kaynak</th>
-                    <th scope="col">
+                    <th scope="col" className={tableStyles.divider}>
                       <span className="visually-hidden">İşlem</span>
                     </th>
                   </tr>
                 </thead>
                 <tbody>
                   {pageRows.map((student) => (
-                    <AssignmentRow
-                      key={student.id}
-                      student={student}
-                      checked={selected.has(student.id)}
-                      onToggle={() => toggle(student)}
-                      onAssign={() => setAssignTarget([toSelected(student)])}
-                      onHistory={() => setHistoryStudentId(student.id)}
-                    />
+                    <AssignmentRow key={student.id} student={student} onHistory={() => setHistoryStudentId(student.id)} />
                   ))}
                 </tbody>
               </table>
@@ -307,14 +209,6 @@ export function AdvisorAssignmentPage() {
         )}
       </section>
 
-      {assignTarget ? (
-        <AssignAdvisorDialog
-          students={assignTarget}
-          advisors={advisors}
-          onClose={() => setAssignTarget(null)}
-          onAssigned={onAssigned}
-        />
-      ) : null}
       {historyStudentId !== null ? (
         <AssignmentHistoryDialog studentId={historyStudentId} onClose={() => setHistoryStudentId(null)} />
       ) : null}
@@ -322,33 +216,11 @@ export function AdvisorAssignmentPage() {
   )
 }
 
-function AssignmentRow({
-  student,
-  checked,
-  onToggle,
-  onAssign,
-  onHistory,
-}: {
-  student: AssignmentStudent
-  checked: boolean
-  onToggle: () => void
-  onAssign: () => void
-  onHistory: () => void
-}) {
+function AssignmentRow({ student, onHistory }: { student: AssignmentStudent; onHistory: () => void }) {
   const fullName = `${student.firstName} ${student.lastName}`
   const assignment = student.assignment
   return (
     <tr>
-      <td className={styles.checkCell}>
-        <input
-          type="checkbox"
-          className={styles.check}
-          aria-label={`Seç: ${fullName}`}
-          checked={checked}
-          disabled={!student.canAssign}
-          onChange={onToggle}
-        />
-      </td>
       <td className={tableStyles.numeric}>{student.studentNumber}</td>
       <td className={`${tableStyles.strong} ${styles.nowrap}`}>{fullName}</td>
       <td>{student.classYear}</td>
@@ -357,49 +229,26 @@ function AssignmentRow({
           {student.isActive ? studentStatusLabels[student.status] : "OBİS'te pasif"}
         </Badge>
       </td>
-      <td className={tableStyles.divider}>
+      <td>
         {assignment ? (
-          <div className={styles.advisorCell}>
-            <span className={styles.advisorName}>
-              {assignment.advisorName}
-              {!assignment.advisorIsActive ? (
-                <>
-                  {' '}
-                  <Badge tone="warning">Danışman pasif</Badge>
-                </>
-              ) : null}
-            </span>
-            {student.obisAdvisorName ? (
-              <span className={styles.obisHint}>
-                <Badge tone="warning">OBİS'ten farklı</Badge>
-                <span>OBİS'te: {student.obisAdvisorName}</span>
-              </span>
+          <span className={styles.advisorName}>
+            {assignment.advisorName}
+            {!assignment.advisorIsActive ? (
+              <>
+                {' '}
+                <Badge tone="warning">Danışman pasif</Badge>
+              </>
             ) : null}
-          </div>
+          </span>
         ) : (
           <Badge tone="warning">Danışman yok</Badge>
         )}
       </td>
       <td className={`${tableStyles.numeric} ${styles.nowrap}`}>{assignment ? formatDate(assignment.startDate) : '—'}</td>
-      <td>
-        {assignment ? (
-          <Badge tone={assignment.source === 'Manual' ? 'info' : 'neutral'}>{assignmentSourceLabels[assignment.source]}</Badge>
-        ) : (
-          '—'
-        )}
-      </td>
-      <td>
-        <div className={styles.rowActions}>
-          {student.canAssign ? (
-            <button type="button" className={styles.linkButton} onClick={onAssign}>
-              {assignment ? 'Değiştir' : 'Ata'}
-              <span className="visually-hidden">: {fullName}</span>
-            </button>
-          ) : null}
-          <button type="button" className={styles.linkButton} onClick={onHistory}>
-            Geçmiş<span className="visually-hidden">: {fullName}</span>
-          </button>
-        </div>
+      <td className={tableStyles.divider}>
+        <button type="button" className={styles.linkButton} onClick={onHistory}>
+          Geçmiş<span className="visually-hidden">: {fullName}</span>
+        </button>
       </td>
     </tr>
   )

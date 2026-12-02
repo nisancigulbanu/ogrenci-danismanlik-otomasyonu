@@ -7,29 +7,18 @@ using OgrenciDanismanlik.Domain;
 namespace OgrenciDanismanlik.Api.Controllers;
 
 /// <summary>
-/// Danışman atama (rapor F11, Senaryo 5): yalnızca bölüm yetkilisi, yalnızca kendi bölümü.
-/// Asıl kurallar (bölüm sınırı, tek aktif atama, hepsi-ya-da-hiçbiri) AdvisorAssignmentService'tedir.
+/// Danışman atamaları, salt okunur (6.2): atamalar yalnızca OBİS'ten gelir, bu uygulamadan yapılamaz ya da değiştirilemez
+/// (rapordaki F11 / Senaryo 5'ten bilinçli sapma, hocanın kararı). Bölüm yetkilisi yalnızca kendi bölümünü görür.
 /// Not: sınıf ve metot üzerindeki [Authorize] nitelikleri VE ile birleştiği için roller her metotta ayrı yazılır.
 /// </summary>
 public class AdvisorAssignmentsController(IAdvisorAssignmentService assignments) : ApiControllerBase
 {
-    /// <summary>Atama ekranı öğrenci listesi: aktif danışman, kaynak (OBS/elle) ve OBİS ile uyuşmazlık bilgisi.</summary>
+    /// <summary>Atamalar ekranı öğrenci listesi: aktif danışman ve atamanın başlangıcı.</summary>
     [HttpGet("api/advisor-assignments/students")]
     [Authorize(Roles = Roles.DepartmentAdmin)]
     public async Task<ActionResult<AssignmentStudentList>> Students(
         [FromQuery] AssignmentStudentQuery query, CancellationToken cancellationToken) =>
         FromResult(await assignments.ListStudentsAsync(query, cancellationToken));
-
-    /// <summary>
-    /// Seçilen öğrencileri bir danışmana atar (tek öğrenci için de aynı endpoint). Mevcut atamalar kapatılır,
-    /// yenileri açılır. Bir öğrenci bile geçersizse hiçbir atama yapılmaz.
-    /// </summary>
-    [HttpPost("api/advisor-assignments")]
-    [Authorize(Roles = Roles.DepartmentAdmin)]
-    [ProducesResponseType<AssignAdvisorResult>(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<ActionResult<AssignAdvisorResult>> Assign(AssignAdvisorRequest request, CancellationToken cancellationToken) =>
-        FromResult(await assignments.AssignAsync(request, cancellationToken));
 
     /// <summary>
     /// Öğrencinin danışman atama geçmişi (aktif atama önce, sonra en yeniden eskiye). Bölüm yetkilisi (kendi bölümü) ve

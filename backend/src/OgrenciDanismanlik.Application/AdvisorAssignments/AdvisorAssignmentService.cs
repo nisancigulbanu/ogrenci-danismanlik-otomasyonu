@@ -1,8 +1,6 @@
 using Microsoft.EntityFrameworkCore;
-using OgrenciDanismanlik.Application.Appointments;
 using OgrenciDanismanlik.Application.Auditing;
 using OgrenciDanismanlik.Application.Common;
-using OgrenciDanismanlik.Application.Notifications;
 using OgrenciDanismanlik.Application.Students;
 using OgrenciDanismanlik.Domain;
 using OgrenciDanismanlik.Domain.Entities;
@@ -14,30 +12,21 @@ public interface IAdvisorAssignmentService
 {
     Task<ServiceResult<PagedResult<AdvisorListItem>>> ListAdvisorsAsync(AdvisorListQuery query, CancellationToken cancellationToken = default);
     Task<ServiceResult<AssignmentStudentList>> ListStudentsAsync(AssignmentStudentQuery query, CancellationToken cancellationToken = default);
-    Task<ServiceResult<AssignAdvisorResult>> AssignAsync(AssignAdvisorRequest request, CancellationToken cancellationToken = default);
     Task<ServiceResult<AssignmentHistory>> GetHistoryAsync(int studentId, CancellationToken cancellationToken = default);
 }
 
-/// <summary>Danışman ataması değişen bir öğrenci ("Danışmanınız değişti" bildirimi buradan üretilir).</summary>
-public sealed record AssignmentChange(int StudentId, int? PreviousAdvisorId, int NewAdvisorId);
-
 /// <summary>
-/// Danışman atama (rapor F11, Senaryo 5). Yalnızca bölüm yetkilisi, yalnızca kendi bölümünün öğrenci ve danışmanları için.
-/// - Tek aktif atama: danışman değişince eski atama EndDate ile kapatılır (silinmez), yenisi açılır. Veritabanındaki
-///   filtreli unique index de bunu korur.
-/// - Toplu atama "hepsi ya da hiçbiri"dir: bir öğrenci bile geçersizse hiçbir değişiklik yapılmaz.
-/// - Elle yapılan atama (Manual) OBİS senkronizasyonunca geri alınmaz; farklılık "OBİS ile uyuşmayan" filtresinde görünür.
+/// Danışman atamaları, salt okunur (6.2). Atamalar yalnızca OBİS'ten gelir (ObisSyncService); bu uygulamada hiçbir rol
+/// atama yapamaz ya da değiştiremez. Bölüm yetkilisi kendi bölümünün öğrencilerini, danışmanlarını ve atama geçmişini görür.
+/// Tek aktif atama kuralı senkronizasyonda uygulanır; veritabanındaki filtreli unique index de bunu korur.
 /// </summary>
 public class AdvisorAssignmentService(
     IApplicationDbContext db,
     IStudentAccessPolicy accessPolicy,
     ICurrentUser currentUser,
-    IAuditLogger audit,
-    IAppClock clock,
-    INotifier notifier) : IAdvisorAssignmentService
+    IAuditLogger audit) : IAdvisorAssignmentService
 {
     private const int MaxPageSize = 100;
-    private const int MaxListedStudentNumbers = 10;
 
     public async Task<ServiceResult<PagedResult<AdvisorListItem>>> ListAdvisorsAsync(
         AdvisorListQuery query, CancellationToken cancellationToken = default)
@@ -90,12 +79,12 @@ public class AdvisorAssignmentService(
 
         // Bölüm yetkilisi için erişim politikası kendi bölümünün öğrencilerini döndürür
         var all = accessPolicy.VisibleStudents().AsNoTracking();
-        // AdvisorAssignmentRules.IsEnrolledStatus ile aynı liste (EF sorguya çevirebilsin diye açık yazılır)
-        var assignable = all.Where(s => s.IsActive && (s.Status == StudentStatus.Active || s.Status == StudentStatus.Frozen
+        // Bölümle kaydı süren öğrenciler: AdvisorAssignmentRules.IsEnrolledStatus ile aynı liste (EF sorguya çevirebilsin diye açık yazılır)
+        var enrolled = all.Where(s => s.IsActive && (s.Status == StudentStatus.Active || s.Status == StudentStatus.Frozen
             || s.Status == StudentStatus.Erasmus || s.Status == StudentStatus.Farabi || s.Status == StudentStatus.Mevlana
             || s.Status == StudentStatus.DisciplinarySuspension));
 
-        var students = query.IncludeInactive ? all : assignable;
+        var students = query.IncludeInactive ? all : enrolled;
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
             var term = query.Search.Trim();
@@ -129,139 +118,20 @@ public class AdvisorAssignmentService(
                     .Select(a => new CurrentAssignment(
                         a.Id, a.AdvisorId, a.Advisor.Title + " " + a.Advisor.FirstName + " " + a.Advisor.LastName,
                         a.Advisor.IsActive, a.StartDate, a.Source))
-                    .FirstOrDefault(),
-                s.ObisAdvisorId,
-                ObisAdvisorName = s.ObisAdvisor == null
-                    ? null
-                    : s.ObisAdvisor.Title + " " + s.ObisAdvisor.FirstName + " " + s.ObisAdvisor.LastName
+                    .FirstOrDefault()
             })
             .ToListAsync(cancellationToken);
 
         var items = rows.Select(r => new AssignmentStudentItem(
-                r.Id, r.StudentNumber, r.FirstName, r.LastName, r.ClassYear, r.Status, r.IsActive, r.Assignment,
-                r.Assignment is not null && r.ObisAdvisorId is not null && r.ObisAdvisorId != r.Assignment.AdvisorId
-                    ? r.ObisAdvisorName
-                    : null,
-                AdvisorAssignmentRules.IsStudentAssignable(r.IsActive, r.Status)))
+                r.Id, r.StudentNumber, r.FirstName, r.LastName, r.ClassYear, r.Status, r.IsActive, r.Assignment))
             .ToList();
 
         var summary = new AssignmentSummary(
-            await assignable.CountAsync(cancellationToken),
-            await ApplyState(assignable, AssignmentState.Unassigned).CountAsync(cancellationToken),
-            await ApplyState(assignable, AssignmentState.InactiveAdvisor).CountAsync(cancellationToken),
-            await ApplyState(assignable, AssignmentState.ObisMismatch).CountAsync(cancellationToken));
+            await enrolled.CountAsync(cancellationToken),
+            await ApplyState(enrolled, AssignmentState.Unassigned).CountAsync(cancellationToken),
+            await ApplyState(enrolled, AssignmentState.InactiveAdvisor).CountAsync(cancellationToken));
 
         return ServiceResult<AssignmentStudentList>.Ok(new AssignmentStudentList(items, totalCount, page, pageSize, summary));
-    }
-
-    public async Task<ServiceResult<AssignAdvisorResult>> AssignAsync(
-        AssignAdvisorRequest request, CancellationToken cancellationToken = default)
-    {
-        if (DepartmentId() is not { } departmentId)
-        {
-            return Forbidden<AssignAdvisorResult>();
-        }
-        if (AdvisorAssignmentRules.ValidateRequest(request) is { } error)
-        {
-            return Fail<AssignAdvisorResult>(ServiceError.Validation, error);
-        }
-
-        // Başka bölümün danışmanı "bulunamadı" döner; varlığı da açığa çıkmaz
-        var advisor = await db.Advisors.AsNoTracking()
-            .SingleOrDefaultAsync(a => a.Id == request.AdvisorId && a.DepartmentId == departmentId, cancellationToken);
-        if (advisor is null)
-        {
-            return Fail<AssignAdvisorResult>(ServiceError.NotFound, "Danışman bulunamadı.");
-        }
-        if (!advisor.IsActive)
-        {
-            return Fail<AssignAdvisorResult>(ServiceError.Validation, "Pasif danışmana atama yapılamaz.");
-        }
-
-        var students = await accessPolicy.VisibleStudents()
-            .Where(s => request.StudentIds.Contains(s.Id))
-            .Select(s => new
-            {
-                s.Id, s.StudentNumber, s.IsActive, s.Status,
-                Active = s.AdvisorAssignments.FirstOrDefault(a => a.EndDate == null)
-            })
-            .ToListAsync(cancellationToken);
-        if (students.Count != request.StudentIds.Count)
-        {
-            return Fail<AssignAdvisorResult>(ServiceError.NotFound, "Seçilen öğrencilerden bazıları bulunamadı.");
-        }
-
-        var blocked = students.Where(s => !AdvisorAssignmentRules.IsStudentAssignable(s.IsActive, s.Status))
-            .Select(s => s.StudentNumber).Order().ToList();
-        if (blocked.Count > 0)
-        {
-            return Fail<AssignAdvisorResult>(ServiceError.Validation,
-                $"Mezun, ilişiği kesilmiş veya OBİS'te pasif öğrencilere danışman atanamaz: {FormatNumbers(blocked)}. Hiçbir atama yapılmadı.");
-        }
-
-        var today = clock.Today;
-        var note = AdvisorAssignmentRules.NormalizeNote(request.Note);
-        var changes = new List<AssignmentChange>();
-        var unchanged = 0;
-
-        // Eski atamaları kapatmak ve yenilerini açmak tek transaction'dır: ya hepsi olur ya hiçbiri
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        try
-        {
-            var toCreate = new List<AdvisorAssignment>();
-            foreach (var student in students)
-            {
-                var current = student.Active;
-                switch (AdvisorAssignmentRules.Decide(current?.AdvisorId, advisor.Id))
-                {
-                    case AssignmentDecision.Unchanged:
-                        unchanged++;
-                        continue;
-                    case AssignmentDecision.Reassign:
-                        // Sorgu izlemeli (tracking) olduğu için kayıt EF tarafından izleniyor; EndDate değişikliği kaydedilir
-                        current!.EndDate = AdvisorAssignmentRules.ChangeDate(current.StartDate, today);
-                        break;
-                }
-
-                toCreate.Add(new AdvisorAssignment
-                {
-                    StudentId = student.Id,
-                    AdvisorId = advisor.Id,
-                    StartDate = AdvisorAssignmentRules.ChangeDate(current?.StartDate, today),
-                    Source = AssignmentSource.Manual,
-                    Note = note
-                });
-                changes.Add(new AssignmentChange(student.Id, current?.AdvisorId, advisor.Id));
-            }
-
-            // Önce eskiler kapatılır, sonra yeniler eklenir; aksi halde "tek aktif atama" index'i ihlal edilir
-            await db.SaveChangesAsync(cancellationToken);
-            db.AdvisorAssignments.AddRange(toCreate);
-            await db.SaveChangesAsync(cancellationToken);
-
-            // Eski danışmanla olan başlamamış açık talepler ve onaylı randevular iptal edilir (3.1); öğrenci yeni danışmanından randevu alır
-            var reassigned = changes.Where(c => c.PreviousAdvisorId is not null).Select(c => c.StudentId).ToList();
-            IReadOnlyDictionary<int, int> cancelled = new Dictionary<int, int>();
-            if (reassigned.Count > 0)
-            {
-                cancelled = await AppointmentQueries.CancelForEndedAssignmentsAsync(db, reassigned, clock.LocalNow, clock.UtcNow, cancellationToken);
-            }
-
-            // Öğrenciye "danışmanınız değişti", yeni danışmana gün içi "yeni öğrenci atandı" özeti (aynı transaction)
-            await notifier.AdvisorsChangedAsync(
-                changes.Select(c => new AdvisorChange(c.StudentId, c.PreviousAdvisorId, c.NewAdvisorId)).ToList(), cancelled, cancellationToken);
-            await db.SaveChangesAsync(cancellationToken);
-
-            await transaction.CommitAsync(cancellationToken);
-        }
-        catch (DbUpdateException)
-        {
-            // Aynı anda başka bir yönetici aynı öğrenciye atama yaptıysa unique index ihlali olur
-            return Fail<AssignAdvisorResult>(ServiceError.Conflict,
-                "Seçilen öğrencilerden birinin ataması bu sırada başka biri tarafından değiştirildi. Listeyi yenileyip tekrar deneyin.");
-        }
-
-        return ServiceResult<AssignAdvisorResult>.Ok(new AssignAdvisorResult(changes.Count, unchanged));
     }
 
     public async Task<ServiceResult<AssignmentHistory>> GetHistoryAsync(int studentId, CancellationToken cancellationToken = default)
@@ -305,25 +175,18 @@ public class AdvisorAssignmentService(
     {
         AssignmentState.Unassigned => students.Where(s => !s.AdvisorAssignments.Any(a => a.EndDate == null)),
         AssignmentState.InactiveAdvisor => students.Where(s => s.AdvisorAssignments.Any(a => a.EndDate == null && !a.Advisor.IsActive)),
-        AssignmentState.ObisMismatch => students.Where(s =>
-            s.ObisAdvisorId != null && s.AdvisorAssignments.Any(a => a.EndDate == null && a.AdvisorId != s.ObisAdvisorId)),
         _ => students
     };
 
-    /// <summary>Yalnızca bölümü tanımlı bölüm yetkilisi atama işlemlerine erişir.</summary>
+    /// <summary>Atama listelerini yalnızca bölümü tanımlı bölüm yetkilisi görür.</summary>
     private int? DepartmentId() =>
         currentUser.IsInRole(Roles.DepartmentAdmin) ? currentUser.DepartmentId : null;
 
     private static (int Page, int PageSize) Paging(int page, int pageSize) =>
         (Math.Max(1, page), Math.Clamp(pageSize, 1, MaxPageSize));
 
-    private static string FormatNumbers(IReadOnlyList<string> numbers) =>
-        numbers.Count <= MaxListedStudentNumbers
-            ? string.Join(", ", numbers)
-            : $"{string.Join(", ", numbers.Take(MaxListedStudentNumbers))} ve {numbers.Count - MaxListedStudentNumbers} öğrenci daha";
-
     private static ServiceResult<T> Forbidden<T>() =>
-        Fail<T>(ServiceError.Forbidden, "Danışman atama işlemlerini yalnızca bölüm yetkilisi yapabilir.");
+        Fail<T>(ServiceError.Forbidden, "Danışman atamalarını yalnızca bölüm yetkilisi görebilir.");
 
     private static ServiceResult<T> Fail<T>(ServiceError error, string message) => ServiceResult<T>.Fail(error, message);
 }

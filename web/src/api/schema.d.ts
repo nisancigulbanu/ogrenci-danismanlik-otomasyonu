@@ -174,60 +174,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/advisor-assignments": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["AssignAdvisorRequest"];
-                    "text/json": components["schemas"]["AssignAdvisorRequest"];
-                    "application/*+json": components["schemas"]["AssignAdvisorRequest"];
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "text/plain": components["schemas"]["AssignAdvisorResult"];
-                        "application/json": components["schemas"]["AssignAdvisorResult"];
-                        "text/json": components["schemas"]["AssignAdvisorResult"];
-                    };
-                };
-                /** @description Conflict */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "text/plain": components["schemas"]["ProblemDetails"];
-                        "application/json": components["schemas"]["ProblemDetails"];
-                        "text/json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/students/{studentId}/advisor-assignments": {
         parameters: {
             query?: never;
@@ -2710,18 +2656,6 @@ export interface components {
         AppointmentStatus: "Pending" | "Proposed" | "Approved" | "Rejected" | "Cancelled" | "Completed" | "NoShow";
         /** @enum {unknown} */
         AppointmentView: "All" | "Pending" | "Proposed" | "Upcoming" | "Outcome" | "Past";
-        AssignAdvisorRequest: {
-            studentIds: number[];
-            /** Format: int32 */
-            advisorId: number;
-            note: null | string;
-        };
-        AssignAdvisorResult: {
-            /** Format: int32 */
-            assigned: number;
-            /** Format: int32 */
-            unchanged: number;
-        };
         AssignmentHistory: {
             /** Format: int32 */
             studentId: number;
@@ -2746,7 +2680,7 @@ export interface components {
         /** @enum {unknown} */
         AssignmentSource: "Obis" | "Manual";
         /** @enum {unknown} */
-        AssignmentState: "All" | "Unassigned" | "InactiveAdvisor" | "ObisMismatch";
+        AssignmentState: "All" | "Unassigned" | "InactiveAdvisor";
         AssignmentStudentItem: {
             /** Format: int32 */
             id: number;
@@ -2758,8 +2692,6 @@ export interface components {
             status: components["schemas"]["StudentStatus"];
             isActive: boolean;
             assignment: null | components["schemas"]["CurrentAssignment"];
-            obisAdvisorName: null | string;
-            canAssign: boolean;
         };
         AssignmentStudentList: {
             items: components["schemas"]["AssignmentStudentItem"][];
@@ -2778,8 +2710,6 @@ export interface components {
             unassigned: number;
             /** Format: int32 */
             inactiveAdvisor: number;
-            /** Format: int32 */
-            obisMismatch: number;
         };
         AuthResponse: {
             accessToken: string;

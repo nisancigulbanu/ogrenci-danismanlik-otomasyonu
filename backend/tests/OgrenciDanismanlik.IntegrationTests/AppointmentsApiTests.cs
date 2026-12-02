@@ -345,7 +345,7 @@ public class AppointmentsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
             await db.SaveChangesAsync();
             db.AdvisorAssignments.Add(new AdvisorAssignment
             {
-                StudentId = _seed.Elif.Id, AdvisorId = _seed.A2.Id, StartDate = Today, Source = AssignmentSource.Manual
+                StudentId = _seed.Elif.Id, AdvisorId = _seed.A2.Id, StartDate = Today, Source = AssignmentSource.Obis
             });
             await db.SaveChangesAsync();
         }
@@ -366,12 +366,10 @@ public class AppointmentsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
         var approved = await AddAsync(_seed.Elif, Future[1], AppointmentStatus.Approved);
         var completed = await AddAsync(_seed.Elif, PastSlot(daysAgo: 3), AppointmentStatus.Completed);
         var untouched = await AddAsync(_seed.Mehmet, Future[2], AppointmentStatus.Approved);
-        var admin = await TestUsers.ClientForAsync(fixture.Factory, "bolum.admin");
 
-        var response = await admin.PostAsJsonAsync("/api/advisor-assignments",
-            new AssignAdvisorRequest([_seed.Elif.Id], _seed.A2.Id, null), TestUsers.Json);
+        // Danışman değişikliği OBİS senkronizasyonuyla gelir (6.2)
+        await TestObis.ReassignAsync(fixture.Factory, [_seed.Elif.Id], _seed.A2.Id);
 
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         await using var db = fixture.CreateContext();
         var byId = await db.Appointments.ToDictionaryAsync(a => a.Id);
         Assert.Equal(AppointmentStatus.Cancelled, byId[pending].Status);

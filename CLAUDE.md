@@ -25,7 +25,7 @@
 
 `Student`, `Advisor`, `DepartmentAdmin` (bölüm yetkilisi), `SystemAdmin`. Yetki tablosu raporun Bölüm 4'ündedir.
 
-Öğrenci verisine erişim (`IStudentAccessPolicy`; öğrenci verisi sunan her servis bunu kullanır): öğrenci yalnızca kendisi; danışman yalnızca **aktif** atanmış öğrencileri; bölüm yetkilisi (bölüm başkanı) kendi bölümünün tüm öğrencileri için danışmanın gördüğü her şeyi **salt okunur** görür (liste, detay, görüşme notları, danışman geçmişi, uyarılar, randevular, belgeler; yazma işlemleri danışmanda); sistem yöneticisi öğrenci verisi görmez.
+Öğrenci verisine erişim (`IStudentAccessPolicy`; öğrenci verisi sunan her servis bunu kullanır): öğrenci yalnızca kendisi; danışman yalnızca **aktif** atanmış öğrencileri; bölüm yetkilisi (bölüm başkanı) kendi bölümünün tüm öğrencileri için danışmanın gördüğü her şeyi **salt okunur** görür (liste, detay, görüşme notları, danışman geçmişi, uyarılar, randevular, belgeler; yazma işlemleri danışmanda); sistem yöneticisi öğrenci verisi görmez. **Danışman atamaları yalnızca OBİS'ten gelir**; uygulamada hiçbir rol atama yapamaz, bölüm başkanı atamaları salt okunur görür (K-146). Bölüm başkanının yazabildiği tek yer bölüm ayarlarıdır (GANO eşiği, burs puanlaması).
 
 ## Teknoloji ve klasör yapısı
 
@@ -80,12 +80,12 @@ npm run lint && npm run typecheck          # oxlint + tsc
 npm run api:types                          # web'deki openapi-typescript ile src/api/schema.d.ts
 
 # Kabul testi (depo kökünden; API çalışırken, YENİ demo veritabanında — veriyi değiştirir)
-python tools/kabul-testi/senaryolar.py    # Senaryo 1–7, 56 kontrol (sahte OBİS servisi de çalışıyor olmalı)
+python tools/kabul-testi/senaryolar.py    # Senaryo 1–7, 53 kontrol (sahte OBİS servisi de çalışıyor olmalı)
 ```
 
 ## Test beklentileri
 
-- **İş kuralları için birim testi (xUnit):** danışman atama (aynı anda tek aktif atama), uyarı kuralı (GANO eşiği), bölüm ayarları, burs puanı, randevu çakışması. Ders listesi, not, devamsızlık ve müfredat kapsam dışıdır (5.9, K-137).
+- **İş kuralları için birim testi (xUnit):** danışman ataması (OBİS senkronizasyonunda aynı anda tek aktif atama), uyarı kuralı (GANO eşiği), bölüm ayarları, burs puanı, randevu çakışması. Ders listesi, not, devamsızlık ve müfredat kapsam dışıdır (5.9, K-137).
 - **Yetki testleri (WebApplicationFactory):** her rol yalnızca izinli veriye erişir; ör. bir danışman başka danışmanın öğrencisini göremez, öğrenci paylaşılmamış görüşme notunu göremez.
 - Yeni bir iş kuralı veya endpoint eklerken ilgili testi de ekle.
 

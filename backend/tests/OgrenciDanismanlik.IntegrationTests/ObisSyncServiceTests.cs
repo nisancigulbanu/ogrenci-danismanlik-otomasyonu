@@ -113,7 +113,7 @@ public class ObisSyncServiceTests(TestDatabaseFixture fixture) : IAsyncLifetime
         await RunSyncAsync(BaseSnapshot());
         await using (var db = fixture.CreateContext())
         {
-            // S2'nin ataması elle yapılmış olsun: normalde senkronizasyon elle atamaya dokunmaz
+            // S2'nin ataması 6.2 öncesinde elle yapılmış olsun: bölümden ayrılınca o da kapanır
             await db.AdvisorAssignments.Where(a => a.Student.StudentNumber == "S2")
                 .ExecuteUpdateAsync(u => u.SetProperty(a => a.Source, AssignmentSource.Manual));
         }
@@ -231,26 +231,30 @@ public class ObisSyncServiceTests(TestDatabaseFixture fixture) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Manual_assignment_is_kept_when_obis_differs()
+    public async Task Old_manual_assignment_is_replaced_by_obis_advisor()
     {
+        // 6.2: atamalar yalnızca OBİS'ten gelir; önceden elle yapılmış atama korunmaz
         await RunSyncAsync(BaseSnapshot());
         await ManuallyReassignAsync("S1", "A2");
 
-        // OBİS hâlâ A1 diyor: elle atama kazanır, yalnızca OBİS'teki danışman kaydedilir
+        // OBİS hâlâ A1 diyor: elle atama kapatılır, OBİS'teki danışman yeniden atanır
         var result = await RunSyncAsync(BaseSnapshot());
 
         Assert.True(result.Succeeded);
         await using var db = fixture.CreateContext();
-        var active = await db.AdvisorAssignments.Include(a => a.Advisor).SingleAsync(a => a.Student.StudentNumber == "S1" && a.EndDate == null);
-        Assert.Equal("A2", active.Advisor.StaffCode);
-        Assert.Equal(AssignmentSource.Manual, active.Source);
-        Assert.Equal(2, await db.AdvisorAssignments.CountAsync(a => a.Student.StudentNumber == "S1"));
-        var s1 = await db.Students.Include(s => s.ObisAdvisor).SingleAsync(s => s.StudentNumber == "S1");
-        Assert.Equal("A1", s1.ObisAdvisor!.StaffCode);                   // uyuşmazlık listesi buradan hesaplanır
+        var history = await db.AdvisorAssignments.Include(a => a.Advisor)
+            .Where(a => a.Student.StudentNumber == "S1").OrderBy(a => a.Id).ToListAsync();
+        Assert.Equal(3, history.Count);                                   // geçmiş silinmez
+        var manual = history.Single(a => a.Source == AssignmentSource.Manual);
+        Assert.Equal("A2", manual.Advisor.StaffCode);
+        Assert.NotNull(manual.EndDate);                                   // elle atama kapandı
+        var active = history.Single(a => a.EndDate == null);
+        Assert.Equal("A1", active.Advisor.StaffCode);
+        Assert.Equal(AssignmentSource.Obis, active.Source);
     }
 
     [Fact]
-    public async Task Obis_sourced_assignment_still_follows_obis_next_to_manual_one()
+    public async Task Old_manual_assignment_matching_obis_is_left_as_is()
     {
         await RunSyncAsync(BaseSnapshot());
         await ManuallyReassignAsync("S1", "A2");
@@ -266,8 +270,8 @@ public class ObisSyncServiceTests(TestDatabaseFixture fixture) : IAsyncLifetime
         var s2Active = await db.AdvisorAssignments.Include(a => a.Advisor).SingleAsync(a => a.Student.StudentNumber == "S2" && a.EndDate == null);
         Assert.Equal("A2", s2Active.Advisor.StaffCode);                   // OBİS kaynaklı atama güncellendi
         Assert.Equal(AssignmentSource.Obis, s2Active.Source);
-        var s1Active = await db.AdvisorAssignments.SingleAsync(a => a.Student.StudentNumber == "S1" && a.EndDate == null);
-        Assert.Equal(AssignmentSource.Manual, s1Active.Source);           // elle atama aynen kaldı (OBİS ile artık aynı)
+        // OBİS'teki danışman zaten aynıysa yeni kayıt açılmaz
+        Assert.Equal(2, await db.AdvisorAssignments.CountAsync(a => a.Student.StudentNumber == "S1"));
     }
 
     [Fact]
@@ -322,7 +326,7 @@ public class ObisSyncServiceTests(TestDatabaseFixture fixture) : IAsyncLifetime
         Assert.True(await db.StudentTermResults.AnyAsync(r => r.Student.StudentNumber == "S2"));
     }
 
-    /// <summary>Bölüm yetkilisinin elle yaptığı atamayı taklit eder (eski atamayı kapat, Manual atama aç).</summary>
+    /// <summary>6.2 öncesinde bölüm yetkilisinin elle yaptığı atamayı taklit eder (eski atamayı kapat, Manual atama aç).</summary>
     private async Task ManuallyReassignAsync(string studentNumber, string staffCode)
     {
         await using var db = fixture.CreateContext();

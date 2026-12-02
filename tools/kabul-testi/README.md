@@ -2,7 +2,7 @@
 
 Rapor Bölüm 7'deki kullanıcı senaryolarını, çalışan API'ye karşı gerçek demo hesaplarıyla baştan sona yürüten betik. Her senaryoda yetki sınırları da denenir (ör. başka danışmanın öğrencisi 403, sistem yöneticisi öğrenci verisi görmez). Sonuçların ekran görüntülü kaydı: [`docs/senaryolar.md`](../../docs/senaryolar.md).
 
-> **Uyarı:** Betik veriyi değiştirir (görüşme notu, randevu, belge, danışman ataması, uyarı eşiği). Yalnızca **yeni kurulmuş demo veritabanında** çalıştırın. İkinci kez çalıştırmadan önce veritabanını sıfırlayın.
+> **Uyarı:** Betik veriyi değiştirir (görüşme notu, randevu, belge, uyarı eşiği). Yalnızca **yeni kurulmuş demo veritabanında** çalıştırın. İkinci kez çalıştırmadan önce veritabanını sıfırlayın.
 
 ## Gereksinim
 

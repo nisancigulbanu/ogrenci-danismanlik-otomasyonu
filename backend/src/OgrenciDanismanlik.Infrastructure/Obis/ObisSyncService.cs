@@ -64,8 +64,8 @@ public class ObisSyncService(
             await EvaluateAlertsAsync(notify, cancellationToken);
 
             logger.LogInformation(
-                "OBİS senkronizasyonu tamamlandı: {Inserted} eklendi, {Updated} güncellendi, {Deactivated} pasife alındı, {ManualConflicts} elle atama korundu.",
-                counter.Inserted, counter.Updated, counter.Deactivated, counter.ManualConflicts);
+                "OBİS senkronizasyonu tamamlandı: {Inserted} eklendi, {Updated} güncellendi, {Deactivated} pasife alındı.",
+                counter.Inserted, counter.Updated, counter.Deactivated);
             return new ObisSyncResult(true, counter.Inserted, counter.Updated, counter.Deactivated, null);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -281,9 +281,8 @@ public class ObisSyncService(
 
     /// <summary>
     /// OBİS'teki güncel danışman yereldeki aktif atamadan farklıysa eski atama kapatılır, yenisi açılır (geçmiş korunur).
-    /// İstisna: aktif atama bölüm yetkilisince elle (Manual) yapılmışsa ona dokunulmaz; elle atama kazanır.
-    /// Atlanan kayıt loglanır ve öğrencinin ObisAdvisorId alanı sayesinde "OBİS ile uyuşmayan atamalar" listesinde görünür.
-    /// OBİS'ten kalkan öğrencinin aktif ataması kapatılır.
+    /// Atamalar yalnızca OBİS'ten gelir (6.2): 6.2 öncesinde bölüm yetkilisince elle (Manual) yapılmış eski bir atama da
+    /// OBİS'teki danışmandan farklıysa OBİS'tekiyle değiştirilir. OBİS'ten kalkan öğrencinin aktif ataması kapatılır.
     /// </summary>
     private async Task SyncAssignmentsAsync(
         ObisSnapshot snapshot, Dictionary<string, Student> students, Dictionary<string, Advisor> advisors,
@@ -304,14 +303,6 @@ public class ObisSyncService(
                 {
                     continue;
                 }
-                if (current.Source == AssignmentSource.Manual)
-                {
-                    counter.ManualConflicts++;
-                    logger.LogWarning(
-                        "Elle yapılan atama korundu, OBİS ile uyuşmuyor: öğrenci {StudentId}, sistemdeki danışman {LocalAdvisorId}, OBİS'teki danışman {ObisAdvisorId}.",
-                        student.Id, current.AdvisorId, advisor.Id);
-                    continue;
-                }
                 current.EndDate = Max(current.StartDate, item.StartDate);
             }
             changes.Add(new AdvisorChange(student.Id, current?.AdvisorId, advisor.Id));
@@ -322,7 +313,6 @@ public class ObisSyncService(
         }
 
         // OBİS'ten kalkan öğrencinin ve bölümle kaydı biten öğrencinin (mezun, kaydı silinmiş, yatay geçiş) ataması kapatılır.
-        // Elle yapılmış atama da kapanır: öğrenci artık bölümde değildir.
         foreach (var student in students.Values.Where(s => !s.IsActive || !AdvisorAssignmentRules.IsEnrolledStatus(s.Status)))
         {
             if (active.TryGetValue(student.Id, out var current) && current.EndDate is null)
@@ -417,7 +407,6 @@ public class ObisSyncService(
         public int Deactivated { get; set; }
 
         /// <summary>OBİS'ten farklı olduğu hâlde korunan elle atamalar (yalnızca loglanır).</summary>
-        public int ManualConflicts { get; set; }
     }
 }
 
