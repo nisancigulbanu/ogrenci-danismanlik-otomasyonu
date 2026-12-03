@@ -125,6 +125,10 @@ describe('öğrencinin randevu ekranı', () => {
     expect(screen.getByRole('button', { name: 'Önceki hafta' })).toBeDisabled()
     expect(screen.getByRole('button', { name: /^10:00\s*\(geçti\)$/ })).toBeDisabled()
     expect(screen.getByRole('button', { name: /^11:00\s*\(dolu\)$/ })).toBeDisabled()
+    // Saati geçmiş boş dilim yalnızca soluk; randevu alınmış dilim üstü çizili
+    expect(screen.getByRole('button', { name: /^10:00\s*\(geçti\)$/ })).toHaveClass('past')
+    expect(screen.getByRole('button', { name: /^10:00\s*\(geçti\)$/ })).not.toHaveClass('taken')
+    expect(screen.getByRole('button', { name: /^11:00\s*\(dolu\)$/ })).toHaveClass('taken')
     expect(screen.getByRole('button', { name: '14:00' })).toBeEnabled()
     expect(screen.getByText('Görüşmeler 20 dakikadır')).toBeInTheDocument()
 

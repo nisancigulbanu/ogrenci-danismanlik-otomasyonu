@@ -159,7 +159,7 @@ Kaydı silinmiş veya yatay geçişle ayrılmış öğrenci giriş yapamaz. Saht
 | --- | --- | --- |
 | Backend birim (iş kuralları) | `cd backend && dotnet test tests/OgrenciDanismanlik.UnitTests` | 348 |
 | Backend entegrasyon (API, yetki ve sahte OBİS servisi; Docker'daki SQL Server'da ayrı test veritabanı) | `cd backend && dotnet test tests/OgrenciDanismanlik.IntegrationTests` | 384 |
-| Web (Vitest + Testing Library) | `cd web && npm test` · `npm run lint && npm run build` | 179 |
+| Web (Vitest + Testing Library) | `cd web && npm test` · `npm run lint && npm run build` | 181 |
 | Mobil (Jest) | `cd mobile && npm test` · `npm run lint && npm run typecheck` | 116 |
 | Kabul testi (Senaryo 1–7, çalışan API'ye karşı) | `python tools/kabul-testi/senaryolar.py` — önce [okuyun](tools/kabul-testi/README.md) | 53 kontrol |
 

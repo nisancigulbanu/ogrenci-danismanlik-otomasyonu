@@ -23,7 +23,8 @@ const sameSlot = (a: SelectedSlot | null, b: AppointmentSlot) => a !== null && a
 
 /**
  * Haftalık randevu dilimi seçici (tasarım 13: "1. Saat seçin"). Pazartesi–cuma sütunları, müsait / seçili / dolu dilimler.
- * Dolu ve geçmiş dilimler pasiftir; durum yalnızca renkle değil, üstü çizili yazı ve ekran okuyucu metniyle de belirtilir.
+ * Dolu ve geçmiş dilimler pasiftir. Randevu alınmış (dolu) dilim saati geçmiş olsa da üstü çizili gösterilir; yalnızca saati
+ * geçmiş boş dilim soluk görünür. Durum yalnızca renkle değil, üstü çizili yazı ve ekran okuyucu metniyle de belirtilir.
  * Dilimlerin durumunu sunucu hesaplar.
  */
 export function WeekSlotPicker({ data, selected, onSelect, onWeekChange, busy }: WeekSlotPickerProps) {
@@ -71,11 +72,12 @@ export function WeekSlotPicker({ data, selected, onSelect, onWeekChange, busy }:
               {slots.map((slot) => {
                 const isSelected = sameSlot(selected, slot)
                 const unavailable = slot.state !== 'Available'
+                const stateClass = slot.state === 'Taken' ? styles.taken : slot.state === 'Past' ? styles.past : ''
                 return (
                   <button
                     key={slot.startTime}
                     type="button"
-                    className={`${styles.slot} ${isSelected ? styles.selected : ''} ${unavailable ? styles.unavailable : ''}`}
+                    className={`${styles.slot} ${isSelected ? styles.selected : ''} ${stateClass}`}
                     disabled={unavailable || busy}
                     aria-pressed={isSelected}
                     onClick={() => onSelect({ date: slot.date, startTime: slot.startTime, endTime: slot.endTime })}
@@ -102,6 +104,10 @@ export function WeekSlotPicker({ data, selected, onSelect, onWeekChange, busy }:
         <span className={styles.legendItem}>
           <span className={`${styles.swatch} ${styles.swatchTaken}`} aria-hidden="true" />
           Dolu
+        </span>
+        <span className={styles.legendItem}>
+          <span className={`${styles.swatch} ${styles.swatchPast}`} aria-hidden="true" />
+          Geçti
         </span>
         <span>Görüşmeler {data.slotMinutes} dakikadır</span>
       </div>

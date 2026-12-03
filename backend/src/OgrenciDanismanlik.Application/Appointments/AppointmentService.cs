@@ -99,7 +99,7 @@ public class AppointmentService(
         var items = slots.Select(s => new SlotItem(s.Date, s.StartTime, s.EndTime, AppointmentRules.StateOf(s, now, busy))).ToList();
 
         // Hafta seçilmemişse ve bu haftanın tüm dilimleri geçmişse (ör. cuma akşamı) doğrudan sonraki hafta açılır
-        if (weekStart is null && week < last && items.Count > 0 && items.All(s => s.State == SlotState.Past))
+        if (weekStart is null && week < last && items.Count > 0 && slots.All(s => s.Start <= now))
         {
             return await GetSlotsAsync(week.AddDays(7), cancellationToken);
         }

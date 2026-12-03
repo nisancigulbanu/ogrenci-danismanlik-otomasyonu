@@ -1,12 +1,10 @@
 import styles from './Logo.module.css'
 
-/** "ÖD" logolu sistem adı (sol menü ve giriş ekranı). */
+/** Okul (Selçuk Üniversitesi) amblemi ve sistem adı (sol menü ve giriş ekranı). Amblem public/selcuk-logo.png. */
 export function Logo({ title, subtitle }: { title: string; subtitle?: string }) {
   return (
     <div className={styles.logo}>
-      <span className={styles.mark} aria-hidden="true">
-        ÖD
-      </span>
+      <img className={styles.mark} src="/selcuk-logo.png" alt="" aria-hidden="true" />
       <div>
         <div className={styles.title}>{title}</div>
         {subtitle ? <div className={styles.subtitle}>{subtitle}</div> : null}

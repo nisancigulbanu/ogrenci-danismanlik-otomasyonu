@@ -3,6 +3,8 @@
  * Bileşenlerde renk/ölçü doğrudan yazılmaz, bu değişkenler kullanılır.
  */
 :root {
+  color-scheme: light;
+
   /* Sol menü */
   --sidebar-bg: #13314d;
   --sidebar-active: #1e4a70;
@@ -13,6 +15,8 @@
   --primary: #1e5a8a;
   --primary-hover: #123e61;
   --primary-soft: #e8f0f7;
+  --primary-soft-hover: #dde8f2;
+  --on-primary: #ffffff;        /* birincil zemin üstündeki yazı (düğme, seçili dilim) */
 
   /* Zeminler */
   --bg-page: #f5f6f8;
@@ -58,4 +62,47 @@
   --radius-lg: 12px;
   --control-height: 44px;
   --sidebar-width: 248px;
+}
+
+/*
+ * Karanlık mod (7.4): <html data-theme="dark">. Seçim tarayıcıda saklanır (lib/theme.ts); ilk açılışta sistem ayarına uyulur.
+ * Yalnızca renkler değişir; ölçü ve yazı tipi aynıdır. Birincil renk koyu zeminde okunabilsin diye açılır, üstündeki yazı koyulaşır.
+ */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --sidebar-bg: #0c1824;
+  --sidebar-active: #1b3550;
+  --sidebar-text: #b4c2d1;
+  --sidebar-border: #22364a;
+
+  --primary: #6aa9e0;
+  --primary-hover: #8cbdea;
+  --primary-soft: #1a2d40;
+  --primary-soft-hover: #213a52;
+  --on-primary: #0d1824;
+
+  --bg-page: #0f141a;
+  --surface: #171e26;
+  --surface-obs: #1f2731;
+  --surface-muted: #1a222b;
+
+  --border: #2b3541;
+  --border-input: #3b4755;
+  --divider: #232c37;
+
+  --text: #e6ebf1;
+  --text-secondary: #c5ced8;
+  --text-subtle: #b3bdc8;
+  --text-muted: #98a3af;
+
+  --warning: #f0a36e;
+  --warning-soft: #3a2416;
+  --badge-count: #d9822b;
+  --success: #6dc697;
+  --success-soft: #15301f;
+
+  --chart-bar: #5b93c4;
+  --chart-bar-warning: #d77d3f;
+  --chart-track: #26303b;
 }

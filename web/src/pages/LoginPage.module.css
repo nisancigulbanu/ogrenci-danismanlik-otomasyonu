@@ -51,10 +51,18 @@
 
 /* Sağ: form */
 .formSide {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 48px 24px;
+}
+
+/* Aydınlık / karanlık mod düğmesi: sağ üst köşe */
+.themeToggle {
+  position: absolute;
+  top: 20px;
+  right: 20px;
 }
 
 .form {
@@ -201,7 +209,7 @@
 
 .sourceOption[aria-checked='true'] {
   background: var(--primary);
-  color: #fff;
+  color: var(--on-primary);
   font-weight: 600;
 }
 

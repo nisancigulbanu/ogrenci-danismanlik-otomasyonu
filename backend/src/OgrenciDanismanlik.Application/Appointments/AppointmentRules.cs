@@ -16,10 +16,10 @@ public enum SlotState
 {
     Available,
 
-    /// <summary>Bekleyen, önerilmiş veya onaylı bir randevu bu dilimi tutuyor.</summary>
+    /// <summary>Bekleyen, önerilmiş veya onaylı bir randevu bu dilimi tutuyor (saati geçmiş olsa da: randevu alınmış).</summary>
     Taken,
 
-    /// <summary>Saati geçti (veya şu an başlıyor).</summary>
+    /// <summary>Saati geçti (veya şu an başlıyor) ve randevu alınmamış.</summary>
     Past
 }
 
@@ -156,10 +156,13 @@ public static class AppointmentRules
     public static bool IsTaken(SlotTime slot, IEnumerable<SlotTime> busy) =>
         busy.Any(b => Overlaps(slot.Start, slot.End, b.Start, b.End));
 
-    /// <summary>Saati geçmiş (başlamış) dilim "geçmiş", dolu dilim "dolu", diğerleri "müsait".</summary>
+    /// <summary>
+    /// Dolu dilim (saati geçmiş olsa da) "dolu", saati geçmiş boş dilim "geçmiş", diğerleri "müsait". Ekranda ikisi de
+    /// seçilemez; dolu olan üstü çizili, yalnızca saati geçen soluk gösterilir.
+    /// </summary>
     public static SlotState StateOf(SlotTime slot, DateTime now, IReadOnlyCollection<SlotTime> busy) =>
-        slot.Start <= now ? SlotState.Past
-        : IsTaken(slot, busy) ? SlotState.Taken
+        IsTaken(slot, busy) ? SlotState.Taken
+        : slot.Start <= now ? SlotState.Past
         : SlotState.Available;
 
     /// <summary>

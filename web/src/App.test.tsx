@@ -129,6 +129,33 @@ describe('giriş ve yönlendirme', () => {
     expect(calls.some((c) => c.key === 'POST /api/auth/login')).toBe(false)
   })
 
+  it('switches to dark mode and remembers the choice', async () => {
+    mockFetch(anonymous)
+    document.documentElement.dataset.theme = 'light'
+    localStorage.removeItem('odbs-theme')
+    renderApp('/giris')
+
+    const toggle = await screen.findByRole('button', { name: 'Karanlık mod' })
+    expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    await userEvent.click(toggle)
+
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    expect(localStorage.getItem('odbs-theme')).toBe('dark')
+    expect(toggle).toHaveAttribute('aria-pressed', 'true')
+
+    await userEvent.click(toggle)
+    expect(document.documentElement.dataset.theme).toBe('light')
+    expect(localStorage.getItem('odbs-theme')).toBe('light')
+  })
+
+  it('shows the university logo next to the system name', async () => {
+    mockFetch(anonymous)
+    renderApp('/giris')
+
+    await screen.findByRole('heading', { name: 'Giriş yap' })
+    expect(document.querySelector('img[src="/selcuk-logo.png"]')).not.toBeNull()
+  })
+
   it('shows and hides the password with the reveal button', async () => {
     mockFetch(anonymous)
     renderApp('/giris')

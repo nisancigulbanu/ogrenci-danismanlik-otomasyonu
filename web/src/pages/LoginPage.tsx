@@ -11,6 +11,7 @@ import { Button } from '../components/Button'
 import { Checkbox } from '../components/Checkbox'
 import { Logo } from '../components/Logo'
 import { TextField } from '../components/TextField'
+import { ThemeToggle } from '../components/ThemeToggle'
 import { demoAccountsFor, showDemoLogin, type DemoAccount } from '../lib/demoAccounts'
 import styles from './LoginPage.module.css'
 
@@ -136,6 +137,9 @@ export function LoginPage() {
       </section>
 
       <section className={styles.formSide}>
+        <div className={styles.themeToggle}>
+          <ThemeToggle />
+        </div>
         <form className={styles.form} onSubmit={handleSubmit} noValidate>
           <h1 className={styles.title}>Giriş yap</h1>
           <p className={styles.subtitle}>

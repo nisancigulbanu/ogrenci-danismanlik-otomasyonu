@@ -5,17 +5,11 @@
   color: #fff;
 }
 
+/* Okul amblemi (yaklaşık 1,19:1 oranında); koyu menü zemininde olduğu gibi okunur */
 .mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 38px;
-  height: 38px;
-  border-radius: var(--radius-md);
-  background: #e9eef4;
-  color: var(--sidebar-bg);
-  font-weight: 700;
-  font-size: var(--font-size-md);
+  height: 36px;
+  width: auto;
+  object-fit: contain;
   flex-shrink: 0;
 }
 

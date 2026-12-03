@@ -108,7 +108,7 @@
 }
 
 .unread:hover {
-  background: #dde8f2;
+  background: var(--primary-soft-hover);
 }
 
 .itemTop {
@@ -128,7 +128,7 @@
   padding: 1px 8px;
   border-radius: var(--radius-sm);
   background: var(--primary);
-  color: #fff;
+  color: var(--on-primary);
   font-size: var(--font-size-xs);
   font-weight: 600;
 }

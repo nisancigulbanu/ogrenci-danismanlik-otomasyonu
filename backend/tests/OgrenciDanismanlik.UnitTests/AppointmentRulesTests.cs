@@ -168,6 +168,9 @@ public class AppointmentRulesTests
         Assert.Equal(SlotState.Past, StateOf(S(Monday, 10, 20), now, busy));     // şu an başlıyor
         Assert.Equal(SlotState.Available, StateOf(S(Monday, 10, 40), now, busy));
         Assert.Equal(SlotState.Taken, StateOf(S(Monday, 11, 0), now, busy));
+        // Saati geçmiş ama randevu alınmış dilim "dolu" kalır (ekranda üstü çizili); boş olan "geçmiş"
+        Assert.Equal(SlotState.Taken, StateOf(S(Monday, 9, 40), now, [S(Monday, 9, 40)]));
+        Assert.Equal(SlotState.Past, StateOf(S(Monday, 9, 40), now, busy));
     }
 
     // --- Talep edilen dilim ---
