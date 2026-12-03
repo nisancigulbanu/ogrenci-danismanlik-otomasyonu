@@ -6,17 +6,23 @@ using OgrenciDanismanlik.Application.Auth;
 namespace OgrenciDanismanlik.Infrastructure.Obis.Http;
 
 /// <summary>
-/// Şifreyi OBİS kimlik doğrulama ucuna (POST api/auth/verify) gönderir; yanıt yalnızca doğru/yanlıştır.
-/// Şifre hiçbir yere yazılmaz ve loglanmaz. Servise ulaşılamazsa "şifre yanlış" denmez, ayrı bir hata fırlatılır.
+/// Şifreyi OBİS hesap doğrulama ucuna (POST hesap/dogrula, okulun test servisinin sözleşmesi) gönderir; yanıt yalnızca
+/// doğru/yanlıştır ("dogrulandi"). Şifre adres satırında değil JSON gövdede gider; hiçbir yere yazılmaz ve loglanmaz.
+/// Servise ulaşılamazsa "şifre yanlış" denmez, ayrı bir hata fırlatılır.
 /// </summary>
 public sealed class HttpObisAuthenticator(HttpClient http) : IObisAuthenticator
 {
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower
+    };
+
     public async Task<bool> VerifyAsync(string email, string password, CancellationToken cancellationToken = default)
     {
         HttpResponseMessage response;
         try
         {
-            response = await http.PostAsJsonAsync("api/auth/verify", new VerifyRequest(email, password), cancellationToken);
+            response = await http.PostAsJsonAsync("hesap/dogrula", new VerifyRequest(email, password), Json, cancellationToken);
         }
         catch (HttpRequestException ex)
         {
@@ -29,7 +35,7 @@ public sealed class HttpObisAuthenticator(HttpClient http) : IObisAuthenticator
 
         using (response)
         {
-            if (response.StatusCode == HttpStatusCode.Unauthorized)
+            if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
             {
                 throw new ObisAuthenticationUnavailableException("OBİS servisi isteği reddetti: servis anahtarı (Obis:Http:ApiKey) eksik veya hatalı.");
             }
@@ -39,8 +45,8 @@ public sealed class HttpObisAuthenticator(HttpClient http) : IObisAuthenticator
             }
             try
             {
-                var body = await response.Content.ReadFromJsonAsync<VerifyResponse>(cancellationToken);
-                return body?.Valid ?? throw new ObisAuthenticationUnavailableException("OBİS kimlik doğrulama servisi boş yanıt döndürdü.");
+                var body = await response.Content.ReadFromJsonAsync<VerifyResponse>(Json, cancellationToken);
+                return body?.Dogrulandi ?? throw new ObisAuthenticationUnavailableException("OBİS kimlik doğrulama servisi boş yanıt döndürdü.");
             }
             catch (JsonException ex)
             {
@@ -49,7 +55,7 @@ public sealed class HttpObisAuthenticator(HttpClient http) : IObisAuthenticator
         }
     }
 
-    private sealed record VerifyRequest(string Email, string Password);
+    private sealed record VerifyRequest(string Eposta, string Sifre);
 
-    private sealed record VerifyResponse(bool? Valid);
+    private sealed record VerifyResponse(string? Eposta, bool? Dogrulandi);
 }

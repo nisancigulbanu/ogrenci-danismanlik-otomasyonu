@@ -41,7 +41,10 @@ public class ObisOptions
 /// <summary>"Obis:Http": OBİS web servisi bağlantısı.</summary>
 public class HttpSourceOptions
 {
-    /// <summary>Servisin kök adresi (geliştirmede sahte OBİS servisi: http://localhost:5250).</summary>
+    /// <summary>
+    /// Servisin kök adresi. Geliştirmede sahte OBİS servisi (http://localhost:5250/testapi), okulun test servisi için
+    /// https://tf.selcuk.edu.tr/testapi. Uç yolları bu adrese eklenir (birim/..., danisman/..., hesap/dogrula).
+    /// </summary>
     public string? BaseUrl { get; set; }
 
     /// <summary>Servis anahtarı ("X-Api-Key" başlığı). Gizlidir: user-secrets veya ortam değişkeninde tutulur.</summary>
@@ -49,8 +52,11 @@ public class HttpSourceOptions
 
     public int TimeoutSeconds { get; set; } = 30;
 
-    /// <summary>Öğrenci akademik durumu sorgularından aynı anda en fazla kaç tanesi gönderilir.</summary>
-    public int MaxParallelRequests { get; set; } = 8;
+    /// <summary>
+    /// Senkronizasyonda iki istek arasında beklenecek süre (ms). İstekler zaten sırayla gider; okul sunucusunu yormamak
+    /// (ve engellenmemek) için gerçek servise bağlanırken boşluk bırakılır. Sahte servis için 0 olabilir.
+    /// </summary>
+    public int RequestDelayMilliseconds { get; set; } = 250;
 }
 
 /// <summary>"Obis:NightlySync": gece senkronizasyon görevi (rapor 8.6 adım 1).</summary>

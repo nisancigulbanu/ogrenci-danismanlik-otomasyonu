@@ -91,7 +91,7 @@ public static class DependencyInjection
                 var http = section.GetSection(nameof(ObisOptions.Http)).Get<HttpSourceOptions>() ?? new HttpSourceOptions();
                 if (!Uri.TryCreate(http.BaseUrl, UriKind.Absolute, out var baseUrl))
                 {
-                    throw new InvalidOperationException("Obis:Http:BaseUrl ayarı eksik veya geçersiz (ör. http://localhost:5250).");
+                    throw new InvalidOperationException("Obis:Http:BaseUrl ayarı eksik veya geçersiz (ör. http://localhost:5250/testapi).");
                 }
                 void Configure(HttpClient client)
                 {

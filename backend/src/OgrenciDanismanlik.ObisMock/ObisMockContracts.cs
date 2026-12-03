@@ -1,46 +1,42 @@
-using OgrenciDanismanlik.Domain.Enums;
-
 namespace OgrenciDanismanlik.ObisMock;
 
-// Sahte OBİS servisinin JSON sözleşmesi. Gerçek servisin alan adları belli olunca yalnızca uygulamadaki
-// HttpObisDataSource uyarlanır. Enum'lar JSON'da metin olarak ("Active", "Erasmus") gönderilir.
+// Sahte OBİS servisinin JSON sözleşmesi: okulun test servisinin (https://tf.selcuk.edu.tr/testapi, openapi.json) birebir
+// aynısı. Alan adları JSON'da snake_case yazılır (OgrenciNo → ogrenci_no). Servis yalnızca bu alanları verir;
+// e-posta, AKTS, dönem bilgisi ve bölüm başkanı yoktur.
 
-/// <summary>Bölüm bilgisi. HeadStaffCode: bölüm başkanının sicil numarası (OBİS'te tanımlı değilse boş).</summary>
-public sealed record DepartmentResponse(string Code, string Name, string FacultyName, string? HeadStaffCode);
+/// <summary>Danışmanın öğrencisi (servisteki "Ogrenci").</summary>
+public sealed record OgrenciResponse(
+    string OgrenciNo, string AdSoyad, string Fakulte, string Bolum, int Sinif, decimal Gano,
+    bool MezunOlabilir, string OgrenimDurumu, string Uyruk);
 
-public sealed record AdvisorResponse(string StaffCode, string Title, string FirstName, string LastName, string Email);
+/// <summary>Tek öğrencinin bilgileri ve danışmanı (servisteki "OgrenciDetay").</summary>
+public sealed record OgrenciDetayResponse(
+    string OgrenciNo, string AdSoyad, string Fakulte, string Bolum, int Sinif, decimal Gano,
+    bool MezunOlabilir, string OgrenimDurumu, string Uyruk, string DanismanSicil, string? Danisman);
 
-/// <summary>Öğrencinin temel bilgileri (akademik durum ayrı uçtan alınır).</summary>
-public sealed record StudentResponse(string StudentNumber, string FirstName, string LastName, string Email, DateOnly EnrolledOn);
+/// <summary>GET /danisman/{sicil}/ogrenciler. Danisman: "Unvan Ad Soyad" (personel listesinde yoksa null).</summary>
+public sealed record DanismanOgrencileriResponse(
+    string DanismanSicil, string? Danisman, int OgrenciSayisi, IReadOnlyList<OgrenciResponse> Ogrenciler);
 
-/// <summary>Danışmanın öğrencisi: temel bilgiler + danışmanlığın başladığı tarih.</summary>
-public sealed record AdvisorStudentResponse(
-    string StudentNumber, string FirstName, string LastName, string Email, DateOnly EnrolledOn, DateOnly AdvisorStartDate);
+public sealed record PersonelResponse(string Sicil, string Unvan, string AdSoyad, string UnvanAdSoyad);
 
-/// <summary>
-/// Öğrencinin akademik durumu. TotalEcts: kazanılmış toplam AKTS; CurrentTermEcts: bu dönem kayıtlı derslerin toplam AKTS'si
-/// (ders listesi verilmez).
-/// </summary>
-public sealed record AcademicStatusResponse(
-    string StudentNumber,
-    string DepartmentCode,
-    StudentStatus Status,
-    int ClassYear,
-    EducationType EducationType,
-    decimal? Gpa,
-    int TotalEcts,
-    bool CanGraduate,
-    bool HasDisciplinaryPenalty,
-    bool ExceedsNormalDuration,
-    int CurrentTermEcts);
+/// <summary>GET /birim/{birimkod}/personel.</summary>
+public sealed record BirimPersoneliResponse(
+    string Birimkod, string? BirimAdi, string? Fakulte, int PersonelSayisi, IReadOnlyList<PersonelResponse> Personel);
 
-public sealed record VerifyCredentialsRequest(string? Email, string? Password);
+/// <summary>GET /birimler satırı.</summary>
+public sealed record BirimOzetiResponse(string Birimkod, string? BirimAdi, string? Fakulte, int PersonelSayisi);
 
-/// <summary>Kimlik doğrulama yanıtı: yalnızca doğru/yanlış. Rol veya kişi bilgisi dönmez.</summary>
-public sealed record VerifyCredentialsResponse(bool Valid);
+/// <summary>POST /hesap/dogrula gövdesi. Şifre adres satırında değil gövdede gider.</summary>
+public sealed record HesapDogrulamaIstegi(string? Eposta, string? Sifre);
 
-/// <summary>Akademik takvimdeki bir dönem.</summary>
-public sealed record TermResponse(string AcademicYear, TermSeason Season, DateOnly StartDate, DateOnly EndDate);
+/// <summary>Yalnızca doğru/yanlış; hesabın var olup olmadığı ayrıca belirtilmez.</summary>
+public sealed record HesapDogrulamaYaniti(string Eposta, bool Dogrulandi);
 
-/// <summary>Öğrencinin bir dönemdeki ortalaması (DNO) ve o dönem kazandığı AKTS.</summary>
-public sealed record TermResultResponse(string StudentNumber, string AcademicYear, TermSeason Season, decimal TermGpa, int EctsEarned);
+/// <summary>404 gövdesi: {"detail": "..."}.</summary>
+public sealed record HataResponse(string Detail);
+
+/// <summary>GET /health.</summary>
+public sealed record SaglikResponse(
+    string Durum, string Surum, DateTimeOffset VeriYuklenmeZamani, IReadOnlyDictionary<string, int> KayitSayilari,
+    bool ApiAnahtariGerekli, string? VeriHatasi);
