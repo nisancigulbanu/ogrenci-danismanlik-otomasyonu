@@ -1,4 +1,4 @@
-/* Randevu kartının tarih filtresi: seçim + (tarih aralığında) iki tarih alanı yan yana */
+/* Randevu listelerinin tarih filtresi: seçim + (tarih aralığında) iki tarih alanı yan yana */
 .filters {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 12rem));

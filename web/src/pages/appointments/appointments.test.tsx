@@ -11,6 +11,7 @@ import {
   responseNoteLabel,
   weekRangeLabel,
 } from '../../lib/appointments'
+import { todayIsoDate } from '../../lib/format'
 import { mockFetch, renderApp, session, user } from '../../test/utils'
 
 const studentSession = {
@@ -346,6 +347,36 @@ describe('danışmanın randevu ekranı', () => {
     const past = (await screen.findByRole('heading', { name: 'Geçmiş' })).closest('section')!
     expect(await within(past).findByText('Öğrencinin açıklaması: Sınavım aynı saate denk geldi.')).toBeInTheDocument()
     expect(within(past).getByText('Notunuz: O gün izinliyim.')).toBeInTheDocument()
+  })
+
+  it('filters past appointments by date on the server and leaves other sections unfiltered', async () => {
+    const calls = mockFetch({ ...advisorSession, ...emptyLists })
+
+    renderApp('/randevular')
+
+    const past = (await screen.findByRole('heading', { name: 'Geçmiş' })).closest('section')!
+    expect(await within(past).findByText('Geçmiş randevu yok.')).toBeInTheDocument()
+    // Filtre yalnızca Geçmiş bölümünde
+    const upcoming = screen.getByRole('heading', { name: 'Yaklaşan randevular' }).closest('section')!
+    expect(within(upcoming).queryByLabelText('Tarih')).not.toBeInTheDocument()
+
+    fireEvent.change(within(past).getByLabelText('Tarih'), { target: { value: 'last30' } })
+
+    const today = todayIsoDate()
+    const pastCalls = () => calls.filter((c) => c.key === 'GET /api/appointments' && c.query.get('view') === 'Past')
+    await vi.waitFor(() => expect(pastCalls().at(-1)!.query.get('from')).toBe(addDaysIso(today, -30)))
+    expect(pastCalls().at(-1)!.query.get('to')).toBe(today)
+    expect(pastCalls().at(-1)!.query.get('page')).toBe('1')
+    expect(await within(past).findByText('Bu tarih aralığında randevu yok.')).toBeInTheDocument()
+    // Diğer bölümlerin istekleri tarih almaz
+    expect(calls.filter((c) => c.key === 'GET /api/appointments' && c.query.get('view') !== 'Past').every((c) => !c.query.get('from'))).toBe(true)
+
+    // Ters aralıkta uyarı gösterilir, istek atılmaz
+    fireEvent.change(within(past).getByLabelText('Tarih'), { target: { value: 'custom' } })
+    fireEvent.change(within(past).getByLabelText('Başlangıç'), { target: { value: '2026-11-20' } })
+    fireEvent.change(within(past).getByLabelText('Bitiş'), { target: { value: '2026-11-10' } })
+    expect(await within(past).findByText('Bitiş tarihi başlangıç tarihinden önce olamaz.')).toBeInTheDocument()
+    expect(pastCalls().some((c) => c.query.get('to') === '2026-11-10')).toBe(false)
   })
 
   it('marks completed and links to a prefilled meeting note', async () => {

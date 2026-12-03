@@ -21,6 +21,8 @@ import {
 } from '../../lib/appointments'
 import { calendarBoxParts, formatLocalDate } from '../../lib/format'
 import { NoteActionDialog, ProposeDialog } from './AppointmentDialogs'
+import { AppointmentDateFilter } from './AppointmentDateFilter'
+import { useAppointmentDateFilter } from './useAppointmentDateFilter'
 import { AvailabilityDialog } from './AvailabilityDialog'
 import styles from './Appointments.module.css'
 import { errorText, useAppointmentMutation } from './useAppointmentMutation'
@@ -145,6 +147,7 @@ export function AdvisorAppointmentsPage() {
           view="Past"
           empty="Geçmiş randevu yok."
           showBadge
+          dateFilter
           actions={(item) => (
             <>
               {item.status === 'Completed' ? (
@@ -203,6 +206,7 @@ function AppointmentSection({
   actions,
   showBadge,
   hideWhenEmpty,
+  dateFilter,
 }: {
   title: string
   view: AppointmentView
@@ -212,21 +216,31 @@ function AppointmentSection({
   actions: (item: Appointment) => ReactNode
   showBadge?: boolean
   hideWhenEmpty?: boolean
+  /** Tarih filtresi gösterilsin mi (Geçmiş); süzme sunucuda, filtre değişince ilk sayfaya dönülür */
+  dateFilter?: boolean
 }) {
   const [page, setPage] = useState(1)
-  const query = useQuery({ queryKey: ['appointments', view, page], queryFn: () => appointmentsApi.list(view, page, PAGE_SIZE) })
+  const filter = useAppointmentDateFilter(() => setPage(1))
+  const range = dateFilter ? filter.range : {}
+  const rangeError = dateFilter ? filter.rangeError : undefined
+  const query = useQuery({
+    queryKey: ['appointments', view, page, range.from ?? null, range.to ?? null],
+    queryFn: () => appointmentsApi.list(view, page, PAGE_SIZE, undefined, range),
+    enabled: !rangeError,
+  })
 
   if (hideWhenEmpty && query.data?.totalCount === 0) return null
 
   return (
     <Card title={title}>
       {note ? <p className={styles.sectionNote}>{note}</p> : null}
-      {query.isError ? (
+      {dateFilter ? <AppointmentDateFilter filter={filter} /> : null}
+      {rangeError ? null : query.isError ? (
         <Alert>{errorText(query.error, 'Randevular yüklenemedi.')}</Alert>
       ) : query.isPending ? (
         <Spinner label={`${title} yükleniyor`} />
       ) : query.data.items.length === 0 ? (
-        <p className={styles.empty}>{empty}</p>
+        <p className={styles.empty}>{dateFilter && filter.filtered ? 'Bu tarih aralığında randevu yok.' : empty}</p>
       ) : (
         <>
           <ul className={styles.list}>
