@@ -102,29 +102,34 @@ function isHeldMeeting(appointment: Appointment): boolean {
 const typeOptions = Object.entries(meetingTypeLabels).map(([value, label]) => ({ value, label }))
 const topicOptions = Object.entries(meetingTopicLabels).map(([value, label]) => ({ value, label }))
 
-/** Görüşme notu ekleme/düzenleme penceresi (rapor Senaryo 2, adım 3–5). note verilirse düzenleme yapılır. */
+/**
+ * Görüşme notu ekleme/düzenleme penceresi (rapor Senaryo 2, adım 3–5). note verilirse düzenleme yapılır.
+ * Yeni notta geçmiş görüşmeler listelenir; notu olan bir görüşme seçilirse o not forma açılır ve kaydedince güncellenir.
+ */
 export function MeetingNoteDialog({
   studentId,
   note,
   initialValues,
-  notedDates = [],
+  existingNotes = [],
   onClose,
 }: {
   studentId: number
   note?: MeetingNote
   initialValues?: MeetingNoteInitialValues
-  /** Zaten notu olan görüşme günleri (listede "Not var" diye işaretlenir). */
-  notedDates?: string[]
+  /** Öğrencinin yüklü notları: notu olan görüşme "Not var" diye işaretlenir, seçilince o not düzenlenir. */
+  existingNotes?: MeetingNote[]
   onClose: () => void
 }) {
   const queryClient = useQueryClient()
+  // Düzenlenen not: dışarıdan verilen ya da geçmiş görüşme listesinden seçilen (yoksa yeni not)
+  const [editing, setEditing] = useState<MeetingNote | undefined>(note)
   const [form, setForm] = useState<FormState>(() => initialState(note, initialValues))
   const [errors, setErrors] = useState<FieldErrors>({})
   const today = todayIsoDate()
 
   // Seçilebilir uyarılar: henüz görüşülmemiş olanlar + (düzenlemede) bu notta zaten işaretlenmiş olanlar
   const alertsQuery = useQuery({ queryKey: ['alerts', studentId], queryFn: () => alertsApi.forStudent(studentId) })
-  const linkedAlertIds = new Set(note?.discussedAlertIds ?? [])
+  const linkedAlertIds = new Set(editing?.discussedAlertIds ?? [])
 
   // Yeni notta: bu öğrenciyle daha önce yapılmış randevular; birine tıklayınca tarih, tür ve konu dolar
   const pastMeetingsQuery = useQuery({
@@ -133,16 +138,32 @@ export function MeetingNoteDialog({
     enabled: !note,
   })
   const pastMeetings = (pastMeetingsQuery.data?.items ?? []).filter(isHeldMeeting).slice(0, PAST_MEETINGS_SHOWN)
-  const notedDateSet = new Set(notedDates)
+  // Aynı güne ait not (en yenisi önce gelir); yalnızca kendi yazdığı not düzenlenebilir
+  const noteOn = (date: string) => existingNotes.find((n) => n.meetingDate === date)
   const pickMeeting = (appointment: Appointment) => {
-    setForm((current) => ({ ...current, meetingDate: appointment.date, meetingType: appointment.meetingType, topic: appointment.topic }))
-    setErrors((current) => ({ ...current, meetingDate: undefined }))
+    const existing = noteOn(appointment.date)
+    setErrors({})
+    mutation.reset()
+    if (existing?.canEdit) {
+      // Notu olan görüşme: notun içeriği forma gelir, kaydedince bu not güncellenir
+      setEditing(existing)
+      setForm(initialState(existing))
+      return
+    }
+    const meeting = { meetingDate: appointment.date, meetingType: appointment.meetingType, topic: appointment.topic }
+    if (editing) {
+      // Başka bir görüşmenin notundan yeni nota geçiş: önceki notun metinleri taşınmaz
+      setEditing(undefined)
+      setForm(initialState(undefined, meeting))
+    } else {
+      setForm((current) => ({ ...current, ...meeting }))
+    }
   }
   const selectableAlerts = (alertsQuery.data?.items ?? []).filter((a) => a.discussedAt === null || linkedAlertIds.has(a.id))
 
   const mutation = useMutation({
     mutationFn: (request: MeetingNoteRequest) =>
-      note ? meetingNotesApi.update(note.id, request) : meetingNotesApi.create(studentId, request),
+      editing ? meetingNotesApi.update(editing.id, request) : meetingNotesApi.create(studentId, request),
     onSuccess: async () => {
       // Zaman çizelgesi ve listedeki "son görüşme" sütunu yenilensin
       await Promise.all([
@@ -158,7 +179,7 @@ export function MeetingNoteDialog({
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    const found = validateMeetingNote(form, today, note?.meetingDate)
+    const found = validateMeetingNote(form, today, editing?.meetingDate)
     setErrors(found)
     if (Object.keys(found).length === 0) {
       mutation.mutate(toRequest(form))
@@ -166,7 +187,7 @@ export function MeetingNoteDialog({
   }
 
   return (
-    <Dialog title={note ? 'Görüşme notunu düzenle' : 'Görüşme notu ekle'} onClose={onClose} closeOnBackdrop={false}>
+    <Dialog title={editing ? 'Görüşme notunu düzenle' : 'Görüşme notu ekle'} onClose={onClose} closeOnBackdrop={false}>
       <form className={styles.form} onSubmit={submit} noValidate>
         {mutation.isError ? (
           <Alert>{mutation.error instanceof ApiError ? mutation.error.message : 'Not kaydedilemedi. Lütfen tekrar deneyin.'}</Alert>
@@ -177,8 +198,10 @@ export function MeetingNoteDialog({
             <legend className={styles.legend}>Bu öğrenciyle yapılan görüşmeler</legend>
             <div className={styles.meetings}>
               {pastMeetings.map((appointment) => {
-                const selected =
-                  form.meetingDate === appointment.date && form.meetingType === appointment.meetingType && form.topic === appointment.topic
+                const existing = noteOn(appointment.date)
+                const selected = editing
+                  ? editing.meetingDate === appointment.date
+                  : form.meetingDate === appointment.date && form.meetingType === appointment.meetingType && form.topic === appointment.topic
                 return (
                   <button
                     key={appointment.id}
@@ -191,12 +214,18 @@ export function MeetingNoteDialog({
                     <span className={styles.meetingWhat}>
                       {meetingTypeLabels[appointment.meetingType]} · {meetingTopicLabels[appointment.topic]}
                     </span>
-                    {notedDateSet.has(appointment.date) ? <span className={styles.meetingNoted}>Not var</span> : null}
+                    {existing ? (
+                      <span className={styles.meetingNoted}>{existing.canEdit ? 'Not var · düzenlemek için seçin' : 'Not var (başka danışman)'}</span>
+                    ) : null}
                   </button>
                 )
               })}
             </div>
-            <p className={styles.helpBlock}>Seçince tarih, görüşme türü ve konu doldurulur; isterseniz aşağıdan değiştirebilirsiniz.</p>
+            <p className={styles.helpBlock}>
+              {editing
+                ? 'Bu görüşmenin notu açıldı; kaydedince mevcut not güncellenir. Yeni not için notu olmayan bir görüşme seçin.'
+                : 'Seçince tarih, görüşme türü ve konu doldurulur; notu olan görüşme seçilirse o not düzenlenir.'}
+            </p>
           </fieldset>
         ) : null}
 
@@ -299,7 +328,7 @@ export function MeetingNoteDialog({
             Vazgeç
           </Button>
           <Button type="submit" loading={mutation.isPending}>
-            {note ? 'Değişiklikleri kaydet' : 'Notu kaydet'}
+            {editing ? 'Değişiklikleri kaydet' : 'Notu kaydet'}
           </Button>
         </div>
       </form>

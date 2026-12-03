@@ -367,7 +367,7 @@ describe('not formunda geçmiş görüşmelerden seçim', () => {
     expect(buttons).toHaveLength(2)
     expect(buttons[0]).toHaveTextContent('23 Kas 2026, 10:40')
     expect(buttons[1]).toHaveTextContent('16 Kas 2026, 14:00')
-    expect(buttons[1]).toHaveTextContent('Not var')
+    expect(buttons[1]).toHaveTextContent('Not var · düzenlemek için seçin')
     expect(buttons[0]).not.toHaveTextContent('Not var')
 
     await userEvent.click(buttons[0])
@@ -380,6 +380,56 @@ describe('not formunda geçmiş görüşmelerden seçim', () => {
     const call = calls.find((c) => c.key === 'GET /api/appointments' && c.query.get('view') === 'All' && c.query.get('pageSize') === '50')!
     expect(call.query.get('studentId')).toBe('1')
     expect(call.query.get('to')).toBe(todayIsoDate())
+  })
+
+  it('opens the existing note when a meeting that has a note is picked and updates it', async () => {
+    const items = [
+      appointment({ id: 3, date: '2026-11-23', startTime: '10:40:00', meetingType: 'Online', topic: 'Internship' }),
+      appointment({ id: 2, date: '2026-11-16', startTime: '14:00:00', meetingType: 'InPerson', topic: 'CourseSelection' }),
+    ]
+    const existing = note({ id: 9, meetingDate: '2026-11-16', topic: 'CourseSelection', summary: 'Seçmeli dersler konuşuldu.', decision: 'BM401 alınacak.', isSharedWithStudent: true })
+    const put: unknown[] = []
+    let posted = 0
+    renderDetail(list([existing]), {
+      'GET /api/appointments': () => ({ status: 200, body: { items, totalCount: items.length, page: 1, pageSize: 50 } }),
+      'PUT /api/meeting-notes/9': ({ body }) => {
+        put.push(body)
+        return { status: 200, body: existing }
+      },
+      'POST /api/students/1/meeting-notes': () => {
+        posted++
+        return { status: 201, body: existing }
+      },
+    })
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Not ekle' }))
+    const group = await screen.findByRole('group', { name: 'Bu öğrenciyle yapılan görüşmeler' })
+    const [withoutNote, withNote] = within(group).getAllByRole('button')
+
+    // Notu olan görüşme: notun içeriği forma gelir, pencere düzenlemeye döner
+    await userEvent.click(withNote)
+    const dialog = screen.getByRole('dialog', { name: 'Görüşme notunu düzenle' })
+    expect(within(dialog).getByLabelText('Görüşme tarihi')).toHaveValue('2026-11-16')
+    expect(within(dialog).getByLabelText('Görüşme özeti')).toHaveValue('Seçmeli dersler konuşuldu.')
+    expect(within(dialog).getByLabelText('Alınan karar (isteğe bağlı)')).toHaveValue('BM401 alınacak.')
+    expect(within(dialog).getByLabelText('Öğrenciyle paylaş')).toBeChecked()
+    expect(withNote).toHaveAttribute('aria-pressed', 'true')
+
+    // Notu olmayan görüşmeye geçince yeni nota döner, önceki notun metni taşınmaz
+    await userEvent.click(withoutNote)
+    const fresh = screen.getByRole('dialog', { name: 'Görüşme notu ekle' })
+    expect(within(fresh).getByLabelText('Görüşme özeti')).toHaveValue('')
+    expect(within(fresh).getByLabelText('Görüşme tarihi')).toHaveValue('2026-11-23')
+
+    // Yeniden notu olana dönüp güncelle: PUT gider, yeni not oluşturulmaz
+    await userEvent.click(withNote)
+    const edit = screen.getByRole('dialog', { name: 'Görüşme notunu düzenle' })
+    await userEvent.type(within(edit).getByLabelText('Sonraki adım (isteğe bağlı)'), 'Kayıt haftası kontrol')
+    await userEvent.click(within(edit).getByRole('button', { name: 'Değişiklikleri kaydet' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(put).toHaveLength(1)
+    expect(put[0]).toMatchObject({ meetingDate: '2026-11-16', summary: 'Seçmeli dersler konuşuldu.', nextStep: 'Kayıt haftası kontrol' })
+    expect(posted).toBe(0)
   })
 
   it('does not show the list when editing a note', async () => {

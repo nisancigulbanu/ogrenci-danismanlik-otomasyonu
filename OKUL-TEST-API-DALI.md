@@ -10,7 +10,7 @@
   2. **7.2:** Geliştirmede giriş ekranına **Sahte OBİS / Okul test API** seçicisi eklendi. Hızlı giriş düğmeleri seçili kaynağın hesaplarıyla doluyor.
   3. **7.3:** Danışman müsaitliğini değiştirince dışarıda kalan randevular artık sessizce kaybolmuyor. Kaydetmeden önce liste gösteriliyor; kayıttan sonra Randevular sayfasında "Yeni saat öner / İptal et" bölümü çıkıyor. Ayrıca gece düşen randevu testi düzeltildi.
   4. **7.4:** Randevu dilim seçicide saati geçen boş dilim yalnızca soluk; randevu alınmış (saati geçmiş olsa da) dilim üstü çizili. Siteye aydınlık / karanlık mod düğmesi eklendi. "ÖD" kutusunun yerine Selçuk Üniversitesi logosu geldi.
-  5. **7.5:** Görüşme notu eklerken bu öğrenciyle yapılmış randevular listelenir; tıklayınca tarih, tür ve konu dolar (yalnız web; saat nota kaydedilmez, şema değişmedi).
+  5. **7.5:** Görüşme notu eklerken bu öğrenciyle yapılmış randevular listelenir; tıklayınca tarih, tür ve konu dolar; notu olan görüşme seçilirse o not forma açılır ve güncellenir (yalnız web; saat nota kaydedilmez, şema değişmedi).
 - Dal `main` (`9b7d85c`) üzerine açıldı. Commit'ler:
   - `5f76380`: Sahte OBİS servisi okul test servisinin sözleşmesinde (7.1).
   - `97c67a3`: giriş ekranında OBİS kaynağı seçici (7.2).
@@ -119,7 +119,7 @@
 | Dosya | Değişiklik |
 | --- | --- |
 | `web/src/pages/students/MeetingNoteDialog.tsx` + css | "Bu öğrenciyle yapılan görüşmeler" listesi (tamamlandı / sonucu bekleyen), tıklayınca tarih-tür-konu, "Not var" işareti. |
-| `web/src/pages/students/MeetingNotesTimeline.tsx` | Not tarihleri forma iletilir. |
+| `web/src/pages/students/MeetingNotesTimeline.tsx` | Yüklü notlar forma iletilir (notu olan görüşme seçilince o not düzenlenir). |
 
 ## Hızlı giriş hesapları (kurgusal)
 
@@ -192,7 +192,7 @@ Ayrıntılı tablo `docs/planlar/7.1-okul-test-api.md`'de. Kısaca:
 | --- | --- |
 | Backend birim | 348/348 (dilim durumu testine 2 iddia eklendi) |
 | Backend entegrasyon | 384/384 |
-| Web Vitest | 183/183; `npm run lint` ve `npm run build` temiz |
+| Web Vitest | 184/184; `npm run lint` ve `npm run build` temiz |
 | Tarayıcı (Playwright) | Sahte OBİS'te 3 hızlı giriş KVKK ekranına geçti. 7.3 akışı uçtan uca denendi. Okul seçeneğini kullanıcı denedi (öğrenci girişi, randevu talebi ve önerisi çalıştı). |
 | Mobil | Bu dalda dokunulmadı, testleri çalıştırılmadı. Mobilin demo hesapları (`mobile/src/lib/demoAccounts.ts`) hâlâ eski hesaplar. |
 
