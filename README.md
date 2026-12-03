@@ -152,10 +152,10 @@ Kaydı silinmiş veya yatay geçişle ayrılmış öğrenci giriş yapamaz. Saht
 
 | Bölüm | Komut | Sayı |
 | --- | --- | --- |
-| Backend birim (iş kuralları) | `cd backend && dotnet test tests/OgrenciDanismanlik.UnitTests` | 345 |
-| Backend entegrasyon (API, yetki ve sahte OBİS servisi; Docker'daki SQL Server'da ayrı test veritabanı) | `cd backend && dotnet test tests/OgrenciDanismanlik.IntegrationTests` | 350 |
-| Web (Vitest + Testing Library) | `cd web && npm test` · `npm run lint && npm run build` | 165 |
-| Mobil (Jest) | `cd mobile && npm test` · `npm run lint && npm run typecheck` | 111 |
+| Backend birim (iş kuralları) | `cd backend && dotnet test tests/OgrenciDanismanlik.UnitTests` | 346 |
+| Backend entegrasyon (API, yetki ve sahte OBİS servisi; Docker'daki SQL Server'da ayrı test veritabanı) | `cd backend && dotnet test tests/OgrenciDanismanlik.IntegrationTests` | 355 |
+| Web (Vitest + Testing Library) | `cd web && npm test` · `npm run lint && npm run build` | 175 |
+| Mobil (Jest) | `cd mobile && npm test` · `npm run lint && npm run typecheck` | 116 |
 | Kabul testi (Senaryo 1–7, çalışan API'ye karşı) | `python tools/kabul-testi/senaryolar.py` — önce [okuyun](tools/kabul-testi/README.md) | 53 kontrol |
 
 Testlerin gerçekten hata yakaladığı her adımda mutasyonla (koda bilerek hata koyup testin düştüğünü görerek) denendi; sonuçlar `docs/planlar/` altındaki adım planlarında.
