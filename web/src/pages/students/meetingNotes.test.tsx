@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
-import type { MeetingNote, MeetingNoteList, StudentDetail } from '../../api/types'
+import type { Appointment, MeetingNote, MeetingNoteList, StudentDetail } from '../../api/types'
 import { todayIsoDate } from '../../lib/format'
 import { mockFetch, renderApp, session, emptyDocumentsHandler, emptyAppointmentsHandler } from '../../test/utils'
 
@@ -303,6 +303,35 @@ describe('randevudan görüşme notu', () => {
     // Form kapanınca adresteki değerler temizlenir; sayfa yenilense form yeniden açılmaz
     await userEvent.click(within(dialog).getByRole('button', { name: 'Vazgeç' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('opens the prefilled form from the appointments card on the already open detail page', async () => {
+    const completed: Appointment = {
+      id: 7, studentId: 1, studentNumber: '220201034', studentFirstName: 'Mehmet', studentLastName: 'Yılmaz',
+      advisorName: 'Dr. Öğr. Üyesi Ayşe Kaya', date: '2026-11-23', startTime: '10:40:00', endTime: '11:00:00',
+      requestedDate: '2026-11-23', requestedStartTime: '10:40:00', timeChanged: false, meetingType: 'Online',
+      topic: 'Internship', description: null, responseNote: null, status: 'Completed', effectiveStatus: 'Completed',
+      cancelledByRole: null, createdAt: '2026-11-20T09:00:00Z', respondedAt: '2026-11-20T10:00:00Z',
+      canApprove: false, canReject: false, canPropose: false, canAccept: false, canCancel: false, canMarkOutcome: true,
+    }
+    renderDetail(list([]), {
+      'GET /api/appointments': () => ({ status: 200, body: { items: [completed], totalCount: 1, page: 1, pageSize: 5 } }),
+    })
+
+    // Sayfa zaten açıkken bağlantı yalnızca adresi değiştirir; form yine de açılmalı
+    const card = (await screen.findByRole('heading', { name: 'Randevular' })).closest('section')!
+    await userEvent.click(await within(card).findByRole('link', { name: 'Görüşme notu yaz' }))
+
+    const dialog = await screen.findByRole('dialog', { name: 'Görüşme notu ekle' })
+    expect(within(dialog).getByLabelText('Görüşme tarihi')).toHaveValue('2026-11-23')
+    expect(within(dialog).getByLabelText('Görüşme türü')).toHaveValue('Online')
+    expect(within(dialog).getByLabelText('Konu')).toHaveValue('Internship')
+
+    // Kapatıp aynı bağlantıya yeniden tıklayınca tekrar açılır
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Vazgeç' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await userEvent.click(within(card).getByRole('link', { name: 'Görüşme notu yaz' }))
+    expect(await screen.findByRole('dialog', { name: 'Görüşme notu ekle' })).toBeInTheDocument()
   })
 })
 

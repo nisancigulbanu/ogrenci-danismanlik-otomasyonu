@@ -31,8 +31,11 @@ export function MeetingNotesCard({
   newNoteValues?: MeetingNoteInitialValues
   onNewNoteClosed?: () => void
 }) {
-  const [editing, setEditing] = useState<MeetingNote | 'new' | null>(newNoteValues ? 'new' : null)
+  const [editing, setEditing] = useState<MeetingNote | 'new' | null>(null)
   const [deleting, setDeleting] = useState<MeetingNote | null>(null)
+  // Adreste ön doldurma değerleri varsa yeni not formu açıktır. useState başlangıç değeri yerine her çizimde
+  // adresten hesaplanır: sayfa zaten açıkken (öğrenci detayındaki randevu kartından) tıklanınca da açılsın.
+  const dialog = editing ?? (newNoteValues ? 'new' : null)
 
   const query = useInfiniteQuery({
     queryKey: ['meeting-notes', studentId],
@@ -88,11 +91,11 @@ export function MeetingNotesCard({
         </>
       )}
 
-      {editing ? (
+      {dialog ? (
         <MeetingNoteDialog
           studentId={studentId}
-          note={editing === 'new' ? undefined : editing}
-          initialValues={editing === 'new' ? newNoteValues : undefined}
+          note={dialog === 'new' ? undefined : dialog}
+          initialValues={dialog === 'new' ? newNoteValues : undefined}
           onClose={() => {
             setEditing(null)
             onNewNoteClosed?.()
