@@ -1,15 +1,16 @@
 # `okul-test-api` dalı: devir notu (yapay zekâ / geliştirici için)
 
-> Bu dosya, bu dalda çalışmaya devam edecek bir yapay zekâ asistanı ya da geliştirici için yazıldı. Dalda ne değiştiğini, neden değiştiğini, hangi sorunlarla karşılaşıldığını ve neyin açık kaldığını anlatır. Ayrıntılı tasarım belgeleri: [`docs/planlar/7.1-okul-test-api.md`](docs/planlar/7.1-okul-test-api.md), [`docs/planlar/7.2-obis-kaynak-secici.md`](docs/planlar/7.2-obis-kaynak-secici.md), [`docs/planlar/7.3-musaitlik-disinda-kalan-randevular.md`](docs/planlar/7.3-musaitlik-disinda-kalan-randevular.md), [`docs/planlar/7.4-gecmis-dilimler-karanlik-mod-logo.md`](docs/planlar/7.4-gecmis-dilimler-karanlik-mod-logo.md), [`docs/kararlar.md`](docs/kararlar.md) içinde K-148, K-149 ve K-150. Projenin genel kuralları için önce [`CLAUDE.md`](CLAUDE.md) dosyasını oku.
+> Bu dosya, bu dalda çalışmaya devam edecek bir yapay zekâ asistanı ya da geliştirici için yazıldı. Dalda ne değiştiğini, neden değiştiğini, hangi sorunlarla karşılaşıldığını ve neyin açık kaldığını anlatır. Ayrıntılı tasarım belgeleri: [`docs/planlar/7.1-okul-test-api.md`](docs/planlar/7.1-okul-test-api.md), [`docs/planlar/7.2-obis-kaynak-secici.md`](docs/planlar/7.2-obis-kaynak-secici.md), [`docs/planlar/7.3-musaitlik-disinda-kalan-randevular.md`](docs/planlar/7.3-musaitlik-disinda-kalan-randevular.md), [`docs/planlar/7.4-gecmis-dilimler-karanlik-mod-logo.md`](docs/planlar/7.4-gecmis-dilimler-karanlik-mod-logo.md), [`docs/planlar/7.5-not-formunda-gecmis-gorusmeler.md`](docs/planlar/7.5-not-formunda-gecmis-gorusmeler.md), [`docs/kararlar.md`](docs/kararlar.md) içinde K-148, K-149 ve K-150. Projenin genel kuralları için önce [`CLAUDE.md`](CLAUDE.md) dosyasını oku.
 
 ## Özet
 
 - Okul bir test servisi verdi: **https://tf.selcuk.edu.tr/testapi** (belgesi `/testapi/docs`). FastAPI ile yazılmış; içindeki **tüm veriler kurgusal**.
-- Dal dört iş yaptı:
+- Dal beş iş yaptı:
   1. **7.1:** Sahte OBİS servisi (ObisMock) ve uygulamanın OBİS istemcisi bu servisin sözleşmesine çevrildi. Değişiklikten etkilenen web ekranları tarandı, 12 işlevsel kırılma bulundu. Kırılmalar **henüz giderilmedi**.
   2. **7.2:** Geliştirmede giriş ekranına **Sahte OBİS / Okul test API** seçicisi eklendi. Hızlı giriş düğmeleri seçili kaynağın hesaplarıyla doluyor.
   3. **7.3:** Danışman müsaitliğini değiştirince dışarıda kalan randevular artık sessizce kaybolmuyor. Kaydetmeden önce liste gösteriliyor; kayıttan sonra Randevular sayfasında "Yeni saat öner / İptal et" bölümü çıkıyor. Ayrıca gece düşen randevu testi düzeltildi.
   4. **7.4:** Randevu dilim seçicide saati geçen boş dilim yalnızca soluk; randevu alınmış (saati geçmiş olsa da) dilim üstü çizili. Siteye aydınlık / karanlık mod düğmesi eklendi. "ÖD" kutusunun yerine Selçuk Üniversitesi logosu geldi.
+  5. **7.5:** Görüşme notu eklerken bu öğrenciyle yapılmış randevular listelenir; tıklayınca tarih, tür ve konu dolar (yalnız web; saat nota kaydedilmez, şema değişmedi).
 - Dal `main` (`9b7d85c`) üzerine açıldı. Commit'ler:
   - `5f76380`: Sahte OBİS servisi okul test servisinin sözleşmesinde (7.1).
   - `97c67a3`: giriş ekranında OBİS kaynağı seçici (7.2).
@@ -113,6 +114,13 @@
 | `web/src/components/Logo.tsx` + css, `web/public/selcuk-logo.png` | Okul logosu (Hamza'nın ODBS projesinden, küçültülmüş). |
 | `#fff` kullanan birincil zeminli css'ler | `var(--on-primary)`. |
 
+### 7.5: not formunda geçmiş görüşmeler
+
+| Dosya | Değişiklik |
+| --- | --- |
+| `web/src/pages/students/MeetingNoteDialog.tsx` + css | "Bu öğrenciyle yapılan görüşmeler" listesi (tamamlandı / sonucu bekleyen), tıklayınca tarih-tür-konu, "Not var" işareti. |
+| `web/src/pages/students/MeetingNotesTimeline.tsx` | Not tarihleri forma iletilir. |
+
 ## Hızlı giriş hesapları (kurgusal)
 
 | Kaynak | Rol | E-posta | Şifre | Durum |
@@ -184,7 +192,7 @@ Ayrıntılı tablo `docs/planlar/7.1-okul-test-api.md`'de. Kısaca:
 | --- | --- |
 | Backend birim | 348/348 (dilim durumu testine 2 iddia eklendi) |
 | Backend entegrasyon | 384/384 |
-| Web Vitest | 181/181; `npm run lint` ve `npm run build` temiz |
+| Web Vitest | 183/183; `npm run lint` ve `npm run build` temiz |
 | Tarayıcı (Playwright) | Sahte OBİS'te 3 hızlı giriş KVKK ekranına geçti. 7.3 akışı uçtan uca denendi. Okul seçeneğini kullanıcı denedi (öğrenci girişi, randevu talebi ve önerisi çalıştı). |
 | Mobil | Bu dalda dokunulmadı, testleri çalıştırılmadı. Mobilin demo hesapları (`mobile/src/lib/demoAccounts.ts`) hâlâ eski hesaplar. |
 

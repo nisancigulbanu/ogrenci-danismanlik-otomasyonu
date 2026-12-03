@@ -336,6 +336,62 @@ describe('randevudan görüşme notu', () => {
   })
 })
 
+describe('not formunda geçmiş görüşmelerden seçim', () => {
+  const appointment = (overrides: Partial<Appointment>): Appointment => ({
+    id: 1, studentId: 1, studentNumber: '220201034', studentFirstName: 'Mehmet', studentLastName: 'Yılmaz',
+    advisorName: 'Dr. Öğr. Üyesi Ayşe Kaya', date: '2026-11-23', startTime: '10:40:00', endTime: '11:00:00',
+    requestedDate: '2026-11-23', requestedStartTime: '10:40:00', timeChanged: false, meetingType: 'Online',
+    topic: 'Internship', description: null, responseNote: null, status: 'Completed', effectiveStatus: 'Completed',
+    cancelledByRole: null, createdAt: '2026-11-20T09:00:00Z', respondedAt: '2026-11-20T10:00:00Z',
+    canApprove: false, canReject: false, canPropose: false, canAccept: false, canCancel: false, canMarkOutcome: false,
+    ...overrides,
+  })
+
+  it('lists held meetings with this student and fills date, type and topic on click', async () => {
+    const items = [
+      appointment({ id: 3, date: '2026-11-23', startTime: '10:40:00', meetingType: 'Online', topic: 'Internship' }),
+      appointment({ id: 2, date: '2026-11-16', startTime: '14:00:00', meetingType: 'InPerson', topic: 'CourseSelection', status: 'Approved', effectiveStatus: 'AwaitingOutcome' }),
+      appointment({ id: 1, date: '2026-11-09', startTime: '09:00:00', status: 'NoShow', effectiveStatus: 'NoShow' }),
+      appointment({ id: 4, date: '2026-11-02', startTime: '11:00:00', status: 'Cancelled', effectiveStatus: 'Cancelled' }),
+    ]
+    const calls = renderDetail(list([note({ meetingDate: '2026-11-16' })]), {
+      'GET /api/appointments': () => ({ status: 200, body: { items, totalCount: items.length, page: 1, pageSize: 50 } }),
+    })
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Not ekle' }))
+    const dialog = screen.getByRole('dialog', { name: 'Görüşme notu ekle' })
+    const group = await within(dialog).findByRole('group', { name: 'Bu öğrenciyle yapılan görüşmeler' })
+
+    // Yalnızca yapılmış (tamamlandı / sonucu bekleyen) görüşmeler; gelmedi ve iptal listede yok
+    const buttons = within(group).getAllByRole('button')
+    expect(buttons).toHaveLength(2)
+    expect(buttons[0]).toHaveTextContent('23 Kas 2026, 10:40')
+    expect(buttons[1]).toHaveTextContent('16 Kas 2026, 14:00')
+    expect(buttons[1]).toHaveTextContent('Not var')
+    expect(buttons[0]).not.toHaveTextContent('Not var')
+
+    await userEvent.click(buttons[0])
+    expect(within(dialog).getByLabelText('Görüşme tarihi')).toHaveValue('2026-11-23')
+    expect(within(dialog).getByLabelText('Görüşme türü')).toHaveValue('Online')
+    expect(within(dialog).getByLabelText('Konu')).toHaveValue('Internship')
+    expect(buttons[0]).toHaveAttribute('aria-pressed', 'true')
+
+    // Sorgu bu öğrenci için ve bugüne kadar
+    const call = calls.find((c) => c.key === 'GET /api/appointments' && c.query.get('view') === 'All' && c.query.get('pageSize') === '50')!
+    expect(call.query.get('studentId')).toBe('1')
+    expect(call.query.get('to')).toBe(todayIsoDate())
+  })
+
+  it('does not show the list when editing a note', async () => {
+    const calls = renderDetail(list([note()]))
+    const [entry] = await timeline()
+    await userEvent.click(within(entry).getByRole('button', { name: /Düzenle/ }))
+    expect(screen.getByRole('dialog', { name: 'Görüşme notunu düzenle' })).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Bu öğrenciyle yapılan görüşmeler' })).not.toBeInTheDocument()
+    expect(calls.some((c) => c.key === 'GET /api/appointments' && c.query.get('pageSize') === '50')).toBe(false)
+  })
+})
+
 describe('öğrenci detayında randevu tarih filtresi', () => {
   it('sends the selected range to the server and resets to the first page', async () => {
     const calls = renderDetail(list([]))

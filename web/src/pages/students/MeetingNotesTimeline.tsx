@@ -96,6 +96,7 @@ export function MeetingNotesCard({
           studentId={studentId}
           note={dialog === 'new' ? undefined : dialog}
           initialValues={dialog === 'new' ? newNoteValues : undefined}
+          notedDates={notes.map((n) => n.meetingDate)}
           onClose={() => {
             setEditing(null)
             onNewNoteClosed?.()

@@ -26,5 +26,6 @@ Her alt adımdan önce hazırlanıp onaylanan ayrıntılı planlar. Genel plan: 
 | 7.2 Giriş ekranında OBİS kaynağı seçici (sahte OBİS / okul test servisi) | [7.2-obis-kaynak-secici.md](7.2-obis-kaynak-secici.md) |
 | 7.3 Müsaitlik değişince dışarıda kalan randevular danışmana bildirilir | [7.3-musaitlik-disinda-kalan-randevular.md](7.3-musaitlik-disinda-kalan-randevular.md) |
 | 7.4 Geçmiş dilimlerin ayrılması, karanlık mod, okul logosu | [7.4-gecmis-dilimler-karanlik-mod-logo.md](7.4-gecmis-dilimler-karanlik-mod-logo.md) |
+| 7.5 Görüşme notu formunda geçmiş görüşmelerden seçim | [7.5-not-formunda-gecmis-gorusmeler.md](7.5-not-formunda-gecmis-gorusmeler.md) |
 
 Yeni adımın planı onaylanınca buraya `<adım>-<kısa-ad>.md` adıyla eklenir.
