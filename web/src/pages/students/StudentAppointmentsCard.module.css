@@ -1,0 +1,13 @@
+/* Randevu kartının tarih filtresi: seçim + (tarih aralığında) iki tarih alanı yan yana */
+.filters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 12rem));
+  gap: 12px 16px;
+  margin-bottom: 16px;
+}
+
+@media (max-width: 700px) {
+  .filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -139,3 +139,41 @@ export function newNoteValuesFrom(
     topic: topic in meetingTopicLabels ? (topic as MeetingTopic) : undefined,
   }
 }
+
+/** Öğrenci detayındaki randevu kartının tarih filtresi. */
+export type AppointmentDatePreset = 'all' | 'last7' | 'last30' | 'custom'
+
+export const appointmentDatePresetLabels: Record<AppointmentDatePreset, string> = {
+  all: 'Tümü',
+  last7: 'Son 7 gün',
+  last30: 'Son 30 gün',
+  custom: 'Tarih aralığı',
+}
+
+/** ISO tarihe (YYYY-MM-DD) gün ekler; saat dilimi kaymasın diye UTC üzerinden hesaplanır. */
+export function addDaysIso(isoDate: string, days: number): string {
+  const date = new Date(`${isoDate}T00:00:00Z`)
+  date.setUTCDate(date.getUTCDate() + days)
+  return date.toISOString().slice(0, 10)
+}
+
+/**
+ * Seçilen filtreye göre API'ye gidecek aralık (iki uç dahil). "Son 7 gün" bugün ve önceki 7 günü kapsar.
+ * Tarih aralığında boş bırakılan uç sınırsızdır.
+ */
+export function appointmentDateRange(
+  preset: AppointmentDatePreset,
+  custom: { from: string; to: string },
+  today: string,
+): { from?: string; to?: string } {
+  switch (preset) {
+    case 'all':
+      return {}
+    case 'last7':
+      return { from: addDaysIso(today, -7), to: today }
+    case 'last30':
+      return { from: addDaysIso(today, -30), to: today }
+    case 'custom':
+      return { from: custom.from || undefined, to: custom.to || undefined }
+  }
+}

@@ -17,11 +17,17 @@ const post = (id: number, action: string, body: object = {}) =>
 export const appointmentsApi = {
   slots: (weekStart?: string) =>
     apiFetch<AppointmentSlots>(`/api/appointment-slots${weekStart ? `?weekStart=${weekStart}` : ''}`),
-  /** studentId: danışman öğrenci detayında yalnızca o öğrencinin randevularını ister (yetki sunucuda). */
-  list: (view: AppointmentView, page = 1, pageSize = 20, studentId?: number) =>
-    apiFetch<AppointmentPage>(
-      `/api/appointments?view=${view}&page=${page}&pageSize=${pageSize}${studentId === undefined ? '' : `&studentId=${studentId}`}`,
-    ),
+  /**
+   * studentId: danışman öğrenci detayında yalnızca o öğrencinin randevularını ister (yetki sunucuda).
+   * range: randevu tarihine göre süzme (YYYY-MM-DD, iki uç dahil); verilmeyen uç sınırsızdır.
+   */
+  list: (view: AppointmentView, page = 1, pageSize = 20, studentId?: number, range: { from?: string; to?: string } = {}) => {
+    const params = new URLSearchParams({ view, page: String(page), pageSize: String(pageSize) })
+    if (studentId !== undefined) params.set('studentId', String(studentId))
+    if (range.from) params.set('from', range.from)
+    if (range.to) params.set('to', range.to)
+    return apiFetch<AppointmentPage>(`/api/appointments?${params.toString()}`)
+  },
   create: (request: CreateAppointmentRequest) =>
     apiFetch<Appointment>('/api/appointments', { method: 'POST', body: JSON.stringify(request) }),
   approve: (id: number) => post(id, 'approve'),

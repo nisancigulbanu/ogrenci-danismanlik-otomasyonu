@@ -27,6 +27,7 @@ public class AppointmentsController(IAppointmentService appointments) : ApiContr
     /// <summary>
     /// Kullanıcının görebileceği randevular (öğrenci: kendisi; danışman: aktif öğrencileri). studentId danışman ve
     /// bölüm yetkilisi içindir; bölüm yetkilisi yalnızca studentId ile, kendi bölümündeki öğrenci için salt okunur görür.
+    /// from / to (isteğe bağlı, iki uç dahil) randevu tarihine göre süzer; from, to'dan sonraysa 400 döner.
     /// </summary>
     [HttpGet("api/appointments")]
     [Authorize(Roles = $"{StudentOrAdvisor},{Roles.DepartmentAdmin}")]
@@ -34,9 +35,11 @@ public class AppointmentsController(IAppointmentService appointments) : ApiContr
         CancellationToken cancellationToken,
         [FromQuery] AppointmentView view = AppointmentView.All,
         [FromQuery] int? studentId = null,
+        [FromQuery] DateOnly? from = null,
+        [FromQuery] DateOnly? to = null,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20) =>
-        FromResult(await appointments.ListAsync(view, studentId, page, pageSize, cancellationToken));
+        FromResult(await appointments.ListAsync(view, studentId, from, to, page, pageSize, cancellationToken));
 
     /// <summary>Öğrencinin randevu talebi; danışman öğrencinin aktif danışmanıdır. Dolu saat 409 döner.</summary>
     [HttpPost("api/appointments")]

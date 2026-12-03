@@ -555,6 +555,43 @@ public class AppointmentsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
         Assert.Equal(Future[2].StartTime, Assert.Single(page.Items).StartTime);
     }
 
+    [Fact]
+    public async Task List_is_filtered_by_date_range_with_correct_total()
+    {
+        var today = await AddAsync(_seed.Mehmet, PastSlot(daysAgo: 0), AppointmentStatus.Completed);
+        var weekAgo = await AddAsync(_seed.Mehmet, PastSlot(daysAgo: 7), AppointmentStatus.Completed);
+        await AddAsync(_seed.Mehmet, PastSlot(daysAgo: 8), AppointmentStatus.Completed);   // aralık dışı
+        await AddAsync(_seed.Mehmet, Future[0], AppointmentStatus.Approved);               // aralık dışı (gelecek)
+        var advisor = await TestUsers.ClientForAsync(fixture.Factory, AdvisorA1);
+        var from = Today.AddDays(-7).ToString("yyyy-MM-dd");
+        var to = Today.ToString("yyyy-MM-dd");
+
+        // "Son 7 gün": iki uç dahil, toplam sayı da süzülmüş kayıtlara göre
+        var range = await GetListAsync(advisor, $"/api/appointments?studentId={_seed.Mehmet.Id}&from={from}&to={to}");
+        Assert.Equal(2, range.TotalCount);
+        Assert.Equal([today, weekAgo], range.Items.Select(i => i.Id));
+
+        // Yalnızca başlangıç verilirse o günden sonrakiler (gelecek dahil) gelir
+        Assert.Equal(3, (await GetListAsync(advisor, $"/api/appointments?studentId={_seed.Mehmet.Id}&from={from}")).TotalCount);
+
+        // Ters aralık geçersiz
+        var reversed = await advisor.GetAsync($"/api/appointments?studentId={_seed.Mehmet.Id}&from={to}&to={from}");
+        Assert.Equal(HttpStatusCode.BadRequest, reversed.StatusCode);
+    }
+
+    [Fact]
+    public async Task Date_filter_does_not_widen_access()
+    {
+        await AddAsync(_seed.Zeynep, PastSlot(daysAgo: 1), AppointmentStatus.Completed, advisor: _seed.A2);
+        var advisor = await TestUsers.ClientForAsync(fixture.Factory, AdvisorA1);
+        var from = Today.AddDays(-7).ToString("yyyy-MM-dd");
+
+        // Başka danışmanın öğrencisi tarih filtresiyle de görülemez
+        var other = await advisor.GetAsync($"/api/appointments?studentId={_seed.Zeynep.Id}&from={from}");
+        Assert.Equal(HttpStatusCode.Forbidden, other.StatusCode);
+        Assert.Empty((await GetListAsync(advisor, $"/api/appointments?from={from}")).Items);
+    }
+
     // --- Panel ---
 
     [Fact]

@@ -1,7 +1,8 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import type { Appointment, MeetingNote, MeetingNoteList, StudentDetail } from '../../api/types'
+import { addDaysIso } from '../../lib/appointments'
 import { todayIsoDate } from '../../lib/format'
 import { mockFetch, renderApp, session, emptyDocumentsHandler, emptyAppointmentsHandler } from '../../test/utils'
 
@@ -332,6 +333,45 @@ describe('randevudan görüşme notu', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     await userEvent.click(within(card).getByRole('link', { name: 'Görüşme notu yaz' }))
     expect(await screen.findByRole('dialog', { name: 'Görüşme notu ekle' })).toBeInTheDocument()
+  })
+})
+
+describe('öğrenci detayında randevu tarih filtresi', () => {
+  it('sends the selected range to the server and resets to the first page', async () => {
+    const calls = renderDetail(list([]))
+    const card = (await screen.findByRole('heading', { name: 'Randevular' })).closest('section')!
+    expect(await within(card).findByText('Henüz randevu yok.')).toBeInTheDocument()
+    const appointmentCalls = () => calls.filter((c) => c.key === 'GET /api/appointments')
+    // Varsayılan "Tümü": tarih gönderilmez
+    expect(appointmentCalls().at(-1)!.query.get('from')).toBeNull()
+
+    await userEvent.selectOptions(within(card).getByLabelText('Tarih'), 'Son 7 gün')
+
+    const today = todayIsoDate()
+    await waitFor(() => expect(appointmentCalls().at(-1)!.query.get('from')).toBe(addDaysIso(today, -7)))
+    const last = appointmentCalls().at(-1)!.query
+    expect(last.get('to')).toBe(today)
+    expect(last.get('studentId')).toBe('1')
+    expect(last.get('page')).toBe('1')
+    expect(await within(card).findByText('Bu tarih aralığında randevu yok.')).toBeInTheDocument()
+  })
+
+  it('shows an error and does not query when the custom range is reversed', async () => {
+    const calls = renderDetail(list([]))
+    const card = (await screen.findByRole('heading', { name: 'Randevular' })).closest('section')!
+    await within(card).findByText('Henüz randevu yok.')
+
+    await userEvent.selectOptions(within(card).getByLabelText('Tarih'), 'Tarih aralığı')
+    fireEvent.change(within(card).getByLabelText('Başlangıç'), { target: { value: '2026-11-20' } })
+    fireEvent.change(within(card).getByLabelText('Bitiş'), { target: { value: '2026-11-10' } })
+
+    expect(await within(card).findByText('Bitiş tarihi başlangıç tarihinden önce olamaz.')).toBeInTheDocument()
+    expect(calls.some((c) => c.key === 'GET /api/appointments' && c.query.get('to') === '2026-11-10')).toBe(false)
+
+    fireEvent.change(within(card).getByLabelText('Bitiş'), { target: { value: '2026-11-30' } })
+    await waitFor(() =>
+      expect(calls.some((c) => c.key === 'GET /api/appointments' && c.query.get('from') === '2026-11-20' && c.query.get('to') === '2026-11-30')).toBe(true),
+    )
   })
 })
 

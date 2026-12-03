@@ -382,6 +382,8 @@ export interface paths {
                 query?: {
                     view?: components["schemas"]["AppointmentView"];
                     studentId?: number;
+                    from?: string;
+                    to?: string;
                     page?: number;
                     pageSize?: number;
                 };

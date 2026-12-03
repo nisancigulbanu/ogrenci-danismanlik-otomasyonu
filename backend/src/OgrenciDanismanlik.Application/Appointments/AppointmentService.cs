@@ -14,7 +14,8 @@ public interface IAppointmentService
     Task<ServiceResult<AppointmentSlots>> GetSlotsAsync(DateOnly? weekStart, CancellationToken cancellationToken = default);
 
     Task<ServiceResult<PagedResult<AppointmentItem>>> ListAsync(
-        AppointmentView view, int? studentId, int page, int pageSize, CancellationToken cancellationToken = default);
+        AppointmentView view, int? studentId, DateOnly? from, DateOnly? to, int page, int pageSize,
+        CancellationToken cancellationToken = default);
 
     Task<ServiceResult<AppointmentItem>> CreateAsync(CreateAppointmentRequest request, CancellationToken cancellationToken = default);
     Task<ServiceResult<AppointmentItem>> ApproveAsync(int id, CancellationToken cancellationToken = default);
@@ -106,12 +107,26 @@ public class AppointmentService(
     // --- Liste ---
 
     public async Task<ServiceResult<PagedResult<AppointmentItem>>> ListAsync(
-        AppointmentView view, int? studentId, int page, int pageSize, CancellationToken cancellationToken = default)
+        AppointmentView view, int? studentId, DateOnly? from, DateOnly? to, int page, int pageSize,
+        CancellationToken cancellationToken = default)
     {
+        if (from is not null && to is not null && from > to)
+        {
+            return Fail<PagedResult<AppointmentItem>>(ServiceError.Validation, "Başlangıç tarihi bitiş tarihinden sonra olamaz.");
+        }
         var (scope, failure) = await ScopeAsync(studentId, cancellationToken);
         if (failure is not null)
         {
             return failure;
+        }
+        // Tarih aralığı (iki uç dahil): randevu tarihine göre; görünüm filtresiyle birlikte uygulanır
+        if (from is { } fromDate)
+        {
+            scope = scope!.Where(a => a.Date >= fromDate);
+        }
+        if (to is { } toDate)
+        {
+            scope = scope!.Where(a => a.Date <= toDate);
         }
 
         var now = clock.LocalNow;

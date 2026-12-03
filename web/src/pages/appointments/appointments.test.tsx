@@ -2,7 +2,9 @@ import { fireEvent, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { Appointment, AppointmentSlots } from '../../api/types'
 import {
+  addDaysIso,
   appointmentBadge,
+  appointmentDateRange,
   formatSlotLong,
   newNotePath,
   newNoteValuesFrom,
@@ -505,5 +507,16 @@ describe('randevu metinleri', () => {
       topic: undefined,
     })
     expect(newNoteValuesFrom(new URLSearchParams('tarih=2026-11-19'))).toBeUndefined()
+  })
+
+  it('computes the date filter ranges (both ends inclusive)', () => {
+    expect(addDaysIso('2026-03-03', -7)).toBe('2026-02-24')
+    expect(addDaysIso('2026-01-01', -1)).toBe('2025-12-31')
+    const custom = { from: '', to: '' }
+    expect(appointmentDateRange('all', custom, '2026-12-03')).toEqual({})
+    expect(appointmentDateRange('last7', custom, '2026-12-03')).toEqual({ from: '2026-11-26', to: '2026-12-03' })
+    expect(appointmentDateRange('last30', custom, '2026-12-03')).toEqual({ from: '2026-11-03', to: '2026-12-03' })
+    // Tarih aralığında boş uç sınırsızdır
+    expect(appointmentDateRange('custom', { from: '2026-11-01', to: '' }, '2026-12-03')).toEqual({ from: '2026-11-01', to: undefined })
   })
 })
