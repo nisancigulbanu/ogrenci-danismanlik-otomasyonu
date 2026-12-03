@@ -21,6 +21,8 @@ export function emptyInfoForm(studentId: number, canEdit: boolean): InfoFormResp
 /** Her testte tanımlanmasına gerek olmayan istekler (üst bardaki dönem rozeti). Test kendi yanıtını verebilir. */
 const defaultHandlers: Record<string, Handler> = {
   'GET /api/terms/current': () => ({ status: 204 }),
+  // Giriş ekranındaki OBİS kaynağı seçicisi (7.2) yalnızca geliştirmede vardır; testlerde yok sayılır
+  'GET /api/dev/obis-source': () => ({ status: 404 }),
   // Üst bardaki zil ve menü rozetleri her sayfada sorulur (3.3)
   'GET /api/notifications/summary': () => ({ status: 200, body: { unreadCount: 0, pendingAppointmentCount: 0, pendingDocumentCount: 0 } }),
   // Öğrenci detayındaki danışman geçmişi (5.3) ve bilgi formu (5.4) kartları; testlerde kullanılan öğrenci id'leri için boş

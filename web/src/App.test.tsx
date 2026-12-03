@@ -72,10 +72,49 @@ describe('giriş ve yönlendirme', () => {
     })
     renderApp('/giris')
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Bölüm başkanı olarak giriş yap (Furkan Sarı)' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Danışman olarak giriş yap (Ayşe Kaya)' }))
 
     expect(await screen.findByRole('heading', { name: 'Kişisel verilerin korunması' })).toBeInTheDocument()
-    expect(loginBody).toEqual({ email: 'furkan.sari2@selcuk.edu.tr', password: 'Demo123!', rememberMe: false })
+    expect(loginBody).toEqual({ email: 'akaya@selcuk.edu.tr', password: 'Danisman2026!', rememberMe: false })
+  })
+
+  it('switches the OBİS source and fills quick login from the selected source', async () => {
+    const options = [
+      { key: 'Mock', label: 'Sahte OBİS', baseUrl: 'http://localhost:5250/testapi' },
+      { key: 'School', label: 'Okul test API', baseUrl: 'https://tf.selcuk.edu.tr/testapi' },
+    ]
+    let selected: unknown
+    let loginBody: unknown
+    mockFetch({
+      ...anonymous,
+      ...kvkkNotice,
+      'GET /api/dev/obis-source': () => ({ status: 200, body: { current: 'Mock', options, ready: true, students: 54, message: null } }),
+      'PUT /api/dev/obis-source': ({ body }) => {
+        selected = body
+        return { status: 200, body: { current: 'School', options, ready: true, students: 16, message: null } }
+      },
+      'POST /api/auth/login': ({ body }) => {
+        loginBody = body
+        return { status: 200, body: session(user({ kvkkConsentRequired: true })) }
+      },
+    })
+    renderApp('/giris')
+
+    const mock = await screen.findByRole('radio', { name: 'Sahte OBİS' })
+    expect(mock).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByText('54 aktif öğrenci yüklü.')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('radio', { name: 'Okul test API' }))
+
+    expect(await screen.findByText('16 aktif öğrenci yüklü.')).toBeInTheDocument()
+    expect(selected).toEqual({ source: 'School' })
+    expect(screen.getByRole('radio', { name: 'Okul test API' })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.queryByRole('button', { name: 'Danışman olarak giriş yap (Ayşe Kaya)' })).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Danışman olarak giriş yap (Ecrin Karaca)' }))
+
+    expect(await screen.findByRole('heading', { name: 'Kişisel verilerin korunması' })).toBeInTheDocument()
+    expect(loginBody).toEqual({ email: 'ekaraca@selcuk.edu.tr', password: 'Danisman2026!', rememberMe: false })
   })
 
   it('asks for the full institutional email instead of an old user name', async () => {

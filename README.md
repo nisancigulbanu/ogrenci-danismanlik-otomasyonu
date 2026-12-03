@@ -137,7 +137,9 @@ Emülatörde bilgisayarın `localhost`'u `10.0.2.2`'dir; mobil API'ye varsayıla
 
 Giriş **kurumsal e-posta** ve **OBİS şifresiyle** yapılır. Uygulama şifre saklamaz; şifreyi OBİS doğrular. Geliştirmede bunu sahte OBİS servisi yapar: personel şifresi `Danisman2026!`, öğrenci şifresi `Ogrenci2026!` (okul test servisinin örneğiyle aynı). Hesap ilk girişte otomatik açılır ve KVKK aydınlatma metninin onaylanması istenir. Rol, OBİS'ten gelen kayda göre belirlenir.
 
-> **`okul-test-api` dalı (7.1):** Personel e-postası artık adın ilk harfi + soyaddır. Okul servisi bölüm başkanı vermediği için şu an bölüm başkanı rolüyle girilemez. Hızlı giriş düğmeleri ve demo kayıtlar eski hesaplara bağlı olduğu için çalışmaz. Ayrıntı: [7.1](docs/planlar/7.1-okul-test-api.md).
+> **`okul-test-api` dalı (7.1):** Personel e-postası artık adın ilk harfi + soyaddır. Okul servisi bölüm başkanı vermediği için şu an bölüm başkanı rolüyle girilemez. Demo kayıtlar eski hesaplara bağlı olduğu için oluşmaz. Ayrıntı: [7.1](docs/planlar/7.1-okul-test-api.md).
+
+> **OBİS kaynağı seçici (7.2):** Geliştirmede giriş ekranındaki "Hızlı giriş" kutusunda **Sahte OBİS / Okul test API** seçicisi vardır. Seçilen kaynağın verisi ayrı bir veritabanındadır (`OgrenciDanismanlik_Mock`, `OgrenciDanismanlik_OkulTestApi`); ilk geçişte veri senkronizasyonla yüklenir. "Okul test API" seçildiğinde istekler gerçekten `https://tf.selcuk.edu.tr/testapi`'ye gider (senkronizasyon: birim personeli + her personel için bir istek, aralarında 300 ms; girişte bir doğrulama isteği). Kaynak değişince açık oturumlar kapanır. Ayrıntı: [7.2](docs/planlar/7.2-obis-kaynak-secici.md).
 
 | E-posta | Rol |
 | --- | --- |
@@ -147,7 +149,7 @@ Giriş **kurumsal e-posta** ve **OBİS şifresiyle** yapılır. Uygulama şifre 
 | `220201034@ogr.selcuk.edu.tr` (Mehmet Yılmaz) | Öğrenci; diğer öğrenciler de `ogrencino@ogr.selcuk.edu.tr` ile girer |
 | `sistem.yonetici@selcuk.edu.tr` | Sistem yöneticisi (`Auth:SystemAdminEmails` listesinde; sahte serviste `ObisMock:ExtraStaffEmails`, personel şifresi) |
 
-**Hızlı giriş:** Geliştirme sürümünde (web `npm run dev`, mobil Expo) giriş ekranının altında öğrenci, danışman ve bölüm başkanı için tek tıkla giriş düğmeleri vardır (hesaplar `web/src/lib/demoAccounts.ts` ve `mobile/src/lib/demoAccounts.ts`). Üretim derlemesinde görünmez; derlenmiş sürümde göstermek için `VITE_DEMO_LOGIN=true` / `EXPO_PUBLIC_DEMO_LOGIN=true`.
+**Hızlı giriş:** Geliştirme sürümünde (web `npm run dev`, mobil Expo) giriş ekranının altında tek tıkla giriş düğmeleri vardır; web'de seçili OBİS kaynağının hesaplarıyla dolar (hesaplar `web/src/lib/demoAccounts.ts` ve `mobile/src/lib/demoAccounts.ts`). Üretim derlemesinde görünmez; derlenmiş sürümde göstermek için `VITE_DEMO_LOGIN=true` / `EXPO_PUBLIC_DEMO_LOGIN=true`.
 
 Kaydı silinmiş veya yatay geçişle ayrılmış öğrenci giriş yapamaz. Sahte OBİS servisi kapalıysa giriş ekranı "Kimlik doğrulama servisine şu an ulaşılamıyor" der.
 
@@ -156,8 +158,8 @@ Kaydı silinmiş veya yatay geçişle ayrılmış öğrenci giriş yapamaz. Saht
 | Bölüm | Komut | Sayı |
 | --- | --- | --- |
 | Backend birim (iş kuralları) | `cd backend && dotnet test tests/OgrenciDanismanlik.UnitTests` | 346 |
-| Backend entegrasyon (API, yetki ve sahte OBİS servisi; Docker'daki SQL Server'da ayrı test veritabanı) | `cd backend && dotnet test tests/OgrenciDanismanlik.IntegrationTests` | 355 |
-| Web (Vitest + Testing Library) | `cd web && npm test` · `npm run lint && npm run build` | 175 |
+| Backend entegrasyon (API, yetki ve sahte OBİS servisi; Docker'daki SQL Server'da ayrı test veritabanı) | `cd backend && dotnet test tests/OgrenciDanismanlik.IntegrationTests` | 380 |
+| Web (Vitest + Testing Library) | `cd web && npm test` · `npm run lint && npm run build` | 176 |
 | Mobil (Jest) | `cd mobile && npm test` · `npm run lint && npm run typecheck` | 116 |
 | Kabul testi (Senaryo 1–7, çalışan API'ye karşı) | `python tools/kabul-testi/senaryolar.py` — önce [okuyun](tools/kabul-testi/README.md) | 53 kontrol |
 

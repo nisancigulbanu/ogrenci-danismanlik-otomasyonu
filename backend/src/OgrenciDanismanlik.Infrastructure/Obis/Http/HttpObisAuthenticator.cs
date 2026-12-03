@@ -10,7 +10,7 @@ namespace OgrenciDanismanlik.Infrastructure.Obis.Http;
 /// doğru/yanlıştır ("dogrulandi"). Şifre adres satırında değil JSON gövdede gider; hiçbir yere yazılmaz ve loglanmaz.
 /// Servise ulaşılamazsa "şifre yanlış" denmez, ayrı bir hata fırlatılır.
 /// </summary>
-public sealed class HttpObisAuthenticator(HttpClient http) : IObisAuthenticator
+public sealed class HttpObisAuthenticator(HttpClient http, IObisSourceSelector? selector = null) : IObisAuthenticator
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -22,7 +22,9 @@ public sealed class HttpObisAuthenticator(HttpClient http) : IObisAuthenticator
         HttpResponseMessage response;
         try
         {
-            response = await http.PostAsJsonAsync("hesap/dogrula", new VerifyRequest(email, password), Json, cancellationToken);
+            // Geliştirmede seçili kaynağa (Obis:SourceSwitch) gider; seçim kapalıysa HttpClient'ın adresine
+            var target = selector?.BaseUri is { } baseUri ? new Uri(baseUri, "hesap/dogrula") : new Uri("hesap/dogrula", UriKind.Relative);
+            response = await http.PostAsJsonAsync(target, new VerifyRequest(email, password), Json, cancellationToken);
         }
         catch (HttpRequestException ex)
         {

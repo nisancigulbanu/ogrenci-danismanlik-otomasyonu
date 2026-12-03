@@ -19,7 +19,8 @@ namespace OgrenciDanismanlik.Infrastructure.Obis.Http;
 /// e-posta (kuraldan türetilir), bölüm başkanı, kayıt tarihi (sınıftan tahmin edilir), AKTS, öğretim türü, disiplin cezası,
 /// normal süreyi aşma, dönemler ve dönem sonuçları, danışmanlığın başlangıç tarihi (ilk görüldüğü gün sayılır).
 /// </summary>
-public sealed class HttpObisDataSource(HttpClient http, IOptionsMonitor<ObisOptions> options, IAppClock clock) : IObisDataSource
+public sealed class HttpObisDataSource(
+    HttpClient http, IOptionsMonitor<ObisOptions> options, IAppClock clock, IObisSourceSelector? selector = null) : IObisDataSource
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -32,7 +33,10 @@ public sealed class HttpObisDataSource(HttpClient http, IOptionsMonitor<ObisOpti
     public async Task<ObisSnapshot> GetSnapshotAsync(CancellationToken cancellationToken = default)
     {
         var settings = options.CurrentValue;
-        var codes = settings.DepartmentCodes.Where(c => !string.IsNullOrWhiteSpace(c))
+        // Geliştirmede seçili kaynağın (Obis:SourceSwitch) birim kodları ve bekleme süresi önceliklidir
+        var selected = selector?.Current;
+        var configuredCodes = selected is { DepartmentCodes.Count: > 0 } ? selected.DepartmentCodes : settings.DepartmentCodes;
+        var codes = configuredCodes.Where(c => !string.IsNullOrWhiteSpace(c))
             .Select(SelcukTestApi.NormalizeUnitCode).Distinct().ToList();
         if (codes.Count == 0)
         {
@@ -41,7 +45,8 @@ public sealed class HttpObisDataSource(HttpClient http, IOptionsMonitor<ObisOpti
 
         var staffDomain = string.IsNullOrWhiteSpace(settings.StaffEmailDomain) ? DefaultStaffDomain : settings.StaffEmailDomain.Trim();
         var studentDomain = string.IsNullOrWhiteSpace(settings.StudentEmailDomain) ? DefaultStudentDomain : settings.StudentEmailDomain.Trim();
-        var delay = TimeSpan.FromMilliseconds(Math.Max(0, settings.Http.RequestDelayMilliseconds));
+        var delay = TimeSpan.FromMilliseconds(Math.Max(0, selected?.RequestDelayMilliseconds ?? settings.Http.RequestDelayMilliseconds));
+        var baseUri = selector?.BaseUri;
         var today = clock.Today;
 
         var departments = new List<ObisDepartment>();
@@ -57,7 +62,7 @@ public sealed class HttpObisDataSource(HttpClient http, IOptionsMonitor<ObisOpti
                 await Task.Delay(delay, cancellationToken);
             }
             firstRequest = false;
-            return await GetAsync<T>(path, what, cancellationToken);
+            return await GetAsync<T>(baseUri is null ? new Uri(path, UriKind.Relative) : new Uri(baseUri, path), what, cancellationToken);
         }
 
         foreach (var code in codes)
@@ -107,7 +112,7 @@ public sealed class HttpObisDataSource(HttpClient http, IOptionsMonitor<ObisOpti
     }
 
     /// <summary>GET isteği; 404'te null döner, diğer hatalarda kullanıcıya gösterilebilir bir mesajla hata fırlatır.</summary>
-    private async Task<T?> GetAsync<T>(string path, string what, CancellationToken ct) where T : class
+    private async Task<T?> GetAsync<T>(Uri path, string what, CancellationToken ct) where T : class
     {
         HttpResponseMessage response;
         try

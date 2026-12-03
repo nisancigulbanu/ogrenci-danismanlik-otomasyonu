@@ -4,11 +4,18 @@ using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 using OgrenciDanismanlik.Application.Auth;
+using OgrenciDanismanlik.Infrastructure.Obis;
 
 namespace OgrenciDanismanlik.Api.Auth;
 
-public class JwtTokenService(IOptions<AuthOptions> options, TimeProvider time) : ITokenService
+public class JwtTokenService(IOptions<AuthOptions> options, TimeProvider time, IObisSourceSelector obisSource) : ITokenService
 {
+    /// <summary>
+    /// Geliştirmede seçilebilen OBİS kaynağı (Obis:SourceSwitch): token hangi kaynağın veritabanında üretildiyse onu taşır.
+    /// Kaynak değişince eski token'lar reddedilir; aksi halde bir veritabanındaki kullanıcı Id'si diğerinde başka birine denk gelebilir.
+    /// </summary>
+    public const string ObisSourceClaim = "obis_src";
+
     public (string Token, DateTime ExpiresAt) CreateAccessToken(UserInfo user)
     {
         var settings = options.Value;
@@ -33,6 +40,10 @@ public class JwtTokenService(IOptions<AuthOptions> options, TimeProvider time) :
         if (user.DepartmentId is { } departmentId)
         {
             claims.Add(new Claim(AppClaimTypes.DepartmentId, departmentId.ToString()));
+        }
+        if (obisSource.CurrentKey is { } source)
+        {
+            claims.Add(new Claim(ObisSourceClaim, source));
         }
         if (user.KvkkConsentRequired)
         {

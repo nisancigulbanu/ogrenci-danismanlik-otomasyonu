@@ -31,6 +31,9 @@ public class ObisOptions
 
     public FakeSourceOptions Fake { get; set; } = new();
 
+    /// <summary>"Obis:SourceSwitch": geliştirmede giriş ekranından sahte OBİS / okul test servisi seçimi (7.2).</summary>
+    public ObisSourceSwitchOptions SourceSwitch { get; set; } = new();
+
     /// <summary>İki alan adı da tanımlıysa doğrulamada kullanılacak değer; değilse null (alan adı denetlenmez).</summary>
     public ObisEmailDomains? GetEmailDomains() =>
         string.IsNullOrWhiteSpace(StaffEmailDomain) || string.IsNullOrWhiteSpace(StudentEmailDomain)

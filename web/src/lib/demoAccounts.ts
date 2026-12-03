@@ -1,20 +1,37 @@
 /**
- * Hızlı giriş için demo hesaplar (sunum kolaylığı). Hesaplar sahte OBİS servisindeki sahte kişilerdir, şifre herkes
- * için aynıdır (README "Demo hesaplar"). Giriş ekranında yalnızca geliştirme sunucusunda (`npm run dev`) ya da
- * `VITE_DEMO_LOGIN=true` ile derlenince görünür; gerçek kurulumda gösterilmez.
+ * Hızlı giriş için demo hesaplar (sunum ve deneme kolaylığı). Hesaplar seçili OBİS kaynağındaki kurgusal kişilerdir:
+ * - "Mock": sahte OBİS servisi (ObisMock, okulun test servisinin sözleşmesiyle; README "Demo hesaplar"),
+ * - "School": okulun test servisi (https://tf.selcuk.edu.tr/testapi; veriler kurgusal, şifreler servisin belgesinden).
+ * Giriş ekranında yalnızca geliştirme sunucusunda (`npm run dev`) ya da `VITE_DEMO_LOGIN=true` ile derlenince görünür;
+ * gerçek kurulumda gösterilmez.
  */
-export const DEMO_PASSWORD = 'Demo123!'
-
 export interface DemoAccount {
   role: string
   name: string
   email: string
+  password: string
 }
 
-export const demoAccounts: DemoAccount[] = [
-  { role: 'Öğrenci', name: 'Mehmet Yılmaz', email: '220201034@ogr.selcuk.edu.tr' },
-  { role: 'Danışman', name: 'Ayşe Kaya', email: 'ayse.kaya@selcuk.edu.tr' },
-  { role: 'Bölüm başkanı', name: 'Furkan Sarı', email: 'furkan.sari2@selcuk.edu.tr' },
-]
+const STAFF_PASSWORD = 'Danisman2026!'
+const STUDENT_PASSWORD = 'Ogrenci2026!'
+
+export const demoAccountsBySource: Record<string, DemoAccount[]> = {
+  Mock: [
+    { role: 'Öğrenci', name: 'Mehmet Yılmaz', email: '220201034@ogr.selcuk.edu.tr', password: STUDENT_PASSWORD },
+    { role: 'Danışman', name: 'Ayşe Kaya', email: 'akaya@selcuk.edu.tr', password: STAFF_PASSWORD },
+    { role: 'Sistem yöneticisi', name: 'Sistem Yöneticisi', email: 'sistem.yonetici@selcuk.edu.tr', password: STAFF_PASSWORD },
+  ],
+  School: [
+    { role: 'Öğrenci', name: 'Test servisi öğrencisi', email: '202633001@ogr.selcuk.edu.tr', password: STUDENT_PASSWORD },
+    { role: 'Danışman', name: 'Ecrin Karaca', email: 'ekaraca@selcuk.edu.tr', password: STAFF_PASSWORD },
+  ],
+}
+
+/** Kaynak seçici yoksa (ör. VITE_DEMO_LOGIN ile derlenmiş sürüm) sahte OBİS hesapları gösterilir. */
+export const DEFAULT_DEMO_SOURCE = 'Mock'
+
+export function demoAccountsFor(source: string | null | undefined): DemoAccount[] {
+  return demoAccountsBySource[source ?? DEFAULT_DEMO_SOURCE] ?? demoAccountsBySource[DEFAULT_DEMO_SOURCE]
+}
 
 export const showDemoLogin = import.meta.env.DEV || import.meta.env.VITE_DEMO_LOGIN === 'true'

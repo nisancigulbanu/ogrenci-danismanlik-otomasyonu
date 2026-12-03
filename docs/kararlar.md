@@ -1138,6 +1138,16 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
   - **Değişmeyen:** `Obis:Source = Fake` (testler) olduğu gibi kaldı.
 - **Neden:** Okulun verdiği servis şimdilik tek gerçek sözleşme. Sahte servis onu taklit ederse uygulamanın okul servisinde nasıl davranacağı geliştirmede görülür, geçiş yalnızca adres değişikliği olur. Servisin vermediği bilgiler için yapılan varsayımlar ve bunların web sitesinde yol açtığı kırılmalar `planlar/7.1-okul-test-api.md`'de listelendi.
 
+### K-149 · Geliştirmede OBİS kaynağı giriş ekranından seçilir
+
+- **Karar:** Geliştirmede giriş ekranındaki küçük bir seçiciyle OBİS kaynağı değiştirilebilir: sahte OBİS servisi (ObisMock) ya da okulun test servisi (`Obis:SourceSwitch`, plan 7.2).
+  - **Her kaynağın kendi veritabanı:** `OgrenciDanismanlik_Mock`, `OgrenciDanismanlik_OkulTestApi`. Seçim değişince uygulama o veritabanına geçer, migration'lar uygulanır, veritabanı boşsa senkronizasyon bir kez çalışır.
+  - **Oturumlar:** token, üretildiği kaynağı (`obis_src`) taşır; kaynak değişince eski oturumlar reddedilir.
+  - **Uç:** `GET/PUT /api/dev/obis-source`, anonim; yalnızca Development ortamında ve `Obis:SourceSwitch:Enabled` açıkken vardır, aksi halde 404.
+  - **Hızlı giriş:** düğmeler seçili kaynağın kurgusal hesaplarıyla dolar (`web/src/lib/demoAccounts.ts`).
+  - **Değişmeyen:** seçim kapalıyken (testler, yayın) bağlantı dizesi ve adres eskisi gibidir.
+- **Neden:** İki kaynak aynı veritabanını paylaşsaydı senkronizasyon birinin öğrencilerini diğeriyle pasife alırdı ve aynı kullanıcı Id'si iki kaynakta farklı kişiye denk gelebilirdi. Kaynak başına veritabanı ve kaynağa bağlı token bunu önler. Seçim bellekte tutulur; API yeniden başlayınca varsayılana (Mock) döner.
+
 ---
 
 ## Sonraki adımlara bırakılanlar
