@@ -2,13 +2,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus, Trash2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { availabilityApi } from '../../api/appointments'
-import type { AvailabilityResponse, AvailabilityWindow, DayOfWeek } from '../../api/types'
+import type { Appointment, AvailabilityResponse, AvailabilityWindow, DayOfWeek } from '../../api/types'
 import { Alert } from '../../components/Alert'
 import { Button } from '../../components/Button'
 import { Dialog } from '../../components/Dialog'
 import { Select } from '../../components/Select'
 import { Spinner } from '../../components/Spinner'
-import { dayOfWeekLabels, formatTime, workDays } from '../../lib/appointments'
+import { appointmentBadge, dayOfWeekLabels, formatAppointmentDateTime, formatTime, workDays } from '../../lib/appointments'
 import styles from './Appointments.module.css'
 import { errorText } from './useAppointmentMutation'
 
@@ -43,13 +43,29 @@ export function AvailabilityDialog({ onClose }: { onClose: () => void }) {
 function AvailabilityForm({ initial, onClose }: { initial: AvailabilityResponse; onClose: () => void }) {
   const queryClient = useQueryClient()
   const [windows, setWindows] = useState<AvailabilityWindow[]>(initial.windows)
+  // Kaydetmeden önce bulunan, yeni aralıkların dışında kalacak randevular (varsa onay adımı gösterilir)
+  const [outside, setOutside] = useState<Appointment[] | null>(null)
   const times = timeOptions(initial.slotMinutes)
   const mutation = useMutation({
     mutationFn: availabilityApi.replace,
     onSuccess: async (saved) => {
       queryClient.setQueryData(['availability'], saved)
-      await queryClient.invalidateQueries({ queryKey: ['appointment-slots'] })
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['appointment-slots'] }),
+        // "Müsait saatlerinizin dışında kalan randevular" bölümü
+        queryClient.invalidateQueries({ queryKey: ['appointments'] }),
+      ])
       onClose()
+    },
+  })
+  const impact = useMutation({
+    mutationFn: availabilityApi.impact,
+    onSuccess: (result, checked) => {
+      if (result.outsideAppointments.length === 0) {
+        mutation.mutate(checked)
+      } else {
+        setOutside(result.outsideAppointments)
+      }
     },
   })
 
@@ -58,16 +74,49 @@ function AvailabilityForm({ initial, onClose }: { initial: AvailabilityResponse;
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    mutation.mutate(windows)
+    impact.mutate(windows)
+  }
+
+  if (outside) {
+    return (
+      <div className={styles.dialogForm}>
+        <Alert>
+          Bu değişiklik {outside.length} randevuyu müsait saatlerinizin dışında bırakıyor. Randevular silinmez; kaydettikten sonra
+          Randevular sayfasındaki "Müsait saatlerinizin dışında kalan randevular" bölümünden öğrenciye yeni saat önerebilir ya da
+          randevuyu iptal edebilirsiniz.
+        </Alert>
+        {mutation.isError ? <Alert>{errorText(mutation.error, 'Müsait saatler kaydedilemedi.')}</Alert> : null}
+        <ul className={styles.impactList} aria-label="Dışarıda kalacak randevular">
+          {outside.map((item) => (
+            <li key={item.id}>
+              <strong>
+                {item.studentFirstName} {item.studentLastName}
+              </strong>{' '}
+              · {formatAppointmentDateTime(item.date, item.startTime)} · {appointmentBadge(item).label}
+            </li>
+          ))}
+        </ul>
+        <div className={styles.dialogActions}>
+          <Button type="button" variant="secondary" onClick={() => setOutside(null)} disabled={mutation.isPending}>
+            Geri dön
+          </Button>
+          <Button type="button" loading={mutation.isPending} onClick={() => mutation.mutate(windows)}>
+            Yine de kaydet
+          </Button>
+        </div>
+      </div>
+    )
   }
 
   return (
     <form className={styles.dialogForm} onSubmit={submit} noValidate>
       <p>
-        Her hafta tekrarlanan müsait aralıklarınızı girin. Aralıklar {initial.slotMinutes} dakikalık randevu dilimlerine bölünür. Değişiklik
-        mevcut randevuları etkilemez.
+        Her hafta tekrarlanan müsait aralıklarınızı girin. Aralıklar {initial.slotMinutes} dakikalık randevu dilimlerine bölünür. Mevcut
+        randevular silinmez; yeni aralıkların dışında kalan randevu olursa kaydetmeden önce gösterilir.
       </p>
-      {mutation.isError ? <Alert>{errorText(mutation.error, 'Müsait saatler kaydedilemedi.')}</Alert> : null}
+      {mutation.isError || impact.isError ? (
+        <Alert>{errorText(mutation.error ?? impact.error, 'Müsait saatler kaydedilemedi.')}</Alert>
+      ) : null}
 
       {windows.length === 0 ? <p className={styles.empty}>Tanımlı müsait saatiniz yok; öğrenciler randevu talep edemez.</p> : null}
       <ul className={styles.windowList}>
@@ -111,7 +160,7 @@ function AvailabilityForm({ initial, onClose }: { initial: AvailabilityResponse;
         <Button type="button" variant="secondary" onClick={onClose}>
           Vazgeç
         </Button>
-        <Button type="submit" loading={mutation.isPending}>
+        <Button type="submit" loading={impact.isPending || mutation.isPending}>
           Kaydet
         </Button>
       </div>

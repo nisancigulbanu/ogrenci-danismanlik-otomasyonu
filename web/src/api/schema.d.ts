@@ -1089,6 +1089,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/availability/me/impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AvailabilityRequest"];
+                    "text/json": components["schemas"]["AvailabilityRequest"];
+                    "application/*+json": components["schemas"]["AvailabilityRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["AvailabilityImpact"];
+                        "application/json": components["schemas"]["AvailabilityImpact"];
+                        "text/json": components["schemas"]["AvailabilityImpact"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/settings/department": {
         parameters: {
             query?: never;
@@ -1142,6 +1185,103 @@ export interface paths {
                         "text/plain": components["schemas"]["DepartmentSettingsUpdateResult"];
                         "application/json": components["schemas"]["DepartmentSettingsUpdateResult"];
                         "text/json": components["schemas"]["DepartmentSettingsUpdateResult"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dev/obis-source": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ObisSourceResponse"];
+                        "application/json": components["schemas"]["ObisSourceResponse"];
+                        "text/json": components["schemas"]["ObisSourceResponse"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SelectObisSourceRequest"];
+                    "text/json": components["schemas"]["SelectObisSourceRequest"];
+                    "application/*+json": components["schemas"]["SelectObisSourceRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ObisSourceResponse"];
+                        "application/json": components["schemas"]["ObisSourceResponse"];
+                        "text/json": components["schemas"]["ObisSourceResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
                     };
                 };
             };
@@ -2657,7 +2797,7 @@ export interface components {
         /** @enum {unknown} */
         AppointmentStatus: "Pending" | "Proposed" | "Approved" | "Rejected" | "Cancelled" | "Completed" | "NoShow";
         /** @enum {unknown} */
-        AppointmentView: "All" | "Pending" | "Proposed" | "Upcoming" | "Outcome" | "Past";
+        AppointmentView: "All" | "Pending" | "Proposed" | "Upcoming" | "Outcome" | "Past" | "OutsideAvailability";
         AssignmentHistory: {
             /** Format: int32 */
             studentId: number;
@@ -2721,6 +2861,9 @@ export interface components {
             /** Format: date-time */
             refreshTokenExpiresAt: string;
             user: components["schemas"]["UserInfo"];
+        };
+        AvailabilityImpact: {
+            outsideAppointments: components["schemas"]["AppointmentItem"][];
         };
         AvailabilityRequest: {
             windows: components["schemas"]["AvailabilityWindow"][];
@@ -3107,6 +3250,19 @@ export interface components {
         };
         /** @enum {unknown} */
         NotificationType: "AppointmentRequested" | "AppointmentApproved" | "AppointmentRejected" | "AppointmentProposed" | "AppointmentProposalAccepted" | "AppointmentCancelled" | "DocumentUploaded" | "DocumentReviewed" | "DocumentCorrectionRequested" | "AdvisorChanged" | "StudentsAssigned" | "AlertsSummary" | "SyncFailed";
+        ObisSourceOptionResponse: {
+            key: string;
+            label: string;
+            baseUrl: string;
+        };
+        ObisSourceResponse: {
+            current: string;
+            options: components["schemas"]["ObisSourceOptionResponse"][];
+            ready: boolean;
+            /** Format: int32 */
+            students: number;
+            message: null | string;
+        };
         PagedResultOfAdvisorListItem: {
             items: components["schemas"]["AdvisorListItem"][];
             /** Format: int32 */
@@ -3336,6 +3492,9 @@ export interface components {
             /** Format: int32 */
             max: number;
             detail: string;
+        };
+        SelectObisSourceRequest: {
+            source: string;
         };
         SharedNoteList: {
             items: components["schemas"]["SharedNoteSummary"][];

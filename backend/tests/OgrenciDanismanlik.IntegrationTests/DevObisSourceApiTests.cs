@@ -13,10 +13,12 @@ namespace OgrenciDanismanlik.IntegrationTests;
 /// </summary>
 public sealed class SourceSwitchApiFactory(string connectionString) : ApiFactory(connectionString)
 {
+    // Alan başlatıcısı: parametre sınıfta ayrıca saklanmaz (temel sınıf zaten saklıyor)
+    private readonly string database = new SqlConnectionStringBuilder(connectionString).InitialCatalog;
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         base.ConfigureWebHost(builder);
-        var database = new SqlConnectionStringBuilder(connectionString).InitialCatalog;
         builder.UseSetting("Obis:Source", "Http");
         builder.UseSetting("Obis:Http:BaseUrl", "http://127.0.0.1:9/testapi");
         builder.UseSetting("Obis:Http:TimeoutSeconds", "2");

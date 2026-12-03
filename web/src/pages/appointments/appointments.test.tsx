@@ -470,6 +470,7 @@ describe('danışmanın randevu ekranı', () => {
         status: 200,
         body: { slotMinutes: 20, bookingHorizonDays: 28, windows: [{ dayOfWeek: 'Monday', startTime: '10:00:00', endTime: '11:00:00' }] },
       }),
+      'POST /api/availability/me/impact': () => ({ status: 200, body: { outsideAppointments: [] } }),
       'PUT /api/availability/me': (request) => {
         saved = request.body
         return { status: 200, body: { slotMinutes: 20, bookingHorizonDays: 28, windows: (request.body as { windows: unknown[] }).windows } }
@@ -492,6 +493,83 @@ describe('danışmanın randevu ekranı', () => {
     await vi.waitFor(() =>
       expect(saved).toEqual({ windows: [{ dayOfWeek: 'Wednesday', startTime: '14:00:00', endTime: '15:00:00' }] }),
     )
+  })
+
+  it('warns before saving availability that leaves appointments outside', async () => {
+    let saved = false
+    mockFetch({
+      ...advisorSession,
+      ...emptyLists,
+      'GET /api/availability/me': () => ({
+        status: 200,
+        body: { slotMinutes: 20, bookingHorizonDays: 28, windows: [{ dayOfWeek: 'Wednesday', startTime: '10:00:00', endTime: '12:00:00' }] },
+      }),
+      'POST /api/availability/me/impact': () => ({
+        status: 200,
+        body: { outsideAppointments: [appointment({ id: 7, status: 'Approved', effectiveStatus: 'Approved' })] },
+      }),
+      'PUT /api/availability/me': (request) => {
+        saved = true
+        return { status: 200, body: { slotMinutes: 20, bookingHorizonDays: 28, windows: (request.body as { windows: unknown[] }).windows } }
+      },
+    })
+
+    renderApp('/randevular')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Müsait saatlerim' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Müsait saatlerim' })
+    fireEvent.click(await within(dialog).findByRole('button', { name: 'Çarşamba 10:00–12:00 aralığını kaldır' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Kaydet' }))
+
+    expect(await within(dialog).findByText(/Bu değişiklik 1 randevuyu müsait saatlerinizin dışında bırakıyor/)).toBeInTheDocument()
+    expect(within(dialog).getByRole('list', { name: 'Dışarıda kalacak randevular' })).toHaveTextContent('Mehmet Yılmaz')
+    expect(saved).toBe(false)
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Yine de kaydet' }))
+    await vi.waitFor(() => expect(saved).toBe(true))
+  })
+
+  it('lists appointments outside availability with propose and cancel actions', async () => {
+    let body: unknown
+    mockFetch({
+      ...advisorSession,
+      'GET /api/appointments': ({ query }: { query: URLSearchParams }) =>
+        query.get('view') === 'OutsideAvailability'
+          ? page([appointment({ id: 9, status: 'Approved', effectiveStatus: 'Approved', canPropose: true, canCancel: true })])
+          : page([]),
+      'GET /api/appointment-slots': () => ({ status: 200, body: slots }),
+      'POST /api/appointments/9/propose': (request) => {
+        body = request.body
+        return { status: 200, body: appointment({ id: 9, status: 'Proposed', effectiveStatus: 'Proposed' }) }
+      },
+    })
+
+    renderApp('/randevular')
+
+    const section = (await screen.findByRole('heading', { name: 'Müsait saatlerinizin dışında kalan randevular' })).closest('section')!
+    expect(within(section).getByRole('alert')).toHaveTextContent('Öğrenciye yeni saat önerin ya da randevuyu iptal edin')
+    expect(await within(section).findByRole('button', { name: 'İptal et' })).toBeInTheDocument()
+
+    fireEvent.click(within(section).getByRole('button', { name: 'Yeni saat öner' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Yeni saat öner' })
+    expect(dialog).toHaveTextContent('müsait saatlerinizin dışında kaldı')
+    fireEvent.click(await within(dialog).findByRole('button', { name: '14:00' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Saati öner' }))
+    expect(await within(dialog).findByText('Öğrenciye saatin neden değiştiğini kısaca yazın.')).toBeInTheDocument()
+
+    fireEvent.change(within(dialog).getByLabelText('Öğrenciye açıklama'), { target: { value: 'Müsaitliğim değişti' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Saati öner' }))
+    await vi.waitFor(() => expect(body).toEqual({ date: '2026-10-28', startTime: '14:00:00', note: 'Müsaitliğim değişti' }))
+  })
+
+  it('hides the outside availability section when there is nothing to fix', async () => {
+    mockFetch({ ...advisorSession, ...emptyLists })
+
+    renderApp('/randevular')
+
+    expect(await screen.findByRole('heading', { name: 'Bekleyen talepler' })).toBeInTheDocument()
+    expect(await screen.findByText('Geçmiş randevu yok.')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Müsait saatlerinizin dışında kalan randevular' })).not.toBeInTheDocument()
   })
 })
 

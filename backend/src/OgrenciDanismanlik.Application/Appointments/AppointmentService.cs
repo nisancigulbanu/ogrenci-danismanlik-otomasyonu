@@ -25,6 +25,10 @@ public interface IAppointmentService
     Task<ServiceResult<AppointmentItem>> CancelAsync(int id, AppointmentNoteRequest request, CancellationToken cancellationToken = default);
     Task<ServiceResult<AppointmentItem>> CompleteAsync(int id, CancellationToken cancellationToken = default);
     Task<ServiceResult<AppointmentItem>> MarkNoShowAsync(int id, CancellationToken cancellationToken = default);
+
+    /// <summary>Danışmanın müsaitliği verilen aralıklarla değişirse dışarıda kalacak randevular (kaydetmez).</summary>
+    Task<ServiceResult<AvailabilityImpact>> GetAvailabilityImpactAsync(
+        IReadOnlyList<AvailabilityWindow> windows, CancellationToken cancellationToken = default);
 }
 
 /// <summary>
@@ -130,6 +134,21 @@ public class AppointmentService(
         }
 
         var now = clock.LocalNow;
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, MaxPageSize);
+
+        if (view == AppointmentView.OutsideAvailability)
+        {
+            if (!currentUser.IsInRole(Roles.Advisor) || currentUser.AdvisorId is not { } ownAdvisorId)
+            {
+                return Fail<PagedResult<AppointmentItem>>(ServiceError.Forbidden, "Bu liste yalnızca danışmanlar içindir.");
+            }
+            var windows = await AvailabilityService.LoadWindowsAsync(db, ownAdvisorId, cancellationToken);
+            var outside = await OutsideAvailabilityAsync(scope!, windows, now, cancellationToken);
+            return ServiceResult<PagedResult<AppointmentItem>>.Ok(new PagedResult<AppointmentItem>(
+                outside.Skip((page - 1) * pageSize).Take(pageSize).ToList(), outside.Count, page, pageSize));
+        }
+
         var today = DateOnly.FromDateTime(now);
         var nowTime = TimeOnly.FromDateTime(now);
         var query = view switch
@@ -151,8 +170,6 @@ public class AppointmentService(
             _ => scope!.OrderByDescending(a => a.Date).ThenByDescending(a => a.StartTime)
         };
 
-        page = Math.Max(1, page);
-        pageSize = Math.Clamp(pageSize, 1, MaxPageSize);
         var total = await query.CountAsync(cancellationToken);
         var entities = await query.ThenByDescending(a => a.Id)
             .Include(a => a.Student).Include(a => a.Advisor)
@@ -244,7 +261,12 @@ public class AppointmentService(
         {
             return failure;
         }
-        if (appointment!.Date == request.Date && appointment.StartTime == request.StartTime)
+        if (appointment!.Status == AppointmentStatus.Approved && AppointmentRules.Normalize(request.Note) is null)
+        {
+            // Onaylı randevunun saati değişiyor (müsaitlik dışında kaldı): öğrenci nedenini bilmeli
+            return Fail<AppointmentItem>(ServiceError.Validation, "Onaylı bir randevuya yeni saat önerirken öğrenciye bir açıklama yazın.");
+        }
+        if (appointment.Date == request.Date && appointment.StartTime == request.StartTime)
         {
             return Fail<AppointmentItem>(ServiceError.Validation, "Önerilen saat, talep edilen saatle aynı. Bu saati onaylayabilirsiniz.");
         }
@@ -356,7 +378,11 @@ public class AppointmentService(
 
         var now = clock.LocalNow;
         var start = appointment.Date.ToDateTime(appointment.StartTime);
-        if (!AppointmentRules.CanTransition(appointment.Status, action, actor, start, now))
+        // Onaylı randevuya yeni saat önerisi yalnızca randevu danışmanın müsait saatlerinin dışında kaldıysa açılır
+        var outsideAvailability = action == AppointmentAction.Propose && appointment.Status == AppointmentStatus.Approved
+            && !AppointmentRules.IsWithinAvailability(appointment.Date, appointment.StartTime,
+                await AvailabilityService.LoadWindowsAsync(db, appointment.AdvisorId, cancellationToken), SlotMinutes);
+        if (!AppointmentRules.CanTransition(appointment.Status, action, actor, start, now, outsideAvailability))
         {
             return (null, Fail<AppointmentItem>(ServiceError.Conflict, TransitionMessage(action, start <= now)));
         }
@@ -482,13 +508,52 @@ public class AppointmentService(
         return ServiceResult<AppointmentItem>.Ok(ToItem(appointment, clock.LocalNow));
     }
 
-    private AppointmentItem ToItem(Appointment a, DateTime now)
+    // --- Müsaitlik dışında kalan randevular ---
+
+    public async Task<ServiceResult<AvailabilityImpact>> GetAvailabilityImpactAsync(
+        IReadOnlyList<AvailabilityWindow> windows, CancellationToken cancellationToken = default)
+    {
+        if (!currentUser.IsInRole(Roles.Advisor) || currentUser.AdvisorId is null)
+        {
+            return Fail<AvailabilityImpact>(ServiceError.Forbidden, "Müsait saatlerini yalnızca danışmanlar düzenleyebilir.");
+        }
+        windows ??= [];
+        if (AppointmentRules.ValidateAvailability(windows, SlotMinutes) is { } error)
+        {
+            return Fail<AvailabilityImpact>(ServiceError.Validation, error);
+        }
+        var (scope, _) = await ScopeAsync(null, cancellationToken);
+        var outside = await OutsideAvailabilityAsync(scope!, windows, clock.LocalNow, cancellationToken);
+        return ServiceResult<AvailabilityImpact>.Ok(new AvailabilityImpact(outside));
+    }
+
+    /// <summary>
+    /// Kapsamdaki başlamamış bekleyen / önerilmiş / onaylı randevulardan verilen haftalık aralıkların dışında kalanlar,
+    /// en yakını önce. Danışmanın randevu sayısı küçük olduğundan denetim bellekte yapılır.
+    /// </summary>
+    private async Task<IReadOnlyList<AppointmentItem>> OutsideAvailabilityAsync(
+        IQueryable<Appointment> scope, IReadOnlyList<AvailabilityWindow> windows, DateTime now, CancellationToken cancellationToken)
+    {
+        var candidates = await scope
+            .Where(AppointmentQueries.HoldsSlot())
+            .Where(AppointmentQueries.NotStarted(now))
+            .Include(a => a.Student).Include(a => a.Advisor)
+            .OrderBy(a => a.Date).ThenBy(a => a.StartTime).ThenBy(a => a.Id)
+            .ToListAsync(cancellationToken);
+        return candidates
+            .Where(a => !AppointmentRules.IsWithinAvailability(a.Date, a.StartTime, windows, SlotMinutes))
+            .Select(a => ToItem(a, now, outsideAvailability: true))
+            .ToList();
+    }
+
+    private AppointmentItem ToItem(Appointment a, DateTime now, bool outsideAvailability = false)
     {
         var start = a.Date.ToDateTime(a.StartTime);
         var actor = currentUser.IsInRole(Roles.Advisor) ? AppointmentActor.Advisor : AppointmentActor.Student;
         // Bölüm yetkilisi randevuları salt okunur görür; hiçbir işlem butonu açılmaz
         var readOnly = !currentUser.IsInRole(Roles.Advisor) && !currentUser.IsInRole(Roles.Student);
-        bool Can(AppointmentAction action) => !readOnly && AppointmentRules.CanTransition(a.Status, action, actor, start, now);
+        bool Can(AppointmentAction action) =>
+            !readOnly && AppointmentRules.CanTransition(a.Status, action, actor, start, now, outsideAvailability);
 
         return new AppointmentItem(
             a.Id,

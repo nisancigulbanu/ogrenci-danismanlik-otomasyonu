@@ -1,13 +1,14 @@
 # `okul-test-api` dalı: devir notu (yapay zekâ / geliştirici için)
 
-> Bu dosya, bu dalda çalışmaya devam edecek bir yapay zekâ asistanı ya da geliştirici için yazıldı. Dalda ne değiştiğini, neden değiştiğini, hangi sorunlarla karşılaşıldığını ve neyin açık kaldığını anlatır. Ayrıntılı tasarım belgeleri: [`docs/planlar/7.1-okul-test-api.md`](docs/planlar/7.1-okul-test-api.md), [`docs/planlar/7.2-obis-kaynak-secici.md`](docs/planlar/7.2-obis-kaynak-secici.md), [`docs/kararlar.md`](docs/kararlar.md) içinde K-148 ve K-149. Projenin genel kuralları için önce [`CLAUDE.md`](CLAUDE.md) dosyasını oku.
+> Bu dosya, bu dalda çalışmaya devam edecek bir yapay zekâ asistanı ya da geliştirici için yazıldı. Dalda ne değiştiğini, neden değiştiğini, hangi sorunlarla karşılaşıldığını ve neyin açık kaldığını anlatır. Ayrıntılı tasarım belgeleri: [`docs/planlar/7.1-okul-test-api.md`](docs/planlar/7.1-okul-test-api.md), [`docs/planlar/7.2-obis-kaynak-secici.md`](docs/planlar/7.2-obis-kaynak-secici.md), [`docs/planlar/7.3-musaitlik-disinda-kalan-randevular.md`](docs/planlar/7.3-musaitlik-disinda-kalan-randevular.md), [`docs/kararlar.md`](docs/kararlar.md) içinde K-148, K-149 ve K-150. Projenin genel kuralları için önce [`CLAUDE.md`](CLAUDE.md) dosyasını oku.
 
 ## Özet
 
 - Okul bir test servisi verdi: **https://tf.selcuk.edu.tr/testapi** (belgesi `/testapi/docs`). FastAPI ile yazılmış; içindeki **tüm veriler kurgusal**.
-- Dal iki iş yaptı:
+- Dal üç iş yaptı:
   1. **7.1:** Sahte OBİS servisi (ObisMock) ve uygulamanın OBİS istemcisi bu servisin sözleşmesine çevrildi. Değişiklikten etkilenen web ekranları tarandı, 12 işlevsel kırılma bulundu. Kırılmalar **henüz giderilmedi**.
   2. **7.2:** Geliştirmede giriş ekranına **Sahte OBİS / Okul test API** seçicisi eklendi. Hızlı giriş düğmeleri seçili kaynağın hesaplarıyla doluyor.
+  3. **7.3:** Danışman müsaitliğini değiştirince dışarıda kalan randevular artık sessizce kaybolmuyor. Kaydetmeden önce liste gösteriliyor; kayıttan sonra Randevular sayfasında "Yeni saat öner / İptal et" bölümü çıkıyor. Ayrıca gece düşen randevu testi düzeltildi.
 - Dal `main` (`9b7d85c`) üzerine açıldı. Commit'ler:
   - `5f76380`: Sahte OBİS servisi okul test servisinin sözleşmesinde (7.1).
   - `97c67a3`: giriş ekranında OBİS kaynağı seçici (7.2).
@@ -84,6 +85,20 @@
 | `web/src/test/utils.tsx`, `web/src/App.test.tsx` | Varsayılan `GET /api/dev/obis-source` → 404. Hızlı giriş testi yeni hesaba güncellendi; seçici testi eklendi. |
 | `docs/planlar/7.2-obis-kaynak-secici.md`, K-149, README | Belgeler. |
 
+### 7.3: müsaitlik dışında kalan randevular
+
+| Dosya | Değişiklik |
+| --- | --- |
+| `backend/src/OgrenciDanismanlik.Application/Appointments/AppointmentRules.cs` | `IsWithinAvailability`. `CanTransition` için `outsideAvailability` parametresi: onaylı randevuya öneri yalnızca müsaitlik dışındaysa. |
+| `.../Appointments/AppointmentService.cs` | `GetAvailabilityImpactAsync` (kaydetmeden etki). `OutsideAvailability` görünümü. Onaylı randevuya öneride açıklama zorunlu. İşlem anında müsaitlik dışı denetimi. |
+| `.../Appointments/AppointmentModels.cs` | `AvailabilityImpact` kaydı, `AppointmentView.OutsideAvailability`. |
+| `backend/src/OgrenciDanismanlik.Api/Controllers/AvailabilityController.cs` | `POST /api/availability/me/impact`. |
+| `web/src/pages/appointments/AvailabilityDialog.tsx` | Kaydet → etki kontrolü → gerekirse onay adımı ("Yine de kaydet"). |
+| `web/src/pages/appointments/AdvisorAppointmentsPage.tsx` | "Müsait saatlerinizin dışında kalan randevular" bölümü (Yeni saat öner / İptal et). |
+| `web/src/pages/appointments/AppointmentDialogs.tsx` | `ProposeDialog` onaylı randevuda "Yeni saat öner" başlığı ve zorunlu açıklama. |
+| `web/src/api/*`, `schema.d.ts` | Yeni uç ve tipler (`npm run api:types` ile üretildi). |
+| Testler | Birim 2, entegrasyon 4, web 3 yeni test. Gece düşen tarih filtresi testinin verisi düzeltildi. |
+
 ## Hızlı giriş hesapları (kurgusal)
 
 | Kaynak | Rol | E-posta | Şifre | Durum |
@@ -107,8 +122,10 @@
    - Sorun: Migration, yeni eklenen bir sütunu aynı SQL batch'i içinde UPDATE ediyor; SQL Server bu batch'i reddediyor.
    - Yerel çözüm: `dotnet ef migrations script` ile betik üretildi, UPDATE'ten ve ilk DECLARE'den önce `GO` eklendi, betik `sqlcmd -b` ile uygulandı.
    - Kalıcı düzeltme (migration'ı bölmek) yapılmadı. Migration değişikliği proje kuralı gereği onay ister.
-3. **Gece düşen test (giderilmedi, bu dalla ilgisi yok).**
-   - `AppointmentsApiTests.List_is_filtered_by_date_range_with_correct_total`, Türkiye saatiyle 00:00–03:00 arasında düşüyor; muhtemelen UTC/yerel gün sınırı. Gündüz geçiyor.
+3. **Gece düşen test (7.3'te düzeltildi).**
+   - `AppointmentsApiTests.List_is_filtered_by_date_range_with_correct_total` hafta içi akşamdan önce düşüyordu.
+   - İlk teşhis ("UTC gün sınırı, 00–03 arası") **yanlıştı**. Gerçek neden: testteki "gelecek randevu" `Future[0]`'a konuyordu ve bu dilim gün içinde bugüne düşüp tarih aralığına giriyordu.
+   - Uygulama doğruydu; yalnızca testin verisi düzeltildi (bugünden sonraki ilk dilim).
 4. **Çalışan süreç derlemeyi kilitliyor.** API (5249) ya da ObisMock (5250) çalışırken `dotnet build` dosya kilidi hatası verir. Önce süreçleri durdur.
 5. **Commit'e log dosyaları kaçtı (düzeltildi).** Repo kökündeki yerel dosyalar (`api.log`, `obis.log`, `web.log`, `docker-compose.override.yml`) `git add -A` ile commit'e girmişti; commit düzeltilerek çıkarıldı. Bunlar yerel ortama ait. **`git add -A` yerine dosyaları tek tek ekle.**
 
@@ -151,10 +168,10 @@ Ayrıntılı tablo `docs/planlar/7.1-okul-test-api.md`'de. Kısaca:
 
 | Kontrol | Sonuç |
 | --- | --- |
-| Backend birim | 346/346 |
-| Backend entegrasyon | 379/380 (düşen: gece düşen randevu testi, "Sorunlar 3") |
-| Web Vitest | 176/176; `npm run lint` ve `npm run build` temiz |
-| Tarayıcı (Playwright) | Sahte OBİS'te 3 hızlı giriş KVKK ekranına geçti. Okul seçeneği **denenmedi**. |
+| Backend birim | 348/348 |
+| Backend entegrasyon | 384/384 |
+| Web Vitest | 179/179; `npm run lint` ve `npm run build` temiz |
+| Tarayıcı (Playwright) | Sahte OBİS'te 3 hızlı giriş KVKK ekranına geçti. 7.3 akışı uçtan uca denendi. Okul seçeneğini kullanıcı denedi (öğrenci girişi, randevu talebi ve önerisi çalıştı). |
 | Mobil | Bu dalda dokunulmadı, testleri çalıştırılmadı. Mobilin demo hesapları (`mobile/src/lib/demoAccounts.ts`) hâlâ eski hesaplar. |
 
 ## Açık işler
@@ -163,5 +180,4 @@ Ayrıntılı tablo `docs/planlar/7.1-okul-test-api.md`'de. Kısaca:
 - [ ] 12 kırılmadan hangilerinin düzeltileceğine karar verilmesi ve düzeltilmesi.
 - [ ] Mobil demo hesaplarının güncellenmesi (mobilde kaynak seçici yok; mobil, sunucuda o an seçili kaynağı kullanır).
 - [ ] `AlignInfoFormWithFacultyForm` migration'ının GO sorunu (onay gerekir).
-- [ ] Gece düşen randevu testi (UTC gün sınırı).
 - [ ] Dalın `main`'e birleştirilmesi: proje sahibinin (Gülbanu Nişancı) incelemesine bağlı.

@@ -24,5 +24,6 @@ Her alt adımdan önce hazırlanıp onaylanan ayrıntılı planlar. Genel plan: 
 | 5.9 Kapsam dışı temizliği (ders, not, müfredat) | [5.9-kapsam-disi-temizligi.md](5.9-kapsam-disi-temizligi.md) |
 | 7.1 Sahte OBİS servisi okulun test servisiyle aynı sözleşmede; web sitesinde etkilenen yerler | [7.1-okul-test-api.md](7.1-okul-test-api.md) |
 | 7.2 Giriş ekranında OBİS kaynağı seçici (sahte OBİS / okul test servisi) | [7.2-obis-kaynak-secici.md](7.2-obis-kaynak-secici.md) |
+| 7.3 Müsaitlik değişince dışarıda kalan randevular danışmana bildirilir | [7.3-musaitlik-disinda-kalan-randevular.md](7.3-musaitlik-disinda-kalan-randevular.md) |
 
 Yeni adımın planı onaylanınca buraya `<adım>-<kısa-ad>.md` adıyla eklenir.

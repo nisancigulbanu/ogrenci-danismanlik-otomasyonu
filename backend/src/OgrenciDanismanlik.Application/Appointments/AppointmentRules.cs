@@ -145,6 +145,13 @@ public static class AppointmentRules
         return slots.Distinct().OrderBy(s => s.Date).ThenBy(s => s.StartTime).ToList();
     }
 
+    /// <summary>
+    /// Randevu danışmanın haftalık müsait dilimlerinden birine denk geliyor mu? Müsaitlik sonradan değiştirilirse
+    /// mevcut randevular silinmez; bu denetimle "müsait saatlerin dışında kalan" randevular bulunur (danışmana bildirilir).
+    /// </summary>
+    public static bool IsWithinAvailability(DateOnly date, TimeOnly startTime, IEnumerable<AvailabilityWindow> windows, int slotMinutes) =>
+        GenerateSlots(windows, WeekStart(date), slotMinutes).Any(s => s.Date == date && s.StartTime == startTime);
+
     /// <summary>Dilim, dilimi tutan randevulardan biriyle çakışıyor mu?</summary>
     public static bool IsTaken(SlotTime slot, IEnumerable<SlotTime> busy) =>
         busy.Any(b => Overlaps(slot.Start, slot.End, b.Start, b.End));
@@ -181,13 +188,17 @@ public static class AppointmentRules
     /// <summary>
     /// Durum geçişleri. Yanıt ve iptal randevu başlamadan, "tamamlandı / gelmedi" ancak randevu başladıktan sonra yapılabilir.
     /// Completed ile NoShow arasında düzeltme serbesttir.
+    /// Onaylı randevuya yeni saat önerilmesi yalnızca randevu danışmanın müsait saatlerinin dışında kaldıysa
+    /// (danışman müsaitliğini sonradan değiştirdiyse) mümkündür; randevu öğrencinin yanıtını bekleyen öneriye döner.
     /// </summary>
     public static bool CanTransition(
-        AppointmentStatus status, AppointmentAction action, AppointmentActor actor, DateTime start, DateTime now)
+        AppointmentStatus status, AppointmentAction action, AppointmentActor actor, DateTime start, DateTime now,
+        bool outsideAvailability = false)
     {
         var started = start <= now;
         return (actor, action, status) switch
         {
+            (AppointmentActor.Advisor, AppointmentAction.Propose, AppointmentStatus.Approved) => outsideAvailability && !started,
             (AppointmentActor.Advisor, AppointmentAction.Approve, AppointmentStatus.Pending) => !started,
             (AppointmentActor.Advisor, AppointmentAction.Reject, AppointmentStatus.Pending or AppointmentStatus.Proposed) => !started,
             (AppointmentActor.Advisor, AppointmentAction.Propose, AppointmentStatus.Pending or AppointmentStatus.Proposed) => !started,

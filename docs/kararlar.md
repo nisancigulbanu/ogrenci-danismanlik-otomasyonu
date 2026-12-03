@@ -1148,6 +1148,15 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
   - **Değişmeyen:** seçim kapalıyken (testler, yayın) bağlantı dizesi ve adres eskisi gibidir.
 - **Neden:** İki kaynak aynı veritabanını paylaşsaydı senkronizasyon birinin öğrencilerini diğeriyle pasife alırdı ve aynı kullanıcı Id'si iki kaynakta farklı kişiye denk gelebilirdi. Kaynak başına veritabanı ve kaynağa bağlı token bunu önler. Seçim bellekte tutulur; API yeniden başlayınca varsayılana (Mock) döner.
 
+### K-150 · Müsaitlik dışında kalan randevular silinmez, danışmana bildirilir
+
+- **Karar:** Danışman müsaitliğini değiştirince yeni aralıkların dışında kalan randevular (başlamamış bekleyen / önerilmiş / onaylı) silinmez ve otomatik iptal edilmez.
+  - Kaydetmeden önce danışmana liste gösterilir (`POST /api/availability/me/impact`).
+  - Kayıttan sonra randevular Randevular sayfasında ayrı bölümde durur (`view=OutsideAvailability`). Danışman yeni saat önerir ya da iptal eder.
+  - Onaylı randevuya yeni saat önerisi yalnızca bu durumda açılır; randevu öneriye döner ve öğrenciye açıklama yazmak zorunludur.
+  - Haftalık müsaitlik mantığı ve şema değişmedi (plan 7.3).
+- **Neden:** Kullanıcı, müsaitlik mantığına dokunulmadan yalnızca etkilenen randevuların danışmana bildirilmesini istedi. Otomatik iptal, danışmanın fark etmeden öğrencinin randevusunu düşürmesine yol açardı. Silmemek de mevcut davranışla uyumlu.
+
 ---
 
 ## Sonraki adımlara bırakılanlar

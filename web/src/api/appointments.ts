@@ -4,6 +4,7 @@ import type {
   AppointmentPage,
   AppointmentSlots,
   AppointmentView,
+  AvailabilityImpact,
   AvailabilityResponse,
   AvailabilityWindow,
   CreateAppointmentRequest,
@@ -41,6 +42,9 @@ export const appointmentsApi = {
 
 export const availabilityApi = {
   mine: () => apiFetch<AvailabilityResponse>('/api/availability/me'),
+  /** Kaydetmeden önce: müsaitlik bu aralıklarla değişirse dışarıda kalacak randevular. */
+  impact: (windows: AvailabilityWindow[]) =>
+    apiFetch<AvailabilityImpact>('/api/availability/me/impact', { method: 'POST', body: JSON.stringify({ windows }) }),
   replace: (windows: AvailabilityWindow[]) =>
     apiFetch<AvailabilityResponse>('/api/availability/me', { method: 'PUT', body: JSON.stringify({ windows }) }),
 }

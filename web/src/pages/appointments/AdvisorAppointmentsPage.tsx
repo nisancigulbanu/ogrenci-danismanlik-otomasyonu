@@ -71,6 +71,33 @@ export function AdvisorAppointmentsPage() {
 
       <div className={styles.advisorGrid}>
         <AppointmentSection
+          title="Müsait saatlerinizin dışında kalan randevular"
+          view="OutsideAvailability"
+          empty="Müsait saatlerinizin dışında kalan randevu yok."
+          hideWhenEmpty
+          warning="Müsait saatlerinizi değiştirdiğiniz için bu randevular artık müsait saatlerinizin dışında. Öğrenciye yeni saat önerin ya da randevuyu iptal edin; işlem yapmazsanız randevu olduğu gibi kalır."
+          showBadge
+          actions={(item) => (
+            <>
+              {item.canPropose ? (
+                <Button className={styles.smallButton} onClick={() => setDialog({ kind: 'propose', item })}>
+                  Yeni saat öner
+                </Button>
+              ) : null}
+              {item.canCancel ? (
+                <Button variant="secondary" className={styles.smallButton} onClick={() => setDialog({ kind: 'cancel', item })}>
+                  İptal et
+                </Button>
+              ) : item.canReject ? (
+                <Button variant="secondary" className={styles.smallButton} onClick={() => setDialog({ kind: 'reject', item })}>
+                  {item.status === 'Proposed' ? 'Öneriyi geri çek' : 'Reddet'}
+                </Button>
+              ) : null}
+            </>
+          )}
+        />
+
+        <AppointmentSection
           title="Bekleyen talepler"
           view="Pending"
           empty="Bekleyen randevu talebi yok."
@@ -202,6 +229,7 @@ function AppointmentSection({
   view,
   empty,
   note,
+  warning,
   meta,
   actions,
   showBadge,
@@ -212,6 +240,8 @@ function AppointmentSection({
   view: AppointmentView
   empty: string
   note?: string
+  /** Bölümün başında uyarı kutusu (müsaitlik dışında kalan randevular) */
+  warning?: string
   meta?: (item: Appointment) => string
   actions: (item: Appointment) => ReactNode
   showBadge?: boolean
@@ -233,6 +263,7 @@ function AppointmentSection({
 
   return (
     <Card title={title}>
+      {warning ? <Alert>{warning}</Alert> : null}
       {note ? <p className={styles.sectionNote}>{note}</p> : null}
       {dateFilter ? <AppointmentDateFilter filter={filter} /> : null}
       {rangeError ? null : query.isError ? (
