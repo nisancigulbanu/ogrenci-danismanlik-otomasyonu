@@ -16,6 +16,9 @@ public class ObisOptions
     /// <summary>Sistemde tanımlı bölümler: verisi OBİS'ten çekilecek 6 haneli bölüm kodları (ör. 331100).</summary>
     public List<string> DepartmentCodes { get; set; } = [];
 
+    /// <summary>Bölüm başkanları: birim kodu → personel sicili (Http kaynağında servis başkanı vermez).</summary>
+    public Dictionary<string, string> DepartmentHeads { get; set; } = [];
+
     /// <summary>Danışman ve bölüm başkanı e-posta alan adı (ör. selcuk.edu.tr). Boşsa alan adı denetlenmez.</summary>
     public string? StaffEmailDomain { get; set; }
 

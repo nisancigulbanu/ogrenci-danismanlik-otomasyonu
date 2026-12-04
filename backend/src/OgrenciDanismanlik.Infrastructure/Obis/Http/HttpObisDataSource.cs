@@ -46,6 +46,8 @@ public sealed class HttpObisDataSource(
         var staffDomain = string.IsNullOrWhiteSpace(settings.StaffEmailDomain) ? DefaultStaffDomain : settings.StaffEmailDomain.Trim();
         var studentDomain = string.IsNullOrWhiteSpace(settings.StudentEmailDomain) ? DefaultStudentDomain : settings.StudentEmailDomain.Trim();
         var delay = TimeSpan.FromMilliseconds(Math.Max(0, selected?.RequestDelayMilliseconds ?? settings.Http.RequestDelayMilliseconds));
+        var heads = (selected is { DepartmentHeads.Count: > 0 } ? selected.DepartmentHeads : settings.DepartmentHeads)
+            .ToDictionary(h => SelcukTestApi.NormalizeUnitCode(h.Key), h => h.Value);
         var baseUri = selector?.BaseUri;
         var today = clock.Today;
 
@@ -69,8 +71,15 @@ public sealed class HttpObisDataSource(
         {
             var unit = await Get<UnitStaffDto>($"birim/{Uri.EscapeDataString(code)}/personel", "birim personeli")
                 ?? throw new InvalidOperationException($"Bölüm kodu OBİS'te bulunamadı: {code}.");
-            // Bölüm başkanı servisten gelmez (HeadStaffCode boş)
-            departments.Add(new ObisDepartment(unit.Birimkod, unit.BirimAdi ?? unit.Birimkod, unit.Fakulte ?? ""));
+            // Bölüm başkanı servisten gelmez; ayardaki (Obis:DepartmentHeads) sicil, o birimin personelindeyse başkan olur
+            var headSicil = heads.GetValueOrDefault(SelcukTestApi.NormalizeUnitCode(unit.Birimkod))
+                            ?? heads.GetValueOrDefault(code);
+            if (!string.IsNullOrWhiteSpace(headSicil) && !unit.Personel.Any(p => p.Sicil == headSicil.Trim()))
+            {
+                throw new InvalidOperationException("Ayarlanan bölüm başkanı sicili birimin personel listesinde yok (Obis:DepartmentHeads).");
+            }
+            departments.Add(new ObisDepartment(unit.Birimkod, unit.BirimAdi ?? unit.Birimkod, unit.Fakulte ?? "",
+                string.IsNullOrWhiteSpace(headSicil) ? null : headSicil.Trim()));
 
             foreach (var person in unit.Personel)
             {
