@@ -84,9 +84,11 @@ export function ProposeDialog({
   appointment,
   onClose,
 }: {
-  appointment: Pick<Appointment, 'id' | 'studentFirstName' | 'studentLastName' | 'date' | 'startTime'>
+  appointment: Pick<Appointment, 'id' | 'studentFirstName' | 'studentLastName' | 'date' | 'startTime'> & { status?: Appointment['status'] }
   onClose: () => void
 }) {
+  // Onaylı randevu müsait saatlerin dışında kaldığı için yeni saat öneriliyor: öğrenci nedenini bilmeli (sunucu da ister)
+  const rescheduling = appointment.status === 'Approved'
   const [week, setWeek] = useState<string | undefined>(appointment.date)
   const [selected, setSelected] = useState<SelectedSlot | null>(null)
   const [note, setNote] = useState('')
@@ -104,18 +106,30 @@ export function ProposeDialog({
       setError('Önermek için bir saat seçin.')
       return
     }
+    if (rescheduling && !note.trim()) {
+      setError('Öğrenciye saatin neden değiştiğini kısaca yazın.')
+      return
+    }
     mutation.mutate(selected)
   }
 
   return (
-    <Dialog title="Başka saat öner" onClose={onClose} closeOnBackdrop={false}>
+    <Dialog title={rescheduling ? 'Yeni saat öner' : 'Başka saat öner'} onClose={onClose} closeOnBackdrop={false}>
       <form className={styles.dialogForm} onSubmit={submit} noValidate>
         {mutation.isError ? <Alert>{errorText(mutation.error, 'Saat önerilemedi. Lütfen tekrar deneyin.')}</Alert> : null}
-        <p>
-          {appointment.studentFirstName} {appointment.studentLastName} ·{' '}
-          {formatAppointmentDateTime(appointment.date, appointment.startTime)} için talep. Öğrenci önerdiğiniz saati kabul edince
-          randevu onaylanır.
-        </p>
+        {rescheduling ? (
+          <p>
+            {appointment.studentFirstName} {appointment.studentLastName} ile{' '}
+            {formatAppointmentDateTime(appointment.date, appointment.startTime)} randevusu müsait saatlerinizin dışında kaldı. Önerdiğiniz
+            saat öğrencinin onayına gider; öğrenci kabul edince randevu yeni saatte yeniden onaylanır.
+          </p>
+        ) : (
+          <p>
+            {appointment.studentFirstName} {appointment.studentLastName} ·{' '}
+            {formatAppointmentDateTime(appointment.date, appointment.startTime)} için talep. Öğrenci önerdiğiniz saati kabul edince
+            randevu onaylanır.
+          </p>
+        )}
         {slots.isError ? (
           <Alert>{errorText(slots.error, 'Müsait saatler yüklenemedi.')}</Alert>
         ) : slots.isPending ? (
@@ -145,7 +159,16 @@ export function ProposeDialog({
             {error}
           </p>
         ) : null}
-        <TextArea label="Öğrenciye not (isteğe bağlı)" rows={2} maxLength={NOTE_MAX} value={note} onChange={(e) => setNote(e.target.value)} />
+        <TextArea
+          label={rescheduling ? 'Öğrenciye açıklama' : 'Öğrenciye not (isteğe bağlı)'}
+          rows={2}
+          maxLength={NOTE_MAX}
+          value={note}
+          onChange={(e) => {
+            setNote(e.target.value)
+            setError(undefined)
+          }}
+        />
         <div className={styles.dialogActions}>
           <Button type="button" variant="secondary" onClick={onClose}>
             Vazgeç

@@ -53,6 +53,20 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             RoleClaimType = AppClaimTypes.Role,
             ClockSkew = TimeSpan.FromSeconds(30)
         };
+        // Geliştirmede OBİS kaynağı değiştiyse (Obis:SourceSwitch) önceki kaynakta alınmış token geçersizdir
+        options.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = context =>
+            {
+                var selector = context.HttpContext.RequestServices.GetRequiredService<IObisSourceSelector>();
+                if (selector.CurrentKey is { } source &&
+                    context.Principal?.FindFirst(JwtTokenService.ObisSourceClaim)?.Value != source)
+                {
+                    context.Fail("Token başka bir OBİS kaynağında üretildi.");
+                }
+                return Task.CompletedTask;
+            }
+        };
     });
 
 // Varsayılan olarak her endpoint giriş gerektirir; herkese açık olanlar [AllowAnonymous] ile işaretlenir
@@ -82,6 +96,9 @@ app.MapHealthChecks("/health").AllowAnonymous();
 // Saat dilimi ayarı geçersizse uygulama açılışta hemen hata versin (ilk istekte değil)
 _ = app.Services.GetRequiredService<IAppClock>();
 
+// Geliştirmede OBİS kaynağı seçimi açıksa (Obis:SourceSwitch) seçili kaynağın veritabanı hazırlanır:
+// migration'lar uygulanır, boşsa senkronizasyon çalışır. Kapalıysa bir şey yapmaz.
+await app.Services.PrepareObisSourceOnStartupAsync();
 await app.Services.SyncObisOnStartupIfEmptyAsync();
 await app.Services.SeedDemoDataIfEnabledAsync();
 await app.Services.EvaluateAlertsOnStartupAsync();

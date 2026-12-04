@@ -81,6 +81,95 @@ public class AppointmentsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
+    // --- Müsaitlik değişince dışarıda kalan randevular ---
+
+    /// <summary>Future[0]'ın günü hariç hafta içi her gün 08–20: Future[0] günündeki randevular dışarıda kalır.</summary>
+    private static AvailabilityWindow[] WithoutDayOf(SlotTime slot) => AllDay.Where(w => w.DayOfWeek != slot.Date.DayOfWeek).ToArray();
+
+    private static SlotTime OtherDaySlot(SlotTime slot) => Future.First(s => s.Date.DayOfWeek != slot.Date.DayOfWeek);
+
+    [Fact]
+    public async Task Impact_lists_open_and_approved_appointments_left_outside_without_saving()
+    {
+        var approved = await AddAsync(_seed.Mehmet, Future[0], AppointmentStatus.Approved);
+        var sameDay = Future.First(s => s.Date == Future[0].Date && s.StartTime != Future[0].StartTime);
+        var pending = await AddAsync(_seed.Elif, sameDay, AppointmentStatus.Pending);
+        await AddAsync(_seed.Elif, OtherDaySlot(Future[0]), AppointmentStatus.Approved);                   // içeride kalır
+        await AddAsync(_seed.Mehmet, Future.Last(s => s.Date == Future[0].Date), AppointmentStatus.Cancelled);  // dilim tutmaz
+        await AddAsync(_seed.Zeynep, Future[0], AppointmentStatus.Approved, advisor: _seed.A2);                // başka danışman
+        var client = await TestUsers.ClientForAsync(fixture.Factory, AdvisorA1);
+
+        var response = await client.PostAsJsonAsync("/api/availability/me/impact", new AvailabilityRequest(WithoutDayOf(Future[0])), TestUsers.Json);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var impact = (await response.Content.ReadFromJsonAsync<AvailabilityImpact>(TestUsers.Json))!;
+        Assert.Equal([approved, pending], impact.OutsideAppointments.Select(a => a.Id));
+        Assert.True(impact.OutsideAppointments.All(a => a.CanPropose));
+        await using var db = fixture.CreateContext();
+        Assert.Equal(AllDay.Length, await db.AdvisorAvailabilities.CountAsync(a => a.AdvisorId == _seed.A1.Id));   // kaydedilmedi
+    }
+
+    [Fact]
+    public async Task Impact_validates_windows_and_is_only_for_advisors()
+    {
+        var advisor = await TestUsers.ClientForAsync(fixture.Factory, AdvisorA1);
+        var student = await TestUsers.ClientForAsync(fixture.Factory, StudentMehmet);
+        var request = new AvailabilityRequest([new(DayOfWeek.Saturday, new TimeOnly(10, 0), new TimeOnly(11, 0))]);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await advisor.PostAsJsonAsync("/api/availability/me/impact", request, TestUsers.Json)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await student.PostAsJsonAsync("/api/availability/me/impact", new AvailabilityRequest(AllDay), TestUsers.Json)).StatusCode);
+    }
+
+    [Fact]
+    public async Task After_saving_outside_appointments_are_kept_listed_and_approved_one_can_get_a_new_time()
+    {
+        var approved = await AddAsync(_seed.Mehmet, Future[0], AppointmentStatus.Approved);
+        var inside = await AddAsync(_seed.Elif, OtherDaySlot(Future[0]), AppointmentStatus.Approved);
+        var advisor = await TestUsers.ClientForAsync(fixture.Factory, AdvisorA1);
+
+        // Müsaitlik içindeyken onaylı randevuya saat önerilemez
+        var early = await advisor.PostAsJsonAsync($"/api/appointments/{approved}/propose",
+            new ProposeAppointmentRequest(Future[3].Date, Future[3].StartTime, "Saat değişti"), TestUsers.Json);
+        Assert.Equal(HttpStatusCode.Conflict, early.StatusCode);
+
+        await advisor.PutAsJsonAsync("/api/availability/me", new AvailabilityRequest(WithoutDayOf(Future[0])), TestUsers.Json);
+
+        var outside = await advisor.GetFromJsonAsync<PagedResult<AppointmentItem>>("/api/appointments?view=OutsideAvailability", TestUsers.Json);
+        var item = Assert.Single(outside!.Items);
+        Assert.Equal(approved, item.Id);
+        Assert.Equal(AppointmentStatus.Approved, item.Status);                          // silinmedi, iptal edilmedi
+        Assert.True(item.CanPropose && item.CanCancel);
+
+        // Yeni saat: müsait günlerde, içeride kalan randevununkinden farklı bir dilim
+        var target = Future.Where(s => s.Date.DayOfWeek != Future[0].Date.DayOfWeek).Skip(1).First();
+        var withoutNote = await advisor.PostAsJsonAsync($"/api/appointments/{approved}/propose",
+            new ProposeAppointmentRequest(target.Date, target.StartTime, null), TestUsers.Json);
+        Assert.Equal(HttpStatusCode.BadRequest, withoutNote.StatusCode);
+
+        var proposed = await advisor.PostAsJsonAsync($"/api/appointments/{approved}/propose",
+            new ProposeAppointmentRequest(target.Date, target.StartTime, "Müsait saatlerim değişti"), TestUsers.Json);
+        Assert.Equal(HttpStatusCode.OK, proposed.StatusCode);
+        var result = (await proposed.Content.ReadFromJsonAsync<AppointmentItem>(TestUsers.Json))!;
+        Assert.Equal(AppointmentStatus.Proposed, result.Status);
+        Assert.Equal(target.Date, result.Date);
+
+        var after = await advisor.GetFromJsonAsync<PagedResult<AppointmentItem>>("/api/appointments?view=OutsideAvailability", TestUsers.Json);
+        Assert.Empty(after!.Items);
+        await using var db = fixture.CreateContext();
+        Assert.True(await db.Notifications.AnyAsync(n => n.Type == NotificationType.AppointmentProposed));
+        Assert.Equal(AppointmentStatus.Approved, (await db.Appointments.SingleAsync(a => a.Id == inside)).Status);
+    }
+
+    [Fact]
+    public async Task Outside_availability_view_is_only_for_advisors()
+    {
+        var student = await TestUsers.ClientForAsync(fixture.Factory, StudentMehmet);
+
+        var response = await student.GetAsync("/api/appointments?view=OutsideAvailability");
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
     [Theory]
     [InlineData(StudentMehmet)]
     [InlineData("bolum.admin")]
@@ -561,7 +650,8 @@ public class AppointmentsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
         var today = await AddAsync(_seed.Mehmet, PastSlot(daysAgo: 0), AppointmentStatus.Completed);
         var weekAgo = await AddAsync(_seed.Mehmet, PastSlot(daysAgo: 7), AppointmentStatus.Completed);
         await AddAsync(_seed.Mehmet, PastSlot(daysAgo: 8), AppointmentStatus.Completed);   // aralık dışı
-        await AddAsync(_seed.Mehmet, Future[0], AppointmentStatus.Approved);               // aralık dışı (gelecek)
+        // Aralık dışı (gelecek). Future[0] değil: hafta içi akşamdan önce ilk gelecek dilim bugüne düşer ve aralığa girer
+        await AddAsync(_seed.Mehmet, Future.First(s => s.Date > Today), AppointmentStatus.Approved);
         var advisor = await TestUsers.ClientForAsync(fixture.Factory, AdvisorA1);
         var from = Today.AddDays(-7).ToString("yyyy-MM-dd");
         var to = Today.ToString("yyyy-MM-dd");

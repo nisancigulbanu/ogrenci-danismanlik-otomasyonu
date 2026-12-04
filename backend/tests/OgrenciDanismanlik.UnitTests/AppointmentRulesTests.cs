@@ -168,6 +168,9 @@ public class AppointmentRulesTests
         Assert.Equal(SlotState.Past, StateOf(S(Monday, 10, 20), now, busy));     // şu an başlıyor
         Assert.Equal(SlotState.Available, StateOf(S(Monday, 10, 40), now, busy));
         Assert.Equal(SlotState.Taken, StateOf(S(Monday, 11, 0), now, busy));
+        // Saati geçmiş ama randevu alınmış dilim "dolu" kalır (ekranda üstü çizili); boş olan "geçmiş"
+        Assert.Equal(SlotState.Taken, StateOf(S(Monday, 9, 40), now, [S(Monday, 9, 40)]));
+        Assert.Equal(SlotState.Past, StateOf(S(Monday, 9, 40), now, busy));
     }
 
     // --- Talep edilen dilim ---
@@ -264,6 +267,30 @@ public class AppointmentRulesTests
             Assert.False(CanTransition(status, action, actor, Start, Before), $"{status} {action} {actor} (önce)");
             Assert.False(CanTransition(status, action, actor, Start, After), $"{status} {action} {actor} (sonra)");
         }
+    }
+
+    [Fact]
+    public void Advisor_can_propose_for_approved_appointment_only_when_it_is_outside_availability()
+    {
+        Assert.True(CanTransition(AppointmentStatus.Approved, AppointmentAction.Propose, AppointmentActor.Advisor, Start, Before, outsideAvailability: true));
+        Assert.False(CanTransition(AppointmentStatus.Approved, AppointmentAction.Propose, AppointmentActor.Advisor, Start, After, outsideAvailability: true));
+        Assert.False(CanTransition(AppointmentStatus.Approved, AppointmentAction.Propose, AppointmentActor.Advisor, Start, Before));
+        Assert.False(CanTransition(AppointmentStatus.Approved, AppointmentAction.Propose, AppointmentActor.Student, Start, Before, outsideAvailability: true));
+        // Diğer geçişler bayraktan etkilenmez
+        Assert.False(CanTransition(AppointmentStatus.Rejected, AppointmentAction.Propose, AppointmentActor.Advisor, Start, Before, outsideAvailability: true));
+    }
+
+    [Fact]
+    public void Appointment_is_within_availability_only_on_a_generated_slot()
+    {
+        IReadOnlyList<AvailabilityWindow> windows = [W(DayOfWeek.Monday, 10, 0, 11, 0)];
+
+        Assert.True(IsWithinAvailability(Monday, new TimeOnly(10, 40), windows, Slot));
+        Assert.False(IsWithinAvailability(Monday, new TimeOnly(11, 0), windows, Slot));       // aralığın bitişi
+        Assert.False(IsWithinAvailability(Monday, new TimeOnly(10, 10), windows, Slot));      // ızgara dışı
+        Assert.False(IsWithinAvailability(Monday.AddDays(1), new TimeOnly(10, 0), windows, Slot));
+        Assert.True(IsWithinAvailability(Monday.AddDays(7), new TimeOnly(10, 0), windows, Slot));  // her hafta
+        Assert.False(IsWithinAvailability(Monday, new TimeOnly(10, 0), [], Slot));
     }
 
     [Fact]

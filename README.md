@@ -98,7 +98,7 @@ dotnet user-secrets set "Jwt:SigningKey" "<en az 32 karakterlik rastgele bir met
 dotnet run --project src/OgrenciDanismanlik.ObisMock   # http://localhost:5250/scalar
 ```
 
-API, OBİS verisini bu servisten çeker; önce bu servis çalışıyor olmalı. Uçlar: `GET /api/departments/{bölüm kodu}` (ör. `331100`), `…/advisors`, `…/students`, `GET /api/advisors/{sicil}/students`, `GET /api/students/{no}/academic-status`, `POST /api/auth/verify`. İsteğe bağlı servis anahtarı: iki projede de aynı değer verilirse her istekte `X-Api-Key` başlığı aranır.
+API, OBİS verisini bu servisten çeker; önce bu servis çalışıyor olmalı. Servis, okulun verdiği test servisinin (https://tf.selcuk.edu.tr/testapi) sözleşmesini birebir taklit eder (K-148, [7.1](docs/planlar/7.1-okul-test-api.md)). Uçlar `/testapi` altındadır: `GET /birim/{birimkod}/personel` (ör. `331100`), `GET /danisman/{sicil}/ogrenciler`, `GET /ogrenci/{ogrenci_no}`, `GET /birimler`, `GET /health`, `POST /hesap/dogrula`. Okul servisine geçmek için yalnızca `Obis:Http:BaseUrl` değişir. İsteğe bağlı servis anahtarı: iki projede de aynı değer verilirse her istekte `X-Api-Key` başlığı aranır.
 
 ```bash
 dotnet user-secrets set "ObisMock:ApiKey" "<anahtar>" --project src/OgrenciDanismanlik.ObisMock
@@ -135,16 +135,21 @@ Emülatörde bilgisayarın `localhost`'u `10.0.2.2`'dir; mobil API'ye varsayıla
 
 ## Demo hesaplar (yalnızca geliştirme)
 
-Giriş **kurumsal e-posta** ve **OBİS şifresiyle** yapılır. Uygulama şifre saklamaz; şifreyi OBİS doğrular (geliştirmede sahte OBİS servisi, herkes için `Demo123!`). Hesap ilk girişte otomatik açılır ve KVKK aydınlatma metninin onaylanması istenir. Rol, OBİS'ten gelen kayda göre belirlenir.
+Giriş **kurumsal e-posta** ve **OBİS şifresiyle** yapılır. Uygulama şifre saklamaz; şifreyi OBİS doğrular. Geliştirmede bunu sahte OBİS servisi yapar: personel şifresi `Danisman2026!`, öğrenci şifresi `Ogrenci2026!` (okul test servisinin örneğiyle aynı). Hesap ilk girişte otomatik açılır ve KVKK aydınlatma metninin onaylanması istenir. Rol, OBİS'ten gelen kayda göre belirlenir.
+
+> **`okul-test-api` dalı (7.1):** Personel e-postası artık adın ilk harfi + soyaddır. Okul servisi bölüm başkanı vermediği için şu an bölüm başkanı rolüyle girilemez. Demo kayıtlar eski hesaplara bağlı olduğu için oluşmaz. Ayrıntı: [7.1](docs/planlar/7.1-okul-test-api.md).
+
+> **OBİS kaynağı seçici (7.2):** Geliştirmede giriş ekranındaki "Hızlı giriş" kutusunda **Sahte OBİS / Okul test API** seçicisi vardır. Seçilen kaynağın verisi ayrı bir veritabanındadır (`OgrenciDanismanlik_Mock`, `OgrenciDanismanlik_OkulTestApi`); ilk geçişte veri senkronizasyonla yüklenir. "Okul test API" seçildiğinde istekler gerçekten `https://tf.selcuk.edu.tr/testapi`'ye gider (senkronizasyon: birim personeli + her personel için bir istek, aralarında 300 ms; girişte bir doğrulama isteği). Kaynak değişince açık oturumlar kapanır. Ayrıntı: [7.2](docs/planlar/7.2-obis-kaynak-secici.md).
 
 | E-posta | Rol |
 | --- | --- |
-| `ayse.kaya@selcuk.edu.tr` | Danışman |
-| `furkan.sari2@selcuk.edu.tr` | Bölüm başkanı (danışman görünümüyle açılır; sol menüden "Bölüm başkanı görünümüne geç") |
+| `akaya@selcuk.edu.tr` | Danışman |
+| `fsari@selcuk.edu.tr` | Danışman (eskiden bölüm başkanı; okul servisi başkanı vermez) |
+| `zaydin@selcuk.edu.tr` | Araştırma görevlisi; personel listesinde, öğrencisi yok (danışman olarak girer) |
 | `220201034@ogr.selcuk.edu.tr` (Mehmet Yılmaz) | Öğrenci; diğer öğrenciler de `ogrencino@ogr.selcuk.edu.tr` ile girer |
-| `sistem.yonetici@selcuk.edu.tr` | Sistem yöneticisi (`Auth:SystemAdminEmails` listesinde) |
+| `sistem.yonetici@selcuk.edu.tr` | Sistem yöneticisi (`Auth:SystemAdminEmails` listesinde; sahte serviste `ObisMock:ExtraStaffEmails`, personel şifresi) |
 
-**Hızlı giriş:** Geliştirme sürümünde (web `npm run dev`, mobil Expo) giriş ekranının altında öğrenci, danışman ve bölüm başkanı için tek tıkla giriş düğmeleri vardır (hesaplar `web/src/lib/demoAccounts.ts` ve `mobile/src/lib/demoAccounts.ts`). Üretim derlemesinde görünmez; derlenmiş sürümde göstermek için `VITE_DEMO_LOGIN=true` / `EXPO_PUBLIC_DEMO_LOGIN=true`.
+**Hızlı giriş:** Geliştirme sürümünde (web `npm run dev`, mobil Expo) giriş ekranının altında tek tıkla giriş düğmeleri vardır; web'de seçili OBİS kaynağının hesaplarıyla dolar (hesaplar `web/src/lib/demoAccounts.ts` ve `mobile/src/lib/demoAccounts.ts`). Üretim derlemesinde görünmez; derlenmiş sürümde göstermek için `VITE_DEMO_LOGIN=true` / `EXPO_PUBLIC_DEMO_LOGIN=true`.
 
 Kaydı silinmiş veya yatay geçişle ayrılmış öğrenci giriş yapamaz. Sahte OBİS servisi kapalıysa giriş ekranı "Kimlik doğrulama servisine şu an ulaşılamıyor" der.
 
@@ -152,9 +157,9 @@ Kaydı silinmiş veya yatay geçişle ayrılmış öğrenci giriş yapamaz. Saht
 
 | Bölüm | Komut | Sayı |
 | --- | --- | --- |
-| Backend birim (iş kuralları) | `cd backend && dotnet test tests/OgrenciDanismanlik.UnitTests` | 346 |
-| Backend entegrasyon (API, yetki ve sahte OBİS servisi; Docker'daki SQL Server'da ayrı test veritabanı) | `cd backend && dotnet test tests/OgrenciDanismanlik.IntegrationTests` | 355 |
-| Web (Vitest + Testing Library) | `cd web && npm test` · `npm run lint && npm run build` | 175 |
+| Backend birim (iş kuralları) | `cd backend && dotnet test tests/OgrenciDanismanlik.UnitTests` | 348 |
+| Backend entegrasyon (API, yetki ve sahte OBİS servisi; Docker'daki SQL Server'da ayrı test veritabanı) | `cd backend && dotnet test tests/OgrenciDanismanlik.IntegrationTests` | 384 |
+| Web (Vitest + Testing Library) | `cd web && npm test` · `npm run lint && npm run build` | 184 |
 | Mobil (Jest) | `cd mobile && npm test` · `npm run lint && npm run typecheck` | 116 |
 | Kabul testi (Senaryo 1–7, çalışan API'ye karşı) | `python tools/kabul-testi/senaryolar.py` — önce [okuyun](tools/kabul-testi/README.md) | 53 kontrol |
 
@@ -169,7 +174,8 @@ Ayarlar `backend/src/OgrenciDanismanlik.Api/appsettings.json` dosyasında; gizli
 | `Obis:Source` | `Fake` (geliştirmede `Http`) | `Http`: OBİS web servisi (geliştirmede sahte OBİS servisi); `Fake`: aynı sahte veri uygulamanın içinde (testler) |
 | `Obis:DepartmentCodes` | `["331100"]` | Sistemde tanımlı bölümler: verisi OBİS'ten çekilecek 6 haneli bölüm kodları |
 | `Obis:StaffEmailDomain` / `StudentEmailDomain` | `selcuk.edu.tr` / `ogr.selcuk.edu.tr` | Senkronizasyonda denetlenen e-posta alan adları (öğrenci: `ogrencino@…`) |
-| `Obis:Http:BaseUrl` / `ApiKey` / `TimeoutSeconds` | geliştirmede `http://localhost:5250` / yok / `30` | OBİS servis adresi; anahtar gizlidir (user-secrets) |
+| `Obis:Http:BaseUrl` / `ApiKey` / `TimeoutSeconds` | geliştirmede `http://localhost:5250/testapi` / yok / `30` | OBİS servis adresi (okul test servisi: `https://tf.selcuk.edu.tr/testapi`); anahtar gizlidir (user-secrets) |
+| `Obis:Http:RequestDelayMilliseconds` | `250` (geliştirmede `0`) | Senkronizasyonda iki istek arasındaki bekleme; okul sunucusunu yormamak için |
 | `Obis:SyncOnStartup` | geliştirmede `true` | Öğrenci tablosu boşsa açılışta bir kez senkronizasyon |
 | `Obis:NightlySync:Enabled` / `Time` | `true` / `02:00` (geliştirmede kapalı) | Gece senkronizasyon görevi, uygulamanın saat diliminde |
 | `Notifications:RetentionDays` | `90` | Okunmuş bildirimlerin silinme süresi |

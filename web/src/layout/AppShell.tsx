@@ -9,6 +9,7 @@ import { useAuth } from '../auth/useAuth'
 import { Avatar } from '../components/Avatar'
 import { Logo } from '../components/Logo'
 import { navigationFor, roleLabels, type NavItem } from './navigation'
+import { ThemeToggle } from '../components/ThemeToggle'
 import { NotificationMenu } from './NotificationMenu'
 import { useNotificationSummary } from './useNotificationSummary'
 import styles from './AppShell.module.css'
@@ -120,6 +121,7 @@ export function AppShell() {
                 {currentTerm.data.label}
               </span>
             ) : null}
+            <ThemeToggle />
             <NotificationMenu />
           </div>
         </header>

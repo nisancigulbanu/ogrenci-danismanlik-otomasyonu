@@ -51,10 +51,18 @@
 
 /* Sağ: form */
 .formSide {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 48px 24px;
+}
+
+/* Aydınlık / karanlık mod düğmesi: sağ üst köşe */
+.themeToggle {
+  position: absolute;
+  top: 20px;
+  right: 20px;
 }
 
 .form {
@@ -160,6 +168,57 @@
 }
 
 .demoName {
+  font-size: var(--font-size-sm);
+  color: var(--text-muted);
+}
+
+/* OBİS kaynağı seçici (yalnızca geliştirme, 7.2) */
+.sourceRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.sourceLabel {
+  font-size: var(--font-size-sm);
+  color: var(--text-muted);
+}
+
+.sourceToggle {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.sourceOption {
+  padding: 4px 10px;
+  border: none;
+  background: var(--surface);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+}
+
+.sourceOption + .sourceOption {
+  border-left: 1px solid var(--border);
+}
+
+.sourceOption[aria-checked='true'] {
+  background: var(--primary);
+  color: var(--on-primary);
+  font-weight: 600;
+}
+
+.sourceOption:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.sourceStatus {
   font-size: var(--font-size-sm);
   color: var(--text-muted);
 }

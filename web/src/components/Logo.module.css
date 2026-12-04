@@ -5,17 +5,11 @@
   color: #fff;
 }
 
+/* Okul amblemi (yaklaşık 1,19:1 oranında); koyu menü zemininde olduğu gibi okunur */
 .mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 38px;
-  height: 38px;
-  border-radius: var(--radius-md);
-  background: #e9eef4;
-  color: var(--sidebar-bg);
-  font-weight: 700;
-  font-size: var(--font-size-md);
+  height: 36px;
+  width: auto;
+  object-fit: contain;
   flex-shrink: 0;
 }
 
@@ -27,4 +21,41 @@
 .subtitle {
   font-size: var(--font-size-sm);
   color: var(--sidebar-text);
+}
+
+/* Giriş ekranı: büyük amblem ve başlık */
+.large {
+  gap: 24px;
+}
+
+.large .mark {
+  height: 120px;
+}
+
+.large .title {
+  font-size: 32px;
+  line-height: 1.2;
+}
+
+.large .subtitle {
+  margin-top: 6px;
+  font-size: 18px;
+}
+
+@media (max-width: 900px) {
+  .large {
+    gap: 14px;
+  }
+
+  .large .mark {
+    height: 64px;
+  }
+
+  .large .title {
+    font-size: 22px;
+  }
+
+  .large .subtitle {
+    font-size: var(--font-size-md);
+  }
 }

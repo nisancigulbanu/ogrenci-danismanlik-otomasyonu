@@ -33,8 +33,10 @@ public static class DependencyInjection
                 "ConnectionStrings:Default tanımlı değil. Geliştirmede user-secrets ile ayarlayın (bkz. README).");
 
         services.AddScoped<AuditSaveChangesInterceptor>();
+        // Geliştirmede OBİS kaynağı seçilebilir (Obis:SourceSwitch); her kaynağın kendi veritabanı vardır.
+        // Seçim kapalıysa bağlantı dizesi olduğu gibi kullanılır.
         services.AddDbContext<AppDbContext>((serviceProvider, options) => options
-            .UseSqlServer(connectionString)
+            .UseSqlServer(serviceProvider.GetRequiredService<IObisSourceSelector>().ResolveConnectionString(connectionString))
             .AddInterceptors(serviceProvider.GetRequiredService<AuditSaveChangesInterceptor>()));
         services.AddScoped<IApplicationDbContext>(serviceProvider => serviceProvider.GetRequiredService<AppDbContext>());
         services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database");
@@ -80,6 +82,10 @@ public static class DependencyInjection
         var section = configuration.GetSection(ObisOptions.SectionName);
         services.Configure<ObisOptions>(section);
 
+        // Geliştirmede kaynak seçimi (sahte OBİS / okul test servisi); kapalıyken hiçbir şeyi değiştirmez
+        services.AddSingleton<IObisSourceSelector, ObisSourceSelector>();
+        services.AddSingleton<ObisSourceSwitcher>();
+
         var source = section.GetValue<string>(nameof(ObisOptions.Source)) ?? "Fake";
         switch (source)
         {
@@ -91,7 +97,7 @@ public static class DependencyInjection
                 var http = section.GetSection(nameof(ObisOptions.Http)).Get<HttpSourceOptions>() ?? new HttpSourceOptions();
                 if (!Uri.TryCreate(http.BaseUrl, UriKind.Absolute, out var baseUrl))
                 {
-                    throw new InvalidOperationException("Obis:Http:BaseUrl ayarı eksik veya geçersiz (ör. http://localhost:5250).");
+                    throw new InvalidOperationException("Obis:Http:BaseUrl ayarı eksik veya geçersiz (ör. http://localhost:5250/testapi).");
                 }
                 void Configure(HttpClient client)
                 {

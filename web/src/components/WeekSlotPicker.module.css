@@ -104,15 +104,25 @@
 .selected:hover:not(:disabled) {
   background: var(--primary);
   border-color: var(--primary);
-  color: #fff;
+  color: var(--on-primary);
 }
 
-/* Dolu / geçmiş: gri zemin ve üstü çizili (renk tek başına anlam taşımaz) */
-.unavailable {
+/* Dolu (randevu alınmış; saati geçmiş olsa da): gri zemin ve üstü çizili (renk tek başına anlam taşımaz) */
+.taken {
   background: var(--surface-obs);
   border-color: var(--border);
   color: var(--text-muted);
   text-decoration: line-through;
+  cursor: not-allowed;
+}
+
+/* Saati geçmiş boş dilim: yalnızca soluk ve tıklanamaz (üstü çizili değil) */
+.past {
+  background: var(--surface);
+  border-color: var(--border);
+  border-style: dashed;
+  color: var(--text-muted);
+  opacity: 0.6;
   cursor: not-allowed;
 }
 
@@ -152,6 +162,13 @@
 .swatchTaken {
   background: var(--surface-obs);
   border-color: var(--border);
+}
+
+.swatchPast {
+  background: var(--surface);
+  border-color: var(--border);
+  border-style: dashed;
+  opacity: 0.6;
 }
 
 @media (max-width: 700px) {

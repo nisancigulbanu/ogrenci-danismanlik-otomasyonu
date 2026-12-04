@@ -2,6 +2,8 @@
 
 Öğrenci Danışmanlık Otomasyonu: akademik danışmanların öğrencilerini takip ettiği, görüşme/randevu/belge süreçlerini yönettiği bir sistem (Selçuk Üniversitesi, bitirme/dönem projesi). Ayrıntılı gereksinimler, senaryolar ve veritabanı taslağı için kaynak belge: `Ogrenci_Danismanlik_Otomasyonu_Proje_Raporu.md`. Bir özellik geliştirmeden önce raporun ilgili bölümünü oku (F1–F14 gereksinimleri Bölüm 6, senaryolar Bölüm 7).
 
+> **`okul-test-api` dalı:** Bu dalda çalışıyorsan önce [`OKUL-TEST-API-DALI.md`](OKUL-TEST-API-DALI.md) dosyasını oku (okul test servisine uyum, OBİS kaynağı seçici, bilinen sorunlar, açık işler, istek kuralı).
+
 ## Çalışma kuralları (Claude için)
 
 - **Dil:** Bana tüm açıklamaları Türkçe yaz. Kod içi isimler (sınıf, değişken, tablo, endpoint) İngilizce; kod yorumları ve kullanıcıya görünen arayüz metinleri Türkçe.

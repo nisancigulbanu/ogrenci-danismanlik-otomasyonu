@@ -8,6 +8,12 @@ public sealed record AvailabilityResponse(int SlotMinutes, int BookingHorizonDay
 /// <summary>Haftalık müsaitliğin tamamı (eskisinin yerine geçer).</summary>
 public sealed record AvailabilityRequest(IReadOnlyList<AvailabilityWindow> Windows);
 
+/// <summary>
+/// Müsaitlik değişikliğinin etkisi (kaydetmeden önce): yeni aralıkların dışında kalacak, başlamamış bekleyen / önerilmiş /
+/// onaylı randevular. Randevular silinmez; danışman kaydettikten sonra yeni saat önerebilir ya da iptal edebilir.
+/// </summary>
+public sealed record AvailabilityImpact(IReadOnlyList<AppointmentItem> OutsideAppointments);
+
 public sealed record SlotItem(DateOnly Date, TimeOnly StartTime, TimeOnly EndTime, SlotState State);
 
 /// <summary>Randevu ekranındaki danışman kartı (OBİS verisi).</summary>
@@ -77,7 +83,13 @@ public enum AppointmentView
     Outcome,
 
     /// <summary>Sonuçlanmış kayıtlar: reddedilen, iptal, tamamlandı, gelmedi, süresi dolan.</summary>
-    Past
+    Past,
+
+    /// <summary>
+    /// Yalnızca danışman: müsait saatlerinin dışında kalmış (müsaitlik sonradan değişmiş), başlamamış bekleyen / önerilmiş /
+    /// onaylı randevular; en yakını önce. Danışman bunlara yeni saat önerir ya da iptal eder.
+    /// </summary>
+    OutsideAvailability
 }
 
 public sealed record CreateAppointmentRequest(

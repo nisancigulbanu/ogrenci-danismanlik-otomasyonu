@@ -76,6 +76,7 @@ export type SharedNoteList = Schemas['SharedNoteList']
 
 export type AvailabilityWindow = Schemas['AvailabilityWindow']
 export type AvailabilityResponse = Schemas['AvailabilityResponse']
+export type AvailabilityImpact = Schemas['AvailabilityImpact']
 export type DayOfWeek = Schemas['DayOfWeek']
 export type AppointmentSlots = Schemas['AppointmentSlots']
 export type AppointmentSlot = Schemas['SlotItem']

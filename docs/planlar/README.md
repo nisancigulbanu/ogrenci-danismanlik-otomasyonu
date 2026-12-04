@@ -22,5 +22,10 @@ Her alt adımdan önce hazırlanıp onaylanan ayrıntılı planlar. Genel plan: 
 | 5.1 Sahte OBİS servisi (mock API) ve HTTP veri kaynağı | [5.1-obis-mock-api.md](5.1-obis-mock-api.md) |
 | 5.2 OBİS ile giriş (şifre saklanmaz) | [5.2-obis-ile-giris.md](5.2-obis-ile-giris.md) |
 | 5.9 Kapsam dışı temizliği (ders, not, müfredat) | [5.9-kapsam-disi-temizligi.md](5.9-kapsam-disi-temizligi.md) |
+| 7.1 Sahte OBİS servisi okulun test servisiyle aynı sözleşmede; web sitesinde etkilenen yerler | [7.1-okul-test-api.md](7.1-okul-test-api.md) |
+| 7.2 Giriş ekranında OBİS kaynağı seçici (sahte OBİS / okul test servisi) | [7.2-obis-kaynak-secici.md](7.2-obis-kaynak-secici.md) |
+| 7.3 Müsaitlik değişince dışarıda kalan randevular danışmana bildirilir | [7.3-musaitlik-disinda-kalan-randevular.md](7.3-musaitlik-disinda-kalan-randevular.md) |
+| 7.4 Geçmiş dilimlerin ayrılması, karanlık mod, okul logosu | [7.4-gecmis-dilimler-karanlik-mod-logo.md](7.4-gecmis-dilimler-karanlik-mod-logo.md) |
+| 7.5 Görüşme notu formunda geçmiş görüşmelerden seçim | [7.5-not-formunda-gecmis-gorusmeler.md](7.5-not-formunda-gecmis-gorusmeler.md) |
 
 Yeni adımın planı onaylanınca buraya `<adım>-<kısa-ad>.md` adıyla eklenir.

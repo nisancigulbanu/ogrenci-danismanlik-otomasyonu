@@ -1,0 +1,30 @@
+/* Bildirim zili düğmesiyle aynı ölçüde (44 px dokunma alanı) */
+.toggle {
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border: 1px solid var(--border-input);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.toggle:hover {
+  background: var(--surface-muted);
+}
+
+/* Lacivert başlık / menü zemininde */
+.onDark {
+  border-color: var(--sidebar-border);
+  background: transparent;
+  color: var(--sidebar-text);
+}
+
+.onDark:hover {
+  background: var(--sidebar-active);
+  color: #fff;
+}

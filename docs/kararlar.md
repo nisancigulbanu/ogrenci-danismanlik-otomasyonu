@@ -1117,6 +1117,46 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 - **Karar:** Giriş ekranında öğrenci (Mehmet Yılmaz), danışman (Ayşe Kaya) ve bölüm başkanı (Furkan Sarı) için tek tıkla giriş düğmeleri var. Düğme normal giriş isteğini demo hesap ve ortak demo şifresiyle gönderir; sunucuda hiçbir şey değişmedi (şifreyi yine sahte OBİS doğrular). Yalnızca geliştirme sürümünde görünür (web `import.meta.env.DEV`, mobil `__DEV__`); üretim derlemesinde kod tamamen atılır. İstenirse `VITE_DEMO_LOGIN=true` / `EXPO_PUBLIC_DEMO_LOGIN=true` ile açılır.
 - **Neden:** Sunumda hesaplar arasında geçerken e-posta ve şifreyi kopyalayıp yapıştırmamak için. Demo hesaplar zaten README'de açık; gerçek kurulumda düğmeler olmadığı için güvenlik etkisi yok.
 
+### K-148 · Sahte OBİS servisi okulun test servisinin sözleşmesini konuşur
+- **Durum:** 7.1 (kullanıcı isteği, 4 Ara 2026; `okul-test-api` dalı). K-116'daki "OBİS kimlik doğrulama ucunun sözleşmesi" ve 5.1'deki ObisMock uçları bunun yerine geçti.
+- **Karar:**
+  - **Sözleşme:** ObisMock, okulun verdiği test servisinin (https://tf.selcuk.edu.tr/testapi) uçlarını, Türkçe `snake_case` alan adlarını, sıralamasını ve 404/422 yanıtlarını birebir sunar. Uçlar `/testapi` altındadır.
+  - **Okul servisine geçiş:** Uygulama (`HttpObisDataSource`, `HttpObisAuthenticator`) yalnızca bu sözleşmeyi bilir. Okul servisine geçmek için `Obis:Http:BaseUrl` = `https://tf.selcuk.edu.tr/testapi` yeterlidir.
+  - **İstek trafiği:** Senkronizasyon istekleri sırayla gider: birim personeli + personel başına bir istek. İstekler arasına `Obis:Http:RequestDelayMilliseconds` (varsayılan 250 ms) kadar bekleme konur. 429 yanıtı ayrı bir mesajla bildirilir.
+  - **Servisin vermediği bilgiler:**
+    - **E-posta:** kuraldan türetilir. Personel için adın ilk harfi + soyad, Türkçe harfler ASCII'ye çevrilir (okulun örneği: Ecrin Karaca → `ekaraca@selcuk.edu.tr`). Öğrenci için `no@ogr.selcuk.edu.tr`.
+    - **Ad / soyad:** "Ad Soyad" alanı son kelimeden bölünür.
+    - **Öğrenim durumu:** Aktif ve Mezuniyet Aşamasında → `Active`; Kayıt Dondurmuş → `Frozen`; Pasif → `Withdrawn`.
+    - **GANO:** `0.00` → "henüz yok" (servis dönemi tamamlanmamış 1. sınıflara 0.00 veriyor).
+    - **Kayıt tarihi:** sınıftan tahmin edilir. Danışmanlığın başlangıcı, atamanın ilk görüldüğü gündür.
+    - **Boş kalanlar:** bölüm başkanı, dönemler, dönem sonuçları, AKTS, öğretim türü, disiplin cezası, normal süreyi aşma.
+  - **Sahte veri:** `FakeObisDataSource`'tan üretilir, okul servisinin görünümüne çevrilir.
+    - Siciller rakamdır (`P1001` → `1001`).
+    - Danışmanlığı olmayan 2 araştırma görevlisi personel listesindedir.
+    - Personel ve öğrenci şifreleri ayrıdır (`ObisMock:PersonnelPassword` / `StudentPassword`).
+    - Pasif öğrencinin hesabı doğrulanmaz.
+  - **Değişmeyen:** `Obis:Source = Fake` (testler) olduğu gibi kaldı.
+- **Neden:** Okulun verdiği servis şimdilik tek gerçek sözleşme. Sahte servis onu taklit ederse uygulamanın okul servisinde nasıl davranacağı geliştirmede görülür, geçiş yalnızca adres değişikliği olur. Servisin vermediği bilgiler için yapılan varsayımlar ve bunların web sitesinde yol açtığı kırılmalar `planlar/7.1-okul-test-api.md`'de listelendi.
+
+### K-149 · Geliştirmede OBİS kaynağı giriş ekranından seçilir
+
+- **Karar:** Geliştirmede giriş ekranındaki küçük bir seçiciyle OBİS kaynağı değiştirilebilir: sahte OBİS servisi (ObisMock) ya da okulun test servisi (`Obis:SourceSwitch`, plan 7.2).
+  - **Her kaynağın kendi veritabanı:** `OgrenciDanismanlik_Mock`, `OgrenciDanismanlik_OkulTestApi`. Seçim değişince uygulama o veritabanına geçer, migration'lar uygulanır, veritabanı boşsa senkronizasyon bir kez çalışır.
+  - **Oturumlar:** token, üretildiği kaynağı (`obis_src`) taşır; kaynak değişince eski oturumlar reddedilir.
+  - **Uç:** `GET/PUT /api/dev/obis-source`, anonim; yalnızca Development ortamında ve `Obis:SourceSwitch:Enabled` açıkken vardır, aksi halde 404.
+  - **Hızlı giriş:** düğmeler seçili kaynağın kurgusal hesaplarıyla dolar (`web/src/lib/demoAccounts.ts`).
+  - **Değişmeyen:** seçim kapalıyken (testler, yayın) bağlantı dizesi ve adres eskisi gibidir.
+- **Neden:** İki kaynak aynı veritabanını paylaşsaydı senkronizasyon birinin öğrencilerini diğeriyle pasife alırdı ve aynı kullanıcı Id'si iki kaynakta farklı kişiye denk gelebilirdi. Kaynak başına veritabanı ve kaynağa bağlı token bunu önler. Seçim bellekte tutulur; API yeniden başlayınca varsayılana (Mock) döner.
+
+### K-150 · Müsaitlik dışında kalan randevular silinmez, danışmana bildirilir
+
+- **Karar:** Danışman müsaitliğini değiştirince yeni aralıkların dışında kalan randevular (başlamamış bekleyen / önerilmiş / onaylı) silinmez ve otomatik iptal edilmez.
+  - Kaydetmeden önce danışmana liste gösterilir (`POST /api/availability/me/impact`).
+  - Kayıttan sonra randevular Randevular sayfasında ayrı bölümde durur (`view=OutsideAvailability`). Danışman yeni saat önerir ya da iptal eder.
+  - Onaylı randevuya yeni saat önerisi yalnızca bu durumda açılır; randevu öneriye döner ve öğrenciye açıklama yazmak zorunludur.
+  - Haftalık müsaitlik mantığı ve şema değişmedi (plan 7.3).
+- **Neden:** Kullanıcı, müsaitlik mantığına dokunulmadan yalnızca etkilenen randevuların danışmana bildirilmesini istedi. Otomatik iptal, danışmanın fark etmeden öğrencinin randevusunu düşürmesine yol açardı. Silmemek de mevcut davranışla uyumlu.
+
 ---
 
 ## Sonraki adımlara bırakılanlar
