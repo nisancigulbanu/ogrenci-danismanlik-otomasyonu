@@ -43,6 +43,12 @@ public class ObisSourceOption
 
     /// <summary>Senkronizasyonda iki istek arasındaki bekleme (ms). Boşsa Obis:Http:RequestDelayMilliseconds.</summary>
     public int? RequestDelayMilliseconds { get; set; }
+
+    /// <summary>
+    /// Bölüm başkanları: birim kodu → personel sicili. Servis başkanı vermediği için buradan tanımlanır; sicil o birimin
+    /// personel listesinde olmalıdır. Boşsa Obis:DepartmentHeads.
+    /// </summary>
+    public Dictionary<string, string> DepartmentHeads { get; set; } = [];
 }
 
 /// <summary>Seçili OBİS kaynağı. Seçim bellekte tutulur (tek sunucu, geliştirme); uygulama yeniden başlayınca varsayılana döner.</summary>

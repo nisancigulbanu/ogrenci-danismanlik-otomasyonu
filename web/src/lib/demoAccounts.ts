@@ -19,6 +19,7 @@ export const demoAccountsBySource: Record<string, DemoAccount[]> = {
   Mock: [
     { role: 'Öğrenci', name: 'Mehmet Yılmaz', email: '220201034@ogr.selcuk.edu.tr', password: STUDENT_PASSWORD },
     { role: 'Danışman', name: 'Ayşe Kaya', email: 'akaya@selcuk.edu.tr', password: STAFF_PASSWORD },
+    { role: 'Bölüm başkanı', name: 'Furkan Sarı', email: 'fsari@selcuk.edu.tr', password: STAFF_PASSWORD },
     { role: 'Sistem yöneticisi', name: 'Sistem Yöneticisi', email: 'sistem.yonetici@selcuk.edu.tr', password: STAFF_PASSWORD },
   ],
   School: [
