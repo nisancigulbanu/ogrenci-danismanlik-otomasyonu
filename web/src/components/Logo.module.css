@@ -22,3 +22,40 @@
   font-size: var(--font-size-sm);
   color: var(--sidebar-text);
 }
+
+/* Giriş ekranı: büyük amblem ve başlık */
+.large {
+  gap: 24px;
+}
+
+.large .mark {
+  height: 120px;
+}
+
+.large .title {
+  font-size: 32px;
+  line-height: 1.2;
+}
+
+.large .subtitle {
+  margin-top: 6px;
+  font-size: 18px;
+}
+
+@media (max-width: 900px) {
+  .large {
+    gap: 14px;
+  }
+
+  .large .mark {
+    height: 64px;
+  }
+
+  .large .title {
+    font-size: 22px;
+  }
+
+  .large .subtitle {
+    font-size: var(--font-size-md);
+  }
+}

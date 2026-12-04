@@ -115,7 +115,7 @@ export function LoginPage() {
   return (
     <div className={styles.page}>
       <section className={styles.intro} aria-label="Sistem hakkında">
-        <Logo title="Öğrenci Danışmanlık Sistemi" subtitle="Bilgisayar Mühendisliği Bölümü" />
+        <Logo size="large" title="Öğrenci Danışmanlık Sistemi" subtitle="Bilgisayar Mühendisliği Bölümü" />
         <div className={styles.introText}>
           <h2 className={styles.headline}>Danışmanlık görüşmeleri, randevular ve belgeler tek yerde.</h2>
           <p className={styles.lead}>
