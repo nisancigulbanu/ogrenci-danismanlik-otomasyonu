@@ -289,6 +289,11 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("AcademicYear")
+                        .IsRequired()
+                        .HasMaxLength(9)
+                        .HasColumnType("nvarchar(9)");
+
                     b.Property<int>("AdvisorId")
                         .HasColumnType("int");
 
@@ -300,12 +305,17 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                     b.Property<TimeOnly>("EndTime")
                         .HasColumnType("time");
 
+                    b.Property<string>("Season")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
                     b.Property<TimeOnly>("StartTime")
                         .HasColumnType("time");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("AdvisorId", "DayOfWeek");
+                    b.HasIndex("AdvisorId", "AcademicYear", "Season", "DayOfWeek");
 
                     b.ToTable("AdvisorAvailabilities", t =>
                         {

@@ -11,7 +11,10 @@ public class AdvisorAvailabilityConfiguration : IEntityTypeConfiguration<Advisor
         // Gün adı okunabilir olsun diye metin olarak saklanır ("Monday")
         builder.Property(a => a.DayOfWeek).HasConversion<string>().HasMaxLength(10);
 
-        builder.HasIndex(a => new { a.AdvisorId, a.DayOfWeek });
+        // Terms ile aynı biçim: "2026-2027"; dönem türü Terms'teki gibi metin ("Fall", "Spring")
+        builder.Property(a => a.AcademicYear).HasMaxLength(9);
+
+        builder.HasIndex(a => new { a.AdvisorId, a.AcademicYear, a.Season, a.DayOfWeek });
 
         builder.HasOne(a => a.Advisor)
             .WithMany()

@@ -26,9 +26,12 @@ public interface IAppointmentService
     Task<ServiceResult<AppointmentItem>> CompleteAsync(int id, CancellationToken cancellationToken = default);
     Task<ServiceResult<AppointmentItem>> MarkNoShowAsync(int id, CancellationToken cancellationToken = default);
 
-    /// <summary>Danışmanın müsaitliği verilen aralıklarla değişirse dışarıda kalacak randevular (kaydetmez).</summary>
+    /// <summary>
+    /// Danışmanın bir dönemdeki müsaitliği verilen aralıklarla değişirse dışarıda kalacak, o döneme düşen randevular
+    /// (kaydetmez). Dönem boşsa güncel dönem.
+    /// </summary>
     Task<ServiceResult<AvailabilityImpact>> GetAvailabilityImpactAsync(
-        IReadOnlyList<AvailabilityWindow> windows, CancellationToken cancellationToken = default);
+        AvailabilityRequest request, CancellationToken cancellationToken = default);
 }
 
 /// <summary>
@@ -92,8 +95,8 @@ public class AppointmentService(
             .Select(a => new AppointmentAdvisorInfo(a.Title, a.FirstName, a.LastName, a.Email, a.Department.Name, a.Department.FacultyName))
             .SingleAsync(cancellationToken);
 
-        var windows = await AvailabilityService.LoadWindowsAsync(db, advisorId.Value, cancellationToken);
-        var slots = AppointmentRules.GenerateSlots(windows, week, SlotMinutes).Where(s => s.Date <= lastDay).ToList();
+        var schedule = await AvailabilityService.LoadScheduleAsync(db, advisorId.Value, cancellationToken);
+        var slots = AppointmentRules.GenerateSlots(schedule, week, SlotMinutes).Where(s => s.Date <= lastDay).ToList();
         var busy = await BusySlotsAsync(advisorId.Value, week, week.AddDays(6), exceptId: null, cancellationToken);
 
         var items = slots.Select(s => new SlotItem(s.Date, s.StartTime, s.EndTime, AppointmentRules.StateOf(s, now, busy))).ToList();
@@ -143,8 +146,8 @@ public class AppointmentService(
             {
                 return Fail<PagedResult<AppointmentItem>>(ServiceError.Forbidden, "Bu liste yalnızca danışmanlar içindir.");
             }
-            var windows = await AvailabilityService.LoadWindowsAsync(db, ownAdvisorId, cancellationToken);
-            var outside = await OutsideAvailabilityAsync(scope!, windows, now, cancellationToken);
+            var schedule = await AvailabilityService.LoadScheduleAsync(db, ownAdvisorId, cancellationToken);
+            var outside = await OutsideAvailabilityAsync(scope!, schedule, null, now, cancellationToken);
             return ServiceResult<PagedResult<AppointmentItem>>.Ok(new PagedResult<AppointmentItem>(
                 outside.Skip((page - 1) * pageSize).Take(pageSize).ToList(), outside.Count, page, pageSize));
         }
@@ -382,7 +385,7 @@ public class AppointmentService(
         // Onaylı randevuya yeni saat önerisi yalnızca randevu danışmanın müsait saatlerinin dışında kaldıysa açılır
         var outsideAvailability = action == AppointmentAction.Propose && appointment.Status == AppointmentStatus.Approved
             && !AppointmentRules.IsWithinAvailability(appointment.Date, appointment.StartTime,
-                await AvailabilityService.LoadWindowsAsync(db, appointment.AdvisorId, cancellationToken), SlotMinutes);
+                await AvailabilityService.LoadScheduleAsync(db, appointment.AdvisorId, cancellationToken), SlotMinutes);
         if (!AppointmentRules.CanTransition(appointment.Status, action, actor, start, now, outsideAvailability))
         {
             return (null, Fail<AppointmentItem>(ServiceError.Conflict, TransitionMessage(action, start <= now)));
@@ -446,8 +449,8 @@ public class AppointmentService(
     private async Task<ServiceResult<AppointmentItem>?> CheckSlotAsync(
         int advisorId, DateOnly date, TimeOnly startTime, int? exceptId, DateTime now, CancellationToken cancellationToken)
     {
-        var windows = await AvailabilityService.LoadWindowsAsync(db, advisorId, cancellationToken);
-        if (AppointmentRules.ValidateSlot(date, startTime, windows, SlotMinutes, now, HorizonDays) is { } error)
+        var schedule = await AvailabilityService.LoadScheduleAsync(db, advisorId, cancellationToken);
+        if (AppointmentRules.ValidateSlot(date, startTime, schedule, SlotMinutes, now, HorizonDays) is { } error)
         {
             return Fail<AppointmentItem>(ServiceError.Validation, error);
         }
@@ -512,28 +515,38 @@ public class AppointmentService(
     // --- Müsaitlik dışında kalan randevular ---
 
     public async Task<ServiceResult<AvailabilityImpact>> GetAvailabilityImpactAsync(
-        IReadOnlyList<AvailabilityWindow> windows, CancellationToken cancellationToken = default)
+        AvailabilityRequest request, CancellationToken cancellationToken = default)
     {
-        if (!currentUser.IsInRole(Roles.Advisor) || currentUser.AdvisorId is null)
+        if (!currentUser.IsInRole(Roles.Advisor) || currentUser.AdvisorId is not { } advisorId)
         {
             return Fail<AvailabilityImpact>(ServiceError.Forbidden, "Müsait saatlerini yalnızca danışmanlar düzenleyebilir.");
         }
-        windows ??= [];
+        var current = await AvailabilityService.CurrentTermAsync(db, clock, cancellationToken);
+        var (term, termError) = AvailabilityService.ResolveEditableTerm(request.AcademicYear, request.Season, current);
+        if (termError is not null)
+        {
+            return Fail<AvailabilityImpact>(ServiceError.Validation, termError);
+        }
+        var windows = request.Windows ?? [];
         if (AppointmentRules.ValidateAvailability(windows, SlotMinutes) is { } error)
         {
             return Fail<AvailabilityImpact>(ServiceError.Validation, error);
         }
+        // Yalnızca o dönemin programı yerine yenisi konur; diğer dönemlere düşen randevular bu değişiklikten etkilenmez
+        var schedule = (await AvailabilityService.LoadScheduleAsync(db, advisorId, cancellationToken)).With(term!, windows);
         var (scope, _) = await ScopeAsync(null, cancellationToken);
-        var outside = await OutsideAvailabilityAsync(scope!, windows, clock.LocalNow, cancellationToken);
+        var outside = await OutsideAvailabilityAsync(scope!, schedule, term, clock.LocalNow, cancellationToken);
         return ServiceResult<AvailabilityImpact>.Ok(new AvailabilityImpact(outside));
     }
 
     /// <summary>
-    /// Kapsamdaki başlamamış bekleyen / önerilmiş / onaylı randevulardan verilen haftalık aralıkların dışında kalanlar,
-    /// en yakını önce. Danışmanın randevu sayısı küçük olduğundan denetim bellekte yapılır.
+    /// Kapsamdaki başlamamış bekleyen / önerilmiş / onaylı randevulardan, tarihinin dönemindeki programın dışında kalanlar,
+    /// en yakını önce (onlyTerm verilirse yalnızca o döneme düşenler). Danışmanın randevu sayısı küçük olduğundan
+    /// denetim bellekte yapılır.
     /// </summary>
     private async Task<IReadOnlyList<AppointmentItem>> OutsideAvailabilityAsync(
-        IQueryable<Appointment> scope, IReadOnlyList<AvailabilityWindow> windows, DateTime now, CancellationToken cancellationToken)
+        IQueryable<Appointment> scope, AvailabilitySchedule schedule, AvailabilityTermKey? onlyTerm, DateTime now,
+        CancellationToken cancellationToken)
     {
         var candidates = await scope
             .Where(AppointmentQueries.HoldsSlot())
@@ -542,7 +555,8 @@ public class AppointmentService(
             .OrderBy(a => a.Date).ThenBy(a => a.StartTime).ThenBy(a => a.Id)
             .ToListAsync(cancellationToken);
         return candidates
-            .Where(a => !AppointmentRules.IsWithinAvailability(a.Date, a.StartTime, windows, SlotMinutes))
+            .Where(a => onlyTerm is null || schedule.TermOf(a.Date) == onlyTerm)
+            .Where(a => !AppointmentRules.IsWithinAvailability(a.Date, a.StartTime, schedule, SlotMinutes))
             .Select(a => ToItem(a, now, outsideAvailability: true))
             .ToList();
     }

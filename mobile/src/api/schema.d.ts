@@ -1034,7 +1034,10 @@ export interface paths {
         };
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    academicYear?: string;
+                    season?: components["schemas"]["TermSeason"];
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -1126,6 +1129,86 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/department/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    academicYear?: string;
+                    season?: components["schemas"]["TermSeason"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["DepartmentAvailability"];
+                        "application/json": components["schemas"]["DepartmentAvailability"];
+                        "text/json": components["schemas"]["DepartmentAvailability"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/department/availability/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    academicYear?: string;
+                    season?: components["schemas"]["TermSeason"];
+                    format?: components["schemas"]["AvailabilityExportFormat"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": components["schemas"]["FileContentResult"];
+                        "application/pdf": components["schemas"]["FileContentResult"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3050,18 +3133,35 @@ export interface components {
             refreshTokenExpiresAt: string;
             user: components["schemas"]["UserInfo"];
         };
+        /** @enum {unknown} */
+        AvailabilityExportFormat: "Xlsx" | "Pdf";
         AvailabilityImpact: {
             outsideAppointments: components["schemas"]["AppointmentItem"][];
         };
         AvailabilityRequest: {
             windows: components["schemas"]["AvailabilityWindow"][];
+            academicYear?: null | string;
+            season?: null | components["schemas"]["TermSeason"];
         };
         AvailabilityResponse: {
             /** Format: int32 */
             slotMinutes: number;
             /** Format: int32 */
             bookingHorizonDays: number;
+            academicYear: string;
+            season: components["schemas"]["TermSeason"];
+            termLabel: string;
+            isEditable: boolean;
             windows: components["schemas"]["AvailabilityWindow"][];
+            terms: components["schemas"]["AvailabilityTermOption"][];
+        };
+        AvailabilityTermOption: {
+            academicYear: string;
+            season: components["schemas"]["TermSeason"];
+            label: string;
+            isCurrent: boolean;
+            isEditable: boolean;
+            hasWindows: boolean;
         };
         AvailabilityWindow: {
             dayOfWeek: components["schemas"]["DayOfWeek"];
@@ -3146,6 +3246,31 @@ export interface components {
         };
         /** @enum {unknown} */
         DayOfWeek: "Sunday" | "Monday" | "Tuesday" | "Wednesday" | "Thursday" | "Friday" | "Saturday";
+        DepartmentAvailability: {
+            departmentName: string;
+            facultyName: string;
+            academicYear: string;
+            season: components["schemas"]["TermSeason"];
+            termLabel: string;
+            /** Format: int32 */
+            slotMinutes: number;
+            advisors: components["schemas"]["DepartmentAvailabilityAdvisor"][];
+            terms: components["schemas"]["AvailabilityTermOption"][];
+            /** Format: int32 */
+            missingCount?: number;
+        };
+        DepartmentAvailabilityAdvisor: {
+            /** Format: int32 */
+            advisorId: number;
+            title: string;
+            firstName: string;
+            lastName: string;
+            email: string;
+            windows: components["schemas"]["AvailabilityWindow"][];
+            /** Format: int32 */
+            weeklyMinutes: number;
+            fullName?: null | string;
+        };
         DepartmentSettingsDto: {
             /** Format: double */
             gpaThreshold: number;

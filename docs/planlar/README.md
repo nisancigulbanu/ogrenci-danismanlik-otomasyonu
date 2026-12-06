@@ -31,5 +31,6 @@ Her alt adımdan önce hazırlanıp onaylanan ayrıntılı planlar. Genel plan: 
 | 8.2 Adım adım bilgi formu, taslak kayıt ve doluluk yüzdesi | [8.2-adim-adim-bilgi-formu.md](8.2-adim-adim-bilgi-formu.md) |
 | 8.3 Dinamik (özel) filtre | [8.3-dinamik-filtre.md](8.3-dinamik-filtre.md) |
 | 8.4 Görüşmeleri Excel'e aktarma | [8.4-gorusmeleri-excel.md](8.4-gorusmeleri-excel.md) |
+| 8.5 Döneme göre müsaitlik ve bölüm başkanına çıktı | [8.5-donem-musaitlik.md](8.5-donem-musaitlik.md) |
 
 Yeni adımın planı onaylanınca buraya `<adım>-<kısa-ad>.md` adıyla eklenir.

@@ -87,6 +87,16 @@ public class AppointmentsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
     /// <summary>Future[0]'ın günü hariç hafta içi her gün 08–20: Future[0] günündeki randevular dışarıda kalır.</summary>
     private static AvailabilityWindow[] WithoutDayOf(SlotTime slot) => AllDay.Where(w => w.DayOfWeek != slot.Date.DayOfWeek).ToArray();
 
+    /// <summary>
+    /// Future[0]'ın düştüğü dönemin programını değiştiren istek (8.5): test günü dönem sınırına yakınsa da randevu
+    /// doğru dönemde değerlendirilir. Bu testlerde OBİS dönemi yok; dönem ay kuralından gelir.
+    /// </summary>
+    private static AvailabilityRequest WithoutDayOfRequest(SlotTime slot)
+    {
+        var term = AvailabilityTermRules.ForDate(slot.Date, []);
+        return new AvailabilityRequest(WithoutDayOf(slot), term.AcademicYear, term.Season);
+    }
+
     private static SlotTime OtherDaySlot(SlotTime slot) => Future.First(s => s.Date.DayOfWeek != slot.Date.DayOfWeek);
 
     [Fact]
@@ -100,14 +110,16 @@ public class AppointmentsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
         await AddAsync(_seed.Zeynep, Future[0], AppointmentStatus.Approved, advisor: _seed.A2);                // başka danışman
         var client = await TestUsers.ClientForAsync(fixture.Factory, AdvisorA1);
 
-        var response = await client.PostAsJsonAsync("/api/availability/me/impact", new AvailabilityRequest(WithoutDayOf(Future[0])), TestUsers.Json);
+        var request = WithoutDayOfRequest(Future[0]);
+        var response = await client.PostAsJsonAsync("/api/availability/me/impact", request, TestUsers.Json);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var impact = (await response.Content.ReadFromJsonAsync<AvailabilityImpact>(TestUsers.Json))!;
         Assert.Equal([approved, pending], impact.OutsideAppointments.Select(a => a.Id));
         Assert.True(impact.OutsideAppointments.All(a => a.CanPropose));
         await using var db = fixture.CreateContext();
-        Assert.Equal(AllDay.Length, await db.AdvisorAvailabilities.CountAsync(a => a.AdvisorId == _seed.A1.Id));   // kaydedilmedi
+        Assert.Equal(AllDay.Length, await db.AdvisorAvailabilities.CountAsync(a => a.AdvisorId == _seed.A1.Id    // kaydedilmedi
+            && a.AcademicYear == request.AcademicYear && a.Season == request.Season));
     }
 
     [Fact]
@@ -133,7 +145,7 @@ public class AppointmentsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
             new ProposeAppointmentRequest(Future[3].Date, Future[3].StartTime, "Saat değişti"), TestUsers.Json);
         Assert.Equal(HttpStatusCode.Conflict, early.StatusCode);
 
-        await advisor.PutAsJsonAsync("/api/availability/me", new AvailabilityRequest(WithoutDayOf(Future[0])), TestUsers.Json);
+        await advisor.PutAsJsonAsync("/api/availability/me", WithoutDayOfRequest(Future[0]), TestUsers.Json);
 
         var outside = await advisor.GetFromJsonAsync<PagedResult<AppointmentItem>>("/api/appointments?view=OutsideAvailability", TestUsers.Json);
         var item = Assert.Single(outside!.Items);
@@ -224,10 +236,8 @@ public class AppointmentsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
         await using (var db = fixture.CreateContext())
         {
             await db.AdvisorAvailabilities.Where(a => a.AdvisorId == _seed.A1.Id).ExecuteDeleteAsync();
-            db.AdvisorAvailabilities.Add(new AdvisorAvailability
-            {
-                AdvisorId = _seed.A1.Id, DayOfWeek = DayOfWeek.Monday, StartTime = new TimeOnly(8, 0), EndTime = new TimeOnly(8, 20)
-            });
+            db.AdvisorAvailabilities.AddRange(TestData.Availability(_seed.A1,
+                [new AvailabilityWindow(DayOfWeek.Monday, new TimeOnly(8, 0), new TimeOnly(8, 20))]));
             await db.SaveChangesAsync();
         }
         var client = await TestUsers.ClientForAsync(fixture.Factory, StudentMehmet);
@@ -819,10 +829,7 @@ public class AppointmentsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
         var noAdvisor = TestData.Student(StudentNoAdvisor, bm);
         db.AddRange(a1, a2, mehmet, elif, zeynep, noAdvisor);
         db.AdvisorAssignments.AddRange(TestData.Assignment(mehmet, a1), TestData.Assignment(elif, a1), TestData.Assignment(zeynep, a2));
-        db.AdvisorAvailabilities.AddRange(AllDay.Select(w => new AdvisorAvailability
-        {
-            Advisor = a1, DayOfWeek = w.DayOfWeek, StartTime = w.StartTime, EndTime = w.EndTime
-        }));
+        db.AdvisorAvailabilities.AddRange(TestData.Availability(a1, AllDay));
         await db.SaveChangesAsync();
 
         await TestUsers.CreateAsync(fixture.Factory, AdvisorA1, Roles.Advisor, advisorId: a1.Id);

@@ -2,6 +2,7 @@ import {
   Calendar,
   ChartColumn,
   ClipboardList,
+  Clock,
   FileText,
   House,
   RefreshCw,
@@ -41,6 +42,7 @@ export const navigationByRole: Record<Role, NavItem[]> = {
   DepartmentAdmin: [
     { path: '/ogrenciler', label: 'Öğrenciler', icon: Users },
     { path: '/danisman-atama', label: 'Danışman atamaları', icon: UserCog },
+    { path: '/gorusme-saatleri', label: 'Görüşme saatleri', icon: Clock },
     { path: '/ayarlar', label: 'Bölüm ayarları', icon: Settings },
   ],
   SystemAdmin: [

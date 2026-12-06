@@ -1271,6 +1271,34 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
   - Tek dosyada en fazla 10.000 görüşme; fazlası Türkçe mesajla reddedilir.
 - **Neden:** Özet sayfası "kiminle hiç görüşülmemiş" sorusunu doğrudan cevaplar. Danışmanlık dönemlik yürüdüğü için dönem doğal varsayılandır. Sınır yalnızca sunucuyu korur; bölüm başına birkaç bin not beklenir.
 
+### K-164 · Müsaitlik dönem başına; dönem akademik yıl + güz / bahar, Terms'e bağlanmaz
+
+- **Karar:** Her dönemin (güz / bahar) ayrı haftalık programı vardır (kullanıcı kararı; "güz / bahar şablonu" önerisi seçilmedi). `AdvisorAvailabilities` satırı `AcademicYear` + `Season` taşır; `Terms` tablosuna yabancı anahtar yoktur. Yaz okulunun ayrı programı yoktur.
+  - Migration `AddAvailabilityTerm`: mevcut satırlar güncel döneme atanır (veri kaybı yok).
+  - Yeni dönemde danışman "Başka dönemden kopyala" ile başlar; kopya forma doldurulur, kaydedilince seçili döneme yazılır (yeni uç yok).
+- **Neden:** Gelecek dönem OBİS'ten ancak başladığında gelir (`Terms` yalnızca başlamış dönemleri tutar), ama danışman bahar programını güzde girebilmelidir. Dönem başına program geçmiş dönemleri de olduğu gibi saklar (arşiv); şablon yaklaşımında geçen yılın programı üzerine yazılırdı.
+
+### K-165 · Tarih → dönem: OBİS dönemi, yoksa ay kuralı; her gün kendi döneminin saatlerini alır
+
+- **Karar:** Bir tarih OBİS'teki bir güz / bahar döneminin aralığındaysa o döneme, değilse ay kuralına göre (Eylül–Ocak güz, Şubat–Ağustos bahar) düşer (`AvailabilityTermRules.ForDate`).
+  - Dilimler gün gün o günün döneminin programından üretilir; 28 günlük ufuk iki döneme yayılırsa ikisi birlikte görünür. Talep, öneri ve "müsaitlik dışı" denetimi de günün dönemine göredir.
+  - "Güncel dönem" aynı kuralla bugünün dönemidir (üst bardaki `TermCalendar`'ın "son başlamış dönem"inden farklı olarak dönem arasında da doğru dönemi verir).
+  - Program değişikliğinin etkisi (K-150) yalnızca o döneme düşen randevuları listeler.
+- **Neden:** OBİS dönemi biliniyorsa en doğrusu odur; bilinmeyen gelecek dönem ve dönem araları için basit ve öngörülebilir bir kural gerekir. Dönem arasında (ör. ocak sonu) randevu almak mümkün kalır.
+
+### K-166 · Danışman yalnızca bu ve sonraki dönemi düzenler
+
+- **Karar:** Geçmiş dönemler salt okunur, sonraki dönemden sonrası düzenlenemez (400, Türkçe mesaj). Dönem verilmeyen istek güncel döneme yazar (8.5 öncesi istemciler ve kabul betiği bozulmaz). Dönem seçici: sonraki, güncel ve programı olan geçmiş dönemler.
+- **Neden:** Geçmiş dönemin programı o dönemde verilen randevuların dayanağıdır; değişmesi kayıtları anlamsızlaştırır. İki dönemden fazlası için program girmenin pratik bir karşılığı yok.
+
+### K-167 · Bölüm başkanına "Görüşme saatleri" ekranı, Excel ve PDF
+
+- **Karar:** Bölüm başkanı (yalnızca bölüm yetkilisi görünümü) yeni "Görüşme saatleri" sayfasında dönemi seçer. Kendi bölümünün aktif danışmanlarının haftalık saatlerini, haftalık toplamı ve programı girilmemiş danışmanları (turuncu "Girilmedi") görür. Aynı veri Excel ("Görüşme saatleri", "Danışman özeti", "Bilgi") ya da A4 yatay PDF (ilan panosuna asılabilecek tablo) olarak iner.
+  - Çıktıda yalnızca saatler var; randevu sayıları yok (kullanıcı kararı).
+  - İndirme işlem kaydına yazılır (`DepartmentAvailabilityExported`: biçim, dönem, sayılar).
+  - Danışman, öğrenci ve sistem yöneticisi bu uçlara erişemez (403).
+- **Neden:** Hoca bölüm başkanının dönemin görüşme saatlerini görmesini ve çıktısını alabilmesini istedi. Ekran, çıktıdan önce eksik programı fark etmeyi sağlar. Öğrenci verisi içermez, yine de dışa aktarma diğer çıktılar gibi kayda geçer.
+
 ---
 
 ## Sonraki adımlara bırakılanlar
@@ -1278,6 +1306,7 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 | Konu | Adım |
 | --- | --- |
 | Müsaitlikte belirli bir günü kapatma (izin, toplantı) | ileride |
+| Demo randevu verisi sahte OBİS servisinde oluşmuyor: `DemoAppointmentSeeder` danışmanı `ayse.kaya@` önekiyle arıyor, servis `akaya@` üretiyor; `tools/kabul-testi/api.py` de eski demo şifresini kullanıyor (8.5 duman testinde görüldü) | ileride |
 | E-posta ile bildirim | ileride |
 | Belgelerde virüs taraması, saklama süresi ve arşivleme | ileride |
 | Gerçek OBİS bağlantısı: Bilgi İşlem erişimi gelince `HttpObisDataSource`'un adresi/sözleşmesi uyarlanır ya da yeni bir `IObisDataSource` yazılır (`Obis:Source`) | ileride |

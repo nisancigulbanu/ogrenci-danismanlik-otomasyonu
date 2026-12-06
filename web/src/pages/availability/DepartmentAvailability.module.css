@@ -1,0 +1,65 @@
+/* Bölüm başkanının görüşme saatleri sayfası (8.5) */
+.toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 320px) auto;
+  justify-content: space-between;
+  align-items: end;
+  gap: 16px;
+  padding: 20px 24px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  margin-bottom: 24px;
+}
+
+.actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.notice {
+  margin-bottom: 16px;
+}
+
+.tableCard {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.advisorName {
+  color: var(--text);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.email {
+  display: block;
+  font-size: var(--font-size-md);
+  color: var(--text-muted);
+}
+
+.ranges {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.none {
+  color: var(--text-muted);
+}
+
+.empty {
+  padding: 24px;
+  color: var(--text-muted);
+}
+
+@media (max-width: 720px) {
+  .toolbar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

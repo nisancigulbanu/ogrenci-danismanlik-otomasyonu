@@ -40,6 +40,12 @@ public static class AuditActions
     /// </summary>
     public const string MeetingNotesExported = "MeetingNotesExported";
 
+    /// <summary>
+    /// Bölümün döneme göre görüşme saatlerinin bölüm başkanınca Excel / PDF olarak alınması (8.5, EntityId = bölüm Id);
+    /// detayda biçim, dönem ve danışman sayıları.
+    /// </summary>
+    public const string DepartmentAvailabilityExported = "DepartmentAvailabilityExported";
+
     /// <summary>Öğrencinin yüklediği belgenin indirilmesi / görüntülenmesi (EntityId = belge Id).</summary>
     public const string DocumentDownloaded = "DocumentDownloaded";
 

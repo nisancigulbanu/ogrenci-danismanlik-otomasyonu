@@ -438,10 +438,7 @@ public class NotificationsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
         noAdvisor.Gpa = 3.50m;
         db.AddRange(bm, term, a1, a2, mehmet, elif, zeynep, noAdvisor);
         db.AdvisorAssignments.AddRange(TestData.Assignment(mehmet, a1), TestData.Assignment(elif, a1), TestData.Assignment(zeynep, a2));
-        db.AdvisorAvailabilities.AddRange(AllDay.Select(w => new AdvisorAvailability
-        {
-            Advisor = a1, DayOfWeek = w.DayOfWeek, StartTime = w.StartTime, EndTime = w.EndTime
-        }));
+        db.AdvisorAvailabilities.AddRange(TestData.Availability(a1, AllDay, term));
         await db.SaveChangesAsync();
 
         await TestUsers.CreateAsync(fixture.Factory, AdvisorA1, Roles.Advisor, advisorId: a1.Id);

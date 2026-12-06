@@ -147,6 +147,27 @@ public static class AppointmentRules
     }
 
     /// <summary>
+    /// Döneme göre müsaitlik (8.5): haftanın her günü kendi döneminin programından dilimlere bölünür. Hafta iki döneme
+    /// yayılırsa (ör. ocak sonu – şubat başı) pazartesi güzün, cuma baharın saatlerini alabilir.
+    /// </summary>
+    public static IReadOnlyList<SlotTime> GenerateSlots(AvailabilitySchedule schedule, DateOnly weekStart, int slotMinutes) =>
+        Enumerable.Range(0, 5)
+            .Select(weekStart.AddDays)
+            .SelectMany(date => GenerateSlots(
+                schedule.WindowsFor(date).Where(w => w.DayOfWeek == date.DayOfWeek), weekStart, slotMinutes))
+            .OrderBy(s => s.Date).ThenBy(s => s.StartTime)
+            .ToList();
+
+    /// <summary>Randevu, tarihinin dönemindeki programın dilimlerinden birine denk geliyor mu?</summary>
+    public static bool IsWithinAvailability(DateOnly date, TimeOnly startTime, AvailabilitySchedule schedule, int slotMinutes) =>
+        IsWithinAvailability(date, startTime, schedule.WindowsFor(date), slotMinutes);
+
+    /// <summary>ValidateSlot, tarihin dönemindeki programla.</summary>
+    public static string? ValidateSlot(
+        DateOnly date, TimeOnly startTime, AvailabilitySchedule schedule, int slotMinutes, DateTime now, int horizonDays) =>
+        ValidateSlot(date, startTime, schedule.WindowsFor(date), slotMinutes, now, horizonDays);
+
+    /// <summary>
     /// Randevu danışmanın haftalık müsait dilimlerinden birine denk geliyor mu? Müsaitlik sonradan değiştirilirse
     /// mevcut randevular silinmez; bu denetimle "müsait saatlerin dışında kalan" randevular bulunur (danışmana bildirilir).
     /// </summary>

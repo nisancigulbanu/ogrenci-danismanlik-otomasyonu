@@ -1,4 +1,4 @@
-import { apiFetch } from './client'
+import { apiDownload, apiFetch } from './client'
 import type {
   Appointment,
   AppointmentPage,
@@ -8,7 +8,9 @@ import type {
   AvailabilityResponse,
   AvailabilityWindow,
   CreateAppointmentRequest,
+  DepartmentAvailability,
   ProposeAppointmentRequest,
+  TermSeason,
 } from './types'
 
 /** Durum değiştiren işlemler: approve, reject, propose, accept, cancel, complete, no-show */
@@ -40,11 +42,27 @@ export const appointmentsApi = {
   noShow: (id: number) => post(id, 'no-show'),
 }
 
+/** Müsaitlik dönemi (8.5): akademik yıl ve güz / bahar. Verilmezse sunucu güncel dönemi kullanır. */
+export interface AvailabilityTerm {
+  academicYear: string
+  season: TermSeason
+}
+
+const termQuery = (term?: AvailabilityTerm) =>
+  term ? `?${new URLSearchParams({ academicYear: term.academicYear, season: term.season }).toString()}` : ''
+
 export const availabilityApi = {
-  mine: () => apiFetch<AvailabilityResponse>('/api/availability/me'),
-  /** Kaydetmeden önce: müsaitlik bu aralıklarla değişirse dışarıda kalacak randevular. */
-  impact: (windows: AvailabilityWindow[]) =>
-    apiFetch<AvailabilityImpact>('/api/availability/me/impact', { method: 'POST', body: JSON.stringify({ windows }) }),
-  replace: (windows: AvailabilityWindow[]) =>
-    apiFetch<AvailabilityResponse>('/api/availability/me', { method: 'PUT', body: JSON.stringify({ windows }) }),
+  mine: (term?: AvailabilityTerm) => apiFetch<AvailabilityResponse>(`/api/availability/me${termQuery(term)}`),
+  /** Kaydetmeden önce: dönemin müsaitliği bu aralıklarla değişirse dışarıda kalacak (o döneme düşen) randevular. */
+  impact: (windows: AvailabilityWindow[], term: AvailabilityTerm) =>
+    apiFetch<AvailabilityImpact>('/api/availability/me/impact', { method: 'POST', body: JSON.stringify({ windows, ...term }) }),
+  replace: (windows: AvailabilityWindow[], term: AvailabilityTerm) =>
+    apiFetch<AvailabilityResponse>('/api/availability/me', { method: 'PUT', body: JSON.stringify({ windows, ...term }) }),
+}
+
+/** Bölüm başkanına döneme göre danışman görüşme saatleri (8.5): ekran, Excel ve PDF. */
+export const departmentAvailabilityApi = {
+  get: (term?: AvailabilityTerm) => apiFetch<DepartmentAvailability>(`/api/department/availability${termQuery(term)}`),
+  export: (format: 'xlsx' | 'pdf', term: AvailabilityTerm) =>
+    apiDownload(`/api/department/availability/export?${new URLSearchParams({ format, ...term }).toString()}`),
 }

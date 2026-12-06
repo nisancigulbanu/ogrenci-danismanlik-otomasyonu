@@ -2,11 +2,33 @@ using OgrenciDanismanlik.Domain.Enums;
 
 namespace OgrenciDanismanlik.Application.Appointments;
 
-/// <summary>Danışmanın haftalık müsaitliği.</summary>
-public sealed record AvailabilityResponse(int SlotMinutes, int BookingHorizonDays, IReadOnlyList<AvailabilityWindow> Windows);
+/// <summary>
+/// Seçilebilir bir müsaitlik dönemi (8.5). IsCurrent: bugünün dönemi. IsEditable: danışman bu dönemi değiştirebilir
+/// (güncel ve bir sonraki dönem; geçmiş dönemler salt okunur). HasWindows: bu dönem için program girilmiş.
+/// </summary>
+public sealed record AvailabilityTermOption(
+    string AcademicYear, TermSeason Season, string Label, bool IsCurrent, bool IsEditable, bool HasWindows);
 
-/// <summary>Haftalık müsaitliğin tamamı (eskisinin yerine geçer).</summary>
-public sealed record AvailabilityRequest(IReadOnlyList<AvailabilityWindow> Windows);
+/// <summary>
+/// Danışmanın seçilen dönemdeki haftalık müsaitliği (8.5). Terms: dönem seçicide gösterilecek dönemler (yeniden eskiye):
+/// güncel, sonraki ve program girilmiş geçmiş dönemler.
+/// </summary>
+public sealed record AvailabilityResponse(
+    int SlotMinutes,
+    int BookingHorizonDays,
+    string AcademicYear,
+    TermSeason Season,
+    string TermLabel,
+    bool IsEditable,
+    IReadOnlyList<AvailabilityWindow> Windows,
+    IReadOnlyList<AvailabilityTermOption> Terms);
+
+/// <summary>
+/// Bir dönemin haftalık müsaitliğinin tamamı (o dönemin eskisinin yerine geçer). Dönem verilmezse güncel dönem
+/// (8.5 öncesi istemcilerle uyum); verilirse akademik yıl ve dönem türü birlikte verilir.
+/// </summary>
+public sealed record AvailabilityRequest(
+    IReadOnlyList<AvailabilityWindow> Windows, string? AcademicYear = null, TermSeason? Season = null);
 
 /// <summary>
 /// Müsaitlik değişikliğinin etkisi (kaydetmeden önce): yeni aralıkların dışında kalacak, başlamamış bekleyen / önerilmiş /

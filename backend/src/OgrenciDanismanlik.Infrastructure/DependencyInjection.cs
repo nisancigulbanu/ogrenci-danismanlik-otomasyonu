@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.DependencyInjection;
+using OgrenciDanismanlik.Application.Appointments;
 using OgrenciDanismanlik.Application.Auditing;
 using OgrenciDanismanlik.Application.Auth;
 using OgrenciDanismanlik.Application.Common;
@@ -52,6 +53,8 @@ public static class DependencyInjection
         services.AddSingleton<IStudentListExcelWriter, StudentListExcelWriter>();
         services.AddSingleton<IMeetingNoteExcelWriter, MeetingNoteExcelWriter>();
         services.AddSingleton<IInfoFormPdfWriter, InfoFormPdfWriter>();
+        services.AddSingleton<IDepartmentAvailabilityExcelWriter, DepartmentAvailabilityExcelWriter>();
+        services.AddSingleton<IDepartmentAvailabilityPdfWriter, DepartmentAvailabilityPdfWriter>();
 
         AddIdentity(services, configuration);
         AddObis(services, configuration);

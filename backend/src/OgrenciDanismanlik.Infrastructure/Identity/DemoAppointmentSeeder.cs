@@ -8,7 +8,7 @@ using OgrenciDanismanlik.Infrastructure.Persistence;
 namespace OgrenciDanismanlik.Infrastructure.Identity;
 
 /// <summary>
-/// YALNIZCA GELİŞTİRME İÇİN: demo danışmana (ayse.kaya) haftalık müsaitlik ve birkaç SAHTE randevu ekler.
+/// YALNIZCA GELİŞTİRME İÇİN: demo danışmana (ayse.kaya) bu ve sonraki dönem için haftalık müsaitlik ve birkaç SAHTE randevu ekler.
 /// Tablolar boşsa çalışır; tarihler bugüne göre hesaplanır ki panelde her zaman bekleyen talep ve yaklaşan randevu görünsün.
 /// </summary>
 internal static class DemoAppointmentSeeder
@@ -39,10 +39,15 @@ internal static class DemoAppointmentSeeder
             return 0;
         }
 
-        db.AdvisorAvailabilities.AddRange(Windows.Select(w => new AdvisorAvailability
-        {
-            AdvisorId = advisor.Id, DayOfWeek = w.DayOfWeek, StartTime = w.StartTime, EndTime = w.EndTime
-        }));
+        // Döneme göre müsaitlik (8.5): aynı program bu döneme ve bir sonraki döneme yazılır; demo randevuları dönem
+        // sınırına denk gelse de müsait saatlerin içinde kalır
+        var current = await AvailabilityService.CurrentTermAsync(db, clock, CancellationToken.None);
+        db.AdvisorAvailabilities.AddRange(new[] { current, AvailabilityTermRules.Next(current) }.SelectMany(term =>
+            Windows.Select(w => new AdvisorAvailability
+            {
+                AdvisorId = advisor.Id, AcademicYear = term.AcademicYear, Season = term.Season,
+                DayOfWeek = w.DayOfWeek, StartTime = w.StartTime, EndTime = w.EndTime
+            })));
 
         // Danışmanın aktif öğrencilerinden: önce Mehmet Yılmaz, sonra numara sırasıyla
         var studentIds = await db.AdvisorAssignments

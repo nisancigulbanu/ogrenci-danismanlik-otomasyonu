@@ -275,6 +275,24 @@
   align-items: end;
 }
 
+/* Müsaitlik penceresi (8.5): "Başka dönemden kopyala" seçimi ve düğmesi aynı satırda */
+.copyRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: end;
+}
+
+/* Geçmiş dönemin saatleri, salt okunur liste */
+.readOnlyWindows {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--text);
+}
+
 .iconButton {
   display: inline-flex;
   align-items: center;
