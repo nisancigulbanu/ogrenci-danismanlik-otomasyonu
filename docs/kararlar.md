@@ -1176,6 +1176,40 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
   - Değeri audit log'a yazılmaz. Eski takip notlarında "Belirtilmemiş" yazar.
 - **Neden:** Takip, öğrencinin en son notundaki işaretten geliyor (K-31). Bu yüzden nedenin aynı notta tutulması ayrı bir tablo gerektirmez ve işaretle birlikte yaşar. Takip nedeni danışmanın iç değerlendirmesidir; diğer takip bilgileri gibi öğrenciye gitmez.
 
+## Aşama 8.2: Adım adım bilgi formu, taslak ve doluluk yüzdesi
+
+### K-153 · Taslak ve gönderilmiş form aynı tabloda; gönderilmiş form taslağa düşmez
+
+- **Karar:** Taslak ayrı bir tabloda tutulmaz. `StudentInfoForms.SubmittedAt` boşsa form taslaktır.
+  - Zorunlu alanların sütunları boş olabilir. Böylece "cevaplanmadı" ile "hayır" birbirinden ayrılır.
+  - Taslak `PUT` ile boş alanlarla kaydedilir (yalnızca biçim denetlenir). Gönderme ayrı bir uçtadır (`POST …/submit`) ve %100 doluluk ile beyan ister.
+  - Gönderilmiş formun `PUT` ile kaydı da tüm zorunlu alanları ister; form taslağa dönmez.
+- **Neden:** Tek tablo, danışmanın taslağı da aynı görünümle görmesini sağlar ve formu iki yere kopyalamaz (normalize şema). Gönderilmiş formun taslağa düşmesi, gönderilmiş formdan hesaplanan burs puanının ve PDF'in sessizce kaybolması demek olurdu.
+
+### K-154 · Zorunlu alanlar ve doluluk tek noktada, yüzde saklanmaz
+
+- **Karar:** Zorunlu alan listesi, adımları ve koşulları Application'daki `InfoFormCompletion`'dadır.
+  - Gönderim hataları ("… zorunludur."), öğrencinin adım durumları ve listedeki yüzde buradan üretilir.
+  - Web ve mobil yüzdeyi hesaplamaz.
+  - Koşullu alanlar yalnızca koşul sağlanınca sayılır. Beyan sayılmaz.
+  - Yüzde aşağı yuvarlanır (%100 = hepsi dolu). Saklanmaz, her istekte hesaplanır.
+  - Liste kullanıcıyla belirlendi: burs puanlamasının kullandığı alanlar, iletişim ve filtrelerin kullandığı alanlar. Anne ve baba adı zorunlu değil.
+- **Neden:** Listenin üç yerde (sunucu, web, mobil) tekrarlanması, birinin unutulup yüzdelerin farklı çıkmasına yol açardı. Yüzde formdan türetilen bir değerdir; saklanırsa liste değiştiğinde eskir.
+
+### K-155 · Burs puanı, PDF ve form filtreleri yalnızca gönderilmiş formdan
+
+- **Karar:** Burs puanı, fakülte formu PDF'i, forma dayanan liste filtreleri ve Excel'deki form alanları yalnızca gönderilmiş formu kullanır.
+  - Taslakta puan yerine "Form gönderilmedi" yazar; PDF istenirse 404 döner.
+  - Danışman ve bölüm başkanı taslağın değerlerini "Taslak — öğrenci henüz göndermedi" uyarısıyla salt okunur görür.
+- **Neden:** Taslak, öğrencinin henüz doğruluğunu beyan etmediği bilgidir. Puan ve resmi form çıktısı beyan edilmiş bilgiye dayanmalıdır. Taslağı göstermek ise danışmanın eksik formu takip etmesine yarar (kullanıcı kararı).
+
+### K-156 · "Form doldurmuş" filtresi "Form durumu" oldu
+
+- **Karar:** Öğrenci listesindeki "Form" sütunu ve "Form durumu" filtresi (`formStatus`: Gönderildi / Taslak / Açılmadı) eski "Form doldurmuş" filtresinin (`formFilled`, 5.8) yerini aldı.
+  - Rozet durumu metinle söyler: "Gönderildi", "Taslak · %70", "Açılmadı". Renkler sırasıyla yeşil, turuncu ve gri.
+  - Excel'e "Form durumu" ve "Form doluluğu (%)" sütunları eklendi.
+- **Neden:** Taslağın gelmesiyle "doldurmuş" belirsizleşti (taslak doldurulmuş mu sayılır?). Üç durum hocanın görmek istediği bilgiyi, yani kimin ne kadar doldurduğunu doğrudan verir.
+
 ---
 
 ## Sonraki adımlara bırakılanlar

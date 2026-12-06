@@ -83,10 +83,32 @@ export function filledForm(studentId: number, canEdit: boolean): InfoFormRespons
     updatedAt: null,
     canEdit,
     photoUploadedAt: null,
+    status: 'Submitted',
+    completion: { percent: 100, filled: 30, required: 30, missing: [] },
     scholarships: [
       { id: 1, type: 'KykLoan', name: 'KYK Öğrenim Kredisi', monthlyAmount: 3000, isRepayable: true },
       { id: 2, type: 'Other', name: 'Türkiye Diyanet Vakfı', monthlyAmount: 1500, isRepayable: false },
     ],
+  }
+}
+
+/** Taslak form (8.2): öğrenci 1. adımı ve kardeş sayılarını doldurdu, gönderilmedi. */
+export function draftForm(studentId: number, canEdit: boolean): InfoFormResponse {
+  return {
+    ...filledForm(studentId, canEdit),
+    fields: { ...filledFields, vehicleCount: null, hasReportedDisability: null },
+    submittedAt: null,
+    updatedAt: '2026-11-21T10:00:00Z',
+    status: 'Draft',
+    completion: {
+      percent: 93,
+      filled: 28,
+      required: 30,
+      missing: [
+        { key: 'hasReportedDisability', label: 'Engel durumu', step: 2 },
+        { key: 'vehicleCount', label: 'Araç sayısı', step: 5 },
+      ],
+    },
   }
 }
 

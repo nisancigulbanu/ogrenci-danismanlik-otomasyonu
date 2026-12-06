@@ -19,7 +19,7 @@ async function openForm(handlers: Handlers = {}) {
     ...handlers,
   })
   await renderRouter('./src/app', { initialUrl: '/ogrenci/bilgi-formu' })
-  await screen.findByText('Formu gönder', {}, slow)
+  await screen.findByText('Kaydet ve devam et', {}, slow)
   return calls
 }
 

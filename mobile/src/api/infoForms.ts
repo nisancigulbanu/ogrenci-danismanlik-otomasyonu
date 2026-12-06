@@ -1,12 +1,16 @@
 import * as Sharing from 'expo-sharing'
 import { apiDownloadToCache, apiFetch, apiUpload } from './client'
-import type { InfoFormRequest, InfoFormResponse, PhotoInfo, ProvinceItem, ScholarshipItem, ScholarshipRequest } from './types'
+import type { InfoFormDraftRequest, InfoFormRequest, InfoFormResponse, PhotoInfo, ProvinceItem, ScholarshipItem, ScholarshipRequest } from './types'
 
 export const infoFormsApi = {
   /** Giriş yapmış öğrencinin formu (henüz doldurulmadıysa fields boş). */
   getMine: () => apiFetch<InfoFormResponse>('/api/student/info-form'),
-  saveMine: (request: InfoFormRequest) =>
+  /** Taslak kaydı (8.2): boş alan serbest, yalnızca biçim denetlenir. Gönderilmiş formda tüm zorunlu alanlar istenir. */
+  saveDraft: (request: InfoFormDraftRequest) =>
     apiFetch<InfoFormResponse>('/api/student/info-form', { method: 'PUT', body: JSON.stringify(request) }),
+  /** Formu gönderir (8.2): tüm zorunlu alanlar dolu ve beyan onaylı olmalı. */
+  submit: (request: InfoFormRequest) =>
+    apiFetch<InfoFormResponse>('/api/student/info-form/submit', { method: 'POST', body: JSON.stringify(request) }),
   /** Danışman ve bölüm başkanı için salt okunur. */
   getForStudent: (studentId: number) => apiFetch<InfoFormResponse>(`/api/students/${studentId}/info-form`),
   /** Burs satırları formdan bağımsız, hemen kaydedilir (5.5). */

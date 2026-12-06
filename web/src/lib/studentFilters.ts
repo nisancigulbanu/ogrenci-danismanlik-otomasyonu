@@ -1,11 +1,11 @@
-import type { BloodType } from '../api/types'
+import type { BloodType, InfoFormStatus } from '../api/types'
 
 // Öğrenci listesinin bilgi formu, burs ve puan filtreleri (5.8). Seçimler adres çubuğunda Türkçe anahtarlarla tutulur
 // (bağlantı paylaşılabilir, geri dönünce kaybolmaz); burada API parametrelerine çevrilir. Bilinmeyen değer yok sayılır.
 
 export interface AdvancedFilterParams {
   advisorId?: number
-  formFilled?: boolean
+  formStatus?: InfoFormStatus
   martyrOrVeteranRelative?: boolean
   birthProvinceCode?: number
   familyProvinceCode?: number
@@ -22,6 +22,14 @@ export const yesNoOptions: Record<string, { label: string; value?: boolean }> = 
   '': { label: 'Tümü' },
   evet: { label: 'Evet', value: true },
   hayir: { label: 'Hayır', value: false },
+}
+
+/** Formun durumu (8.2): gönderildi / taslak / açılmadı. */
+export const formStatusFilters: Record<string, { label: string; chip?: string; value?: InfoFormStatus }> = {
+  '': { label: 'Tümü' },
+  gonderildi: { label: 'Gönderildi', chip: 'Form gönderilmiş', value: 'Submitted' },
+  taslak: { label: 'Taslak', chip: 'Form taslakta', value: 'Draft' },
+  acilmadi: { label: 'Açılmadı', chip: 'Form açılmamış', value: 'NotStarted' },
 }
 
 /** Yalnızca "evet" anlamlı olan işaretler (onay kutusu): şehit/gazi yakını, resmi/gayriresmi engel. */
@@ -85,7 +93,7 @@ export function advancedParams(params: URLSearchParams): AdvancedFilterParams {
   const advisor = positiveInt(params.get('danisman'), Number.MAX_SAFE_INTEGER)
   return {
     advisorId: advisor && advisor > 0 ? advisor : undefined,
-    formFilled: yesNo('form'),
+    formStatus: formStatusFilters[params.get('form') ?? '']?.value,
     martyrOrVeteranRelative: flag('sehitGazi'),
     birthProvinceCode: province('dogumIli'),
     familyProvinceCode: province('aileIli'),
@@ -107,7 +115,7 @@ export function activeFilterChips(
   const p = advancedParams(params)
   const chips: { key: string; label: string }[] = []
   if (p.advisorId) chips.push({ key: 'danisman', label: `Danışman: ${names.advisor(p.advisorId) ?? p.advisorId}` })
-  if (p.formFilled !== undefined) chips.push({ key: 'form', label: p.formFilled ? 'Formu doldurmuş' : 'Formu doldurmamış' })
+  if (p.formStatus) chips.push({ key: 'form', label: formStatusFilters[params.get('form')!].chip! })
   if (p.martyrOrVeteranRelative) chips.push({ key: 'sehitGazi', label: 'Şehit/gazi yakını' })
   if (p.birthProvinceCode) chips.push({ key: 'dogumIli', label: `Doğum yeri: ${names.province(p.birthProvinceCode) ?? p.birthProvinceCode}` })
   if (p.familyProvinceCode) chips.push({ key: 'aileIli', label: `Ailenin ili: ${names.province(p.familyProvinceCode) ?? p.familyProvinceCode}` })

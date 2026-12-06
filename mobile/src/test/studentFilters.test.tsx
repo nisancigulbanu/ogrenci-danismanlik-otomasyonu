@@ -15,8 +15,8 @@ async function openList() {
     'GET /api/reference/provinces': () => ok(provinces),
     'GET /api/students': () =>
       ok(page([
-        studentListItem({ formFilled: true, scholarshipScore: 72, needsMealScholarship: true }),
-        studentListItem({ id: 2, firstName: 'Can', formFilled: false, scholarshipScore: null, needsMealScholarship: null }),
+        studentListItem({ formStatus: 'Submitted', formPercent: 100, scholarshipScore: 72, needsMealScholarship: true }),
+        studentListItem({ id: 2, firstName: 'Can', formStatus: 'Draft', formPercent: 70, scholarshipScore: null, needsMealScholarship: null }),
       ])),
   })
   await renderRouter('./src/app', { initialUrl: '/danisman/ogrenciler' })
@@ -32,7 +32,8 @@ describe('öğrencilerim filtreleri (mobil, 5.8)', () => {
 
     expect(await screen.findByText('Burs puanı 72', {}, slow)).toBeTruthy()
     expect(screen.getByText('Yemek bursu')).toBeTruthy()
-    expect(screen.getByText('Bilgi formu yok')).toBeTruthy()
+    expect(screen.getByText('Gönderildi')).toBeTruthy()
+    expect(screen.getByText('Taslak · %70')).toBeTruthy()
   })
 
   it('sends form, scholarship and score filters together and clears them', async () => {

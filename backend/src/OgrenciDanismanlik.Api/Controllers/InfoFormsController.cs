@@ -18,11 +18,20 @@ public class InfoFormsController(IInfoFormService forms, IInfoFormPdfWriter pdf)
     public async Task<ActionResult<InfoFormResponse>> GetMine(CancellationToken cancellationToken) =>
         FromResult(await forms.GetMineAsync(cancellationToken));
 
-    /// <summary>Formu kaydeder (ilk kez ya da güncelleme). Hatalı alanlar "errors" içinde alan bazında döner.</summary>
+    /// <summary>
+    /// Taslağı kaydeder (8.2, adım adım form): boş alan serbest, yalnızca biçim denetlenir. Form gönderilmişse tüm zorunlu
+    /// alanlar istenir (taslağa düşmez). Hatalı alanlar "errors" içinde alan bazında döner.
+    /// </summary>
     [HttpPut("api/student/info-form")]
     [Authorize(Roles = Roles.Student)]
-    public async Task<ActionResult<InfoFormResponse>> SaveMine(InfoFormRequest request, CancellationToken cancellationToken) =>
-        FromResult(await forms.SaveMineAsync(request, cancellationToken));
+    public async Task<ActionResult<InfoFormResponse>> SaveDraft(InfoFormDraftRequest request, CancellationToken cancellationToken) =>
+        FromResult(await forms.SaveDraftMineAsync(request, cancellationToken));
+
+    /// <summary>Formu gönderir (8.2): tüm zorunlu alanlar dolu ve doğruluk beyanı onaylı olmalı.</summary>
+    [HttpPost("api/student/info-form/submit")]
+    [Authorize(Roles = Roles.Student)]
+    public async Task<ActionResult<InfoFormResponse>> Submit(InfoFormRequest request, CancellationToken cancellationToken) =>
+        FromResult(await forms.SubmitMineAsync(request, cancellationToken));
 
     /// <summary>
     /// Burs satırı ekler (5.5). Form kaydından bağımsızdır: satır hemen kaydedilir, formun "Kaydet"i satırlara dokunmaz.

@@ -1556,6 +1556,50 @@ export interface paths {
             };
             requestBody: {
                 content: {
+                    "application/json": components["schemas"]["InfoFormDraftRequest"];
+                    "text/json": components["schemas"]["InfoFormDraftRequest"];
+                    "application/*+json": components["schemas"]["InfoFormDraftRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["InfoFormResponse"];
+                        "application/json": components["schemas"]["InfoFormResponse"];
+                        "text/json": components["schemas"]["InfoFormResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/student/info-form/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
                     "application/json": components["schemas"]["InfoFormRequest"];
                     "text/json": components["schemas"]["InfoFormRequest"];
                     "application/*+json": components["schemas"]["InfoFormRequest"];
@@ -1575,7 +1619,6 @@ export interface paths {
                 };
             };
         };
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2478,7 +2521,7 @@ export interface paths {
                     CanGraduate?: boolean;
                     IncludeInactive?: boolean;
                     AdvisorId?: number;
-                    FormFilled?: boolean;
+                    FormStatus?: components["schemas"]["InfoFormStatus"];
                     MartyrOrVeteranRelative?: boolean;
                     BirthProvinceCode?: number;
                     FamilyProvinceCode?: number;
@@ -2537,7 +2580,7 @@ export interface paths {
                     CanGraduate?: boolean;
                     IncludeInactive?: boolean;
                     AdvisorId?: number;
-                    FormFilled?: boolean;
+                    FormStatus?: components["schemas"]["InfoFormStatus"];
                     MartyrOrVeteranRelative?: boolean;
                     BirthProvinceCode?: number;
                     FamilyProvinceCode?: number;
@@ -3073,6 +3116,19 @@ export interface components {
         };
         /** Format: binary */
         IFormFile: string;
+        InfoFormCompletionResult: {
+            /** Format: int32 */
+            percent: number;
+            /** Format: int32 */
+            filled: number;
+            /** Format: int32 */
+            required: number;
+            missing: components["schemas"]["MissingField"][];
+            isComplete?: boolean;
+        };
+        InfoFormDraftRequest: {
+            fields: components["schemas"]["InfoFormFields"];
+        };
         InfoFormFields: {
             nationalId: null | string;
             bloodType: null | components["schemas"]["BloodType"];
@@ -3156,7 +3212,11 @@ export interface components {
             scholarships: components["schemas"]["ScholarshipItem"][];
             /** Format: date-time */
             photoUploadedAt: null | string;
+            status: components["schemas"]["InfoFormStatus"];
+            completion: components["schemas"]["InfoFormCompletionResult"];
         };
+        /** @enum {unknown} */
+        InfoFormStatus: "NotStarted" | "Draft" | "Submitted";
         KvkkNotice: {
             version: string;
             content: string;
@@ -3223,6 +3283,12 @@ export interface components {
         MeetingTopic: "AcademicStatus" | "CourseSelection" | "Internship" | "Career" | "Personal" | "Other";
         /** @enum {unknown} */
         MeetingType: "InPerson" | "Online" | "Phone";
+        MissingField: {
+            key: string;
+            label: string;
+            /** Format: int32 */
+            step: number;
+        };
         NotificationItem: {
             /** Format: int32 */
             id: number;
@@ -3679,7 +3745,9 @@ export interface components {
             gpaAtRisk: null | boolean;
             /** Format: int32 */
             graduationEcts: number;
-            formFilled?: null | boolean;
+            formStatus?: null | components["schemas"]["InfoFormStatus"];
+            /** Format: int32 */
+            formPercent?: null | number;
             /** Format: int32 */
             scholarshipScore?: null | number;
             needsMealScholarship?: null | boolean;

@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react'
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { ChevronDown, ChevronRight } from 'lucide-react-native'
 import { openInfoFormPdf } from '../api/infoForms'
-import type { InfoFormResponse, ParentInfo, ProvinceItem, ScholarshipItem } from '../api/types'
+import type { InfoFormResponse, InfoFormStatus, MissingField, ParentInfo, ProvinceItem, ScholarshipItem } from '../api/types'
 import { errorText } from '../hooks/mutations'
 import { formatDate, formatLocalDate } from '../lib/format'
 import {
@@ -13,6 +13,8 @@ import {
   familyHomeLabels,
   formatAmount,
   housingLabels,
+  infoFormStatusLabels,
+  infoFormSteps,
   parentsRelationshipLabels,
   studentEmploymentLabels,
   yesNo,
@@ -144,6 +146,79 @@ export function InfoFormPdfButton({ studentId }: { studentId?: number }) {
   )
 }
 
+// ---- Formun durumu ve doluluğu (8.2) ----
+
+/** "Gönderildi" (yeşil), "Taslak · %70" (turuncu), "Açılmadı" (gri); renk tek başına anlam taşımaz, metin durumu söyler. */
+export function FormStatusBadge({ status, percent }: { status: InfoFormStatus; percent?: number | null }) {
+  if (status === 'Submitted') return <Badge tone="success">{infoFormStatusLabels.Submitted}</Badge>
+  if (status === 'Draft') {
+    return <Badge tone="warning">{percent === null || percent === undefined ? 'Taslak' : `Taslak · %${percent}`}</Badge>
+  }
+  return <Badge tone="neutral">{infoFormStatusLabels.NotStarted}</Badge>
+}
+
+/** Doluluk çubuğu: zorunlu alanların yüzde kaçı dolu (sunucu hesaplar). */
+export function FormProgressBar({ percent }: { percent: number }) {
+  return (
+    <View style={styles.progressRow}>
+      <View
+        style={styles.progress}
+        accessibilityRole="progressbar"
+        accessibilityLabel="Form doluluğu"
+        accessibilityValue={{ min: 0, max: 100, now: percent }}
+      >
+        <View style={[styles.progressBar, percent === 100 ? styles.progressDone : null, { width: `${percent}%` }]} />
+      </View>
+      <AppText weight="semibold" style={styles.progressText}>{`%${percent} dolu`}</AppText>
+    </View>
+  )
+}
+
+/** Eksik zorunlu alanlar, adımlarına göre; onGo verilirse her adımın yanında "Bu adıma git". */
+export function MissingList({ missing, onGo }: { missing: MissingField[]; onGo?: (step: number) => void }) {
+  const steps = [...new Set(missing.map((m) => m.step))].sort((a, b) => a - b)
+  return (
+    <View style={styles.sectionBody} testID="missing-fields">
+      {steps.map((n) => (
+        <View key={n} style={styles.item}>
+          <AppText weight="semibold">{`${n}. ${infoFormSteps[n - 1]}`}</AppText>
+          <AppText style={styles.missingFields}>
+            {missing
+              .filter((m) => m.step === n)
+              .map((m) => m.label)
+              .join(', ')}
+          </AppText>
+          {onGo ? <Button title="Bu adıma git" variant="secondary" onPress={() => onGo(n)} /> : null}
+        </View>
+      ))}
+    </View>
+  )
+}
+
+/** Danışman ve bölüm başkanı için: durum, doluluk ve (açılır) eksik alanlar. */
+function FormProgressSummary({ form }: { form: InfoFormResponse }) {
+  return (
+    <View style={styles.summary}>
+      <View style={styles.badges}>
+        <FormStatusBadge status={form.status} percent={form.completion.percent} />
+      </View>
+      <FormProgressBar percent={form.completion.percent} />
+      {form.completion.missing.length > 0 ? (
+        <Section title={`Eksik zorunlu alanlar (${form.completion.missing.length})`}>
+          <MissingList missing={form.completion.missing} />
+        </Section>
+      ) : null}
+    </View>
+  )
+}
+
+/** Evet/hayır sorusunun gösterimi: cevaplanmamışsa (taslak) boş ("—"). */
+function answer(value: boolean | null | undefined, yes: string, no = 'Yok'): string | null {
+  return value === true ? yes : value === false ? no : null
+}
+
+const count = (value: number | null | undefined) => (value === null || value === undefined ? '—' : String(value))
+
 // ---- Salt okunur görünüm (danışman) ----
 
 function Item({ label, children }: { label: string; children: ReactNode }) {
@@ -205,7 +280,8 @@ function ParentItems({ parent }: { parent: ParentInfo | null | undefined }) {
 }
 
 /** "Anne, kardeş (açıklama)" */
-function disabledMembers(f: NonNullable<InfoFormResponse['fields']>): string {
+function disabledMembers(f: NonNullable<InfoFormResponse['fields']>): string | null {
+  if (f.hasDisabledFamilyMember === null) return null
   if (!f.hasDisabledFamilyMember) return 'Yok'
   return [
     f.disabledFamilyMemberIsMother && 'Anne',
@@ -240,7 +316,8 @@ export function InfoFormView({ form }: { form: InfoFormResponse }) {
     return (
       <View>
         <StudentPhotoView studentId={form.studentId} uploadedAt={form.photoUploadedAt} />
-        <EmptyText>Öğrenci formu henüz doldurmadı.</EmptyText>
+        <FormProgressSummary form={form} />
+        <EmptyText>Öğrenci formu henüz açmadı.</EmptyText>
       </View>
     )
   }
@@ -253,9 +330,13 @@ export function InfoFormView({ form }: { form: InfoFormResponse }) {
   return (
     <View testID="info-form-view">
       <StudentPhotoView studentId={form.studentId} uploadedAt={form.photoUploadedAt} />
+      <FormProgressSummary form={form} />
+      {form.status === 'Draft' ? (
+        <Alert variant="info">Taslak — öğrenci henüz göndermedi. Değerler değişebilir; burs puanı ve PDF gönderildikten sonra oluşur.</Alert>
+      ) : null}
       <AppText style={styles.meta}>
-        İlk gönderim {formatLocalDate(form.submittedAt!)}
-        {form.updatedAt ? ` · son güncelleme ${formatLocalDate(form.updatedAt)}` : ''}
+        {form.submittedAt ? `İlk gönderim ${formatLocalDate(form.submittedAt)}` : 'Taslak'}
+        {form.updatedAt ? ` · son ${form.submittedAt ? 'güncelleme' : 'kayıt'} ${formatLocalDate(form.updatedAt)}` : ''}
       </AppText>
       {priority.length > 0 ? (
         <View style={styles.badges} testID="info-form-priority">
@@ -283,9 +364,9 @@ export function InfoFormView({ form }: { form: InfoFormResponse }) {
       </Section>
       <Section title="Sağlık ve özel durumlar">
         <Item label="Engel durumu">
-          {f.hasReportedDisability ? `%${f.disabilityPercentage}${f.disabilityDescription ? ` ${f.disabilityDescription}` : ''}` : 'Yok'}
+          {answer(f.hasReportedDisability, `%${f.disabilityPercentage ?? '—'}${f.disabilityDescription ? ` ${f.disabilityDescription}` : ''}`)}
         </Item>
-        <Item label="Kronik hastalık">{f.hasChronicCondition ? `Var: ${f.chronicConditionDescription ?? ''}` : 'Yok'}</Item>
+        <Item label="Kronik hastalık">{answer(f.hasChronicCondition, `Var: ${f.chronicConditionDescription ?? ''}`)}</Item>
         <Item label="Şehit veya gazi çocuğu">{yesNo(f.isMartyrOrVeteranRelative)}</Item>
         <Item label="Yetiştirme yurdunda kaldı">{yesNo(f.grewUpInStateCare)}</Item>
       </Section>
@@ -306,8 +387,9 @@ export function InfoFormView({ form }: { form: InfoFormResponse }) {
             .join(', ') || 'Hiçbiri'}
         </Item>
         <Item label="Kardeşler">
-          {`Toplam ${f.siblingCount} · okul öncesi/ilköğretim/ortaokul ${f.siblingsInPrimarySchool}, lise ${f.siblingsInHighSchool}, ` +
-            `üniversite kent içi ${f.siblingsInUniversityInCity}, kent dışı ${f.siblingsInUniversityOutOfCity}`}
+          {`Toplam ${count(f.siblingCount)} · okul öncesi/ilköğretim/ortaokul ${count(f.siblingsInPrimarySchool)}, ` +
+            `lise ${count(f.siblingsInHighSchool)}, üniversite kent içi ${count(f.siblingsInUniversityInCity)}, ` +
+            `kent dışı ${count(f.siblingsInUniversityOutOfCity)}`}
         </Item>
       </Section>
       <Section title="Burs değerlendirme bilgileri">
@@ -316,8 +398,8 @@ export function InfoFormView({ form }: { form: InfoFormResponse }) {
         <Item label="Çalışma durumu">{label(studentEmploymentLabels, f.employment)}</Item>
         {f.employment && f.employment !== 'None' ? <Item label="Aylık geliri">{formatAmount(f.studentMonthlyIncome)}</Item> : null}
         <Item label="Hanedeki kişi sayısı">{f.householdSize}</Item>
-        <Item label="Gayrimenkul / araç">{`${f.realEstateCount ?? 0} gayrimenkul, ${f.vehicleCount ?? 0} araç`}</Item>
-        <Item label="Raporsuz sağlık sorunu">{f.hasUnreportedHealthIssue ? `Var: ${f.unreportedHealthIssueDescription ?? ''}` : 'Yok'}</Item>
+        <Item label="Gayrimenkul / araç">{`${count(f.realEstateCount)} gayrimenkul, ${count(f.vehicleCount)} araç`}</Item>
+        <Item label="Raporsuz sağlık sorunu">{answer(f.hasUnreportedHealthIssue, `Var: ${f.unreportedHealthIssueDescription ?? ''}`)}</Item>
         <Item label="Milli sporcu">{yesNo(f.isNationalAthlete)}</Item>
         <Item label="Afetzede (son 1 yıl)">{yesNo(f.isDisasterVictim)}</Item>
       </Section>
@@ -355,6 +437,13 @@ const styles = StyleSheet.create({
   itemLabel: { fontSize: fontSizes.sm, color: colors.textMuted },
   itemValue: { fontSize: fontSizes.md, color: colors.text },
   flex: { flex: 1 },
+  summary: { gap: spacing.sm, marginBottom: spacing.sm },
+  progressRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  progress: { flex: 1, height: 8, borderRadius: 4, backgroundColor: colors.border, overflow: 'hidden' },
+  progressBar: { height: '100%', backgroundColor: colors.warning },
+  progressDone: { backgroundColor: colors.success },
+  progressText: { fontSize: fontSizes.sm, color: colors.textMuted },
+  missingFields: { fontSize: fontSizes.sm, color: colors.warning },
   scholarshipRow: {
     flexDirection: 'row',
     alignItems: 'center',

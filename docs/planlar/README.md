@@ -28,5 +28,6 @@ Her alt adımdan önce hazırlanıp onaylanan ayrıntılı planlar. Genel plan: 
 | 7.4 Geçmiş dilimlerin ayrılması, karanlık mod, okul logosu | [7.4-gecmis-dilimler-karanlik-mod-logo.md](7.4-gecmis-dilimler-karanlik-mod-logo.md) |
 | 7.5 Görüşme notu formunda geçmiş görüşmelerden seçim | [7.5-not-formunda-gecmis-gorusmeler.md](7.5-not-formunda-gecmis-gorusmeler.md) |
 | 8.1 Randevuda "Diğer" başlığı ve takip nedeni | [8.1-diger-basligi-takip-nedeni.md](8.1-diger-basligi-takip-nedeni.md) |
+| 8.2 Adım adım bilgi formu, taslak kayıt ve doluluk yüzdesi | [8.2-adim-adim-bilgi-formu.md](8.2-adim-adim-bilgi-formu.md) |
 
 Yeni adımın planı onaylanınca buraya `<adım>-<kısa-ad>.md` adıyla eklenir.

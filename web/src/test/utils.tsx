@@ -13,9 +13,29 @@ type Handler = (request: { body: unknown; headers: Record<string, string>; query
   body?: unknown
 }
 
-/** Henüz doldurulmamış bilgi formu yanıtı. */
+/** Henüz açılmamış bilgi formu yanıtı (8.2: durum "NotStarted", %0). */
 export function emptyInfoForm(studentId: number, canEdit: boolean): InfoFormResponse {
-  return { studentId, fields: null, birthProvinceName: null, familyProvinceName: null, submittedAt: null, updatedAt: null, canEdit, scholarships: [], photoUploadedAt: null }
+  return {
+    studentId,
+    fields: null,
+    birthProvinceName: null,
+    familyProvinceName: null,
+    submittedAt: null,
+    updatedAt: null,
+    canEdit,
+    scholarships: [],
+    photoUploadedAt: null,
+    status: 'NotStarted',
+    completion: {
+      percent: 0,
+      filled: 0,
+      required: 29,
+      missing: [
+        { key: 'mobilePhone', label: 'Cep telefonu', step: 1 },
+        { key: 'housing', label: 'Kaldığınız yer', step: 2 },
+      ],
+    },
+  }
 }
 
 /** Her testte tanımlanmasına gerek olmayan istekler (üst bardaki dönem rozeti). Test kendi yanıtını verebilir. */

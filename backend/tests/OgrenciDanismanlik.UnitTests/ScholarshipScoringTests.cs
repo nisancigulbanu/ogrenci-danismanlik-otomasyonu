@@ -56,7 +56,7 @@ public class ScholarshipScoringTests
 
         Assert.Null(score.Total);
         Assert.Empty(score.Categories);
-        Assert.Contains("bilgi formunu henüz doldurmadı", score.Reason);
+        Assert.Contains("bilgi formunu henüz göndermedi", score.Reason);
     }
 
     [Theory]

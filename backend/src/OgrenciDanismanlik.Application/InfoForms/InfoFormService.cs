@@ -11,7 +11,8 @@ namespace OgrenciDanismanlik.Application.InfoForms;
 public interface IInfoFormService
 {
     Task<ServiceResult<InfoFormResponse>> GetMineAsync(CancellationToken cancellationToken = default);
-    Task<ServiceResult<InfoFormResponse>> SaveMineAsync(InfoFormRequest request, CancellationToken cancellationToken = default);
+    Task<ServiceResult<InfoFormResponse>> SaveDraftMineAsync(InfoFormDraftRequest request, CancellationToken cancellationToken = default);
+    Task<ServiceResult<InfoFormResponse>> SubmitMineAsync(InfoFormRequest request, CancellationToken cancellationToken = default);
     Task<ServiceResult<InfoFormResponse>> GetForStudentAsync(int studentId, CancellationToken cancellationToken = default);
     Task<ServiceResult<ScholarshipItem>> AddScholarshipAsync(ScholarshipRequest request, CancellationToken cancellationToken = default);
     Task<ServiceResult<bool>> DeleteScholarshipAsync(int id, CancellationToken cancellationToken = default);
@@ -46,47 +47,92 @@ public class InfoFormService(
         return ServiceResult<InfoFormResponse>.Ok(await ToResponseAsync(studentId, form, canEdit: true, cancellationToken));
     }
 
-    public async Task<ServiceResult<InfoFormResponse>> SaveMineAsync(InfoFormRequest request, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// Taslak kaydı (8.2, adım adım formun "Kaydet ve devam et"i). Boş alan serbesttir; yalnızca biçim denetlenir.
+    /// Gönderilmiş form taslağa düşmez: gönderilmiş formda bu uç da tüm zorunlu alanları ister (beyan bir kez, gönderirken).
+    /// </summary>
+    public async Task<ServiceResult<InfoFormResponse>> SaveDraftMineAsync(InfoFormDraftRequest request, CancellationToken cancellationToken = default)
     {
-        if (CurrentStudentId() is not { } studentId)
+        if (await CheckOwnFormAsync() is { } denied)
         {
-            return Fail<InfoFormResponse>(ServiceError.Forbidden, "Bilgi formunu yalnızca öğrenci doldurabilir.");
+            return denied;
         }
-        if (await accessPolicy.CheckDetailAccessAsync(studentId, cancellationToken) != StudentAccessResult.Allowed)
-        {
-            return Fail<InfoFormResponse>(ServiceError.Forbidden, "Bu forma erişim yetkiniz yok.");
-        }
-        var errors = InfoFormRules.Validate(request, clock.Today);
-
-        // "Burs alıyor musunuz?" cevabı satırlarla tutarlı olmalı (satırlar ayrı uçlardan, önceden eklenir)
+        var studentId = CurrentStudentId()!.Value;
+        var form = await db.StudentInfoForms.SingleOrDefaultAsync(f => f.StudentId == studentId, cancellationToken);
         var scholarshipCount = await db.StudentScholarships.CountAsync(s => s.StudentId == studentId, cancellationToken);
-        if (request.Fields.ReceivesScholarship == true && scholarshipCount == 0)
+
+        var errors = form?.SubmittedAt is not null
+            ? InfoFormRules.ValidateSubmit(new InfoFormRequest(request.Fields, DeclarationAccepted: true), scholarshipCount, clock.Today)
+            : InfoFormRules.ValidateFormat(request.Fields, clock.Today);
+        if (InfoFormRules.ScholarshipConflict(request.Fields, scholarshipCount) is { } conflict)
         {
-            errors["receivesScholarship"] = "Aldığınız burs ve kredileri aşağıdaki listeye ekleyin.";
-        }
-        else if (request.Fields.ReceivesScholarship == false && scholarshipCount > 0)
-        {
-            errors["receivesScholarship"] = "Listede burs satırları var; \"Evet\"i seçin ya da satırları silin.";
+            errors.TryAdd("receivesScholarship", conflict);
         }
         if (errors.Count > 0)
         {
             return ServiceResult<InfoFormResponse>.Invalid("Formda düzeltilmesi gereken alanlar var.", errors);
         }
 
+        if (form is null)
+        {
+            form = new StudentInfoForm { StudentId = studentId };
+            db.StudentInfoForms.Add(form);
+        }
+        form.UpdatedAt = clock.UtcNow;
+        InfoFormRules.Apply(form, request.Fields);
+        await db.SaveChangesAsync(cancellationToken);
+        return ServiceResult<InfoFormResponse>.Ok(await ToResponseAsync(studentId, form, canEdit: true, cancellationToken));
+    }
+
+    /// <summary>
+    /// Formu gönderme (8.2): tüm zorunlu alanlar dolu (%100), burs cevabı satırlarla tutarlı ve doğruluk beyanı onaylı olmalı.
+    /// İlk gönderimde SubmittedAt yazılır; sonraki gönderimler (düzeltme) yalnızca UpdatedAt'i değiştirir.
+    /// </summary>
+    public async Task<ServiceResult<InfoFormResponse>> SubmitMineAsync(InfoFormRequest request, CancellationToken cancellationToken = default)
+    {
+        if (await CheckOwnFormAsync() is { } denied)
+        {
+            return denied;
+        }
+        var studentId = CurrentStudentId()!.Value;
+        var scholarshipCount = await db.StudentScholarships.CountAsync(s => s.StudentId == studentId, cancellationToken);
+        var errors = InfoFormRules.ValidateSubmit(request, scholarshipCount, clock.Today);
+        if (errors.Count > 0)
+        {
+            return ServiceResult<InfoFormResponse>.Invalid("Formda düzeltilmesi gereken alanlar var.", errors);
+        }
+
+        var now = clock.UtcNow;
         var form = await db.StudentInfoForms.SingleOrDefaultAsync(f => f.StudentId == studentId, cancellationToken);
         if (form is null)
         {
-            form = new StudentInfoForm { StudentId = studentId, SubmittedAt = clock.UtcNow };
+            form = new StudentInfoForm { StudentId = studentId };
             db.StudentInfoForms.Add(form);
+        }
+        if (form.SubmittedAt is null)
+        {
+            form.SubmittedAt = now;
         }
         else
         {
-            form.UpdatedAt = clock.UtcNow;
+            form.UpdatedAt = now;
         }
         InfoFormRules.Apply(form, request.Fields);
         await db.SaveChangesAsync(cancellationToken);
-
         return ServiceResult<InfoFormResponse>.Ok(await ToResponseAsync(studentId, form, canEdit: true, cancellationToken));
+    }
+
+    private async Task<ServiceResult<InfoFormResponse>?> CheckOwnFormAsync()
+    {
+        if (CurrentStudentId() is not { } studentId)
+        {
+            return Fail<InfoFormResponse>(ServiceError.Forbidden, "Bilgi formunu yalnızca öğrenci doldurabilir.");
+        }
+        if (await accessPolicy.CheckDetailAccessAsync(studentId) != StudentAccessResult.Allowed)
+        {
+            return Fail<InfoFormResponse>(ServiceError.Forbidden, "Bu forma erişim yetkiniz yok.");
+        }
+        return null;
     }
 
     public async Task<ServiceResult<InfoFormResponse>> GetForStudentAsync(int studentId, CancellationToken cancellationToken = default)
@@ -208,9 +254,10 @@ public class InfoFormService(
     private async Task<ServiceResult<InfoFormPdfData>> BuildPdfDataAsync(int studentId, CancellationToken cancellationToken)
     {
         var form = await db.StudentInfoForms.AsNoTracking().SingleOrDefaultAsync(f => f.StudentId == studentId, cancellationToken);
-        if (form is null)
+        if (form?.SubmittedAt is null)
         {
-            return Fail<InfoFormPdfData>(ServiceError.NotFound, "Öğrenci bilgi formunu henüz doldurmamış.");
+            // Taslak, fakültenin resmi formu gibi görünmemeli (8.2): PDF yalnızca gönderilmiş formdan üretilir
+            return Fail<InfoFormPdfData>(ServiceError.NotFound, "Öğrenci bilgi formunu henüz göndermemiş.");
         }
         var student = await db.Students.AsNoTracking()
             .Where(s => s.Id == studentId)
@@ -236,7 +283,7 @@ public class InfoFormService(
             }
         }
 
-        var formDate = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(form.UpdatedAt ?? form.SubmittedAt, clock.TimeZone));
+        var formDate = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(form.UpdatedAt ?? form.SubmittedAt.Value, clock.TimeZone));
         return ServiceResult<InfoFormPdfData>.Ok(new InfoFormPdfData(
             student.FacultyName,
             $"{student.FirstName} {student.LastName}",
@@ -268,8 +315,10 @@ public class InfoFormService(
             .Where(p => p.StudentId == studentId)
             .Select(p => (DateTime?)p.UploadedAt)
             .SingleOrDefaultAsync(cancellationToken);
+        var completion = InfoFormCompletion.Compute(form, scholarships.Count);
         return form is null
-            ? new InfoFormResponse(studentId, null, null, null, null, null, canEdit, scholarships, photoUploadedAt)
+            ? new InfoFormResponse(studentId, null, null, null, null, null, canEdit, scholarships, photoUploadedAt,
+                InfoFormStatus.NotStarted, completion)
             : new InfoFormResponse(
                 studentId,
                 InfoFormRules.ToFields(form),
@@ -279,7 +328,9 @@ public class InfoFormService(
                 form.UpdatedAt,
                 canEdit,
                 scholarships,
-                photoUploadedAt);
+                photoUploadedAt,
+                InfoFormCompletion.StatusOf(form),
+                completion);
     }
 
     private static ServiceResult<T> Fail<T>(ServiceError error, string message) => ServiceResult<T>.Fail(error, message);

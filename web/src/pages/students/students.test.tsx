@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { Appointment, StudentDetail, StudentListItem, StudentPage } from '../../api/types'
-import { filledForm } from '../../test/infoFormFixtures'
+import { draftForm, filledForm } from '../../test/infoFormFixtures'
 import { mockFetch, renderApp, session, user, emptyDocumentsHandler, emptyAppointmentsHandler } from '../../test/utils'
 
 const advisorSession = { 'POST /api/auth/refresh': () => ({ status: 200, body: session() }) }
@@ -251,7 +251,8 @@ describe('Bölüm başkanı öğrenci detayı', () => {
     expect(screen.getByRole('heading', { name: 'Danışman geçmişi' })).toBeInTheDocument()
 
     // Bilgi formu kartı (5.4): öğrenci henüz doldurmadı
-    expect(await screen.findByText('Öğrenci formu henüz doldurmadı.')).toBeInTheDocument()
+    expect(await screen.findByText('Öğrenci formu henüz açmadı.')).toBeInTheDocument()
+    expect(screen.getByText('Açılmadı')).toBeInTheDocument()
 
     // Randevu işlem bağlantıları bölüm başkanına gösterilmez
     expect(screen.queryByRole('link', { name: 'Randevular ekranı' })).not.toBeInTheDocument()
@@ -315,8 +316,32 @@ describe('Öğrenci detay', () => {
     expect(within(income).getByText('KYK Öğrenim Kredisi')).toBeInTheDocument()
     expect(within(income).getByText('Türkiye Diyanet Vakfı')).toBeInTheDocument()
     expect(within(income).getByText('Kredi')).toBeInTheDocument()
-    // Form doldurulmuş: fakülte formu PDF'i indirilebilir (6.1); başka düğme yok (salt okunur)
+    // Form gönderilmiş: fakülte formu PDF'i indirilebilir (6.1); başka düğme yok (salt okunur)
     expect(within(card).getAllByRole('button').map((b) => b.textContent?.trim())).toEqual(['PDF indir'])
+    expect(within(card).getByText('Gönderildi')).toBeInTheDocument()
+    expect(within(card).getByText('%100 dolu')).toBeInTheDocument()
+  })
+
+  it('shows a draft read only with its progress and missing fields, without pdf', async () => {
+    mockFetch({
+      ...advisorSession,
+      'GET /api/students/1': () => ({ status: 200, body: detail }),
+      ...noNotes,
+      'GET /api/students/1/info-form': () => ({ status: 200, body: draftForm(1, false) }),
+    })
+    const u = userEvent.setup()
+    renderApp('/ogrencilerim/1')
+
+    const card = (await screen.findByRole('heading', { name: 'Bilgi formu' })).closest('section') as HTMLElement
+    expect(await within(card).findByText('Taslak · %93')).toBeInTheDocument()
+    expect(within(card).getByText(/Taslak — öğrenci henüz göndermedi/)).toBeInTheDocument()
+    expect(within(card).getByRole('progressbar', { name: 'Form doluluğu' })).toHaveAttribute('aria-valuenow', '93')
+    await u.click(within(card).getByText('Eksik zorunlu alanlar (2)'))
+    expect(within(card).getByText('Araç sayısı')).toBeInTheDocument()
+    // Cevaplanmamış soru "Yok" değil "—" görünür
+    const health = within(card).getByText('Sağlık ve özel durumlar').closest('details')!
+    expect(within(health).getByText('Engel durumu').nextElementSibling).toHaveTextContent('—')
+    expect(within(card).queryByRole('button', { name: 'PDF indir' })).not.toBeInTheDocument()
   })
 
   it('downloads the info form pdf of the student', async () => {

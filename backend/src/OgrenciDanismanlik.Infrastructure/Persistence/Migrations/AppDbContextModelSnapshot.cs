@@ -1103,7 +1103,6 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                         .HasColumnType("nvarchar(500)");
 
                     b.Property<string>("Employment")
-                        .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
@@ -1112,7 +1111,6 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                         .HasColumnType("nvarchar(500)");
 
                     b.Property<string>("FamilyHome")
-                        .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
@@ -1137,7 +1135,7 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                     b.Property<bool?>("FatherHasSocialSecurity")
                         .HasColumnType("bit");
 
-                    b.Property<bool>("FatherIsAlive")
+                    b.Property<bool?>("FatherIsAlive")
                         .HasColumnType("bit");
 
                     b.Property<decimal?>("FatherMonthlyIncome")
@@ -1156,34 +1154,33 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
-                    b.Property<bool>("GrewUpInStateCare")
+                    b.Property<bool?>("GrewUpInStateCare")
                         .HasColumnType("bit");
 
-                    b.Property<bool>("HasChronicCondition")
+                    b.Property<bool?>("HasChronicCondition")
                         .HasColumnType("bit");
 
-                    b.Property<bool>("HasDisabledFamilyMember")
+                    b.Property<bool?>("HasDisabledFamilyMember")
                         .HasColumnType("bit");
 
-                    b.Property<bool>("HasReportedDisability")
+                    b.Property<bool?>("HasReportedDisability")
                         .HasColumnType("bit");
 
-                    b.Property<bool>("HasUnreportedHealthIssue")
+                    b.Property<bool?>("HasUnreportedHealthIssue")
                         .HasColumnType("bit");
 
                     b.Property<string>("HighSchool")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
-                    b.Property<decimal>("HouseholdMonthlyIncome")
+                    b.Property<decimal?>("HouseholdMonthlyIncome")
                         .HasPrecision(12, 2)
                         .HasColumnType("decimal(12,2)");
 
-                    b.Property<int>("HouseholdSize")
+                    b.Property<int?>("HouseholdSize")
                         .HasColumnType("int");
 
                     b.Property<string>("Housing")
-                        .IsRequired()
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
 
@@ -1191,13 +1188,13 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
-                    b.Property<bool>("IsDisasterVictim")
+                    b.Property<bool?>("IsDisasterVictim")
                         .HasColumnType("bit");
 
-                    b.Property<bool>("IsMartyrOrVeteranRelative")
+                    b.Property<bool?>("IsMartyrOrVeteranRelative")
                         .HasColumnType("bit");
 
-                    b.Property<bool>("IsNationalAthlete")
+                    b.Property<bool?>("IsNationalAthlete")
                         .HasColumnType("bit");
 
                     b.Property<string>("MobilePhone")
@@ -1218,7 +1215,7 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                     b.Property<bool?>("MotherHasSocialSecurity")
                         .HasColumnType("bit");
 
-                    b.Property<bool>("MotherIsAlive")
+                    b.Property<bool?>("MotherIsAlive")
                         .HasColumnType("bit");
 
                     b.Property<decimal?>("MotherMonthlyIncome")
@@ -1266,32 +1263,32 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
 
-                    b.Property<int>("RealEstateCount")
+                    b.Property<int?>("RealEstateCount")
                         .HasColumnType("int");
 
-                    b.Property<bool>("ReceivesScholarship")
+                    b.Property<bool?>("ReceivesScholarship")
                         .HasColumnType("bit");
 
-                    b.Property<int>("SiblingCount")
+                    b.Property<int?>("SiblingCount")
                         .HasColumnType("int");
 
-                    b.Property<int>("SiblingsInHighSchool")
+                    b.Property<int?>("SiblingsInHighSchool")
                         .HasColumnType("int");
 
-                    b.Property<int>("SiblingsInPrimarySchool")
+                    b.Property<int?>("SiblingsInPrimarySchool")
                         .HasColumnType("int");
 
-                    b.Property<int>("SiblingsInUniversityInCity")
+                    b.Property<int?>("SiblingsInUniversityInCity")
                         .HasColumnType("int");
 
-                    b.Property<int>("SiblingsInUniversityOutOfCity")
+                    b.Property<int?>("SiblingsInUniversityOutOfCity")
                         .HasColumnType("int");
 
                     b.Property<decimal?>("StudentMonthlyIncome")
                         .HasPrecision(12, 2)
                         .HasColumnType("decimal(12,2)");
 
-                    b.Property<DateTime>("SubmittedAt")
+                    b.Property<DateTime?>("SubmittedAt")
                         .HasColumnType("datetime2");
 
                     b.Property<string>("UnreportedHealthIssueDescription")
@@ -1301,7 +1298,7 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("datetime2");
 
-                    b.Property<int>("VehicleCount")
+                    b.Property<int?>("VehicleCount")
                         .HasColumnType("int");
 
                     b.HasKey("StudentId");

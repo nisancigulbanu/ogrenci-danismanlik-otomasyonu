@@ -146,7 +146,7 @@ export function InfoFormSection({ studentId }: { studentId: number }) {
       {query.isPending ? <Loading label="Bilgi formu yükleniyor" /> : null}
       {query.isError ? <Alert>{errorText(query.error, 'Bilgi formu yüklenemedi.')}</Alert> : null}
       {query.data ? <InfoFormView form={query.data} /> : null}
-      {query.data?.fields ? <InfoFormPdfButton studentId={studentId} /> : null}
+      {query.data?.status === 'Submitted' ? <InfoFormPdfButton studentId={studentId} /> : null}
     </Card>
   )
 }

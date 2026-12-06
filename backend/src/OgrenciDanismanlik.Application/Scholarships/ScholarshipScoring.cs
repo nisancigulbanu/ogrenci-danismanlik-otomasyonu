@@ -48,7 +48,7 @@ public static class ScholarshipScoring
         if (f is null)
         {
             return new ScholarshipScore(input.StudentId, null, c.NeedThreshold, null,
-                "Öğrenci bilgi formunu henüz doldurmadı; puan hesaplanamıyor.", [], [], 0, warnings);
+                "Öğrenci bilgi formunu henüz göndermedi; puan hesaplanamıyor.", [], [], 0, warnings);
         }
 
         var categories = new List<ScoreCategory>
@@ -78,7 +78,7 @@ public static class ScholarshipScoring
     private static ScoreCategory Income(ScholarshipScoringConfig c, StudentInfoForm f)
     {
         const string title = "Kişi başı gelir";
-        var perPerson = f.HouseholdMonthlyIncome / Math.Max(1, f.HouseholdSize);
+        var perPerson = (f.HouseholdMonthlyIncome ?? 0) / Math.Max(1, f.HouseholdSize ?? 1);
         if (c.NetMinimumWage is not { } wage || wage <= 0)
         {
             return new ScoreCategory("A", title, null, c.IncomeMax,
@@ -97,8 +97,8 @@ public static class ScholarshipScoring
     private static ScoreCategory Family(ScholarshipScoringConfig c, StudentInfoForm f)
     {
         var parts = new List<(string Text, int Points)>();
-        var deceased = (f.MotherIsAlive ? 0 : 1) + (f.FatherIsAlive ? 0 : 1);
-        if (deceased == 2 || f.GrewUpInStateCare)
+        var deceased = (f.MotherIsAlive == false ? 1 : 0) + (f.FatherIsAlive == false ? 1 : 0);
+        if (deceased == 2 || f.GrewUpInStateCare == true)
         {
             parts.Add((deceased == 2 ? "anne ve baba vefat etmiş" : "devlet korumasında büyümüş", c.BothParentsDeceasedPoints));
         }
@@ -110,7 +110,7 @@ public static class ScholarshipScoring
         {
             parts.Add(("anne-baba boşanmış/ayrı", c.ParentsSeparatedPoints));
         }
-        if (f.HasDisabledFamilyMember)
+        if (f.HasDisabledFamilyMember == true)
         {
             parts.Add(("ailede engelli birey", c.DisabledFamilyMemberPoints));
         }
@@ -145,9 +145,10 @@ public static class ScholarshipScoring
     private static ScoreCategory Siblings(ScholarshipScoringConfig c, StudentInfoForm f)
     {
         var university = Math.Min(f.SiblingsInUniversity * c.UniversitySiblingPoints, c.UniversitySiblingMax);
-        var school = Math.Min((f.SiblingsInHighSchool + f.SiblingsInPrimarySchool) * c.SchoolSiblingPoints, c.SchoolSiblingMax);
+        var schoolCount = (f.SiblingsInHighSchool ?? 0) + (f.SiblingsInPrimarySchool ?? 0);
+        var school = Math.Min(schoolCount * c.SchoolSiblingPoints, c.SchoolSiblingMax);
         var points = Math.Min(university + school, c.SiblingsMax);
-        var detail = $"üniversitede {f.SiblingsInUniversity}, lise/ilköğretimde {f.SiblingsInHighSchool + f.SiblingsInPrimarySchool} kardeş";
+        var detail = $"üniversitede {f.SiblingsInUniversity}, lise/ilköğretimde {schoolCount} kardeş";
         return new ScoreCategory("D", "Okuyan kardeş", points, c.SiblingsMax, detail);
     }
 
@@ -187,11 +188,11 @@ public static class ScholarshipScoring
     public static IReadOnlyList<string> PriorityGroups(StudentInfoForm f)
     {
         var groups = new List<string>();
-        if (f.IsMartyrOrVeteranRelative) groups.Add("Şehit/gazi yakını");
-        if (f.GrewUpInStateCare) groups.Add("Devlet korumasında büyümüş");
-        if (f.HasReportedDisability && f.DisabilityPercentage >= 40) groups.Add("%40 ve üzeri engelli");
-        if (f.IsNationalAthlete) groups.Add("Milli sporcu");
-        if (f.IsDisasterVictim) groups.Add("Afetzede (son 1 yıl)");
+        if (f.IsMartyrOrVeteranRelative == true) groups.Add("Şehit/gazi yakını");
+        if (f.GrewUpInStateCare == true) groups.Add("Devlet korumasında büyümüş");
+        if (f.HasReportedDisability == true && f.DisabilityPercentage >= 40) groups.Add("%40 ve üzeri engelli");
+        if (f.IsNationalAthlete == true) groups.Add("Milli sporcu");
+        if (f.IsDisasterVictim == true) groups.Add("Afetzede (son 1 yıl)");
         return groups;
     }
 

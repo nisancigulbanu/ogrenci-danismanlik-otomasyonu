@@ -82,13 +82,18 @@ public sealed record InfoFormFields(
     bool? IsNationalAthlete,
     bool? IsDisasterVictim);
 
-/// <summary>Formu kaydetme isteği: alanlar + "bilgilerin doğru olduğunu beyan ederim" onayı (zorunlu).</summary>
+/// <summary>Formu gönderme isteği: alanlar + "bilgilerin doğru olduğunu beyan ederim" onayı (zorunlu).</summary>
 public sealed record InfoFormRequest(InfoFormFields Fields, bool DeclarationAccepted);
+
+/// <summary>Taslak kaydı (8.2): alanlar boş olabilir; beyan gönderirken istenir.</summary>
+public sealed record InfoFormDraftRequest(InfoFormFields Fields);
 
 /// <summary>
 /// Formun görüntülenmesi. Form henüz doldurulmadıysa Fields boştur (null); burs satırları formdan bağımsız olduğu için
 /// her zaman döner. İl adları ekranda kolaylık olsun diye ayrıca döner. CanEdit yalnızca öğrencinin kendisi için true'dur.
 /// PhotoUploadedAt: fotoğraf varsa yüklenme zamanı (5.6); fotoğrafın kendisi ayrı, yetkili uçtan okunur.
+/// Status ve Completion (8.2): taslak mı gönderildi mi, doluluk yüzdesi ve eksik zorunlu alanlar (adımlarıyla).
+/// SubmittedAt taslakta boştur.
 /// </summary>
 public sealed record InfoFormResponse(
     int StudentId,
@@ -99,7 +104,9 @@ public sealed record InfoFormResponse(
     DateTime? UpdatedAt,
     bool CanEdit,
     IReadOnlyList<ScholarshipItem> Scholarships,
-    DateTime? PhotoUploadedAt);
+    DateTime? PhotoUploadedAt,
+    InfoFormStatus Status,
+    InfoFormCompletionResult Completion);
 
 /// <summary>Burs satırı. Name: KYK için sabit ad, "Diğer" için öğrencinin yazdığı kurum adı.</summary>
 public sealed record ScholarshipItem(int Id, ScholarshipType Type, string Name, decimal MonthlyAmount, bool IsRepayable);

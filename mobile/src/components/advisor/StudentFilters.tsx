@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 import { StyleSheet, View } from 'react-native'
 import { infoFormsApi } from '../../api/infoForms'
-import type { BloodType, StudentStatus } from '../../api/types'
+import type { BloodType, InfoFormStatus, StudentStatus } from '../../api/types'
 import { studentStatusLabels } from '../../lib/format'
-import { bloodTypeLabels } from '../../lib/infoForm'
+import { bloodTypeLabels, infoFormStatusLabels } from '../../lib/infoForm'
 import { spacing } from '../../theme'
 import { choices, ChoiceField, ProvinceField } from '../infoForm'
 import { Checkbox } from '../kit'
@@ -18,7 +18,7 @@ export interface StudentFilterState {
   obisStatus: string
   canGraduate: string
   gpaMin: string
-  formFilled: string
+  formStatus: string
   birthProvinceCode: string
   familyProvinceCode: string
   bloodType: string
@@ -34,7 +34,7 @@ export const emptyStudentFilters: StudentFilterState = {
   obisStatus: '',
   canGraduate: '',
   gpaMin: '',
-  formFilled: '',
+  formStatus: '',
   birthProvinceCode: '',
   familyProvinceCode: '',
   bloodType: '',
@@ -70,7 +70,7 @@ export function studentFilterParams(f: StudentFilterState) {
     obisStatus: (f.obisStatus || undefined) as StudentStatus | undefined,
     canGraduate: bool(f.canGraduate),
     gpaMin: f.gpaMin.trim() && Number.isFinite(gpa) && gpa >= 0 && gpa <= 4 ? gpa : undefined,
-    formFilled: bool(f.formFilled),
+    formStatus: (f.formStatus || undefined) as InfoFormStatus | undefined,
     birthProvinceCode: f.birthProvinceCode ? Number(f.birthProvinceCode) : undefined,
     familyProvinceCode: f.familyProvinceCode ? Number(f.familyProvinceCode) : undefined,
     bloodType: (f.bloodType || undefined) as BloodType | undefined,
@@ -93,15 +93,7 @@ export function StudentFilters({ value, onChange }: { value: StudentFilterState;
       <ChoiceField label="Öğrenim durumu (OBS)" options={choices(studentStatusLabels)} value={value.obisStatus} onChange={toggle('obisStatus')} />
       <ChoiceField label="Mezun olabilir (OBS)" options={yesNo} value={value.canGraduate} onChange={toggle('canGraduate')} />
       <TextField label="GANO en az" keyboardType="decimal-pad" placeholder="ör. 3,50" value={value.gpaMin} onChangeText={(v) => set('gpaMin', v)} />
-      <ChoiceField
-        label="Bilgi formu"
-        options={[
-          { value: 'true', label: 'Doldurmuş' },
-          { value: 'false', label: 'Doldurmamış' },
-        ]}
-        value={value.formFilled}
-        onChange={toggle('formFilled')}
-      />
+      <ChoiceField label="Form durumu" options={choices(infoFormStatusLabels)} value={value.formStatus} onChange={toggle('formStatus')} />
       <ProvinceField
         label="Doğum yeri (il)"
         provinces={provinces.data ?? []}

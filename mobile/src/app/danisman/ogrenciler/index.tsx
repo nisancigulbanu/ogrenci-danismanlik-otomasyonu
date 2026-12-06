@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, TextInput, View } from 'react-native'
 import { studentsApi, type StudentListParams } from '../../../api/students'
 import type { StudentListItem } from '../../../api/types'
 import { activeFilterCount, emptyStudentFilters, StudentFilters, studentFilterParams, type StudentFilterState } from '../../../components/advisor/StudentFilters'
+import { FormStatusBadge } from '../../../components/infoForm'
 import { Badge, Card, ChipGroup, EmptyText, LinkButton, LoadMore } from '../../../components/kit'
 import { Alert, AppText, Loading, Screen } from '../../../components/ui'
 import { errorText } from '../../../hooks/mutations'
@@ -144,7 +145,12 @@ function StudentRow({ student, last }: { student: StudentListItem; last: boolean
           </AppText>
         ) : null}
       </View>
-      {student.formFilled === false ? <AppText style={styles.muted}>Bilgi formu yok</AppText> : null}
+      {student.formStatus ? (
+        <View style={styles.rowTop}>
+          <AppText style={styles.muted}>Bilgi formu</AppText>
+          <FormStatusBadge status={student.formStatus} percent={student.formPercent} />
+        </View>
+      ) : null}
       {typeof student.scholarshipScore === 'number' ? (
         <View style={styles.rowTop}>
           <AppText style={styles.secondary}>{`Burs puanı ${student.scholarshipScore}`}</AppText>

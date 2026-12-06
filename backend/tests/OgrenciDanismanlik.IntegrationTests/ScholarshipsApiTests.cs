@@ -16,6 +16,7 @@ public class ScholarshipsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
 {
     private const string Url = "/api/student/scholarships";
     private const string FormUrl = "/api/student/info-form";
+    private const string SubmitUrl = "/api/student/info-form/submit";
     private int _mehmetId;
 
     public async Task InitializeAsync()
@@ -121,7 +122,7 @@ public class ScholarshipsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
 
         for (var i = 0; i < 3; i++)
         {
-            var response = await client.PutAsJsonAsync(FormUrl, new InfoFormRequest(fields with { HouseholdSize = 3 + i }, true), TestUsers.Json);
+            var response = await client.PostAsJsonAsync(SubmitUrl, new InfoFormRequest(fields with { HouseholdSize = 3 + i }, true), TestUsers.Json);
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
             var form = (await response.Content.ReadFromJsonAsync<InfoFormResponse>(TestUsers.Json))!;
             Assert.Equal(2, form.Scholarships.Count);
@@ -135,13 +136,13 @@ public class ScholarshipsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
     {
         var client = await TestUsers.ClientForAsync(fixture.Factory, "mehmet");
 
-        var yesWithoutRows = await client.PutAsJsonAsync(FormUrl,
+        var yesWithoutRows = await client.PostAsJsonAsync(SubmitUrl,
             new InfoFormRequest(InfoFormsApiTests.ValidFields() with { ReceivesScholarship = true }, true), TestUsers.Json);
         Assert.Equal(HttpStatusCode.BadRequest, yesWithoutRows.StatusCode);
         Assert.Equal("Aldığınız burs ve kredileri aşağıdaki listeye ekleyin.", (await ErrorsAsync(yesWithoutRows))["receivesScholarship"]);
 
         await AddAsync(client, new ScholarshipRequest(ScholarshipType.KykLoan, null, 3000m, null));
-        var noWithRows = await client.PutAsJsonAsync(FormUrl,
+        var noWithRows = await client.PostAsJsonAsync(SubmitUrl,
             new InfoFormRequest(InfoFormsApiTests.ValidFields() with { ReceivesScholarship = false }, true), TestUsers.Json);
         Assert.Equal(HttpStatusCode.BadRequest, noWithRows.StatusCode);
         Assert.Contains("receivesScholarship", (await ErrorsAsync(noWithRows)).Keys);

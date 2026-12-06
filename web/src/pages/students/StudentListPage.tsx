@@ -19,10 +19,12 @@ import {
   advancedParams,
   bloodTypeFilters,
   flagValue,
+  formStatusFilters,
   scholarshipFilters,
   yesNoOptions,
 } from '../../lib/studentFilters'
 import { errorText } from '../appointments/useAppointmentMutation'
+import { FormStatusBadge } from '../infoForm/FormProgress'
 import { PageHeader } from '../../components/PageHeader'
 import { Pagination } from '../../components/Pagination'
 import { SearchInput } from '../../components/SearchInput'
@@ -240,8 +242,8 @@ export function StudentListPage({ mode }: { mode: 'advisor' | 'department' }) {
         {showMore ? (
           <div id="daha-fazla-filtre" className={styles.more} role="group" aria-label="Bilgi formu ve burs filtreleri">
             <Select
-              label="Bilgi formu"
-              options={[{ value: '', label: 'Tümü' }, { value: 'evet', label: 'Doldurmuş' }, { value: 'hayir', label: 'Doldurmamış' }]}
+              label="Form durumu"
+              options={Object.entries(formStatusFilters).map(([value, f]) => ({ value, label: f.label }))}
               value={searchParams.get('form') ?? ''}
               onChange={(e) => updateParams({ form: e.target.value })}
             />
@@ -354,9 +356,12 @@ export function StudentListPage({ mode }: { mode: 'advisor' | 'department' }) {
   )
 }
 
-/** Burs puanı: formu yoksa "Form yok", puan hesaplanamıyorsa "—", ihtiyaç varsa rozet (renk tek başına anlam taşımaz). */
+/**
+ * Burs puanı: puan yalnızca gönderilmiş formdan hesaplanır (8.2); form gönderilmediyse "Form gönderilmedi", puan
+ * hesaplanamıyorsa "—", ihtiyaç varsa rozet (renk tek başına anlam taşımaz).
+ */
 function ScoreCell({ student }: { student: StudentListItem }) {
-  if (student.formFilled === false) return <span className={styles.muted}>Form yok</span>
+  if (student.formStatus && student.formStatus !== 'Submitted') return <span className={styles.muted}>Form gönderilmedi</span>
   if (student.scholarshipScore === null || student.scholarshipScore === undefined) return <span className={styles.muted}>—</span>
   return (
     <span className={styles.badges}>
@@ -383,7 +388,7 @@ function StudentTable({ rows, mode }: { rows: StudentListItem[]; mode: 'advisor'
               <Lock size={13} aria-hidden="true" /> OBS'den gelen bilgiler
             </span>
           </th>
-          <th colSpan={showAdvisor ? 5 : 4} className={`${tableStyles.groupAdvising} ${tableStyles.divider}`} scope="colgroup">
+          <th colSpan={showAdvisor ? 6 : 5} className={`${tableStyles.groupAdvising} ${tableStyles.divider}`} scope="colgroup">
             Danışmanlık kayıtları
           </th>
         </tr>
@@ -403,6 +408,7 @@ function StudentTable({ rows, mode }: { rows: StudentListItem[]; mode: 'advisor'
             Takip
           </th>
           <th scope="col">Son görüşme</th>
+          <th scope="col">Form</th>
           <th scope="col">Burs puanı</th>
           <th scope="col">
             <span className="visually-hidden">İşlem</span>
@@ -442,6 +448,7 @@ function StudentTable({ rows, mode }: { rows: StudentListItem[]; mode: 'advisor'
               <td>
                 {student.lastMeetingDate ? formatDate(student.lastMeetingDate) : <span className={styles.muted}>Görüşme yok</span>}
               </td>
+              <td>{student.formStatus ? <FormStatusBadge status={student.formStatus} percent={student.formPercent} /> : null}</td>
               <td>
                 <ScoreCell student={student} />
               </td>

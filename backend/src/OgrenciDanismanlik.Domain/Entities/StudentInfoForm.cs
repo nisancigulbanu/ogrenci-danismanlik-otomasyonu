@@ -14,6 +14,8 @@ namespace OgrenciDanismanlik.Domain.Entities;
 ///
 /// KVKK: Form kişisel ve özel nitelikli (sağlık) veri ve TC kimlik no içerir. Sınıfın tamamı [AuditMasked]:
 /// değişiklikler AuditLogs'a yazılır ama değerleri yazılmaz (yalnızca hangi alanın değiştiği).
+/// Taslak (8.2): zorunlu alanların sütunları boş olabilir; "cevaplanmadı" ile "hayır" böylece ayrılır. Hangi alanların
+/// zorunlu olduğu ve doluluk yüzdesi Application'daki InfoFormCompletion'dadır.
 /// Anne ve baba bilgileri ayrı tablo yerine Mother*/Father* önekli sütunlardır: her öğrencide tam olarak bir anne
 /// ve bir baba satırı olur, ayrı tablo yalnızca birleştirme (join) maliyeti getirirdi.
 /// </summary>
@@ -37,7 +39,7 @@ public class StudentInfoForm : IAuditedEntity
     public string? Nationality { get; set; }
 
     /// <summary>"Adresi" satırı: ev / KYK yurdu / özel yurt / diğer (zorunlu; burs puanlamasında kullanılır).</summary>
-    public StudentHousing Housing { get; set; }
+    public StudentHousing? Housing { get; set; }
 
     /// <summary>"Diğer" seçildiyse açıklaması.</summary>
     public string? HousingOtherDescription { get; set; }
@@ -52,18 +54,18 @@ public class StudentInfoForm : IAuditedEntity
 
     // ---- Sağlık ve özel durumlar ----
     /// <summary>Engel durumu (raporlu): yok / % ... oranında ... engelliyim.</summary>
-    public bool HasReportedDisability { get; set; }
+    public bool? HasReportedDisability { get; set; }
     public int? DisabilityPercentage { get; set; }
     public string? DisabilityDescription { get; set; }
 
-    public bool HasChronicCondition { get; set; }
+    public bool? HasChronicCondition { get; set; }
     public string? ChronicConditionDescription { get; set; }
 
     /// <summary>Şehit veya gazi çocuğu (öncelikli grup).</summary>
-    public bool IsMartyrOrVeteranRelative { get; set; }
+    public bool? IsMartyrOrVeteranRelative { get; set; }
 
     /// <summary>Yetiştirme yurdunda kaldı (öncelikli grup).</summary>
-    public bool GrewUpInStateCare { get; set; }
+    public bool? GrewUpInStateCare { get; set; }
 
     // ---- Anne ----
     public string? MotherFullName { get; set; }
@@ -73,7 +75,7 @@ public class StudentInfoForm : IAuditedEntity
     public string? MotherWorkplace { get; set; }
     public decimal? MotherMonthlyIncome { get; set; }
     public EducationLevel? MotherEducation { get; set; }
-    public bool MotherIsAlive { get; set; }
+    public bool? MotherIsAlive { get; set; }
     public int? MotherDeathYear { get; set; }
 
     // ---- Baba ----
@@ -84,7 +86,7 @@ public class StudentInfoForm : IAuditedEntity
     public string? FatherWorkplace { get; set; }
     public decimal? FatherMonthlyIncome { get; set; }
     public EducationLevel? FatherEducation { get; set; }
-    public bool FatherIsAlive { get; set; }
+    public bool? FatherIsAlive { get; set; }
     public int? FatherDeathYear { get; set; }
 
     // ---- Aile ve ekonomik durum ----
@@ -92,7 +94,7 @@ public class StudentInfoForm : IAuditedEntity
     public ParentsRelationship? ParentsRelationship { get; set; }
 
     /// <summary>"Ailede engelli birey var mı?" Hayır = "YOK". Evet ise en az biri işaretlenir: anne, baba, kardeş.</summary>
-    public bool HasDisabledFamilyMember { get; set; }
+    public bool? HasDisabledFamilyMember { get; set; }
     public bool DisabledFamilyMemberIsMother { get; set; }
     public bool DisabledFamilyMemberIsFather { get; set; }
     public bool DisabledFamilyMemberIsSibling { get; set; }
@@ -101,8 +103,8 @@ public class StudentInfoForm : IAuditedEntity
     public string? DisabledSiblingDescription { get; set; }
 
     /// <summary>Ailenin ortalama aylık geliri (maaş/ücret, kira, yan gelir vb.; TL).</summary>
-    public decimal HouseholdMonthlyIncome { get; set; }
-    public FamilyHome FamilyHome { get; set; }
+    public decimal? HouseholdMonthlyIncome { get; set; }
+    public FamilyHome? FamilyHome { get; set; }
 
     // Ailenin sahip olduğu (hisseli ya da bütün)
     public bool OwnsSummerHouse { get; set; }
@@ -111,18 +113,18 @@ public class StudentInfoForm : IAuditedEntity
     public bool OwnsCar { get; set; }
 
     /// <summary>Okul öncesi, ilköğretim ve ortaokulda okuyan kardeş sayısı.</summary>
-    public int SiblingsInPrimarySchool { get; set; }
+    public int? SiblingsInPrimarySchool { get; set; }
 
     /// <summary>Lise ve açık öğretimde okuyan kardeş sayısı.</summary>
-    public int SiblingsInHighSchool { get; set; }
-    public int SiblingsInUniversityInCity { get; set; }
-    public int SiblingsInUniversityOutOfCity { get; set; }
+    public int? SiblingsInHighSchool { get; set; }
+    public int? SiblingsInUniversityInCity { get; set; }
+    public int? SiblingsInUniversityOutOfCity { get; set; }
 
     /// <summary>Toplam kardeş sayısı.</summary>
-    public int SiblingCount { get; set; }
+    public int? SiblingCount { get; set; }
 
     /// <summary>Üniversitede okuyan kardeşlerin toplamı (kent içi + kent dışı); burs puanlaması bunu kullanır. Saklanmaz.</summary>
-    public int SiblingsInUniversity => SiblingsInUniversityInCity + SiblingsInUniversityOutOfCity;
+    public int SiblingsInUniversity => (SiblingsInUniversityInCity ?? 0) + (SiblingsInUniversityOutOfCity ?? 0);
 
     // Formun son üç satırı (burs / öğrenim kredisi / çalışma ve miktarları) ayrıca tutulmaz:
     // burs satırlarından (StudentScholarships) ve aşağıdaki çalışma bilgisinden türetilir.
@@ -133,30 +135,33 @@ public class StudentInfoForm : IAuditedEntity
     /// "Burs veya kredi alıyor musunuz?" (5.5). Satırlar ayrı tabloda (StudentScholarships); bu soru "hiç girmemiş" ile
     /// "almıyor"u ayırır. Evet ise en az bir satır, hayır ise hiç satır olmamalıdır (form kaydedilirken denetlenir).
     /// </summary>
-    public bool ReceivesScholarship { get; set; }
+    public bool? ReceivesScholarship { get; set; }
 
-    public StudentEmployment Employment { get; set; }
+    public StudentEmployment? Employment { get; set; }
     public decimal? StudentMonthlyIncome { get; set; }
 
     /// <summary>Hanede yaşayan kişi sayısı (öğrenci dahil); kişi başı gelir hesabında kullanılır.</summary>
-    public int HouseholdSize { get; set; }
+    public int? HouseholdSize { get; set; }
 
     /// <summary>Ailenin oturduğu ev dışındaki gayrimenkul sayısı (ön eleme ve puanlama sayı ister).</summary>
-    public int RealEstateCount { get; set; }
-    public int VehicleCount { get; set; }
+    public int? RealEstateCount { get; set; }
+    public int? VehicleCount { get; set; }
 
     /// <summary>Raporu olmayan sağlık sorunu ("gayriresmi engel"); 5.8 filtresi kullanır.</summary>
-    public bool HasUnreportedHealthIssue { get; set; }
+    public bool? HasUnreportedHealthIssue { get; set; }
     public string? UnreportedHealthIssueDescription { get; set; }
 
     // Öncelikli gruplar (fakülte formunda yok)
-    public bool IsNationalAthlete { get; set; }
+    public bool? IsNationalAthlete { get; set; }
 
     /// <summary>Son bir yıl içinde afetzede.</summary>
-    public bool IsDisasterVictim { get; set; }
+    public bool? IsDisasterVictim { get; set; }
 
-    /// <summary>Formun ilk gönderildiği an (UTC).</summary>
-    public DateTime SubmittedAt { get; set; }
+    /// <summary>
+    /// Formun ilk gönderildiği an (UTC). Boşsa form taslaktır (8.2): öğrenci adım adım doldurur, zorunlu alanlar boş
+    /// olabilir. Burs puanı, PDF ve forma dayanan filtreler yalnızca gönderilmiş formu kullanır.
+    /// </summary>
+    public DateTime? SubmittedAt { get; set; }
     public DateTime? UpdatedAt { get; set; }
 
     public Student Student { get; set; } = null!;

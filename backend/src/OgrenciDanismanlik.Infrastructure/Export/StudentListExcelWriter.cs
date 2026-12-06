@@ -1,3 +1,4 @@
+using OgrenciDanismanlik.Application.InfoForms;
 using ClosedXML.Excel;
 using OgrenciDanismanlik.Application.Students;
 using OgrenciDanismanlik.Domain.Enums;
@@ -41,7 +42,7 @@ public class StudentListExcelWriter : IStudentListExcelWriter
     [
         "Öğrenci no", "Ad soyad", "Sınıf", "Öğrenim durumu", "Mezun olabilir", "GANO", "AKTS",
         "Danışman", "Takip", "Son görüşme",
-        "Bilgi formu", "Doğum yeri", "Ailenin ili", "Kan grubu", "Şehit/gazi yakını", "Resmi engel", "Engel oranı (%)",
+        "Form durumu", "Form doluluğu (%)", "Doğum yeri", "Ailenin ili", "Kan grubu", "Şehit/gazi yakını", "Resmi engel", "Engel oranı (%)",
         "Gayriresmi engel", "Burslar", "Burs puanı", "Yemek bursu ihtiyacı"
     ];
 
@@ -78,7 +79,13 @@ public class StudentListExcelWriter : IStudentListExcelWriter
                 meeting.Value = date.ToDateTime(TimeOnly.MinValue);
                 meeting.Style.DateFormat.Format = "dd.MM.yyyy";
             }
-            sheet.Cell(row, c++).Value = r.FormFilled ? "Doldurdu" : "Doldurmadı";
+            sheet.Cell(row, c++).Value = r.FormStatus switch
+            {
+                InfoFormStatus.Submitted => "Gönderildi",
+                InfoFormStatus.Draft => "Taslak",
+                _ => "Açılmadı"
+            };
+            sheet.Cell(row, c++).Value = r.FormPercent;
             sheet.Cell(row, c++).Value = r.BirthProvince ?? "";
             sheet.Cell(row, c++).Value = r.FamilyProvince ?? "";
             sheet.Cell(row, c++).Value = r.BloodType is { } blood ? BloodTypeLabels[blood] : "";

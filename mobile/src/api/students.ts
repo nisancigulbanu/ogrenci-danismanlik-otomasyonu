@@ -1,5 +1,5 @@
 import { apiFetch } from './client'
-import type { BloodType, StudentDetail, StudentPage, StudentStatus } from './types'
+import type { BloodType, InfoFormStatus, StudentDetail, StudentPage, StudentStatus } from './types'
 
 export interface StudentListParams {
   search?: string
@@ -12,7 +12,8 @@ export interface StudentListParams {
   obisStatus?: StudentStatus
   canGraduate?: boolean
   gpaMin?: number
-  formFilled?: boolean
+  /** Formun durumu (8.2): gönderildi / taslak / açılmadı */
+  formStatus?: InfoFormStatus
   martyrOrVeteranRelative?: boolean
   birthProvinceCode?: number
   familyProvinceCode?: number

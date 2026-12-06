@@ -4,6 +4,7 @@ import type {
   FamilyHome,
   InfoFormFields,
   InfoFormRequest,
+  InfoFormStatus,
   ParentInfo,
   ParentsRelationship,
   ScholarshipItem,
@@ -217,28 +218,6 @@ export function toRequest(draft: InfoFormDraft): InfoFormRequest {
   }
 }
 
-const requiredLabels: Partial<Record<ScalarKey, string>> = {
-  housing: 'Kaldığınız yer',
-  hasReportedDisability: 'Bu soru',
-  hasChronicCondition: 'Bu soru',
-  isMartyrOrVeteranRelative: 'Bu soru',
-  grewUpInStateCare: 'Bu soru',
-  hasDisabledFamilyMember: 'Bu soru',
-  householdMonthlyIncome: 'Ailenizin ortalama aylık geliri',
-  familyHome: 'Ailenizin oturduğu ev',
-  siblingsInPrimarySchool: 'Bu sayı',
-  siblingsInHighSchool: 'Bu sayı',
-  siblingsInUniversityInCity: 'Bu sayı',
-  siblingsInUniversityOutOfCity: 'Bu sayı',
-  siblingCount: 'Toplam kardeş sayısı',
-  receivesScholarship: 'Bu soru',
-  employment: 'Çalışma durumunuz',
-  householdSize: 'Hanedeki kişi sayısı',
-  hasUnreportedHealthIssue: 'Bu soru',
-  isNationalAthlete: 'Bu soru',
-  isDisasterVictim: 'Bu soru',
-}
-
 /** T.C. kimlik no: 11 hane, ilki 0 değil, 10. ve 11. haneler algoritmaya uygun (sunucudaki kuralın aynısı). */
 export function isValidNationalId(value: string): boolean {
   if (!/^[1-9]\d{10}$/.test(value)) return false
@@ -251,19 +230,16 @@ export function isValidNationalId(value: string): boolean {
 }
 
 /**
- * İstemci tarafı ön kontrol: zorunlu alanlar ve sayı biçimi. Anahtarlar sunucunun hata anahtarlarıyla aynıdır
- * ("householdSize", "mother.isAlive"), böylece iki kaynaktan gelen hatalar aynı alanın altında gösterilir.
+ * İstemci tarafı biçim kontrolü (taslak kaydından önce; 8.2): sayıya çevrilemeyen değerler ve T.C. kimlik no.
+ * Boş alan serbesttir; hangi alanların zorunlu olduğu ve doluluk yüzdesi sunucudan gelir (InfoFormCompletion).
+ * Anahtarlar sunucunun hata anahtarlarıyla aynıdır ("householdSize", "mother.deathYear"), böylece iki kaynaktan gelen
+ * hatalar aynı alanın altında gösterilir.
  */
-export function validateDraft(draft: InfoFormDraft, scholarshipCount = 0): Record<string, string> {
+export function validateFormat(draft: InfoFormDraft): Record<string, string> {
   const errors: Record<string, string> = {}
   const request = toRequest(draft)
   const fields = request.fields as Record<string, unknown>
 
-  for (const [key, label] of Object.entries(requiredLabels)) {
-    if (fields[key] === null) {
-      errors[key] = `${label} zorunludur.`
-    }
-  }
   for (const [key, value] of Object.entries(fields)) {
     if (typeof value === 'number' && Number.isNaN(value)) {
       errors[key] = 'Geçerli bir sayı girin.'
@@ -271,9 +247,6 @@ export function validateDraft(draft: InfoFormDraft, scholarshipCount = 0): Recor
   }
   for (const prefix of ['mother', 'father'] as const) {
     const parent = request.fields[prefix]!
-    if (parent.isAlive === null) {
-      errors[`${prefix}.isAlive`] = 'Bu soru zorunludur.'
-    }
     for (const key of ['deathYear', 'monthlyIncome'] as const) {
       if (Number.isNaN(parent[key])) {
         errors[`${prefix}.${key}`] = 'Geçerli bir sayı girin.'
@@ -283,33 +256,98 @@ export function validateDraft(draft: InfoFormDraft, scholarshipCount = 0): Recor
   if (typeof fields.nationalId === 'string' && !isValidNationalId(fields.nationalId)) {
     errors.nationalId = 'Geçerli bir T.C. kimlik numarası girin (11 hane).'
   }
-  if (fields.housing === 'Other' && fields.housingOtherDescription === null) {
-    errors.housingOtherDescription = 'Kaldığınız yeri yazın.'
-  }
-  if (
-    fields.hasDisabledFamilyMember === true &&
-    fields.disabledFamilyMemberIsMother !== true &&
-    fields.disabledFamilyMemberIsFather !== true &&
-    fields.disabledFamilyMemberIsSibling !== true
-  ) {
-    errors.hasDisabledFamilyMember = 'Engelli bireyin anne, baba ya da kardeş olduğunu işaretleyin.'
-  }
-  if (fields.hasReportedDisability === true && fields.disabilityPercentage === null) {
-    errors.disabilityPercentage = 'Engel oranı zorunludur.'
-  }
-  if (request.fields.mother?.isAlive === true && request.fields.father?.isAlive === true && fields.parentsRelationship === null) {
-    errors.parentsRelationship = 'Anne-babanın durumu zorunludur.'
-  }
+  return errors
+}
+
+/**
+ * Göndermeden önceki ön kontrol: biçim + burs cevabının satırlarla tutarlılığı + beyan. Zorunlu alanların doluluğu
+ * sunucunun yüzdesiyle denetlenir ("Formu gönder" %100'de açılır); asıl doğrulama yine sunucudadır.
+ */
+export function validateSubmit(draft: InfoFormDraft, scholarshipCount = 0): Record<string, string> {
+  const errors = validateFormat(draft)
+  const receives = toRequest(draft).fields.receivesScholarship
   // Burs satırları ayrı kaydedilir; "Evet" ise en az bir satır, "Hayır" ise hiç satır olmamalı (sunucu da denetler)
-  if (fields.receivesScholarship === true && scholarshipCount === 0) {
+  if (receives === true && scholarshipCount === 0) {
     errors.receivesScholarship = 'Aldığınız burs ve kredileri aşağıdaki listeye ekleyin.'
-  } else if (fields.receivesScholarship === false && scholarshipCount > 0) {
+  } else if (receives === false && scholarshipCount > 0) {
     errors.receivesScholarship = 'Listede burs satırları var; "Evet"i seçin ya da satırları silin.'
   }
   if (!draft.declarationAccepted) {
     errors.declarationAccepted = 'Bilgilerin doğruluğunu beyan etmeniz gerekiyor.'
   }
   return errors
+}
+
+// ---- Adım adım form (8.2) ----
+
+/** Formun adımları; 1–5 sunucudaki InfoFormCompletion adımlarıyla aynıdır, 6 özet ve gönderimdir. */
+export const infoFormSteps = [
+  'Kimlik ve iletişim',
+  'Adres, sağlık ve özel durumlar',
+  'Anne-baba',
+  'Aile ve ekonomik durum',
+  'Burs değerlendirme',
+  'Özet ve gönder',
+] as const
+export const summaryStep = infoFormSteps.length
+
+const stepTwoKeys = new Set<string>([
+  'housing',
+  'housingOtherDescription',
+  'familyAddress',
+  'familyProvinceCode',
+  'familyPhone',
+  'highSchool',
+  'hasReportedDisability',
+  'disabilityPercentage',
+  'disabilityDescription',
+  'hasChronicCondition',
+  'chronicConditionDescription',
+  'isMartyrOrVeteranRelative',
+  'grewUpInStateCare',
+])
+const stepFourKeys = new Set<string>([
+  'hasDisabledFamilyMember',
+  'disabledFamilyMemberIsMother',
+  'disabledFamilyMemberIsFather',
+  'disabledFamilyMemberIsSibling',
+  'disabledSiblingDescription',
+  'householdMonthlyIncome',
+  'familyHome',
+  'ownsSummerHouse',
+  'ownsShop',
+  'ownsRentalHouse',
+  'ownsCar',
+  'siblingsInPrimarySchool',
+  'siblingsInHighSchool',
+  'siblingsInUniversityInCity',
+  'siblingsInUniversityOutOfCity',
+  'siblingCount',
+])
+const stepOneKeys = new Set<string>([
+  'nationalId',
+  'bloodType',
+  'mobilePhone',
+  'personalEmail',
+  'birthProvinceCode',
+  'birthDate',
+  'nationality',
+])
+
+/** Hata anahtarının bulunduğu adım (sunucu hataları başka adımdaki alana ait olabilir). */
+export function stepOfKey(key: string): number {
+  if (stepOneKeys.has(key)) return 1
+  if (stepTwoKeys.has(key)) return 2
+  if (key.startsWith('mother.') || key.startsWith('father.') || key === 'parentsRelationship') return 3
+  if (stepFourKeys.has(key)) return 4
+  if (key === 'declarationAccepted') return summaryStep
+  return 5
+}
+
+export const infoFormStatusLabels: Record<InfoFormStatus, string> = {
+  Submitted: 'Gönderildi',
+  Draft: 'Taslak',
+  NotStarted: 'Açılmadı',
 }
 
 export const kykOptions: { type: ScholarshipType; label: string }[] = [

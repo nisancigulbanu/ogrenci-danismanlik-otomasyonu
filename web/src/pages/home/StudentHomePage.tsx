@@ -59,10 +59,13 @@ function Home({ data }: { data: StudentDashboard }) {
         </div>
       )}
 
-      {infoForm.data && !infoForm.data.fields ? (
+      {infoForm.data && infoForm.data.status !== 'Submitted' ? (
         <div className={styles.notice}>
           <Alert variant="info">
-            Danışmanlık bilgi formunuzu henüz doldurmadınız. <Link to="/bilgi-formum">Formu doldur</Link>
+            {infoForm.data.status === 'Draft'
+              ? `Bilgi formunuz taslakta (%${infoForm.data.completion.percent} dolu); henüz göndermediniz. `
+              : 'Danışmanlık bilgi formunuzu henüz doldurmadınız. '}
+            <Link to="/bilgi-formum">{infoForm.data.status === 'Draft' ? 'Forma devam et' : 'Formu doldur'}</Link>
           </Alert>
         </div>
       ) : null}

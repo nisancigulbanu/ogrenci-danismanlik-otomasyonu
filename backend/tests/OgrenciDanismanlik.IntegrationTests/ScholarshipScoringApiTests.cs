@@ -185,7 +185,7 @@ public class ScholarshipScoringApiTests(TestDatabaseFixture fixture) : IAsyncLif
             SiblingsInPrimarySchool = 0,
             ReceivesScholarship = false
         };
-        var response = await student.PutAsJsonAsync("/api/student/info-form", new InfoFormRequest(fields, true), TestUsers.Json);
+        var response = await student.PostAsJsonAsync("/api/student/info-form/submit", new InfoFormRequest(fields, true), TestUsers.Json);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 

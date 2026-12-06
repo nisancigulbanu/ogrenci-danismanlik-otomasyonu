@@ -103,24 +103,46 @@ public class StudentQueryService(
                 .ToListAsync(cancellationToken)).ToHashSet();
         }
         // Bilgi formu ve burs puanı (5.8): yalnızca danışman ve bölüm yetkilisi; puan tek noktada hesaplanır
-        HashSet<int>? formIds = null;
+        IReadOnlyDictionary<int, (InfoFormStatus Status, int Percent)>? progress = null;
         IReadOnlyDictionary<int, ScholarshipScore>? scores = null;
         if (includeAlerts && items.Count > 0)
         {
             var pageIds = items.Select(i => i.Id).ToList();
-            formIds = (await db.StudentInfoForms.AsNoTracking()
-                .Where(f => pageIds.Contains(f.StudentId)).Select(f => f.StudentId).ToListAsync(cancellationToken)).ToHashSet();
+            progress = await LoadFormProgressAsync(pageIds, cancellationToken);
             scores = await scoreCalculator.CalculateAsync(pageIds, cancellationToken);
         }
         items = items.Select(i => i with
         {
             RequiresAttention = attentionIds?.Contains(i.Id),
-            FormFilled = formIds?.Contains(i.Id),
+            FormStatus = progress?[i.Id].Status,
+            FormPercent = progress?[i.Id].Percent,
             ScholarshipScore = scores?[i.Id].Total,
             NeedsMealScholarship = scores?[i.Id].NeedsMealScholarship
         }).ToList();
 
         return ServiceResult<PagedResult<StudentListItem>>.Ok(new PagedResult<StudentListItem>(items, totalCount, page, pageSize));
+    }
+
+    /// <summary>
+    /// Formun durumu ve doluluk yüzdesi (8.2): yüzde saklanmaz, tek noktada (InfoFormCompletion) bellekte hesaplanır.
+    /// Formu olmayan öğrenci "açılmadı" ve %0'dır.
+    /// </summary>
+    private async Task<IReadOnlyDictionary<int, (InfoFormStatus Status, int Percent)>> LoadFormProgressAsync(
+        IReadOnlyCollection<int> ids, CancellationToken cancellationToken)
+    {
+        var forms = await db.StudentInfoForms.AsNoTracking()
+            .Where(f => ids.Contains(f.StudentId))
+            .ToDictionaryAsync(f => f.StudentId, cancellationToken);
+        var rowCounts = await db.StudentScholarships.AsNoTracking()
+            .Where(s => ids.Contains(s.StudentId))
+            .GroupBy(s => s.StudentId)
+            .Select(g => new { g.Key, Count = g.Count() })
+            .ToDictionaryAsync(g => g.Key, g => g.Count, cancellationToken);
+        return ids.Distinct().ToDictionary(id => id, id =>
+        {
+            var form = forms.GetValueOrDefault(id);
+            return (InfoFormCompletion.StatusOf(form), InfoFormCompletion.Compute(form, rowCounts.GetValueOrDefault(id)).Percent);
+        });
     }
 
     /// <summary>Filtrelemenin sonucu: sıralı sorgu ya da hata.</summary>
@@ -209,12 +231,24 @@ public class StudentQueryService(
             students = students.Where(s => s.AdvisorAssignments.Any(a => a.AdvisorId == advisorId && a.EndDate == null));
         }
 
-        // Bilgi formuna dayanan filtreler: formu olmayan öğrenci bu filtrelerin hiçbirine girmez (bilgisi yok)
-        var forms = db.StudentInfoForms;
-        if (query.FormFilled is { } formFilled)
+        // Formun durumu (8.2)
+        var allForms = db.StudentInfoForms;
+        switch (query.FormStatus)
         {
-            students = students.Where(s => forms.Any(x => x.StudentId == s.Id) == formFilled);
+            case InfoFormStatus.NotStarted:
+                students = students.Where(s => !allForms.Any(x => x.StudentId == s.Id));
+                break;
+            case InfoFormStatus.Draft:
+                students = students.Where(s => allForms.Any(x => x.StudentId == s.Id && x.SubmittedAt == null));
+                break;
+            case InfoFormStatus.Submitted:
+                students = students.Where(s => allForms.Any(x => x.StudentId == s.Id && x.SubmittedAt != null));
+                break;
         }
+
+        // Bilgi formuna dayanan filtreler yalnızca gönderilmiş formu kullanır (8.2): formu olmayan ya da taslakta
+        // bekleyen öğrenci bu filtrelerin hiçbirine girmez (bilgisi henüz beyan edilmedi)
+        var forms = db.StudentInfoForms.Where(x => x.SubmittedAt != null);
         if (query.MartyrOrVeteranRelative is { } martyr)
         {
             students = students.Where(s => forms.Any(x => x.StudentId == s.Id && x.IsMartyrOrVeteranRelative == martyr));
@@ -333,8 +367,9 @@ public class StudentQueryService(
             .Where(StudentAttention.RequiresAttention(db))
             .Select(s => s.Id)
             .ToListAsync(cancellationToken)).ToHashSet();
+        var progress = await LoadFormProgressAsync(ids, cancellationToken);
         var forms = await db.StudentInfoForms.AsNoTracking()
-            .Where(f => ids.Contains(f.StudentId))
+            .Where(f => ids.Contains(f.StudentId) && f.SubmittedAt != null)
             .Select(f => new
             {
                 f.StudentId, f.BirthProvinceCode, f.FamilyProvinceCode, f.BloodType, f.IsMartyrOrVeteranRelative,
@@ -355,7 +390,7 @@ public class StudentQueryService(
             return new StudentExportRow(
                 r.StudentNumber, $"{r.FirstName} {r.LastName}", r.ClassYear, r.Status, r.CanGraduate, r.Gpa, r.TotalEcts,
                 r.AdvisorName, attentionIds.Contains(r.Id), r.LastMeetingDate,
-                form is not null,
+                progress[r.Id].Status, progress[r.Id].Percent,
                 Provinces.NameOf(form?.BirthProvinceCode), Provinces.NameOf(form?.FamilyProvinceCode), form?.BloodType,
                 form?.IsMartyrOrVeteranRelative, form?.HasReportedDisability,
                 form is { HasReportedDisability: true } ? form.DisabilityPercentage : null,
@@ -386,7 +421,7 @@ public class StudentQueryService(
         Add("ganoMax", q.GpaMax);
         Add("takip", q.Status);
         Add("danisman", q.AdvisorId);
-        Add("form", q.FormFilled);
+        Add("form", q.FormStatus);
         Add("sehitGazi", q.MartyrOrVeteranRelative);
         Add("dogumIli", q.BirthProvinceCode);
         Add("aileIli", q.FamilyProvinceCode);
