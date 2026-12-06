@@ -1,4 +1,6 @@
-import { apiFetch } from './client'
+import { appendDates, type MeetingExportDates } from '../lib/meetingExport'
+import { apiDownload, apiFetch } from './client'
+import { toQueryParams, type StudentListParams } from './students'
 import type { MeetingNote, MeetingNoteList, MeetingNoteRequest, SharedNoteList } from './types'
 
 export const meetingNotesApi = {
@@ -12,4 +14,15 @@ export const meetingNotesApi = {
   update: (id: number, request: MeetingNoteRequest) =>
     apiFetch<MeetingNote>(`/api/meeting-notes/${id}`, { method: 'PUT', body: JSON.stringify(request) }),
   remove: (id: number) => apiFetch<void>(`/api/meeting-notes/${id}`, { method: 'DELETE' }),
+  /** Listedeki filtreli öğrencilerin görüşmeleri, Excel (8.4): listeyle aynı filtreler, sayfalama yok. */
+  exportForList: (params: StudentListParams, dates: MeetingExportDates) => {
+    const { page: _page, pageSize: _pageSize, ...filters } = params
+    const query = appendDates(toQueryParams(filters), dates).toString()
+    return apiDownload(`/api/students/meeting-notes/export${query ? `?${query}` : ''}`)
+  },
+  /** Tek öğrencinin görüşmeleri, Excel (8.4). */
+  exportForStudent: (studentId: number, dates: MeetingExportDates) => {
+    const query = appendDates(new URLSearchParams(), dates).toString()
+    return apiDownload(`/api/students/${studentId}/meeting-notes/export${query ? `?${query}` : ''}`)
+  },
 }

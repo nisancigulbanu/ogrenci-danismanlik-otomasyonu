@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Pencil, Plus, Trash2 } from 'lucide-react'
+import { Download, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { ApiError } from '../../api/client'
 import { meetingNotesApi } from '../../api/meetingNotes'
@@ -12,6 +12,7 @@ import { Dialog } from '../../components/Dialog'
 import { Spinner } from '../../components/Spinner'
 import { formatDate, meetingTopicLabels, meetingTypeLabels } from '../../lib/format'
 import { MeetingNoteDialog, type MeetingNoteInitialValues } from './MeetingNoteDialog'
+import { MeetingNotesExportDialog } from './MeetingNotesExportDialog'
 import styles from './MeetingNotesTimeline.module.css'
 
 const PAGE_SIZE = 10
@@ -23,16 +24,20 @@ const PAGE_SIZE = 10
  */
 export function MeetingNotesCard({
   studentId,
+  studentNumber,
   newNoteValues,
   onNewNoteClosed,
 }: {
   studentId: number
+  /** Excel dosyasının adında kullanılır (gorusmeler-220201001-…) */
+  studentNumber?: string
   /** Verilirse yeni not formu bu değerlerle açılır (tamamlanan randevudan "Görüşme notu yaz"). */
   newNoteValues?: MeetingNoteInitialValues
   onNewNoteClosed?: () => void
 }) {
   const [editing, setEditing] = useState<MeetingNote | 'new' | null>(null)
   const [deleting, setDeleting] = useState<MeetingNote | null>(null)
+  const [exporting, setExporting] = useState(false)
   // Adreste ön doldurma değerleri varsa yeni not formu açıktır. useState başlangıç değeri yerine her çizimde
   // adresten hesaplanır: sayfa zaten açıkken (öğrenci detayındaki randevu kartından) tıklanınca da açılsın.
   const dialog = editing ?? (newNoteValues ? 'new' : null)
@@ -51,13 +56,29 @@ export function MeetingNotesCard({
     <Card
       title="Danışmanlık kayıtları"
       actions={
-        firstPage?.canCreate ? (
-          <Button onClick={() => setEditing('new')}>
-            <Plus size={18} aria-hidden="true" /> Not ekle
-          </Button>
-        ) : null
+        <div className={styles.actions}>
+          {/* Görüşmeler Excel'i (8.4): danışman ve bölüm başkanı (salt okunur) alabilir; not yoksa gizli */}
+          {firstPage && firstPage.totalCount > 0 ? (
+            <Button variant="secondary" onClick={() => setExporting(true)}>
+              <Download size={16} aria-hidden="true" /> Excel'e aktar
+            </Button>
+          ) : null}
+          {firstPage?.canCreate ? (
+            <Button onClick={() => setEditing('new')}>
+              <Plus size={18} aria-hidden="true" /> Not ekle
+            </Button>
+          ) : null}
+        </div>
       }
     >
+      {exporting ? (
+        <MeetingNotesExportDialog
+          scope="Bu öğrencinin görüşmeleri aktarılır."
+          fileName={`gorusmeler-${studentNumber ?? studentId}`}
+          download={(dates) => meetingNotesApi.exportForStudent(studentId, dates)}
+          onClose={() => setExporting(false)}
+        />
+      ) : null}
       <div className={styles.tabs}>
         <span className={styles.activeTab}>Görüşme notları{firstPage ? ` (${firstPage.totalCount})` : ''}</span>
       </div>

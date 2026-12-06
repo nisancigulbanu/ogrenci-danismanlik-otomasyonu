@@ -182,7 +182,7 @@ describe('özel filtre: öğrenci listesi (8.3)', () => {
     await u.click(within(dialog).getByRole('button', { name: 'Kaydet' }))
     await waitFor(() => expect(lastList(calls).getAll('c')).toEqual(['gpa:gt:3.5', 'housing:empty']))
 
-    await u.click(screen.getByRole('button', { name: /Excel'e aktar/ }))
+    await u.click(screen.getByRole('button', { name: "Excel'e aktar" }))
     await waitFor(() => expect(calls.some((c) => c.key === 'GET /api/students/export')).toBe(true))
     const exportQuery = calls.find((c) => c.key === 'GET /api/students/export')!.query
     expect(exportQuery.getAll('c')).toEqual(['gpa:gt:3.5', 'housing:empty'])

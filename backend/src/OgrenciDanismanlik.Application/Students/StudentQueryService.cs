@@ -21,6 +21,12 @@ public interface IStudentQueryService
 
     /// <summary>Excel'e aktarma (5.8): listeyle aynı filtre ve sıra, sayfalama yok. Yalnızca danışman ve bölüm yetkilisi.</summary>
     Task<ServiceResult<IReadOnlyList<StudentExportRow>>> ExportAsync(StudentListQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Listeyle aynı filtre ve sıradaki öğrencilerin Id'leri, sayfalama yok (8.4 görüşmeler Excel'i ekrandaki öğrencilerle
+    /// aynı olsun diye). Yalnızca danışman ve bölüm yetkilisi.
+    /// </summary>
+    Task<ServiceResult<IReadOnlyList<int>>> SelectStudentIdsAsync(StudentListQuery query, CancellationToken cancellationToken = default);
 }
 
 /// <summary>Öğrenci listesi ve detay (OBS bilgileri). Ders ve not listesi kapsam dışıdır (5.9). Tüm erişimler IStudentAccessPolicy'den geçer.</summary>
@@ -439,8 +445,23 @@ public class StudentQueryService(
         return ServiceResult<IReadOnlyList<StudentExportRow>>.Ok(rows);
     }
 
+    public async Task<ServiceResult<IReadOnlyList<int>>> SelectStudentIdsAsync(
+        StudentListQuery query, CancellationToken cancellationToken = default)
+    {
+        if (!currentUser.IsInRole(Roles.Advisor) && !currentUser.IsInRole(Roles.DepartmentAdmin))
+        {
+            return Fail<IReadOnlyList<int>>(ServiceError.Forbidden, "Excel'e aktarma yalnızca danışmanlar ve bölüm yetkilisi içindir.");
+        }
+        var filtered = await FilterAsync(query, includeAlerts: true, cancellationToken);
+        if (filtered.Error is { } error)
+        {
+            return Fail<IReadOnlyList<int>>(error, filtered.Message!);
+        }
+        return ServiceResult<IReadOnlyList<int>>.Ok(await filtered.Ordered!.Select(s => s.Id).ToListAsync(cancellationToken));
+    }
+
     /// <summary>Audit için seçili filtrelerin kısa özeti (değerler kişisel veri değildir: il kodu, kan grubu, eşik).</summary>
-    private static string DescribeFilters(StudentListQuery q)
+    internal static string DescribeFilters(StudentListQuery q)
     {
         var parts = new List<string>();
         void Add(string name, object? value)

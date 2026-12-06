@@ -34,6 +34,12 @@ public static class AuditActions
     /// <summary>Filtrelenmiş öğrenci listesinin Excel'e aktarılması (5.8); detayda satır sayısı ve filtreler.</summary>
     public const string StudentListExported = "StudentListExported";
 
+    /// <summary>
+    /// Görüşme notlarının Excel'e aktarılması (8.4); detayda görüşme ve öğrenci sayısı, tarih aralığı ve filtreler.
+    /// Not metinleri kayda yazılmaz.
+    /// </summary>
+    public const string MeetingNotesExported = "MeetingNotesExported";
+
     /// <summary>Öğrencinin yüklediği belgenin indirilmesi / görüntülenmesi (EntityId = belge Id).</summary>
     public const string DocumentDownloaded = "DocumentDownloaded";
 

@@ -1925,6 +1925,109 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/students/meeting-notes/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    Search?: string;
+                    ClassYear?: number;
+                    GpaMin?: number;
+                    GpaMax?: number;
+                    Status?: string;
+                    ObisStatus?: components["schemas"]["StudentStatus"];
+                    CanGraduate?: boolean;
+                    IncludeInactive?: boolean;
+                    AdvisorId?: number;
+                    FormStatus?: components["schemas"]["InfoFormStatus"];
+                    MartyrOrVeteranRelative?: boolean;
+                    BirthProvinceCode?: number;
+                    FamilyProvinceCode?: number;
+                    ReportedDisability?: boolean;
+                    UnreportedHealthIssue?: boolean;
+                    BloodType?: components["schemas"]["BloodType"];
+                    Scholarship?: string;
+                    ScoreMin?: number;
+                    NeedsMealScholarship?: boolean;
+                    Conditions?: string[];
+                    HasCounselingFilters?: boolean;
+                    Sort?: string;
+                    Page?: number;
+                    PageSize?: number;
+                    c?: string[];
+                    from?: string;
+                    to?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": components["schemas"]["FileContentResult"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/students/{studentId}/meeting-notes/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    from?: string;
+                    to?: string;
+                };
+                header?: never;
+                path: {
+                    studentId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": components["schemas"]["FileContentResult"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/students/{studentId}/meeting-notes": {
         parameters: {
             query?: never;

@@ -1,8 +1,9 @@
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
-import { Download, Lock, X } from 'lucide-react'
+import { Download, Lock, MessagesSquare, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { ApiError } from '../../api/client'
+import { meetingNotesApi } from '../../api/meetingNotes'
 import { studentsApi, type StudentListParams } from '../../api/students'
 import type { StudentListItem, StudentStatus } from '../../api/types'
 import { Alert } from '../../components/Alert'
@@ -27,6 +28,7 @@ import {
 import { errorText } from '../appointments/useAppointmentMutation'
 import { FormStatusBadge } from '../infoForm/FormProgress'
 import { CustomFilter } from './CustomFilter'
+import { MeetingNotesExportDialog } from './MeetingNotesExportDialog'
 import { PageHeader } from '../../components/PageHeader'
 import { Pagination } from '../../components/Pagination'
 import { SearchInput } from '../../components/SearchInput'
@@ -194,6 +196,7 @@ export function StudentListPage({ mode }: { mode: 'advisor' | 'department' }) {
     mutationFn: () => studentsApi.exportExcel(params),
     onSuccess: (blob) => saveBlob(blob, `ogrenciler-${new Date().toISOString().slice(0, 10)}.xlsx`),
   })
+  const [meetingExportOpen, setMeetingExportOpen] = useState(false)
   const [gpaMinText, setGpaMinText] = useState(searchParams.get('ganoMin') ?? '')
   const [scoreText, setScoreText] = useState(searchParams.get('puan') ?? '')
 
@@ -203,11 +206,25 @@ export function StudentListPage({ mode }: { mode: 'advisor' | 'department' }) {
         title={isAdvisor ? 'Öğrencilerim' : 'Öğrenciler'}
         description={description}
         actions={
-          <Button variant="secondary" onClick={() => exportExcel.mutate()} loading={exportExcel.isPending} disabled={!total}>
-            <Download size={16} aria-hidden="true" /> Excel'e aktar
-          </Button>
+          <div className={styles.headerActions}>
+            <Button variant="secondary" onClick={() => setMeetingExportOpen(true)} disabled={!total}>
+              <MessagesSquare size={16} aria-hidden="true" /> Görüşmeleri Excel'e aktar
+            </Button>
+            <Button variant="secondary" onClick={() => exportExcel.mutate()} loading={exportExcel.isPending} disabled={!total}>
+              <Download size={16} aria-hidden="true" /> Excel'e aktar
+            </Button>
+          </div>
         }
       />
+      {meetingExportOpen ? (
+        // Görüşmeler (8.4): ekrandaki filtrelerle (hazır ve özel) aynı öğrenciler
+        <MeetingNotesExportDialog
+          scope={`Ekrandaki filtrelere uyan ${total ?? 0} öğrencinin görüşmeleri aktarılır.`}
+          fileName="gorusmeler"
+          download={(dates) => meetingNotesApi.exportForList(params, dates)}
+          onClose={() => setMeetingExportOpen(false)}
+        />
+      ) : null}
       {exportExcel.isError ? (
         <div className={styles.notice}>
           <Alert>{errorText(exportExcel.error, 'Excel dosyası oluşturulamadı.')}</Alert>

@@ -1244,6 +1244,33 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
   - Burs puanı, yemek bursu ihtiyacı ve form doluluğu saklanmadığı için, diğer koşullardan sonra kalan adaylarda tek hesap noktasında bellekte hesaplanıp süzülür (5.8'deki puan filtresiyle aynı yol).
 - **Neden:** Saklanan yaş her gün eskirdi. Doğum tarihine çevirmek, sorgunun veritabanında kalmasını ve sayfalamanın doğru çalışmasını sağlar. Puan ve doluluk tek noktada hesaplanır (K-134, K-154); kopyası saklanırsa ayar ya da form değişince tutarsız olurdu.
 
+## Aşama 8.4: Görüşmeleri Excel'e aktarma
+
+### K-161 · Görüşmeler Excel'ine not metinleri her zaman girer
+
+- **Karar:** Özet, karar, sonraki adım ve takip nedeni dosyaya her zaman yazılır (kullanıcı kararı). Paylaşılmamış notlar da girer; "Öğrenciyle paylaşıldı" sütunu ayırır. Önlemler:
+  - penceredeki uyarı ("metinleri de bulunur; kişisel bilgi içerebilir, paylaşırken dikkat edin") ve dosyadaki "Bilgi" sayfasındaki KVKK notu;
+  - işlem kaydı (`MeetingNotesExported`: kim, kaç görüşme ve öğrenci, aralık, filtreler; metinler kayda girmez);
+  - metinler düz metin yazılır ("=" ile başlayan not formül olarak çalışmaz).
+- **Neden:** Hocanın görmek istediği içerik görüşmenin kendisidir; metinsiz dosya yalnızca tarih listesi olurdu. Dosyayı alabilenler (aktif danışman, bölüm başkanı) bu metinleri ekranda zaten görüyor; yeni bir erişim açılmıyor. 5.8'deki öğrenci Excel'inde açıklama metinlerinin olmaması ayrı bir karardır: orada metinler başka amaçla (burs, sağlık) toplanmıştır.
+
+### K-162 · Öğrenci seçimi öğrenci listesinin filtresinden; yetki zaman çizelgesiyle aynı
+
+- **Karar:** Listeden alınan dosyadaki öğrenciler, listenin filtresiyle (hazır filtreler ve 8.3 koşulları) aynı sorgudan gelir (`IStudentQueryService.SelectStudentIdsAsync`). Ayrı bir "Görüşmeler" sayfası yapılmadı. Tek öğrenci için öğrenci detayındaki görüşme notları kartında düğme var.
+  - Danışman aktif öğrencilerinin notlarını alır; önceki danışmanların yazdıkları dahil.
+  - Bölüm başkanı bölümünün tüm notlarını alır.
+  - Öğrenci ve sistem yöneticisi alamaz.
+- **Neden:** "GANO'su 2'nin altındaki öğrencilerle bu dönem yapılan görüşmeler" gibi sorular, mevcut filtrelerle sorulmuş olur. Filtre tek yerde kalır (K-158'deki gibi). Yetki ekranla aynıdır; dosya ekranda görülmeyen hiçbir şeyi açmaz.
+
+### K-163 · İki sayfa, varsayılan aralık "bu dönem", 10.000 satır sınırı
+
+- **Karar:**
+  - "Görüşmeler" sayfasında her satır bir nottur (öğrenciler listedeki sırayla, notlar eskiden yeniye).
+  - "Öğrenci özeti" sayfasında her filtreli öğrenci yer alır, aralıkta görüşülmemişler 0 ile.
+  - Tarih aralığı varsayılan olarak bu dönemdir; dönem tanımlı değilse son 12 ay. "Tümü" ve serbest aralık da seçilebilir.
+  - Tek dosyada en fazla 10.000 görüşme; fazlası Türkçe mesajla reddedilir.
+- **Neden:** Özet sayfası "kiminle hiç görüşülmemiş" sorusunu doğrudan cevaplar. Danışmanlık dönemlik yürüdüğü için dönem doğal varsayılandır. Sınır yalnızca sunucuyu korur; bölüm başına birkaç bin not beklenir.
+
 ---
 
 ## Sonraki adımlara bırakılanlar

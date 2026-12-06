@@ -139,6 +139,7 @@ function StudentDetailView({ student, mode }: { student: StudentDetail; mode: De
       <div className={styles.advisingGrid}>
         <MeetingNotesCard
           studentId={student.id}
+          studentNumber={student.studentNumber}
           newNoteValues={newNoteValues}
           onNewNoteClosed={newNoteValues ? () => setSearchParams({}, { replace: true }) : undefined}
         />

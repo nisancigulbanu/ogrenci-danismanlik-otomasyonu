@@ -29,6 +29,7 @@ public static class DependencyInjection
         services.AddScoped<IStudentQueryService, StudentQueryService>();
         services.AddScoped<ITermCalendar, TermCalendar>();
         services.AddScoped<IMeetingNoteService, MeetingNoteService>();
+        services.AddScoped<IMeetingNoteExportService, MeetingNoteExportService>();
         services.AddScoped<IAdvisorAssignmentService, AdvisorAssignmentService>();
         services.AddScoped<IAlertEvaluator, AlertEvaluator>();
         services.AddScoped<IAlertService, AlertService>();

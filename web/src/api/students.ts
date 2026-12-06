@@ -21,7 +21,8 @@ export interface StudentListParams extends AdvancedFilterParams {
   conditions?: string[]
 }
 
-function toQuery(params: StudentListParams): string {
+/** Liste filtrelerini sorgu metnine çevirir (Excel'ler de aynı filtreleri kullanır). */
+export function toQueryParams(params: StudentListParams): URLSearchParams {
   const query = new URLSearchParams()
   for (const [key, value] of Object.entries(params)) {
     if (key === 'conditions') {
@@ -30,7 +31,11 @@ function toQuery(params: StudentListParams): string {
       query.set(key, String(value))
     }
   }
-  const text = query.toString()
+  return query
+}
+
+function toQuery(params: StudentListParams): string {
+  const text = toQueryParams(params).toString()
   return text ? `?${text}` : ''
 }
 

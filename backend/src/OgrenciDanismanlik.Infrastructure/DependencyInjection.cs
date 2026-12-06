@@ -7,6 +7,7 @@ using OgrenciDanismanlik.Application.Auditing;
 using OgrenciDanismanlik.Application.Auth;
 using OgrenciDanismanlik.Application.Common;
 using OgrenciDanismanlik.Application.Documents;
+using OgrenciDanismanlik.Application.MeetingNotes;
 using OgrenciDanismanlik.Application.Obis;
 using OgrenciDanismanlik.Application.Students;
 using OgrenciDanismanlik.Infrastructure.Auditing;
@@ -49,6 +50,7 @@ public static class DependencyInjection
         services.Configure<DocumentOptions>(configuration.GetSection(DocumentOptions.SectionName));
         services.AddSingleton<IDocumentStorage, LocalDocumentStorage>();
         services.AddSingleton<IStudentListExcelWriter, StudentListExcelWriter>();
+        services.AddSingleton<IMeetingNoteExcelWriter, MeetingNoteExcelWriter>();
         services.AddSingleton<IInfoFormPdfWriter, InfoFormPdfWriter>();
 
         AddIdentity(services, configuration);

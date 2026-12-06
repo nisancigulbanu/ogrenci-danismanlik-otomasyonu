@@ -141,7 +141,7 @@ describe('Öğrenci listesi: bilgi formu ve burs filtreleri (5.8)', () => {
     const u = userEvent.setup()
     renderApp('/ogrencilerim?sinif=3&sehitGazi=evet&sayfa=2')
 
-    await u.click(await screen.findByRole('button', { name: /Excel'e aktar/ }))
+    await u.click(await screen.findByRole('button', { name: "Excel'e aktar" }))
 
     await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalled())
     const exportQuery = calls.find((c) => c.key === 'GET /api/students/export')!.query
