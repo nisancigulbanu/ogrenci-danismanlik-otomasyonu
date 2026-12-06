@@ -142,7 +142,7 @@ public class NotificationsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
         Assert.True(await db.Notifications.CountAsync() >= 5);
         Assert.False(await db.Notifications.AnyAsync(n => n.Title.Contains(Secret) || n.Body.Contains(Secret)));
         var correction = await db.Notifications.SingleAsync(n => n.Type == NotificationType.DocumentCorrectionRequested);
-        Assert.Equal("Dilekçe", correction.Body);
+        Assert.Equal("Diğer", correction.Body);
     }
 
     // --- Belge ---
@@ -156,7 +156,7 @@ public class NotificationsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
 
         var uploaded = Assert.Single((await ListAsync(await Client(AdvisorA1))).Items);
         Assert.Equal(NotificationType.DocumentUploaded, uploaded.Type);
-        Assert.Equal($"Test {StudentMehmet} · Dilekçe", uploaded.Body);
+        Assert.Equal($"Test {StudentMehmet} · Diğer", uploaded.Body);
 
         await (await Client(AdvisorA1)).PostAsJsonAsync($"/api/documents/{document}/review",
             new ReviewDocumentRequest(DocumentStatus.Reviewed, null), TestUsers.Json);
@@ -389,11 +389,9 @@ public class NotificationsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
         var file = new ByteArrayContent(Pdf);
         file.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
         form.Add(file, "file", fileName);
-        form.Add(new StringContent(nameof(DocumentType.Petition)), "type");
-        if (description is not null)
-        {
-            form.Add(new StringContent(description), "description");
-        }
+        // 8.6: kategorisiz yalnızca "Diğer" (açıklama zorunlu); açıklama bildirime kopyalanmaz
+        form.Add(new StringContent(nameof(DocumentType.Other)), "type");
+        form.Add(new StringContent(description ?? "Burs formu"), "description");
         var response = await student.PostAsync("/api/documents", form);
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         return (await response.Content.ReadFromJsonAsync<DocumentItem>(TestUsers.Json))!.Id;

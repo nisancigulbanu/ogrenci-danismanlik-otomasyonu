@@ -239,3 +239,142 @@
     flex: 1;
   }
 }
+
+/* --- 8.6: belge kategorileri ve arşiv --- */
+
+.cardIntro {
+  margin: 0 0 16px;
+  color: var(--text-muted);
+  font-size: var(--font-size-md);
+}
+
+.categoryList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.categoryRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 0;
+  border-top: 1px solid var(--border);
+}
+
+.categoryRow:first-child {
+  border-top: none;
+  padding-top: 0;
+}
+
+.categoryMain {
+  min-width: 0;
+}
+
+.categoryTitle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+.tab {
+  padding: 10px 16px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.tab:hover {
+  color: var(--text);
+}
+
+.tabActive {
+  color: var(--primary);
+  border-bottom-color: var(--primary);
+}
+
+.filterRow {
+  max-width: 360px;
+}
+
+.dateRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.studentPicker {
+  margin: 0;
+  padding: 0;
+  border: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.pickerLegend {
+  padding: 0;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+
+.pickerToolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: end;
+}
+
+.pickerActions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pickerList {
+  list-style: none;
+  margin: 0;
+  padding: 8px 12px;
+  max-height: 240px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.requestList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+@media (max-width: 720px) {
+  .categoryRow {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .dateRow,
+  .pickerToolbar {
+    grid-template-columns: 1fr;
+  }
+}

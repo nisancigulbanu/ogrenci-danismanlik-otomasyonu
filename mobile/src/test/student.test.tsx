@@ -326,7 +326,7 @@ describe('belgeler', () => {
     expect(await screen.findByText('sozlesme.pdf')).toBeTruthy()
     await fireEvent.press(screen.getByRole('radio', { name: 'Diğer' }))
     await fireEvent.press(screen.getByRole('button', { name: 'Danışmana gönder' }))
-    expect(screen.getByText('"Diğer" türü için belgenin ne olduğunu yazın.')).toBeTruthy()
+    expect(screen.getByText('"Diğer" için belgenin ne olduğunu yazın.')).toBeTruthy()
     expect(uploads).toHaveLength(0)
 
     await fireEvent.changeText(screen.getByLabelText('Açıklama'), 'Staj sözleşmesi')
@@ -342,7 +342,7 @@ describe('belgeler', () => {
     expect(count(calls, 'GET /api/documents')).toBeGreaterThan(0)
   })
 
-  it('sends a corrected version linked to the original, with the type locked', async () => {
+  it('sends a corrected version linked to the original, with the document locked', async () => {
     const uploads = mockUpload(() => ({ status: 201, body: documentItem({ id: 9 }) }))
     await openAs('/ogrenci/belgeler', {
       'GET /api/documents': () =>
@@ -364,8 +364,10 @@ describe('belgeler', () => {
 
     await fireEvent.press(await screen.findByRole('button', { name: 'Düzeltilmiş sürümü yükle: dilekce.pdf' }))
     expect(await screen.findByText('"dilekce.pdf" belgesinin düzeltilmiş sürümünü gönderiyorsunuz. Danışman notu: İmza eksik.')).toBeTruthy()
+    // Belge kilitli: yalnızca düzeltilen belge görünür, kategori listesi istenmez
     expect(screen.getByRole('radio', { name: 'Dilekçe' })).toBeSelected()
-    expect(screen.getByRole('radio', { name: 'Staj belgesi' })).toBeDisabled()
+    expect(screen.getByRole('radio', { name: 'Dilekçe' })).toBeDisabled()
+    expect(screen.queryByRole('radio', { name: 'Diğer' })).toBeNull()
 
     pickFile('dilekce-imzali.pdf', 3000)
     await fireEvent.press(screen.getByRole('button', { name: 'Dosya seç' }))
@@ -373,6 +375,54 @@ describe('belgeler', () => {
 
     await waitFor(() => expect(uploads).toHaveLength(1))
     expect(formFields(uploads[0].body)).toMatchObject({ type: 'Petition', replacesDocumentId: '6' })
+  })
+})
+
+describe('istenen belgeler (8.6)', () => {
+  const pick = DocumentPicker.getDocumentAsync as jest.Mock
+  const category = {
+    id: 12,
+    name: 'Staj defteri',
+    description: 'Kurum onay sayfasıyla',
+    opensOn: '2026-11-01',
+    closesOn: '2026-12-31',
+    state: 'Open' as const,
+    status: 'NotSubmitted' as const,
+    canUpload: true,
+  }
+
+  it('lists requested documents and uploads to the chosen category', async () => {
+    const uploads = mockUpload(() => ({ status: 201, body: documentItem({ id: 8 }) }))
+    const { app, calls } = await openAs('/ogrenci/belgeler', {
+      'GET /api/documents': () => ok(documentList([])),
+      'GET /api/student/document-categories': () =>
+        ok([
+          category,
+          { ...category, id: 14, name: 'Transkript', description: null, opensOn: '2027-01-05', closesOn: '2027-01-20', state: 'Upcoming', canUpload: false },
+        ]),
+    })
+
+    expect(await screen.findByText('Danışmanınızın istediği belgeler')).toBeTruthy()
+    expect(screen.getByText('Son gün: 31 Ara 2026 · Kurum onay sayfasıyla')).toBeTruthy()
+    expect(screen.getAllByText('Yüklemedi')).toHaveLength(2)
+    expect(screen.getByText('Yükleme 5 Oca 2027 tarihinde açılacak · son gün 20 Oca 2027')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Transkript belgesini yükle' })).toBeNull()
+    // Mobilde liste bu dönemin belgeleridir (arşiv web'de)
+    expect(calls.find((c) => c.key === 'GET /api/documents')?.search).toContain('scope=Current')
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Staj defteri belgesini yükle' }))
+    await waitFor(() => expect(app.getPathname()).toBe('/ogrenci/belgeler/yukle'))
+    expect(await screen.findByRole('radio', { name: 'Staj defteri (son gün 31 Ara 2026)' })).toBeSelected()
+    expect(screen.queryByRole('radio', { name: /Transkript/ })).toBeNull()
+
+    pick.mockResolvedValueOnce({ canceled: false, assets: [{ uri: 'file:///cache/defter.pdf', name: 'defter.pdf', size: 2000, mimeType: 'application/pdf' }] })
+    await fireEvent.press(screen.getByRole('button', { name: 'Dosya seç' }))
+    await screen.findByText('defter.pdf')
+    // Kategoride açıklama isteğe bağlı
+    await fireEvent.press(screen.getByRole('button', { name: 'Danışmana gönder' }))
+
+    await waitFor(() => expect(uploads).toHaveLength(1))
+    expect(formFields(uploads[0].body)).toMatchObject({ type: 'Other', categoryId: '12' })
   })
 })
 

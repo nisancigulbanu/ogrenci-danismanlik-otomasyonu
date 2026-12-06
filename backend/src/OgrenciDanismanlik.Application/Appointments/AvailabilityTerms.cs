@@ -51,6 +51,28 @@ public static partial class AvailabilityTermRules
         return known is null ? InferFromMonth(date) : new AvailabilityTermKey(known.AcademicYear, known.Season);
     }
 
+    /// <summary>
+    /// Dönemin ilk ve son günü (ForDate'e göre bu döneme düşen günler). OBİS dönemi ay kuralının sınırlarını aşabildiği
+    /// için gün gün bakılır (en fazla ~1 yıl). Belge arşivi (8.6) bu aralıkla süzülür.
+    /// </summary>
+    public static (DateOnly Start, DateOnly End) Span(AvailabilityTermKey term, IReadOnlyCollection<TermPeriod> knownTerms)
+    {
+        var year = StartYear(term);
+        var (monthStart, monthEnd) = term.Season == TermSeason.Fall
+            ? (new DateOnly(year, 9, 1), new DateOnly(year + 1, 1, 31))
+            : (new DateOnly(year + 1, 2, 1), new DateOnly(year + 1, 8, 31));
+        DateOnly? start = null, end = null;
+        for (var day = monthStart.AddDays(-120); day <= monthEnd.AddDays(120); day = day.AddDays(1))
+        {
+            if (ForDate(day, knownTerms) == term)
+            {
+                start ??= day;
+                end = day;
+            }
+        }
+        return (start ?? monthStart, end ?? monthEnd);
+    }
+
     /// <summary>Güzden sonra aynı yılın baharı, bahardan sonra bir sonraki yılın güzü.</summary>
     public static AvailabilityTermKey Next(AvailabilityTermKey term) => term.Season == TermSeason.Fall
         ? term with { Season = TermSeason.Spring }

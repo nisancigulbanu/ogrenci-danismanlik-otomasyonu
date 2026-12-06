@@ -40,6 +40,7 @@ public static class DependencyInjection
         services.AddScoped<IDepartmentAvailabilityService, DepartmentAvailabilityService>();
         services.AddScoped<IAppointmentService, AppointmentService>();
         services.AddScoped<IDocumentService, DocumentService>();
+        services.AddScoped<IDocumentCategoryService, DocumentCategoryService>();
         services.AddScoped<INotifier, Notifier>();
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<ISyncAdminService, SyncAdminService>();

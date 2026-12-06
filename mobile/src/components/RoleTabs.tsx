@@ -22,6 +22,8 @@ export interface TabItem {
 export interface HiddenRoute {
   name: string
   title: string
+  /** Ekran kendi içinde Stack ise (liste → form) başlığı ve geri düğmesini Stack çizer. */
+  stack?: boolean
 }
 
 /**
@@ -58,12 +60,15 @@ export function RoleTabs({ homePath, tabs, hidden = [] }: { homePath: string; ta
             }}
           />
         ))}
-        {hidden.map(({ name, title }) => (
+        {hidden.map(({ name, title, stack }) => (
           <Tabs.Screen
             key={name}
             name={name}
             options={{
               title,
+              headerShown: !stack,
+              // Ayrılınca iç Stack listeye döner; form yeniden açıldığında eski değerlerle gelmez
+              popToTopOnBlur: stack,
               // Sekme çubuğunda düğmesi çizilmez. (href: null js-tabs'te rotayı gezinilemez yapıyor; bu yüzden kullanılmadı.)
               tabBarButton: () => null,
               tabBarItemStyle: { display: 'none' },

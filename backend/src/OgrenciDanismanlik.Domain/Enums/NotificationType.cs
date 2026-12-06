@@ -12,6 +12,9 @@ public enum NotificationType
     DocumentUploaded,
     DocumentReviewed,
     DocumentCorrectionRequested,
+
+    /// <summary>Danışman bir belge kategorisi açtı ve öğrenciden belge istiyor (8.6).</summary>
+    DocumentRequested,
     AdvisorChanged,
     StudentsAssigned,
     AlertsSummary,

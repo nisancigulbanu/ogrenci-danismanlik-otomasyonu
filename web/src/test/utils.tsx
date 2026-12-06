@@ -48,6 +48,10 @@ const defaultHandlers: Record<string, Handler> = {
   'GET /api/dev/obis-source': () => ({ status: 404 }),
   // Üst bardaki zil ve menü rozetleri her sayfada sorulur (3.3)
   'GET /api/notifications/summary': () => ({ status: 200, body: { unreadCount: 0, pendingAppointmentCount: 0, pendingDocumentCount: 0 } }),
+  // Belge kategorileri ve arşiv (8.6): testler aksini vermedikçe boş
+  'GET /api/document-categories': () => ({ status: 200, body: [] }),
+  'GET /api/student/document-categories': () => ({ status: 200, body: [] }),
+  'GET /api/documents/archive-terms': () => ({ status: 200, body: [] }),
   // Öğrenci detayındaki danışman geçmişi (5.3) ve bilgi formu (5.4) kartları; testlerde kullanılan öğrenci id'leri için boş
   ...Object.fromEntries(
     Array.from({ length: 10 }, (_, i) => i + 1).flatMap((id): [string, Handler][] => [

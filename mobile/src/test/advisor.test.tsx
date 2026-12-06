@@ -369,6 +369,91 @@ describe('randevular', () => {
   })
 })
 
+describe('belge kategorileri (8.6)', () => {
+  const category = {
+    id: 12,
+    name: 'Staj defteri',
+    description: null,
+    opensOn: '2026-12-01',
+    closesOn: '2026-12-31',
+    closedAt: null,
+    state: 'Open' as const,
+    studentCount: 20,
+    submittedCount: 12,
+    pendingCount: 3,
+    documentCount: 14,
+    canEdit: true,
+    canClose: true,
+    canDelete: false,
+  }
+  const options = [
+    { id: 1, studentNumber: '220201034', firstName: 'Mehmet', lastName: 'Yılmaz', classYear: 3 },
+    { id: 2, studentNumber: '230201012', firstName: 'Elif', lastName: 'Aydın', classYear: 2 },
+  ]
+
+  it('filters documents by category and opens category management', async () => {
+    const { app, calls } = await openAs('/danisman/belgeler', {
+      'GET /api/documents': () => ok(documentList([])),
+      'GET /api/document-categories': () => ok([category]),
+      'GET /api/document-categories/12': () =>
+        ok({
+          category,
+          students: [
+            { studentId: 2, studentNumber: '230201012', firstName: 'Elif', lastName: 'Aydın', classYear: 2, status: 'NotSubmitted', lastUploadedAt: null, isActiveAdvisee: true },
+          ],
+        }),
+    })
+
+    await fireEvent.press(await screen.findByRole('radio', { name: 'Staj defteri' }))
+    await waitFor(() => expect(last(calls, 'GET /api/documents')?.search).toContain('categoryId=12'))
+    expect(last(calls, 'GET /api/documents')?.search).toContain('scope=Current')
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Belge kategorileri' }))
+    await waitFor(() => expect(app.getPathname()).toBe('/danisman/kategoriler'))
+    expect(await screen.findByText('1 Ara 2026 – 31 Ara 2026 · 12/20 öğrenci yükledi · 3 belge incelenmeyi bekliyor')).toBeTruthy()
+    expect(screen.getByText('Açık')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Staj defteri: sil' })).toBeNull()
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Staj defteri: kim yükledi' }))
+    expect(await screen.findByText('Elif Aydın')).toBeTruthy()
+    expect(screen.getByText('Yüklemedi')).toBeTruthy()
+  })
+
+  it('opens a category for selected students', async () => {
+    let body: unknown
+    const { app } = await openAs('/danisman/kategoriler', {
+      'GET /api/document-categories/student-options': () => ok(options),
+      'POST /api/document-categories': (request) => {
+        body = request.body
+        return { status: 201, body: { category, students: [] } }
+      },
+    })
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Yeni kategori' }))
+    await waitFor(() => expect(app.getPathname()).toBe('/danisman/kategoriler/form'))
+    await screen.findByRole('checkbox', { name: /Mehmet Yılmaz/ })
+
+    // Ad ve öğrenci zorunlu
+    await fireEvent.press(screen.getByRole('button', { name: 'Kategoriyi aç' }))
+    expect(await screen.findByText('Kategorinin adını yazın.')).toBeTruthy()
+    expect(screen.getByText('Kategorinin açılacağı en az bir öğrenci seçin.')).toBeTruthy()
+
+    await fireEvent.changeText(screen.getByLabelText('Kategori adı'), ' Staj defteri ')
+    await fireEvent.changeText(screen.getByLabelText('Açılış günü'), '01.12.2026')
+    await fireEvent.changeText(screen.getByLabelText('Son gün'), '31.12.2026')
+    await fireEvent.press(screen.getByRole('radio', { name: '2. sınıf' }))
+    expect(screen.queryByRole('checkbox', { name: /Mehmet Yılmaz/ })).toBeNull()
+    await fireEvent.press(screen.getByRole('button', { name: 'Görünenleri seç' }))
+    expect(screen.getByText('Öğrenciler · 1 seçildi')).toBeTruthy()
+    await fireEvent.press(screen.getByRole('button', { name: 'Kategoriyi aç' }))
+
+    await waitFor(() =>
+      expect(body).toEqual({ name: 'Staj defteri', description: null, opensOn: '2026-12-01', closesOn: '2026-12-31', studentIds: [2] }),
+    )
+    await waitFor(() => expect(app.getPathname()).toBe('/danisman/kategoriler'))
+  })
+})
+
 describe('danışman bildirimleri', () => {
   it('opens the documents screen from a "document uploaded" notification', async () => {
     const { app, calls } = await openAs('/danisman/bildirimler', {

@@ -32,5 +32,6 @@ Her alt adımdan önce hazırlanıp onaylanan ayrıntılı planlar. Genel plan: 
 | 8.3 Dinamik (özel) filtre | [8.3-dinamik-filtre.md](8.3-dinamik-filtre.md) |
 | 8.4 Görüşmeleri Excel'e aktarma | [8.4-gorusmeleri-excel.md](8.4-gorusmeleri-excel.md) |
 | 8.5 Döneme göre müsaitlik ve bölüm başkanına çıktı | [8.5-donem-musaitlik.md](8.5-donem-musaitlik.md) |
+| 8.6 Belge kategorileri ve dönem sonu arşivi | [8.6-belge-kategorileri.md](8.6-belge-kategorileri.md) |
 
 Yeni adımın planı onaylanınca buraya `<adım>-<kısa-ad>.md` adıyla eklenir.

@@ -1376,6 +1376,281 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/document-categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["DocumentCategoryItem"][];
+                        "application/json": components["schemas"]["DocumentCategoryItem"][];
+                        "text/json": components["schemas"]["DocumentCategoryItem"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DocumentCategoryRequest"];
+                    "text/json": components["schemas"]["DocumentCategoryRequest"];
+                    "application/*+json": components["schemas"]["DocumentCategoryRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["DocumentCategoryDetail"];
+                        "application/json": components["schemas"]["DocumentCategoryDetail"];
+                        "text/json": components["schemas"]["DocumentCategoryDetail"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/document-categories/student-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["CategoryStudentOption"][];
+                        "application/json": components["schemas"]["CategoryStudentOption"][];
+                        "text/json": components["schemas"]["CategoryStudentOption"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/document-categories/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["DocumentCategoryDetail"];
+                        "application/json": components["schemas"]["DocumentCategoryDetail"];
+                        "text/json": components["schemas"]["DocumentCategoryDetail"];
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DocumentCategoryRequest"];
+                    "text/json": components["schemas"]["DocumentCategoryRequest"];
+                    "application/*+json": components["schemas"]["DocumentCategoryRequest"];
+                };
+            };
+            responses: {
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/document-categories/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["DocumentCategoryDetail"];
+                        "application/json": components["schemas"]["DocumentCategoryDetail"];
+                        "text/json": components["schemas"]["DocumentCategoryDetail"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/student/document-categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["StudentDocumentCategory"][];
+                        "application/json": components["schemas"]["StudentDocumentCategory"][];
+                        "text/json": components["schemas"]["StudentDocumentCategory"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/documents": {
         parameters: {
             query?: never;
@@ -1390,6 +1665,11 @@ export interface paths {
                     studentId?: number;
                     page?: number;
                     pageSize?: number;
+                    scope?: components["schemas"]["DocumentScope"];
+                    categoryId?: number;
+                    type?: components["schemas"]["DocumentType"];
+                    academicYear?: string;
+                    season?: components["schemas"]["TermSeason"];
                 };
                 header?: never;
                 path?: never;
@@ -1423,6 +1703,8 @@ export interface paths {
                     "multipart/form-data": {
                         File?: components["schemas"]["IFormFile"];
                         Type?: components["schemas"]["DocumentType"];
+                        /** Format: int32 */
+                        CategoryId?: number;
                         Description?: string;
                         /** Format: int32 */
                         ReplacesDocumentId?: number;
@@ -1454,6 +1736,45 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/documents/archive-terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    studentId?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["DocumentArchiveTerm"][];
+                        "application/json": components["schemas"]["DocumentArchiveTerm"][];
+                        "text/json": components["schemas"]["DocumentArchiveTerm"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3172,6 +3493,17 @@ export interface components {
         };
         /** @enum {unknown} */
         BloodType: "APositive" | "ANegative" | "BPositive" | "BNegative" | "AbPositive" | "AbNegative" | "ZeroPositive" | "ZeroNegative" | null;
+        CategoryStudentOption: {
+            /** Format: int32 */
+            id: number;
+            studentNumber: string;
+            firstName: string;
+            lastName: string;
+            /** Format: int32 */
+            classYear: number;
+        };
+        /** @enum {unknown} */
+        CategorySubmissionStatus: "NotSubmitted" | "Pending" | "Reviewed" | "CorrectionRequested";
         CreateAppointmentRequest: {
             /** Format: date */
             date: string;
@@ -3290,6 +3622,63 @@ export interface components {
             settings: components["schemas"]["DepartmentSettingsDto"];
             evaluation: components["schemas"]["AlertEvaluationResult"];
         };
+        DocumentArchiveTerm: {
+            academicYear: string;
+            season: components["schemas"]["TermSeason"];
+            label: string;
+        };
+        DocumentCategoryDetail: {
+            category: components["schemas"]["DocumentCategoryItem"];
+            students: components["schemas"]["DocumentCategoryStudentItem"][];
+        };
+        DocumentCategoryItem: {
+            /** Format: int32 */
+            id: number;
+            name: string;
+            description: null | string;
+            /** Format: date */
+            opensOn: string;
+            /** Format: date */
+            closesOn: string;
+            /** Format: date-time */
+            closedAt: null | string;
+            state: components["schemas"]["DocumentCategoryState"];
+            /** Format: int32 */
+            studentCount: number;
+            /** Format: int32 */
+            submittedCount: number;
+            /** Format: int32 */
+            pendingCount: number;
+            /** Format: int32 */
+            documentCount: number;
+            canEdit: boolean;
+            canClose: boolean;
+            canDelete: boolean;
+        };
+        DocumentCategoryRequest: {
+            name: null | string;
+            description: null | string;
+            /** Format: date */
+            opensOn: string;
+            /** Format: date */
+            closesOn: string;
+            studentIds: null | number[];
+        };
+        /** @enum {unknown} */
+        DocumentCategoryState: "Upcoming" | "Open" | "Closed";
+        DocumentCategoryStudentItem: {
+            /** Format: int32 */
+            studentId: number;
+            studentNumber: string;
+            firstName: string;
+            lastName: string;
+            /** Format: int32 */
+            classYear: number;
+            status: components["schemas"]["CategorySubmissionStatus"];
+            /** Format: date-time */
+            lastUploadedAt: null | string;
+            isActiveAdvisee: boolean;
+        };
         DocumentItem: {
             /** Format: int32 */
             id: number;
@@ -3299,6 +3688,9 @@ export interface components {
             studentFirstName: string;
             studentLastName: string;
             type: components["schemas"]["DocumentType"];
+            /** Format: int32 */
+            documentCategoryId: null | number;
+            categoryName: null | string;
             description: null | string;
             fileName: string;
             contentType: string;
@@ -3320,6 +3712,7 @@ export interface components {
             canReview: boolean;
             canDelete: boolean;
             canReplace: boolean;
+            isArchived: boolean;
         };
         DocumentList: {
             items: components["schemas"]["DocumentItem"][];
@@ -3336,9 +3729,11 @@ export interface components {
             maxPending: number;
         };
         /** @enum {unknown} */
+        DocumentScope: "All" | "Current" | "Archive";
+        /** @enum {unknown} */
         DocumentStatus: "Pending" | "Reviewed" | "CorrectionRequested";
         /** @enum {unknown} */
-        DocumentType: "Internship" | "Petition" | "CourseExemption" | "Other";
+        DocumentType: "Internship" | "Petition" | "CourseExemption" | "Other" | "Category";
         /** @enum {unknown} */
         DocumentView: "All" | "Pending" | "Reviewed";
         /** @enum {unknown} */
@@ -3617,7 +4012,7 @@ export interface components {
             pendingDocumentCount: number;
         };
         /** @enum {unknown} */
-        NotificationType: "AppointmentRequested" | "AppointmentApproved" | "AppointmentRejected" | "AppointmentProposed" | "AppointmentProposalAccepted" | "AppointmentCancelled" | "DocumentUploaded" | "DocumentReviewed" | "DocumentCorrectionRequested" | "AdvisorChanged" | "StudentsAssigned" | "AlertsSummary" | "SyncFailed";
+        NotificationType: "AppointmentRequested" | "AppointmentApproved" | "AppointmentRejected" | "AppointmentProposed" | "AppointmentProposalAccepted" | "AppointmentCancelled" | "DocumentUploaded" | "DocumentReviewed" | "DocumentCorrectionRequested" | "DocumentRequested" | "AdvisorChanged" | "StudentsAssigned" | "AlertsSummary" | "SyncFailed";
         ObisSourceOptionResponse: {
             key: string;
             label: string;
@@ -4013,6 +4408,19 @@ export interface components {
             advisor: null | components["schemas"]["AdvisorSummary"];
             /** Format: date-time */
             obisLastSyncedAt: null | string;
+        };
+        StudentDocumentCategory: {
+            /** Format: int32 */
+            id: number;
+            name: string;
+            description: null | string;
+            /** Format: date */
+            opensOn: string;
+            /** Format: date */
+            closesOn: string;
+            state: components["schemas"]["DocumentCategoryState"];
+            status: components["schemas"]["CategorySubmissionStatus"];
+            canUpload: boolean;
         };
         /** @enum {unknown} */
         StudentEmployment: "None" | "PartTime" | "FullTimeInsured" | null;

@@ -120,6 +120,8 @@ export function documentItem(overrides: Partial<DocumentItem> = {}): DocumentIte
     studentFirstName: 'Mehmet',
     studentLastName: 'Yılmaz',
     type: 'Internship',
+    documentCategoryId: null,
+    categoryName: null,
     description: null,
     fileName: 'staj-kabul.pdf',
     contentType: 'application/pdf',
@@ -136,6 +138,7 @@ export function documentItem(overrides: Partial<DocumentItem> = {}): DocumentIte
     canReview: false,
     canDelete: true,
     canReplace: false,
+    isArchived: false,
     ...overrides,
   }
 }
@@ -168,6 +171,8 @@ export const studentHomeHandlers: Record<string, () => MockResult> = {
   // Ana sayfadaki bilgi formu kartı (5.4)
   'GET /api/student/info-form': () => ok(emptyForm(1, true)),
   'GET /api/notifications/summary': () => ok({ unreadCount: 0, pendingAppointmentCount: 0, pendingDocumentCount: 0 }),
+  // Danışmanın istediği belgeler (8.6): testler aksini vermedikçe yok
+  'GET /api/student/document-categories': () => ok([]),
 }
 
 // --- Danışman ekranları ---
@@ -351,6 +356,8 @@ export const advisorHomeHandlers: Record<string, () => MockResult> = {
   'GET /api/notifications/summary': () => ok({ unreadCount: 0, pendingAppointmentCount: 1, pendingDocumentCount: 2 }),
   // Öğrenci listesindeki özel filtrenin alan kataloğu (8.3)
   'GET /api/students/filter-fields': () => ok(filterCatalog),
+  // Belge kategorileri (8.6): testler aksini vermedikçe yok
+  'GET /api/document-categories': () => ok([]),
 }
 
 /** Öğrenci detayının bölümleri: detay, uyarılar, notlar, randevular, belgeler. */

@@ -13,7 +13,12 @@ namespace OgrenciDanismanlik.Api.Controllers;
 public sealed class DocumentUploadForm
 {
     public IFormFile? File { get; set; }
-    public DocumentType Type { get; set; }
+    /// <summary>Kategori seçilmediyse yalnızca "Other" (Diğer) kabul edilir.</summary>
+    public DocumentType Type { get; set; } = DocumentType.Other;
+
+    /// <summary>Danışmanın açtığı kategoriye yükleniyorsa kategorinin Id'si (8.6).</summary>
+    public int? CategoryId { get; set; }
+
     public string? Description { get; set; }
 
     /// <summary>"Düzeltme istendi" denen belgenin yerine gönderiliyorsa o belgenin Id'si.</summary>
@@ -32,6 +37,8 @@ public class DocumentsController(IDocumentService documents) : ApiControllerBase
     /// <summary>
     /// Belgeler: öğrenci kendisininkileri, danışman aktif öğrencilerininkileri görür. studentId danışman ve bölüm yetkilisi
     /// içindir; bölüm yetkilisi yalnızca studentId ile, kendi bölümündeki öğrenci için salt okunur görür.
+    /// scope: Current (bu dönem + işi bitmemişler), Archive (geçmiş dönemler; academicYear + season ile tek dönem), All.
+    /// categoryId / type ile süzülür.
     /// </summary>
     [HttpGet("api/documents")]
     [Authorize(Roles = $"{StudentOrAdvisor},{Roles.DepartmentAdmin}")]
@@ -40,8 +47,21 @@ public class DocumentsController(IDocumentService documents) : ApiControllerBase
         [FromQuery] DocumentView view = DocumentView.All,
         [FromQuery] int? studentId = null,
         [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 20) =>
-        FromResult(await documents.ListAsync(view, studentId, page, pageSize, cancellationToken));
+        [FromQuery] int pageSize = 20,
+        [FromQuery] DocumentScope scope = DocumentScope.All,
+        [FromQuery] int? categoryId = null,
+        [FromQuery] DocumentType? type = null,
+        [FromQuery] string? academicYear = null,
+        [FromQuery] TermSeason? season = null) =>
+        FromResult(await documents.ListAsync(view, studentId, page, pageSize,
+            new DocumentListFilter(scope, categoryId, type, academicYear, season), cancellationToken));
+
+    /// <summary>Arşivde belgesi olan geçmiş dönemler (yeniden eskiye); arşiv sekmesinin dönem seçicisi için.</summary>
+    [HttpGet("api/documents/archive-terms")]
+    [Authorize(Roles = $"{StudentOrAdvisor},{Roles.DepartmentAdmin}")]
+    public async Task<ActionResult<IReadOnlyList<DocumentArchiveTerm>>> ArchiveTerms(
+        CancellationToken cancellationToken, [FromQuery] int? studentId = null) =>
+        FromResult(await documents.ArchiveTermsAsync(studentId, cancellationToken));
 
     /// <summary>Belge yükler (PDF/JPG/PNG, en fazla 10 MB; tür dosyanın içeriğinden denetlenir).</summary>
     [HttpPost("api/documents")]
@@ -59,7 +79,7 @@ public class DocumentsController(IDocumentService documents) : ApiControllerBase
         }
         await using var content = form.File.OpenReadStream();
         var result = await documents.UploadAsync(
-            new DocumentUploadRequest(form.Type, form.Description, form.ReplacesDocumentId),
+            new DocumentUploadRequest(form.Type, form.Description, form.ReplacesDocumentId, form.CategoryId),
             new DocumentUpload(form.File.FileName, form.File.Length, content),
             cancellationToken);
         return FromCreatedResult(result, d => $"/api/documents/{d.Id}/file");

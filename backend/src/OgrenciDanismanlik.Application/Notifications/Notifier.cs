@@ -25,6 +25,9 @@ public interface INotifier
     Task DocumentUploadedAsync(Document document, CancellationToken cancellationToken = default);
     Task DocumentReviewedAsync(Document document, CancellationToken cancellationToken = default);
 
+    /// <summary>Danışman kategori açtı ya da kategoriye öğrenci ekledi (8.6): eklenen öğrencilere "belge istiyor".</summary>
+    Task DocumentRequestedAsync(DocumentCategory category, IReadOnlyCollection<int> studentIds, CancellationToken cancellationToken = default);
+
     /// <summary>Öğrenciye "danışmanınız değişti", yeni danışmana gün içi "yeni öğrenci atandı" özeti.</summary>
     Task AdvisorsChangedAsync(IReadOnlyCollection<AdvisorChange> changes, IReadOnlyDictionary<int, int> cancelledAppointmentsByStudent,
         CancellationToken cancellationToken = default);
@@ -92,15 +95,36 @@ public class Notifier(IApplicationDbContext db, IAppClock clock) : INotifier
         }
         var studentName = await StudentNameAsync(document.StudentId, cancellationToken);
         AddForAdvisor(advisorId.Value, document.StudentId,
-            NotificationTexts.DocumentUploaded(studentName, document.Type, document.ReplacesDocumentId is not null));
+            NotificationTexts.DocumentUploaded(studentName, await DocumentLabelAsync(document, cancellationToken),
+                document.ReplacesDocumentId is not null));
     }
 
-    public Task DocumentReviewedAsync(Document document, CancellationToken cancellationToken = default)
+    public async Task DocumentReviewedAsync(Document document, CancellationToken cancellationToken = default)
     {
+        var label = await DocumentLabelAsync(document, cancellationToken);
         AddForStudent(document.StudentId, document.Status == DocumentStatus.CorrectionRequested
-            ? NotificationTexts.DocumentCorrectionRequested(document.Type)
-            : NotificationTexts.DocumentReviewed(document.Type));
+            ? NotificationTexts.DocumentCorrectionRequested(label)
+            : NotificationTexts.DocumentReviewed(label));
+    }
+
+    public Task DocumentRequestedAsync(
+        DocumentCategory category, IReadOnlyCollection<int> studentIds, CancellationToken cancellationToken = default)
+    {
+        var text = NotificationTexts.DocumentRequested(category.Name, category.OpensOn, category.ClosesOn, clock.Today);
+        foreach (var studentId in studentIds.Distinct())
+        {
+            AddForStudent(studentId, text);
+        }
         return Task.CompletedTask;
+    }
+
+    /// <summary>Kategoriye yüklenen belgede kategorinin adı, diğerlerinde tür adı.</summary>
+    private async Task<string> DocumentLabelAsync(Document document, CancellationToken cancellationToken)
+    {
+        var categoryName = document.DocumentCategoryId is { } categoryId
+            ? await db.DocumentCategories.Where(c => c.Id == categoryId).Select(c => c.Name).SingleOrDefaultAsync(cancellationToken)
+            : null;
+        return NotificationTexts.DocumentLabel(document.Type, categoryName);
     }
 
     public async Task AdvisorsChangedAsync(

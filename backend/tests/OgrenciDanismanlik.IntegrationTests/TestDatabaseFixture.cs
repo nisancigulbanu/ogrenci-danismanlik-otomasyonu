@@ -45,6 +45,8 @@ public class TestDatabaseFixture : IAsyncLifetime
         // Düzeltilmiş sürümler önceki belgeye bağlıdır; önce onlar silinir
         await db.Documents.Where(d => d.ReplacesDocumentId != null).ExecuteDeleteAsync();
         await db.Documents.ExecuteDeleteAsync();
+        await db.DocumentCategoryStudents.ExecuteDeleteAsync();
+        await db.DocumentCategories.ExecuteDeleteAsync();
         await db.Appointments.ExecuteDeleteAsync();
         await db.AdvisorAvailabilities.ExecuteDeleteAsync();
         await db.Alerts.ExecuteDeleteAsync();

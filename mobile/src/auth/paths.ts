@@ -18,6 +18,8 @@ export const paths = {
   advisorAppointments: '/danisman/randevular',
   advisorPropose: '/danisman/randevular/oner',
   advisorDocuments: '/danisman/belgeler',
+  advisorCategories: '/danisman/kategoriler',
+  advisorCategoryForm: '/danisman/kategoriler/form',
   advisorNotifications: '/danisman/bildirimler',
 } as const
 

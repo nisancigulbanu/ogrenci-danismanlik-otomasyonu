@@ -22,6 +22,8 @@ public interface IApplicationDbContext
     DbSet<AdvisorAvailability> AdvisorAvailabilities { get; }
     DbSet<Appointment> Appointments { get; }
     DbSet<Document> Documents { get; }
+    DbSet<DocumentCategory> DocumentCategories { get; }
+    DbSet<DocumentCategoryStudent> DocumentCategoryStudents { get; }
     DbSet<Notification> Notifications { get; }
     DbSet<SyncRun> SyncRuns { get; }
     DbSet<StudentInfoForm> StudentInfoForms { get; }

@@ -2,9 +2,10 @@ import { useQuery } from '@tanstack/react-query'
 import { X } from 'lucide-react'
 import { useRef, useState, type FormEvent } from 'react'
 import { UploadAbortedError } from '../../api/client'
-import { documentsApi } from '../../api/documents'
-import type { DocumentItem, DocumentType } from '../../api/types'
+import { documentCategoriesApi, documentsApi, type DocumentListFilter } from '../../api/documents'
+import type { DocumentItem, StudentDocumentCategory } from '../../api/types'
 import { Alert } from '../../components/Alert'
+import { Badge } from '../../components/Badge'
 import { Button } from '../../components/Button'
 import { Card } from '../../components/Card'
 import { Dialog } from '../../components/Dialog'
@@ -19,72 +20,182 @@ import {
   ACCEPT_ATTRIBUTE,
   checkFile,
   DESCRIPTION_MAX,
-  documentTypeLabels,
+  documentLabel,
   fileKindLabel,
   formatFileSize,
+  submissionBadge,
 } from '../../lib/documents'
-import { formatLocalDate } from '../../lib/format'
+import { formatDate, formatLocalDate } from '../../lib/format'
 import { errorText } from '../appointments/useAppointmentMutation'
 import { DocumentFileButtons, DocumentFileName, DocumentStatusCell } from './DocumentParts'
+import { ArchiveTermSelect, DocumentTabs, type DocumentTab } from './DocumentTabs'
 import styles from './Documents.module.css'
 import { useDocumentMutation } from './useDocumentMutation'
 
 const PAGE_SIZE = 10
-const typeOptions = (Object.keys(documentTypeLabels) as DocumentType[]).map((t) => ({ value: t, label: documentTypeLabels[t] }))
+const OTHER = 'Other'
+
+/** Yükleme formundaki seçim: "cat:12" (kategori) ya da "Other" (Diğer). */
+function categoryChoice(id: number): string {
+  return `cat:${id}`
+}
 
 /**
- * Öğrencinin belge ekranı (tasarım: "14 · Belge yükleme (öğrenci).png", rapor Senaryo 4).
- * Dosya türü ve boyutu burada ön kontrol edilir; asıl denetim (dosya imzası dahil) sunucudadır.
+ * Öğrencinin belge ekranı (tasarım: "14 · Belge yükleme (öğrenci).png", rapor Senaryo 4, 8.6).
+ * Danışmanın açtığı kategoriler üstte; belge açık bir kategoriye ya da "Diğer"e yüklenir. Geçmiş dönemlerin işi bitmiş
+ * belgeleri "Arşiv" sekmesindedir. Dosya türü ve boyutu burada ön kontrol edilir; asıl denetim sunucudadır.
  */
 export function StudentDocumentsPage() {
   const [page, setPage] = useState(1)
+  const [tab, setTab] = useState<DocumentTab>('current')
+  const [archiveTerm, setArchiveTerm] = useState('')
   const [replacing, setReplacing] = useState<DocumentItem | null>(null)
-  const query = useQuery({ queryKey: ['documents', 'All', page], queryFn: () => documentsApi.list('All', page, PAGE_SIZE) })
+  const [choice, setChoice] = useState<string | null>(null)
+  const categories = useQuery({ queryKey: ['document-categories', 'student'], queryFn: documentCategoriesApi.forStudent })
+  const [academicYear, season] = archiveTerm.split('|')
+  const filter: DocumentListFilter =
+    tab === 'current' ? { scope: 'Current' } : { scope: 'Archive', academicYear, season: season as DocumentListFilter['season'] }
+  const query = useQuery({
+    queryKey: ['documents', 'All', page, 'mine', filter],
+    queryFn: () => documentsApi.list('All', page, PAGE_SIZE, undefined, filter),
+  })
+  const openCategories = (categories.data ?? []).filter((c) => c.canUpload)
+
+  const scrollTop = () => window.scrollTo({ top: 0, behavior: 'smooth' })
 
   return (
     <>
-      <PageHeader title="Belgelerim" description="Dilekçe, staj ve muafiyet belgelerinizi danışmanınıza buradan iletin." />
+      <PageHeader title="Belgelerim" description="Danışmanınızın istediği belgeleri ve diğer belgelerinizi buradan iletin." />
       {query.isError ? (
         <Alert>{errorText(query.error, 'Belgeler yüklenemedi.')}</Alert>
-      ) : query.isPending ? (
+      ) : query.isPending || categories.isPending ? (
         <Spinner label="Belgeler yükleniyor" />
       ) : (
         <>
+          {categories.isError ? <Alert>{errorText(categories.error, 'Danışmanınızın istediği belgeler yüklenemedi.')}</Alert> : null}
+          {categories.data && categories.data.length > 0 ? (
+            <RequestedDocuments
+              categories={categories.data}
+              onUpload={(category) => {
+                setReplacing(null)
+                setChoice(categoryChoice(category.id))
+                scrollTop()
+              }}
+            />
+          ) : null}
           <UploadCard
-            key={replacing?.id ?? 'new'}
+            key={`${replacing?.id ?? 'new'}-${choice ?? ''}`}
             canUpload={query.data.canUpload}
             maxPending={query.data.maxPending}
+            categories={openCategories}
+            initialChoice={choice}
             replacing={replacing}
-            onDone={() => setReplacing(null)}
-          />
-          <MyDocuments
-            documents={query.data.items}
-            totalCount={query.data.totalCount}
-            page={page}
-            onPageChange={setPage}
-            onReplace={(item) => {
-              setReplacing(item)
-              window.scrollTo({ top: 0, behavior: 'smooth' })
+            onDone={() => {
+              setReplacing(null)
+              setChoice(null)
             }}
           />
+          <div className={styles.sections}>
+            <DocumentTabs
+              value={tab}
+              onChange={(next) => {
+                setTab(next)
+                setPage(1)
+              }}
+            />
+            {tab === 'archive' ? (
+              <ArchiveTermSelect
+                value={archiveTerm}
+                onChange={(value) => {
+                  setArchiveTerm(value)
+                  setPage(1)
+                }}
+              />
+            ) : null}
+            <MyDocuments
+              title={tab === 'current' ? 'Yüklediğim belgeler' : 'Arşivdeki belgelerim'}
+              empty={
+                tab === 'current' ? 'Bu dönem belge yüklemediniz.' : 'Arşivde belge yok. Geçmiş dönemlerin incelenmiş belgeleri burada görünür.'
+              }
+              documents={query.data.items}
+              totalCount={query.data.totalCount}
+              page={page}
+              onPageChange={setPage}
+              onReplace={(item) => {
+                setReplacing(item)
+                setChoice(null)
+                scrollTop()
+              }}
+            />
+          </div>
         </>
       )}
     </>
   )
 }
 
+/** "Danışmanınızın istediği belgeler": açık ve yakında açılacak kategoriler, son gün ve öğrencinin durumu. */
+function RequestedDocuments({
+  categories,
+  onUpload,
+}: {
+  categories: StudentDocumentCategory[]
+  onUpload: (category: StudentDocumentCategory) => void
+}) {
+  return (
+    <Card title="Danışmanınızın istediği belgeler" className={styles.uploadCard}>
+      <ul className={styles.requestList}>
+        {categories.map((category) => {
+          const badge = submissionBadge(category.status)
+          return (
+            <li key={category.id} className={styles.categoryRow}>
+              <div className={styles.categoryMain}>
+                <div className={styles.categoryTitle}>
+                  <span className={styles.fileName}>{category.name}</span>
+                  <Badge tone={badge.tone}>{badge.label}</Badge>
+                </div>
+                <div className={styles.cellNote}>
+                  {category.state === 'Upcoming'
+                    ? `Yükleme ${formatDate(category.opensOn)} tarihinde açılacak · son gün ${formatDate(category.closesOn)}`
+                    : `Son gün: ${formatDate(category.closesOn)}`}
+                  {category.description ? ` · ${category.description}` : ''}
+                </div>
+              </div>
+              {category.canUpload ? (
+                <Button
+                  className={styles.smallButton}
+                  variant={category.status === 'NotSubmitted' ? 'primary' : 'secondary'}
+                  onClick={() => onUpload(category)}
+                  aria-label={`${category.name} belgesini yükle`}
+                >
+                  {category.status === 'NotSubmitted' ? 'Yükle' : 'Yeniden yükle'}
+                </Button>
+              ) : null}
+            </li>
+          )
+        })}
+      </ul>
+    </Card>
+  )
+}
+
 function UploadCard({
   canUpload,
   maxPending,
+  categories,
+  initialChoice,
   replacing,
   onDone,
 }: {
   canUpload: boolean
   maxPending: number
+  /** Şu an yüklemeye açık kategoriler */
+  categories: StudentDocumentCategory[]
+  initialChoice: string | null
   replacing: DocumentItem | null
   onDone: () => void
 }) {
-  const [type, setType] = useState<DocumentType>(replacing?.type ?? 'Internship')
+  const [choice, setChoice] = useState<string>(initialChoice ?? (categories.length > 0 ? categoryChoice(categories[0].id) : OTHER))
   const [description, setDescription] = useState('')
   const [file, setFile] = useState<File | null>(null)
   const [progress, setProgress] = useState(0)
@@ -92,11 +203,26 @@ function UploadCard({
   const [sent, setSent] = useState(false)
   const abortRef = useRef<AbortController | null>(null)
 
+  const choiceOptions = replacing
+    ? [{ value: 'replacing', label: documentLabel(replacing) }]
+    : [
+        ...categories.map((c) => ({ value: categoryChoice(c.id), label: `${c.name} (son gün ${formatDate(c.closesOn)})` })),
+        { value: OTHER, label: 'Diğer (ne olduğunu açıklamaya yazın)' },
+      ]
+  const categoryId = !replacing && choice.startsWith('cat:') ? Number(choice.slice(4)) : null
+  const isOther = replacing ? replacing.type === 'Other' : choice === OTHER
+
   const upload = useDocumentMutation(
     (selected: File) => {
       abortRef.current = new AbortController()
       return documentsApi.upload(
-        { file: selected, type, description: description.trim() || null, replacesDocumentId: replacing?.id ?? null },
+        {
+          file: selected,
+          type: replacing?.type ?? 'Other',
+          categoryId,
+          description: description.trim() || null,
+          replacesDocumentId: replacing?.id ?? null,
+        },
         { onProgress: setProgress, signal: abortRef.current.signal },
       )
     },
@@ -122,7 +248,7 @@ function UploadCard({
     event.preventDefault()
     const next: typeof errors = {}
     if (!file) next.file = 'Göndermek için bir dosya seçin.'
-    if (type === 'Other' && !description.trim()) next.description = '"Diğer" türü için belgenin ne olduğunu yazın.'
+    if (isOther && !description.trim()) next.description = '"Diğer" için belgenin ne olduğunu yazın.'
     setErrors(next)
     if (next.file || next.description || !file) return
     setSent(false)
@@ -139,7 +265,6 @@ function UploadCard({
   }
 
   const uploadError = upload.isError && !(upload.error instanceof UploadAbortedError) ? upload.error : null
-  const isOther = type === 'Other'
 
   return (
     <Card title={replacing ? 'Düzeltilmiş sürümü yükle' : 'Yeni belge yükle'} className={styles.uploadCard}>
@@ -161,18 +286,18 @@ function UploadCard({
 
         <div className={styles.formRow}>
           <Select
-            label="Belge türü"
-            options={typeOptions}
-            value={type}
+            label="Belge"
+            options={choiceOptions}
+            value={replacing ? 'replacing' : choice}
             disabled={replacing !== null}
             onChange={(e) => {
-              setType(e.target.value as DocumentType)
+              setChoice(e.target.value)
               setErrors((x) => ({ ...x, description: undefined }))
             }}
           />
           <TextField
             label={isOther ? 'Açıklama' : 'Açıklama (isteğe bağlı)'}
-            placeholder="ör. Yaz stajı kabul yazısı"
+            placeholder={isOther ? 'ör. Burs başvuru formu' : 'ör. İmzalı sürüm'}
             required={isOther}
             maxLength={DESCRIPTION_MAX}
             value={description}
@@ -238,12 +363,16 @@ function UploadCard({
 }
 
 function MyDocuments({
+  title,
+  empty,
   documents,
   totalCount,
   page,
   onPageChange,
   onReplace,
 }: {
+  title: string
+  empty: string
   documents: DocumentItem[]
   totalCount: number
   page: number
@@ -252,9 +381,9 @@ function MyDocuments({
 }) {
   const [deleting, setDeleting] = useState<DocumentItem | null>(null)
   return (
-    <Card title="Yüklediğim belgeler">
+    <Card title={title}>
       {documents.length === 0 ? (
-        <p className={styles.empty}>Henüz belge yüklemediniz.</p>
+        <p className={styles.empty}>{empty}</p>
       ) : (
         <>
           <div className={tableStyles.scroll}>
@@ -262,7 +391,7 @@ function MyDocuments({
               <thead>
                 <tr>
                   <th scope="col">Dosya</th>
-                  <th scope="col">Tür</th>
+                  <th scope="col">Belge</th>
                   <th scope="col">Yükleme tarihi</th>
                   <th scope="col">Durum</th>
                   <th scope="col">
@@ -276,7 +405,7 @@ function MyDocuments({
                     <td className={styles.fileColumn}>
                       <DocumentFileName item={item} />
                     </td>
-                    <td>{documentTypeLabels[item.type]}</td>
+                    <td>{documentLabel(item)}</td>
                     <td className={styles.nowrap}>{formatLocalDate(item.uploadedAt)}</td>
                     <td className={styles.statusColumn}>
                       <DocumentStatusCell item={item} />

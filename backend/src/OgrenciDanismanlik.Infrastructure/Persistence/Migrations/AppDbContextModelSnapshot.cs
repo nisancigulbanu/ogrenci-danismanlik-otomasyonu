@@ -586,6 +586,9 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");
 
+                    b.Property<int?>("DocumentCategoryId")
+                        .HasColumnType("int");
+
                     b.Property<string>("OriginalFileName")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -636,6 +639,8 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("DocumentCategoryId");
+
                     b.HasIndex("ReplacesDocumentId")
                         .IsUnique()
                         .HasDatabaseName("UX_Documents_Replaces")
@@ -652,10 +657,72 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
 
                     b.ToTable("Documents", t =>
                         {
+                            t.HasCheckConstraint("CK_Documents_Category", "([Type] = 'Category' AND [DocumentCategoryId] IS NOT NULL) OR ([Type] <> 'Category' AND [DocumentCategoryId] IS NULL)");
+
                             t.HasCheckConstraint("CK_Documents_Review", "([Status] = 'Pending' AND [ReviewedAt] IS NULL) OR ([Status] <> 'Pending' AND [ReviewedAt] IS NOT NULL)");
 
                             t.HasCheckConstraint("CK_Documents_Size", "[SizeBytes] > 0");
                         });
+                });
+
+            modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.DocumentCategory", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AdvisorId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("ClosedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateOnly>("ClosesOn")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateOnly>("OpensOn")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AdvisorId", "ClosesOn");
+
+                    b.ToTable("DocumentCategories", t =>
+                        {
+                            t.HasCheckConstraint("CK_DocumentCategories_Dates", "[ClosesOn] >= [OpensOn]");
+                        });
+                });
+
+            modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.DocumentCategoryStudent", b =>
+                {
+                    b.Property<int>("DocumentCategoryId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("AddedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("DocumentCategoryId", "StudentId");
+
+                    b.HasIndex("StudentId");
+
+                    b.ToTable("DocumentCategoryStudents");
                 });
 
             modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.MeetingNote", b =>
@@ -1817,6 +1884,11 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.Document", b =>
                 {
+                    b.HasOne("OgrenciDanismanlik.Domain.Entities.DocumentCategory", "DocumentCategory")
+                        .WithMany()
+                        .HasForeignKey("DocumentCategoryId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("OgrenciDanismanlik.Domain.Entities.Document", "ReplacesDocument")
                         .WithMany()
                         .HasForeignKey("ReplacesDocumentId")
@@ -1833,9 +1905,41 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.Navigation("DocumentCategory");
+
                     b.Navigation("ReplacesDocument");
 
                     b.Navigation("ReviewedByAdvisor");
+
+                    b.Navigation("Student");
+                });
+
+            modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.DocumentCategory", b =>
+                {
+                    b.HasOne("OgrenciDanismanlik.Domain.Entities.Advisor", "Advisor")
+                        .WithMany()
+                        .HasForeignKey("AdvisorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Advisor");
+                });
+
+            modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.DocumentCategoryStudent", b =>
+                {
+                    b.HasOne("OgrenciDanismanlik.Domain.Entities.DocumentCategory", "DocumentCategory")
+                        .WithMany("Students")
+                        .HasForeignKey("DocumentCategoryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("OgrenciDanismanlik.Domain.Entities.Student", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("DocumentCategory");
 
                     b.Navigation("Student");
                 });
@@ -2008,6 +2112,11 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                 {
                     b.Navigation("Advisors");
 
+                    b.Navigation("Students");
+                });
+
+            modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.DocumentCategory", b =>
+                {
                     b.Navigation("Students");
                 });
 

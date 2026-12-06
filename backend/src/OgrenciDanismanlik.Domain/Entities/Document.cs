@@ -17,6 +17,9 @@ public class Document : IAuditedEntity
 
     public DocumentType Type { get; set; }
 
+    /// <summary>Danışmanın açtığı kategoriye yüklendiyse (Type = Category) o kategori (8.6).</summary>
+    public int? DocumentCategoryId { get; set; }
+
     // Serbest metinler ve dosya adı kişisel bilgi içerebilir; audit log'a içerikleri yazılmaz
     [AuditMasked]
     public string? Description { get; set; }
@@ -49,4 +52,5 @@ public class Document : IAuditedEntity
     public Student Student { get; set; } = null!;
     public Document? ReplacesDocument { get; set; }
     public Advisor? ReviewedByAdvisor { get; set; }
+    public DocumentCategory? DocumentCategory { get; set; }
 }

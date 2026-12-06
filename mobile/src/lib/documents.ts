@@ -1,12 +1,22 @@
 // Web'deki web/src/lib/documents.ts dosyasının kopyası (mobilde kullanılan kısım). Biri değişirse diğeri de güncellenir.
-import type { DocumentItem, DocumentType } from '../api/types'
+import type { CategorySubmissionStatus, DocumentCategoryState, DocumentItem, DocumentType } from '../api/types'
+import { formatDate } from './format'
 
+/** Tür adları. Staj / Dilekçe / Ders muafiyeti yalnızca eski belgelerde görünür; yeni yükleme kategori ya da "Diğer" (8.6). */
 export const documentTypeLabels: Record<DocumentType, string> = {
   Internship: 'Staj belgesi',
   Petition: 'Dilekçe',
   CourseExemption: 'Ders muafiyet talebi',
   Other: 'Diğer',
+  Category: 'Belge',
 }
+
+/** Listede görünen belge adı: kategoriye yüklendiyse kategorinin adı, değilse türü. */
+export function documentLabel(item: Pick<DocumentItem, 'type' | 'categoryName'>): string {
+  return item.type === 'Category' && item.categoryName ? item.categoryName : documentTypeLabels[item.type]
+}
+
+export const CATEGORY_NAME_MAX = 100
 
 /** Sunucuyla aynı sınırlar (asıl denetim sunucuda; burada kullanıcıya hızlı geri bildirim için). */
 export const MAX_FILE_BYTES = 10 * 1024 * 1024
@@ -41,6 +51,37 @@ export function checkFile(file: { name: string; size: number }): string | null {
 export interface DocumentBadge {
   label: string
   tone: 'warning' | 'success' | 'neutral' | 'info'
+}
+
+/** Kategori durumu rozeti (metinle birlikte). */
+export function categoryStateBadge(state: DocumentCategoryState): DocumentBadge {
+  switch (state) {
+    case 'Open':
+      return { label: 'Açık', tone: 'success' }
+    case 'Upcoming':
+      return { label: 'Yakında', tone: 'info' }
+    case 'Closed':
+      return { label: 'Kapandı', tone: 'neutral' }
+  }
+}
+
+/** Öğrencinin kategorideki durumu; yüklemedi turuncu (danışmanın takip edeceği). */
+export function submissionBadge(status: CategorySubmissionStatus): DocumentBadge {
+  switch (status) {
+    case 'NotSubmitted':
+      return { label: 'Yüklemedi', tone: 'warning' }
+    case 'Pending':
+      return { label: 'Bekliyor', tone: 'neutral' }
+    case 'Reviewed':
+      return { label: 'İncelendi', tone: 'success' }
+    case 'CorrectionRequested':
+      return { label: 'Düzeltme istendi', tone: 'warning' }
+  }
+}
+
+/** "1 Haz 2027 – 30 Eyl 2027" ya da tek günse "1 Haz 2027" */
+export function categoryDateRange(opensOn: string, closesOn: string): string {
+  return opensOn === closesOn ? formatDate(opensOn) : `${formatDate(opensOn)} – ${formatDate(closesOn)}`
 }
 
 /** Durum rozeti; yeşil = incelendi, turuncu = düzeltme istendi. Anlam her zaman metinle de verilir. */

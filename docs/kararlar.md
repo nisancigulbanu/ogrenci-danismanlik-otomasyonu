@@ -1299,6 +1299,36 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
   - Danışman, öğrenci ve sistem yöneticisi bu uçlara erişemez (403).
 - **Neden:** Hoca bölüm başkanının dönemin görüşme saatlerini görmesini ve çıktısını alabilmesini istedi. Ekran, çıktıdan önce eksik programı fark etmeyi sağlar. Öğrenci verisi içermez, yine de dışa aktarma diğer çıktılar gibi kayda geçer.
 
+### K-168 · Belge kategorisini danışman açar; tarih aralığı ve seçilen öğrenciler
+
+- **Karar:** Danışman istediği belge için kategori açar (`DocumentCategories`). Kategorinin açılış ve son günü olur (dahil, en fazla bir yıl) ve kategori seçilen öğrencilere açılır (`DocumentCategoryStudents`). Kategori danışmana aittir ve yalnızca sahibi yönetir.
+  - Öğrenci olarak yalnızca danışmanın aktif öğrencileri eklenir.
+  - Belgesi olan kategori silinmez, yalnızca kapatılır; kapatılmış kategori düzenlenmez.
+  - Öğrenci yalnızca şu anki aktif danışmanının ona açtığı kategorileri görür. Danışman değişince eski kategoriler görünmez; yüklenmiş belgeler kategori adıyla kalır.
+  - Öğrenciye açık olmayan kategoriye yükleme 404 döner (varlığı sızmaz).
+  - Kapanmış kategoriye yeni belge yüklenmez, ama istenen düzeltme gönderilebilir.
+- **Neden:** Hoca belgelerin kategorilere ayrılmasını ve belli tarihlerde açık olmasını istedi. Hangi belgenin kimden isteneceğini danışman bilir (kullanıcı kararı). Seçilen öğrenciler sayesinde "staj defteri yalnızca 4. sınıflardan" gibi istekler yapılabilir. Silme yerine kapatma, yüklenmiş belgelerin bağını korur.
+
+### K-169 · Hazır türlerden yalnızca "Diğer" kalır; eski türler yalnızca görünür
+
+- **Karar:** Yeni yükleme ya bir kategoriye (`DocumentType.Category` + `DocumentCategoryId`) ya da "Diğer"e (açıklama zorunlu) yapılır. Staj / Dilekçe / Ders muafiyeti türleri enum'da kalır, eski belgeler bu adlarla görünür, ama yeni yüklemede 400 döner. Kategori ile tür tutarlılığını kontrol kuralı korur (`CK_Documents_Category`). Listelerde ve bildirimlerde "Belge" sütunu kategori adını gösterir.
+- **Neden:** Sabit türler bölümün gerçek ihtiyacına uymuyordu; kategoriler bunların yerini alır (kullanıcı kararı). Eski kayıtları taşımak gerekmez, eski türler kayıtlarda olduğu gibi kalır.
+
+### K-170 · Kategori açılınca seçilen öğrencilere sistem içi bildirim
+
+- **Karar:** Kategori açılınca seçilen öğrencilere `DocumentRequested` bildirimi gider. Metin: "Danışmanınız "X" belgesini istiyor · Son gün: …"; açılış ileri bir gündeyse açılış tarihi de yazar. Düzenlemede yalnızca yeni eklenen öğrencilere gider. Bildirim kategoriyle aynı `SaveChanges` içinde yazılır.
+- **Neden:** Öğrencinin belge istendiğini fark etmesi gerekir (kullanıcı kararı). Var olan öğrencilere her düzenlemede yeniden bildirim gitmesi gürültü olurdu. E-posta 8.7'de ele alınacak.
+
+### K-171 · Dönem sonu arşivi otomatik: işi bitmiş geçmiş dönem belgeleri
+
+- **Karar:** Ayrı bir arşivleme işlemi yoktur. Belgenin dönemi yüklendiği günün dönemidir (K-165 kuralı). Bu dönemden önce yüklenmiş ve işi bitmiş belge (incelendi ya da düzeltmesi gönderildi) arşivdedir.
+  - Bekleyen ve düzeltme beklenen belgeler iş bitene kadar "Bu dönem"de kalır.
+  - Web'de "Bu dönem" / "Arşiv" sekmeleri var; arşivde dönem seçilir ve belgeler salt okunurdur.
+  - Mobil yalnızca bu dönemi gösterir.
+  - `GET /api/documents` için varsayılan kapsam `All`; öğrenci detayı ve eski istemciler değişmez.
+  - Migration'ın geri alınması kategori belgelerini "Diğer"e çevirir ve kategori adını açıklamaya yazar.
+- **Neden:** Dönem sonunda listenin kendiliğinden temizlenmesi istendi (kullanıcı kararı). Hesaplanan arşiv, zamanlanmış bir iş ve ek bir sütun gerektirmez. Bitmemiş işin arşive düşmesi ise danışmanın onu kaçırmasına yol açardı.
+
 ---
 
 ## Sonraki adımlara bırakılanlar
@@ -1308,7 +1338,8 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 | Müsaitlikte belirli bir günü kapatma (izin, toplantı) | ileride |
 | Demo randevu verisi sahte OBİS servisinde oluşmuyor: `DemoAppointmentSeeder` danışmanı `ayse.kaya@` önekiyle arıyor, servis `akaya@` üretiyor; `tools/kabul-testi/api.py` de eski demo şifresini kullanıyor (8.5 duman testinde görüldü) | ileride |
 | E-posta ile bildirim | ileride |
-| Belgelerde virüs taraması, saklama süresi ve arşivleme | ileride |
+| Belgelerde virüs taraması ve saklama süresi (arşiv 8.6'da) | ileride |
+| Belge kategorisinin son günü yaklaşınca hatırlatma; mobilde belge arşivi | ileride |
 | Gerçek OBİS bağlantısı: Bilgi İşlem erişimi gelince `HttpObisDataSource`'un adresi/sözleşmesi uyarlanır ya da yeni bir `IObisDataSource` yazılır (`Obis:Source`) | ileride |
 | Web'de fotoğraf kırpma; mobil kamera akışının emülatörde denenmesi (5.6) | ileride |
 | Burs satırında düzenleme (şimdilik sil + yeniden ekle) | ileride |
