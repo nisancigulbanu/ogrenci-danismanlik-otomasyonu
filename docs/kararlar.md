@@ -1210,6 +1210,40 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
   - Excel'e "Form durumu" ve "Form doluluğu (%)" sütunları eklendi.
 - **Neden:** Taslağın gelmesiyle "doldurmuş" belirsizleşti (taslak doldurulmuş mu sayılır?). Üç durum hocanın görmek istediği bilgiyi, yani kimin ne kadar doldurduğunu doğrudan verir.
 
+## Aşama 8.3: Dinamik (özel) filtre
+
+### K-157 · Özel filtre izinli alan listesiyle; sütun adı istekten gelmez
+
+- **Karar:** Hocanın "veritabanındaki bütün alanlara göre" filtre isteği, anlamlı her alanı içeren sunucu tarafı bir katalogla karşılanır (`StudentFilterCatalog`, 57 alan, 6 grup). Her alanın sorgulanma biçimi (öğrenci sütunu, gönderilmiş form, sayım, hesap) sunucuda tanımlıdır. Değer, alanın kendi türünde (sayı, tarih, evet/hayır, enum, il) sorguya girer.
+  - T.C. no, telefon, e-posta, adres, ad-soyad ve serbest açıklama metinleri katalogda yoktur.
+  - Sağlık alanları yalnızca evet/hayır ve oran olarak vardır (kullanıcı kararı).
+  - Web ve mobil alan listesini, işlem adlarını, seçenekleri ve sınırları sunucudan alır (`GET /api/students/filter-fields`).
+- **Neden:** Sütun adını istekten alıp sorgu kurmak, yetkisiz veriye ve sorgu hilelerine kapı açar. Ayrıca kişisel verinin (KVKK) hangi alanlarla aranabileceğini denetlenemez hale getirir. Katalog yeni alanı tek satırla eklemeye izin verir; listenin web ve mobilde tekrarlanmasını da önler (K-154 ile aynı gerekçe).
+
+### K-158 · Koşul biçimi "alan:işlem:değer", VE ile, en fazla 10
+
+- **Karar:** Koşullar API'de `c=alan:işlem:değer` olarak tekrarlanır (ör. `gpa:gt:3.30`, `birthProvince:in:42,6`, `age:between:20..25`, `housing:empty`).
+  - Hepsi sağlanmalıdır (VE); hazır filtrelerle birlikte çalışır.
+  - En fazla 10 koşul verilebilir. Tek bir hatalı koşul tüm isteği Türkçe mesajla reddeder (400).
+  - Web adres çubuğunda aynı metni `k` anahtarıyla tutar. Bağlantı paylaşılabilir ve yer imine eklenebilir; kayıtlı filtre tablosu yok (kullanıcı kararı).
+- **Neden:** Metin biçimi adres çubuğunda okunur, işlem kaydına olduğu gibi yazılır ve Excel isteğine aynen gider. VE, hazır filtrelerin mantığıyla aynıdır; VEYA desteği listenin neden o öğrencileri gösterdiğini anlamayı zorlaştırırdı (kullanıcı kararı). 10 sınırı, sorgunun büyümesini engeller ve pratikte yeterlidir.
+
+### K-159 · Form koşulları yalnızca gönderilmiş formda; "cevaplanmamış" taslağı da görür
+
+- **Karar:** Bilgi formu alanlarındaki koşullar yalnızca gönderilmiş formda aranır (K-155). Formu olmayan ya da taslaktaki öğrenci, "≠" ve "şunlardan biri değil" dahil hiçbir form koşuluna girmez. İstisnalar:
+  - "cevaplanmamış" işlemi taslağı da görür: taslakta doldurulmuş alan cevaplanmış sayılır, formu olmayan öğrenci cevaplanmamıştır;
+  - form durumu ve doluluk alanları taslağı da görür;
+  - KYK "hayır" yalnızca formunu göndermiş öğrencide geçerlidir.
+- **Neden:** Beyan edilmemiş bilgiyle süzmek, danışmanı yanlış sonuca götürür; "≠ Konya" listesine formu hiç olmayan öğrencinin girmesi buna örnektir. "Cevaplanmamış" ise eksik bilgiyi bulmak içindir; taslakta yazılmış bir alan eksik değildir.
+
+### K-160 · Hesaplanan alanlar: yaş, kişi başı gelir SQL'de; puan ve doluluk bellekte
+
+- **Karar:** Yaş saklanmaz.
+  - SQL'de doğum tarihi karşılaştırmasına çevrilir. Bugünün tarihi İstanbul'a göre alınır (`IAppClock`). Yaş ≥ n ⇔ doğum ≤ bugün − n yıl.
+  - Kişi başı gelir (gelir ÷ hane) ve okuyan kardeş sayısı da SQL'de hesaplanır.
+  - Burs puanı, yemek bursu ihtiyacı ve form doluluğu saklanmadığı için, diğer koşullardan sonra kalan adaylarda tek hesap noktasında bellekte hesaplanıp süzülür (5.8'deki puan filtresiyle aynı yol).
+- **Neden:** Saklanan yaş her gün eskirdi. Doğum tarihine çevirmek, sorgunun veritabanında kalmasını ve sayfalamanın doğru çalışmasını sağlar. Puan ve doluluk tek noktada hesaplanır (K-134, K-154); kopyası saklanırsa ayar ya da form değişince tutarsız olurdu.
+
 ---
 
 ## Sonraki adımlara bırakılanlar

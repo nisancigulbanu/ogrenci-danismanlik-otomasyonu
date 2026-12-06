@@ -55,6 +55,8 @@ export type StudentListItem = Schemas['StudentListItem']
 export type StudentPage = Schemas['PagedResultOfStudentListItem']
 export type StudentDetail = Schemas['StudentDetail']
 export type TermResult = Schemas['TermResultItem']
+export type StudentFilterCatalog = Schemas['StudentFilterCatalogResponse']
+export type FilterField = Schemas['FilterFieldInfo']
 
 export type InfoFormFields = Schemas['InfoFormFields']
 export type InfoFormRequest = Schemas['InfoFormRequest']

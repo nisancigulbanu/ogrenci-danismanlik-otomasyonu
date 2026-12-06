@@ -6,6 +6,7 @@ using OgrenciDanismanlik.Application.Common;
 using OgrenciDanismanlik.Application.InfoForms;
 using OgrenciDanismanlik.Application.Scholarships;
 using OgrenciDanismanlik.Application.Settings;
+using OgrenciDanismanlik.Application.Students.Filters;
 using OgrenciDanismanlik.Application.Terms;
 using OgrenciDanismanlik.Domain;
 using OgrenciDanismanlik.Domain.Entities;
@@ -29,7 +30,8 @@ public class StudentQueryService(
     ICurrentUser currentUser,
     IAuditLogger audit,
     ITermCalendar termCalendar,
-    IScholarshipScoreCalculator scoreCalculator) : IStudentQueryService
+    IScholarshipScoreCalculator scoreCalculator,
+    IAppClock clock) : IStudentQueryService
 {
     /// <summary>Türkçe harfler için (ı/I, i/İ eşleşmesi; Ç, Ş, Ü sıralaması) sorguda kullanılan karşılaştırma kuralı.</summary>
     internal const string TurkishCollation = "Turkish_CI_AS";
@@ -186,6 +188,11 @@ public class StudentQueryService(
         {
             return Filtered.Fail(ServiceError.Validation, "Burs puanı 0 ile 100 arasında olmalıdır.");
         }
+        var (conditions, conditionError) = StudentFilterCatalog.Parse(query.Conditions);
+        if (conditionError is not null)
+        {
+            return Filtered.Fail(ServiceError.Validation, conditionError);
+        }
         var scholarshipFilter = query.Scholarship?.Trim().ToLowerInvariant();
         if (scholarshipFilter is not (null or "" or "any" or "none" or "kyk"))
         {
@@ -304,6 +311,33 @@ public class StudentQueryService(
             default:
                 return Filtered.Fail(ServiceError.Validation,
                     $"Geçersiz durum: '{query.Status}'. Kullanılabilir değerler: attention, normal.");
+        }
+
+        // Özel filtre (8.3): SQL'e çevrilebilen koşullar veritabanında; hepsi sağlanmalı (VE)
+        var today = clock.Today;
+        foreach (var condition in conditions.Where(c => StudentFilterCatalog.ComputedOf(c) is null))
+        {
+            students = StudentFilterCatalog.Apply(students, condition, db, today);
+        }
+
+        // Burs puanı ve form doluluğu saklanmaz: kalan öğrencilerde tek hesap noktasında hesaplanıp süzülür (en sona
+        // bırakılır ki aday az olsun)
+        var computed = conditions.Where(c => StudentFilterCatalog.ComputedOf(c) is not null).ToList();
+        if (computed.Count > 0)
+        {
+            var candidateIds = await students.Select(s => s.Id).ToListAsync(cancellationToken);
+            var needsScore = computed.Any(c => StudentFilterCatalog.ComputedOf(c) != StudentFilterCatalog.ComputedValue.FormPercent);
+            var scores = needsScore ? await scoreCalculator.CalculateAsync(candidateIds, cancellationToken) : null;
+            var progress = computed.Any(c => StudentFilterCatalog.ComputedOf(c) == StudentFilterCatalog.ComputedValue.FormPercent)
+                ? await LoadFormProgressAsync(candidateIds, cancellationToken)
+                : null;
+            var matching = candidateIds.Where(id => computed.All(c => StudentFilterCatalog.Matches(c, StudentFilterCatalog.ComputedOf(c) switch
+            {
+                StudentFilterCatalog.ComputedValue.ScholarshipScore => scores![id].Total,
+                StudentFilterCatalog.ComputedValue.NeedsMealScholarship => scores![id].NeedsMealScholarship,
+                _ => progress![id].Percent
+            }))).ToList();
+            students = students.Where(s => matching.Contains(s.Id));
         }
 
         // Burs puanı saklanmaz: kalan öğrencilerin puanı tek hesap noktasında hesaplanıp süzülür
@@ -431,6 +465,8 @@ public class StudentQueryService(
         Add("burs", q.Scholarship);
         Add("puanMin", q.ScoreMin);
         Add("yemekBursu", q.NeedsMealScholarship);
+        // Özel koşullar sorgudaki haliyle (alan:işlem:değer); aranan ölçüttür, öğrencinin form değeri değildir
+        Add("kosullar", q.Conditions.Count == 0 ? null : string.Join("; ", q.Conditions));
         return parts.Count == 0 ? "yok" : string.Join(", ", parts);
     }
 

@@ -102,3 +102,115 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Özel (dinamik) filtre (8.3): hazır filtrelerin altında, tam genişlikte */
+.custom {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.customHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.customTitle {
+  font-size: var(--font-size-lg);
+  font-weight: 600;
+}
+
+.customHint {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--text-muted);
+}
+
+.customActions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.custom .chips {
+  margin: 0;
+}
+
+/* Koşul etiketi: metne tıklayınca düzenlenir, × kaldırır */
+.conditionChip {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--primary);
+  border-radius: 999px;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.conditionText,
+.conditionRemove {
+  display: inline-flex;
+  align-items: center;
+  border: 0;
+  background: none;
+  color: var(--primary);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.conditionText {
+  padding: 4px 4px 4px 12px;
+}
+
+.conditionRemove {
+  padding: 4px 10px 4px 6px;
+}
+
+.conditionForm {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.obsNote {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: -8px 0 0;
+  font-size: var(--font-size-sm);
+  color: var(--text-muted);
+}
+
+.betweenRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.choiceBox {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.choiceList {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 16px;
+  max-height: 240px;
+  overflow-y: auto;
+  padding: 4px 0;
+}
+
+.conditionButtons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}

@@ -2531,10 +2531,12 @@ export interface paths {
                     Scholarship?: string;
                     ScoreMin?: number;
                     NeedsMealScholarship?: boolean;
+                    Conditions?: string[];
                     HasCounselingFilters?: boolean;
                     Sort?: string;
                     Page?: number;
                     PageSize?: number;
+                    c?: string[];
                 };
                 header?: never;
                 path?: never;
@@ -2590,10 +2592,12 @@ export interface paths {
                     Scholarship?: string;
                     ScoreMin?: number;
                     NeedsMealScholarship?: boolean;
+                    Conditions?: string[];
                     HasCounselingFilters?: boolean;
                     Sort?: string;
                     Page?: number;
                     PageSize?: number;
+                    c?: string[];
                 };
                 header?: never;
                 path?: never;
@@ -2610,6 +2614,43 @@ export interface paths {
                         "text/plain": components["schemas"]["PagedResultOfStudentListItem"];
                         "application/json": components["schemas"]["PagedResultOfStudentListItem"];
                         "text/json": components["schemas"]["PagedResultOfStudentListItem"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/students/filter-fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["StudentFilterCatalogResponse"];
+                        "application/json": components["schemas"]["StudentFilterCatalogResponse"];
+                        "text/json": components["schemas"]["StudentFilterCatalogResponse"];
                     };
                 };
             };
@@ -3104,6 +3145,32 @@ export interface components {
             lastModified?: null | string;
             entityTag?: null | components["schemas"]["EntityTagHeaderValue"];
             enableRangeProcessing?: boolean;
+        };
+        FilterFieldInfo: {
+            key: string;
+            label: string;
+            group: string;
+            isObis: boolean;
+            type: components["schemas"]["FilterFieldType"];
+            operators: string[];
+            options: null | components["schemas"]["FilterOption"][];
+            /** Format: double */
+            min: null | number;
+            /** Format: double */
+            max: null | number;
+            /** Format: int32 */
+            decimals: number;
+            unit: null | string;
+        };
+        /** @enum {unknown} */
+        FilterFieldType: "Number" | "Date" | "Boolean" | "Choice";
+        FilterOperatorInfo: {
+            key: string;
+            label: string;
+        };
+        FilterOption: {
+            value: string;
+            label: string;
         };
         FollowUpInfo: {
             /** Format: int32 */
@@ -3721,6 +3788,12 @@ export interface components {
         };
         /** @enum {unknown} */
         StudentEmployment: "None" | "PartTime" | "FullTimeInsured" | null;
+        StudentFilterCatalogResponse: {
+            fields: components["schemas"]["FilterFieldInfo"][];
+            operators: components["schemas"]["FilterOperatorInfo"][];
+            /** Format: int32 */
+            maxConditions: number;
+        };
         /** @enum {unknown} */
         StudentHousing: "WithFamily" | "KykDormitory" | "PrivateDormitory" | "StudentHouse" | "Other" | null;
         StudentListItem: {

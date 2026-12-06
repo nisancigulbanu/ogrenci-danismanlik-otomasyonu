@@ -12,6 +12,7 @@ import { Badge } from '../../components/Badge'
 import { Button } from '../../components/Button'
 import { Checkbox } from '../../components/Checkbox'
 import { TextField } from '../../components/TextField'
+import { conditionParam } from '../../lib/customFilter'
 import { saveBlob } from '../../lib/documents'
 import {
   activeFilterChips,
@@ -25,6 +26,7 @@ import {
 } from '../../lib/studentFilters'
 import { errorText } from '../appointments/useAppointmentMutation'
 import { FormStatusBadge } from '../infoForm/FormProgress'
+import { CustomFilter } from './CustomFilter'
 import { PageHeader } from '../../components/PageHeader'
 import { Pagination } from '../../components/Pagination'
 import { SearchInput } from '../../components/SearchInput'
@@ -127,6 +129,21 @@ export function StudentListPage({ mode }: { mode: 'advisor' | 'department' }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- yalnızca gecikmeli arama metni değişince
   }, [debouncedSearch])
 
+  // Özel filtre koşulları (8.3): adres çubuğunda "k" anahtarıyla tekrarlanır
+  const conditions = searchParams.getAll(conditionParam)
+  const setConditions = (next: string[]) => {
+    setSearchParams(
+      (current) => {
+        const params = new URLSearchParams(current)
+        params.delete(conditionParam)
+        for (const c of next) params.append(conditionParam, c)
+        params.delete('sayfa')
+        return params
+      },
+      { replace: true },
+    )
+  }
+
   const range = gpaRanges[gpaRange]
   const advanced = advancedParams(searchParams)
   // Danışman filtresi yalnızca bölüm başkanında (danışman zaten yalnızca kendi öğrencilerini görür)
@@ -142,6 +159,7 @@ export function StudentListPage({ mode }: { mode: 'advisor' | 'department' }) {
     status: followUpFilters[followUpKey].value,
     obisStatus: obisStatusFilters[obisStatusKey].value,
     canGraduate: canGraduateFilters[canGraduateKey].value,
+    conditions: conditions.length > 0 ? conditions : undefined,
     page,
     pageSize: PAGE_SIZE,
   }
@@ -155,7 +173,7 @@ export function StudentListPage({ mode }: { mode: 'advisor' | 'department' }) {
   const description =
     total === undefined ? undefined : isAdvisor ? `Danışmanlığınızdaki ${total} öğrenci` : `Bölümünüzdeki ${total} öğrenci`
   const hasAdvanced = advancedKeys.some((key) => searchParams.get(key)) || (!isAdvisor && Boolean(searchParams.get('danisman')))
-  const filtered = Boolean(params.search || params.classYear || gpaRange || followUpKey || obisStatusKey || canGraduateKey || hasAdvanced)
+  const filtered = Boolean(params.search || params.classYear || gpaRange || followUpKey || obisStatusKey || canGraduateKey || hasAdvanced || conditions.length > 0)
   const [showMore, setShowMore] = useState(hasAdvanced)
 
   // İl ve danışman adları (filtre seçenekleri ve etiketler için); danışman listesi yalnızca bölüm başkanında
@@ -304,6 +322,8 @@ export function StudentListPage({ mode }: { mode: 'advisor' | 'department' }) {
             </div>
           </div>
         ) : null}
+
+        <CustomFilter conditions={conditions} onChange={setConditions} />
       </section>
 
       {chips.length > 0 ? (

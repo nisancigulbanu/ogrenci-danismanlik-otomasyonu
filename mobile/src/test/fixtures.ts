@@ -1,6 +1,7 @@
 /* Testlerde kullanılan örnek API yanıtları (sahte veri; gerçek öğrenci verisi kullanılmaz). */
 import { emptyForm } from './infoFormFixtures'
 import { noFormScore } from './scoringFixtures'
+import { filterCatalog } from './filterCatalogFixture'
 import type {
   AdvisorDashboard,
   Appointment,
@@ -348,6 +349,8 @@ export function meetingNote(overrides: Partial<MeetingNote> = {}): MeetingNote {
 export const advisorHomeHandlers: Record<string, () => MockResult> = {
   'GET /api/advisor/dashboard': () => ok(advisorDashboard()),
   'GET /api/notifications/summary': () => ok({ unreadCount: 0, pendingAppointmentCount: 1, pendingDocumentCount: 2 }),
+  // Öğrenci listesindeki özel filtrenin alan kataloğu (8.3)
+  'GET /api/students/filter-fields': () => ok(filterCatalog),
 }
 
 /** Öğrenci detayının bölümleri: detay, uyarılar, notlar, randevular, belgeler. */

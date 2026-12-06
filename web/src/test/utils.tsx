@@ -7,6 +7,7 @@ import type { AdvisorDashboard, AuthResponse, InfoFormResponse, StudentDashboard
 import { App } from '../App'
 import { AuthProvider } from '../auth/AuthContext'
 import { defaultScoringSettings, noFormScore } from './scoringFixtures'
+import { filterCatalog } from './filterCatalogFixture'
 
 type Handler = (request: { body: unknown; headers: Record<string, string>; query: URLSearchParams }) => {
   status: number
@@ -41,6 +42,8 @@ export function emptyInfoForm(studentId: number, canEdit: boolean): InfoFormResp
 /** Her testte tanımlanmasına gerek olmayan istekler (üst bardaki dönem rozeti). Test kendi yanıtını verebilir. */
 const defaultHandlers: Record<string, Handler> = {
   'GET /api/terms/current': () => ({ status: 204 }),
+  // Öğrenci listesindeki özel filtrenin alan kataloğu (8.3)
+  'GET /api/students/filter-fields': () => ({ status: 200, body: filterCatalog }),
   // Giriş ekranındaki OBİS kaynağı seçicisi (7.2) yalnızca geliştirmede vardır; testlerde yok sayılır
   'GET /api/dev/obis-source': () => ({ status: 404 }),
   // Üst bardaki zil ve menü rozetleri her sayfada sorulur (3.3)

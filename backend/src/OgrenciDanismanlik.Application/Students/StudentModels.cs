@@ -64,8 +64,17 @@ public class StudentListQuery
     /// <summary>Yemek bursu ihtiyacı olanlar (true) / olmayanlar (false); puanı hesaplanamayanlar dahil edilmez.</summary>
     public bool? NeedsMealScholarship { get; set; }
 
+    /// <summary>
+    /// Özel filtre koşulları (8.3): "alan:işlem:değer" (ör. gpa:gt:3.30), hepsi sağlanmalı (VE). Sorguda "c" parametresiyle
+    /// gelir (controller atar); alanlar ve işlemler StudentFilterCatalog'dadır.
+    /// </summary>
+    public IReadOnlyList<string> Conditions { get; private set; } = [];
+
+    public void SetConditions(IEnumerable<string>? conditions) => Conditions = conditions?.ToList() ?? [];
+
     /// <summary>Bilgi formu ya da burs puanına dayanan bir filtre seçili mi? (Bu filtreler yalnızca danışman ve bölüm yetkilisi içindir.)</summary>
     public bool HasCounselingFilters =>
+        Conditions.Count > 0 ||
         AdvisorId is not null || FormStatus is not null || MartyrOrVeteranRelative is not null || BirthProvinceCode is not null
         || FamilyProvinceCode is not null || ReportedDisability is not null || UnreportedHealthIssue is not null || BloodType is not null
         || !string.IsNullOrWhiteSpace(Scholarship) || ScoreMin is not null || NeedsMealScholarship is not null;

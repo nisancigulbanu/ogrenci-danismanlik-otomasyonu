@@ -1,5 +1,5 @@
 import { apiFetch } from './client'
-import type { BloodType, InfoFormStatus, StudentDetail, StudentPage, StudentStatus } from './types'
+import type { BloodType, InfoFormStatus, StudentDetail, StudentFilterCatalog, StudentPage, StudentStatus } from './types'
 
 export interface StudentListParams {
   search?: string
@@ -23,12 +23,16 @@ export interface StudentListParams {
   scholarship?: 'any' | 'none' | 'kyk'
   scoreMin?: number
   needsMealScholarship?: boolean
+  /** Özel filtre koşulları (8.3): "alan:işlem:değer"; sorguda "c" olarak tekrarlanır, hepsi sağlanmalı */
+  conditions?: string[]
 }
 
 function toQuery(params: StudentListParams): string {
   const query = new URLSearchParams()
   for (const [key, value] of Object.entries(params)) {
-    if (value !== undefined && value !== '') query.set(key, String(value))
+    if (key === 'conditions') {
+      for (const condition of (value as string[] | undefined) ?? []) query.append('c', condition)
+    } else if (value !== undefined && value !== '') query.set(key, String(value))
   }
   const text = query.toString()
   return text ? `?${text}` : ''
@@ -38,4 +42,6 @@ function toQuery(params: StudentListParams): string {
 export const studentsApi = {
   list: (params: StudentListParams) => apiFetch<StudentPage>(`/api/students${toQuery(params)}`),
   detail: (id: number) => apiFetch<StudentDetail>(`/api/students/${id}`),
+  /** Özel filtrenin alan kataloğu (8.3): alanlar, işlemler, seçenekler ve sınırlar sunucudan. */
+  filterFields: () => apiFetch<StudentFilterCatalog>('/api/students/filter-fields'),
 }
