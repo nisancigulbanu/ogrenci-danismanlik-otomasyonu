@@ -61,7 +61,7 @@ describe('ana sayfa metinleri', () => {
       homeSummary({
         proposedCount: 1,
         documentCorrectionCount: 2,
-        nextAppointment: { id: 1, date: '2026-11-25', startTime: '14:00:00', meetingType: 'InPerson', topic: 'Other' },
+        nextAppointment: { id: 1, date: '2026-11-25', startTime: '14:00:00', meetingType: 'InPerson', topic: 'Other', topicTitle: null },
       }),
     ).toBe('Yanıt bekleyen 1 saat öneriniz var · 2 belgeniz için düzeltme istendi · Sıradaki randevunuz Çarşamba 25 Kasım, 14:00')
   })

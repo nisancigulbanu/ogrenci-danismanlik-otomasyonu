@@ -7,6 +7,9 @@ public class MeetingNoteRulesTests
 {
     private static readonly DateOnly Today = new(2026, 11, 18);
 
+    private static MeetingNoteRequest FollowUp() =>
+        Valid() with { RequiresFollowUp = true, FollowUpReason = "GANO düşüşü izlenecek." };
+
     private static MeetingNoteRequest Valid() => new(
         MeetingDate: Today.AddDays(-1),
         MeetingType: MeetingType.InPerson,
@@ -65,9 +68,31 @@ public class MeetingNoteRulesTests
         Assert.Equal("Sonraki görüşme tarihi yalnızca takip işareti konulduğunda girilebilir.",
             MeetingNoteRules.Validate(Valid() with { NextMeetingDate = Today.AddDays(7) }, Today));
         Assert.Equal("Sonraki görüşme tarihi, görüşme tarihinden sonra olmalıdır.",
-            MeetingNoteRules.Validate(Valid() with { RequiresFollowUp = true, NextMeetingDate = meeting }, Today));
-        Assert.Null(MeetingNoteRules.Validate(Valid() with { RequiresFollowUp = true, NextMeetingDate = Today.AddDays(7) }, Today));
-        Assert.Null(MeetingNoteRules.Validate(Valid() with { RequiresFollowUp = true }, Today));   // tarih isteğe bağlı
+            MeetingNoteRules.Validate(FollowUp() with { NextMeetingDate = meeting }, Today));
+        Assert.Null(MeetingNoteRules.Validate(FollowUp() with { NextMeetingDate = Today.AddDays(7) }, Today));
+        Assert.Null(MeetingNoteRules.Validate(FollowUp(), Today));   // tarih isteğe bağlı
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void Follow_up_requires_a_reason(string? reason)
+    {
+        Assert.Equal("Takip nedenini yazın.",
+            MeetingNoteRules.Validate(Valid() with { RequiresFollowUp = true, FollowUpReason = reason }, Today));
+    }
+
+    [Fact]
+    public void Follow_up_reason_has_a_maximum_length_and_is_ignored_without_follow_up()
+    {
+        var max = new string('a', MeetingNoteRules.FollowUpReasonMaxLength);
+        Assert.Null(MeetingNoteRules.Validate(FollowUp() with { FollowUpReason = max }, Today));
+        Assert.Equal($"Takip nedeni en fazla {MeetingNoteRules.FollowUpReasonMaxLength} karakter olabilir.",
+            MeetingNoteRules.Validate(FollowUp() with { FollowUpReason = max + "a" }, Today));
+
+        // Takip işareti yoksa neden denetlenmez; servis kaydederken siler
+        Assert.Null(MeetingNoteRules.Validate(Valid() with { FollowUpReason = max + "a" }, Today));
     }
 
     [Fact]

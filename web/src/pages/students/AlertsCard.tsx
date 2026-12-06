@@ -64,6 +64,8 @@ function AlertList({ data }: { data: StudentAlerts }) {
               {formatDate(data.followUp.meetingDate)} görüşmesinde takip işareti konuldu
               {data.followUp.nextMeetingDate ? ` · sonraki görüşme ${formatDate(data.followUp.nextMeetingDate)}` : ''}
             </p>
+            {/* 8.1: takip nedeni; 8.1'den önce işaretlenmiş notlarda yoktur */}
+            <p className={styles.detail}>Neden: {data.followUp.followUpReason ?? 'Belirtilmemiş'}</p>
           </div>
         </li>
       ) : null}

@@ -61,6 +61,7 @@ function appointment(overrides: Partial<Appointment>): Appointment {
     timeChanged: false,
     meetingType: 'InPerson',
     topic: 'AcademicStatus',
+    topicTitle: null,
     description: null,
     responseNote: null,
     status: 'Approved',
@@ -172,7 +173,52 @@ describe('öğrencinin randevu ekranı', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Talebi gönder' }))
 
     expect(await screen.findByText(/Talebiniz danışmanınıza iletildi/)).toBeInTheDocument()
-    expect(body).toEqual({ date: '2026-10-28', startTime: '14:00:00', meetingType: 'Online', topic: 'Internship', description: 'Staj yeri' })
+    expect(body).toEqual({
+      date: '2026-10-28',
+      startTime: '14:00:00',
+      meetingType: 'Online',
+      topic: 'Internship',
+      topicTitle: null,
+      description: 'Staj yeri',
+    })
+  })
+
+  it('asks for a required title when the topic is "Diğer"', async () => {
+    let body: unknown
+    mockFetch({
+      ...studentSession,
+      'GET /api/appointment-slots': () => ({ status: 200, body: slots }),
+      'GET /api/appointments': () => page([]),
+      'POST /api/appointments': (request) => {
+        body = request.body
+        return { status: 201, body: appointment({ status: 'Pending', effectiveStatus: 'Pending' }) }
+      },
+    })
+
+    renderApp('/randevularim')
+
+    fireEvent.click(await screen.findByRole('button', { name: '14:00' }))
+    expect(screen.queryByLabelText('Konu başlığı')).not.toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Konu'), { target: { value: 'Other' } })
+    const title = screen.getByLabelText('Konu başlığı')
+    expect(title).toBeRequired()
+
+    // Başlıksız gönderilmez
+    fireEvent.click(screen.getByRole('button', { name: 'Talebi gönder' }))
+    expect(await screen.findByText('Konu başlığını yazın.')).toBeInTheDocument()
+    expect(title).toHaveAttribute('aria-invalid', 'true')
+    expect(body).toBeUndefined()
+
+    fireEvent.change(title, { target: { value: '  Çift anadal başvurusu  ' } })
+    expect(screen.queryByText('Konu başlığını yazın.')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Talebi gönder' }))
+
+    expect(await screen.findByText(/Talebiniz danışmanınıza iletildi/)).toBeInTheDocument()
+    expect(body).toMatchObject({ topic: 'Other', topicTitle: 'Çift anadal başvurusu' })
+
+    // Başka konuya dönülünce alan kapanır
+    fireEvent.change(screen.getByLabelText('Konu'), { target: { value: 'Career' } })
+    expect(screen.queryByLabelText('Konu başlığı')).not.toBeInTheDocument()
   })
 
   it('shows server conflict message', async () => {

@@ -44,7 +44,8 @@ internal static class DemoMeetingNoteSeeder
         var today = clock.Today;
 
         MeetingNote Note(int studentId, int daysAgo, MeetingType type, MeetingTopic topic, string summary,
-            string? decision = null, string? nextStep = null, bool shared = false, int? followUpInDays = null) => new()
+            string? decision = null, string? nextStep = null, bool shared = false, int? followUpInDays = null,
+            string? followUpReason = null) => new()
         {
             StudentId = studentId,
             AdvisorId = advisor.Id,
@@ -58,6 +59,7 @@ internal static class DemoMeetingNoteSeeder
             NextStep = nextStep,
             IsSharedWithStudent = shared,
             RequiresFollowUp = followUpInDays is not null,
+            FollowUpReason = followUpInDays is not null ? followUpReason : null,
             NextMeetingDate = followUpInDays is { } days ? today.AddDays(days) : null,
             CreatedAt = now.AddDays(-daysAgo)
         };
@@ -69,7 +71,8 @@ internal static class DemoMeetingNoteSeeder
                 "GANO'nun 2.00 altına düştüğü konuşuldu. Bu dönem Veritabanı ve İşletim Sistemleri derslerine odaklanma kararı alındı.",
                 decision: "Haftalık çalışma planı hazırlanacak.",
                 nextStep: "Çalışma planını bir sonraki görüşmeye getirecek.",
-                shared: true, followUpInDays: 10),
+                shared: true, followUpInDays: 10,
+                followUpReason: "GANO 2.00 altında; çalışma planına uyup uymadığı izlenecek."),
             Note(first, 56, MeetingType.Online, MeetingTopic.CourseSelection,
                 "Üst dönemden ders alma isteği konuşuldu. Önce tekrar edilen Veritabanı dersinin tamamlanması önerildi.",
                 decision: "Ders kaydı buna göre onaylandı.", shared: true),
@@ -85,7 +88,8 @@ internal static class DemoMeetingNoteSeeder
         {
             notes.Add(Note(studentIds[2], 12, MeetingType.InPerson, MeetingTopic.Personal,
                 "Dönem başındaki uyum sorunları konuşuldu; üniversitenin psikolojik danışmanlık birimi hakkında bilgi verildi.",
-                followUpInDays: 14));
+                followUpInDays: 14,
+                followUpReason: "Uyum sorunları; psikolojik danışmanlık birimine gidip gitmediği sorulacak."));
         }
 
         db.MeetingNotes.AddRange(notes);

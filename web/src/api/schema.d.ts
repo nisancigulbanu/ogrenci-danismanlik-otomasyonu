@@ -2758,6 +2758,7 @@ export interface components {
             timeChanged: boolean;
             meetingType: components["schemas"]["MeetingType"];
             topic: components["schemas"]["MeetingTopic"];
+            topicTitle: null | string;
             description: null | string;
             responseNote: null | string;
             status: components["schemas"]["AppointmentStatus"];
@@ -2892,6 +2893,7 @@ export interface components {
             meetingType: components["schemas"]["MeetingType"];
             topic: components["schemas"]["MeetingTopic"];
             description: null | string;
+            topicTitle?: null | string;
         };
         CurrentAssignment: {
             /** Format: int32 */
@@ -2937,6 +2939,7 @@ export interface components {
             startTime: string;
             meetingType: components["schemas"]["MeetingType"];
             topic: components["schemas"]["MeetingTopic"];
+            topicTitle: null | string;
             /** Format: date-time */
             createdAt: string;
         };
@@ -2951,6 +2954,7 @@ export interface components {
             /** Format: date */
             lastMeetingDate: null | string;
             requiresFollowUp: boolean;
+            followUpReason: null | string;
             alerts: components["schemas"]["DashboardAlertGroup"][];
         };
         /** @enum {unknown} */
@@ -3065,6 +3069,7 @@ export interface components {
             meetingDate: string;
             /** Format: date */
             nextMeetingDate: null | string;
+            followUpReason: null | string;
         };
         /** Format: binary */
         IFormFile: string;
@@ -3176,6 +3181,7 @@ export interface components {
             nextStep: null | string;
             isSharedWithStudent: boolean;
             requiresFollowUp: boolean;
+            followUpReason: null | string;
             /** Format: date */
             nextMeetingDate: null | string;
             advisorName: string;
@@ -3211,6 +3217,7 @@ export interface components {
             /** Format: date */
             nextMeetingDate: null | string;
             discussedAlertIds?: null | number[];
+            followUpReason?: null | string;
         };
         /** @enum {unknown} */
         MeetingTopic: "AcademicStatus" | "CourseSelection" | "Internship" | "Career" | "Personal" | "Other";
@@ -3330,6 +3337,7 @@ export interface components {
             nextMeetingDate: string;
             isOverdue: boolean;
             topic: components["schemas"]["MeetingTopic"];
+            followUpReason?: null | string;
         };
         ProblemDetails: {
             type?: null | string;
@@ -3606,6 +3614,7 @@ export interface components {
             startTime: string;
             meetingType: components["schemas"]["MeetingType"];
             topic: components["schemas"]["MeetingTopic"];
+            topicTitle: null | string;
         };
         StudentDetail: {
             /** Format: int32 */

@@ -156,6 +156,15 @@
   color: var(--text-muted);
 }
 
+/* Takip nedeni (8.1): uzun metin tek satırda kısaltılır */
+.rowReason {
+  margin-top: 2px;
+  font-size: var(--font-size-md);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .badges {
   display: flex;
   flex-wrap: wrap;

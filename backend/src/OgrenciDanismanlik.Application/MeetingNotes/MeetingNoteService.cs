@@ -229,6 +229,7 @@ public class MeetingNoteService(
         note.NextStep = MeetingNoteRules.Normalize(request.NextStep);
         note.IsSharedWithStudent = request.IsSharedWithStudent;
         note.RequiresFollowUp = request.RequiresFollowUp;
+        note.FollowUpReason = request.RequiresFollowUp ? MeetingNoteRules.Normalize(request.FollowUpReason) : null;
         note.NextMeetingDate = request.RequiresFollowUp ? request.NextMeetingDate : null;
     }
 
@@ -254,6 +255,7 @@ public class MeetingNoteService(
             n.NextStep,
             n.IsSharedWithStudent,
             n.RequiresFollowUp,
+            n.FollowUpReason,
             n.NextMeetingDate,
             MeetingNote.FormatAuthor(n.AuthorTitle, n.AuthorFullName),
             n.AdvisorId != activeAdvisorId,

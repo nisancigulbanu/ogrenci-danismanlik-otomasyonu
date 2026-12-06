@@ -138,6 +138,7 @@ function AttentionRow({ student }: { student: DashboardStudent }) {
           {student.studentNumber} · {student.classYear}. sınıf ·{' '}
           {student.lastMeetingDate ? `Son görüşme ${formatDate(student.lastMeetingDate)}` : 'Görüşme yok'}
         </div>
+        {student.requiresFollowUp ? <FollowUpReason reason={student.followUpReason} /> : null}
       </div>
       <div className={styles.badges} title={badge.fullText}>
         <Badge tone={badge.tone}>{badge.label}</Badge>
@@ -258,6 +259,15 @@ function UpcomingAppointmentsCard({ appointments, total }: { appointments: Dashb
   )
 }
 
+/** Takip nedeni (8.1): tek satırda kısaltılır, tamamı üzerine gelince ve öğrenci detayında görünür. */
+function FollowUpReason({ reason }: { reason?: string | null }) {
+  const text = `Takip nedeni: ${reason ?? 'Belirtilmemiş'}`
+  return (
+    <div className={styles.rowReason} title={text}>
+      {text}
+    </div>
+  )
+}
 
 function PlannedRow({ meeting }: { meeting: PlannedMeeting }) {
   return (
@@ -270,6 +280,7 @@ function PlannedRow({ meeting }: { meeting: PlannedMeeting }) {
         <div className={styles.rowMeta}>
           {formatDate(meeting.nextMeetingDate)} · {meetingTopicLabels[meeting.topic]}
         </div>
+        <FollowUpReason reason={meeting.followUpReason} />
       </div>
       {meeting.isOverdue ? (
         <div className={styles.badges}>

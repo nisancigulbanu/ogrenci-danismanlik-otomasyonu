@@ -69,7 +69,7 @@ internal static class DemoAppointmentSeeder
             .ToList();
 
         Appointment New(int studentId, SlotTime slot, AppointmentStatus status, MeetingType type, MeetingTopic topic,
-            string? description, int createdDaysAgo) => new()
+            string? description, int createdDaysAgo, string? topicTitle = null) => new()
         {
             StudentId = studentId,
             AdvisorId = advisor.Id,
@@ -80,6 +80,7 @@ internal static class DemoAppointmentSeeder
             RequestedStartTime = slot.StartTime,
             MeetingType = type,
             Topic = topic,
+            TopicTitle = topic == MeetingTopic.Other ? topicTitle : null,
             Description = description,
             Status = status,
             CreatedAt = nowUtc.AddDays(-createdDaysAgo),
@@ -101,7 +102,8 @@ internal static class DemoAppointmentSeeder
             // Onaylı, yaklaşan randevular
             New(mehmet, future[2], AppointmentStatus.Approved, MeetingType.InPerson, MeetingTopic.AcademicStatus,
                 "Hazırladığım haftalık çalışma planını göstermek istiyorum.", createdDaysAgo: 3),
-            New(fourth, future[6], AppointmentStatus.Approved, MeetingType.Online, MeetingTopic.Career, null, createdDaysAgo: 4),
+            New(fourth, future[6], AppointmentStatus.Approved, MeetingType.Online, MeetingTopic.Other, null, createdDaysAgo: 4,
+                topicTitle: "Çift anadal başvurusu"),
 
             // Sonuç bekleyen (saati geçmiş onaylı) ve tamamlanmış randevular
             New(fifth, Past(daysAgo: 1, hour: 10), AppointmentStatus.Approved, MeetingType.InPerson, MeetingTopic.AcademicStatus,

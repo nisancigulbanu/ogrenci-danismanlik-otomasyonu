@@ -50,6 +50,7 @@ public sealed record AppointmentItem(
     bool TimeChanged,
     MeetingType MeetingType,
     MeetingTopic Topic,
+    string? TopicTitle,
     string? Description,
     string? ResponseNote,
     AppointmentStatus Status,
@@ -97,7 +98,8 @@ public sealed record CreateAppointmentRequest(
     TimeOnly StartTime,
     MeetingType MeetingType,
     MeetingTopic Topic,
-    string? Description);
+    string? Description,
+    string? TopicTitle = null);
 
 public sealed record ProposeAppointmentRequest(DateOnly Date, TimeOnly StartTime, string? Note);
 

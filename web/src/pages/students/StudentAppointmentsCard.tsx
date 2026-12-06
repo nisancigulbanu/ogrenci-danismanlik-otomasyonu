@@ -9,7 +9,7 @@ import { Pagination } from '../../components/Pagination'
 import { Spinner } from '../../components/Spinner'
 import tableStyles from '../../components/Table.module.css'
 import { appointmentBadge, formatAppointmentDateTime, newNotePath } from '../../lib/appointments'
-import { meetingTopicLabels, meetingTypeLabels } from '../../lib/format'
+import { appointmentTopicLabel, meetingTypeLabels } from '../../lib/format'
 import { AppointmentDateFilter } from '../appointments/AppointmentDateFilter'
 import { useAppointmentDateFilter } from '../appointments/useAppointmentDateFilter'
 import styles from '../appointments/Appointments.module.css'
@@ -68,7 +68,7 @@ export function StudentAppointmentsCard({ studentId, readOnly = false }: { stude
                   return (
                     <tr key={item.id}>
                       <td className={styles.nowrap}>{formatAppointmentDateTime(item.date, item.startTime)}</td>
-                      <td>{meetingTopicLabels[item.topic]}</td>
+                      <td>{appointmentTopicLabel(item)}</td>
                       <td>{meetingTypeLabels[item.meetingType]}</td>
                       <td>
                         <Badge tone={badge.tone}>{badge.label}</Badge>

@@ -9,6 +9,7 @@ public static class MeetingNoteRules
     public const int SummaryMaxLength = 4000;
     public const int DecisionMaxLength = 2000;
     public const int NextStepMaxLength = 1000;
+    public const int FollowUpReasonMaxLength = 300;
 
     /// <summary>Danışman kendi notunu yalnızca oluşturduktan sonraki bu süre içinde silebilir; sonrasında yalnızca düzenler.</summary>
     public static readonly TimeSpan DeleteWindow = TimeSpan.FromHours(24);
@@ -58,6 +59,19 @@ public static class MeetingNoteRules
             if (request.MeetingDate < today.AddYears(-MaxPastYears))
             {
                 return "Görüşme tarihi bir yıldan eski olamaz.";
+            }
+        }
+
+        if (request.RequiresFollowUp)
+        {
+            var reason = request.FollowUpReason?.Trim() ?? "";
+            if (reason.Length == 0)
+            {
+                return "Takip nedenini yazın.";
+            }
+            if (reason.Length > FollowUpReasonMaxLength)
+            {
+                return $"Takip nedeni en fazla {FollowUpReasonMaxLength} karakter olabilir.";
             }
         }
 

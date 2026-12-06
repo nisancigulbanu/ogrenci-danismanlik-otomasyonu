@@ -220,6 +220,7 @@ public class AppointmentService(
             RequestedStartTime = request.StartTime,
             MeetingType = request.MeetingType,
             Topic = request.Topic,
+            TopicTitle = AppointmentRules.TopicTitleFor(request.Topic, request.TopicTitle),
             Description = AppointmentRules.Normalize(request.Description),
             Status = AppointmentStatus.Pending,
             CreatedAt = clock.UtcNow
@@ -570,6 +571,7 @@ public class AppointmentService(
             a.Date != a.RequestedDate || a.StartTime != a.RequestedStartTime,
             a.MeetingType,
             a.Topic,
+            a.TopicTitle,
             a.Description,
             a.ResponseNote,
             a.Status,
@@ -594,6 +596,10 @@ public class AppointmentService(
         if (!Enum.IsDefined(request.Topic))
         {
             return "Geçerli bir görüşme konusu seçin.";
+        }
+        if (AppointmentRules.ValidateTopicTitle(request.Topic, request.TopicTitle) is { } titleError)
+        {
+            return titleError;
         }
         return TooLong(request.Description)
             ? $"Açıklama en fazla {AppointmentRules.DescriptionMaxLength} karakter olabilir."

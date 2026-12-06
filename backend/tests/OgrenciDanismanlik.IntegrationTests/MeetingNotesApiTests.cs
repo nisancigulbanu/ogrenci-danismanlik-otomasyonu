@@ -23,6 +23,7 @@ public class MeetingNotesApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
     private const string AdvisorA2 = "veli.demir";
     private const string StudentUser = "220201034";
     private const string SecretText = "GİZLİ-ÖZET-METNİ";
+    private const string FollowUpReasonText = "GİZLİ-TAKİP-NEDENİ";
 
     private static readonly DateOnly Today = TestClock.Today;
     private Seed _seed = null!;
@@ -42,7 +43,8 @@ public class MeetingNotesApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
 
         var response = await client.PostAsJsonAsync(NotesUrl(_seed.Mehmet), Request() with
         {
-            Decision = "  Çalışma planı hazırlanacak  ", NextStep = "   ", RequiresFollowUp = true, NextMeetingDate = Today.AddDays(7)
+            Decision = "  Çalışma planı hazırlanacak  ", NextStep = "   ", RequiresFollowUp = true, NextMeetingDate = Today.AddDays(7),
+            FollowUpReason = "  GANO düşüşü izlenecek  "
         }, TestUsers.Json);
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
@@ -51,6 +53,7 @@ public class MeetingNotesApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
         Assert.Equal("Çalışma planı hazırlanacak", note.Decision);     // kırpıldı
         Assert.Null(note.NextStep);                                     // boşluk → null
         Assert.Equal(Today.AddDays(7), note.NextMeetingDate);
+        Assert.Equal("GANO düşüşü izlenecek", note.FollowUpReason);    // kırpıldı
         Assert.Equal("Dr. Öğr. Üyesi Test A1", note.AdvisorName);
         Assert.False(note.IsByFormerAdvisor);
         Assert.True(note.CanEdit);
@@ -126,7 +129,8 @@ public class MeetingNotesApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var json = await response.Content.ReadAsStringAsync();
-        foreach (var hidden in new[] { "requiresFollowUp", "nextMeetingDate", "discussedAlertIds", "isSharedWithStudent", "canEdit", "canDelete", "canCreate" })
+        Assert.DoesNotContain(FollowUpReasonText, json);                     // 8.1: takip nedeni öğrenciye gitmez
+        foreach (var hidden in new[] { "requiresFollowUp", "followUpReason", "nextMeetingDate", "discussedAlertIds", "isSharedWithStudent", "canEdit", "canDelete", "canCreate" })
         {
             Assert.DoesNotContain($"\"{hidden}\"", json);                   // alan yapısal olarak yok (boş değer de dönmez)
         }
@@ -236,6 +240,10 @@ public class MeetingNotesApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
         Assert.Equal("Dr. Öğr. Üyesi Test A1", item.AdvisorName);
         Assert.Single((await GetListAsync(client, NotesUrl(_seed.Zeynep))).Items);
 
+        // 8.1: bölüm başkanı takip nedenini de görür (salt okunur)
+        await AddNoteAsync(_seed.Mehmet, _seed.A1, Today.AddDays(-1), followUp: Today.AddDays(3));
+        Assert.Contains(FollowUpReasonText, (await GetListAsync(client, NotesUrl(_seed.Mehmet))).Items.Select(n => n.FollowUpReason));
+
         Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync(NotesUrl(_seed.Mehmet), Request(), TestUsers.Json)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await client.PutAsJsonAsync($"/api/meeting-notes/{noteId}", Request(), TestUsers.Json)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await client.DeleteAsync($"/api/meeting-notes/{noteId}")).StatusCode);
@@ -337,6 +345,24 @@ public class MeetingNotesApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Follow_up_reason_is_audited_masked_and_removed_with_the_follow_up()
+    {
+        var client = await TestUsers.ClientForAsync(fixture.Factory, AdvisorA1);
+        var note = await CreateAsync(client, Request() with { RequiresFollowUp = true, FollowUpReason = FollowUpReasonText });
+        Assert.Equal(FollowUpReasonText, note.FollowUpReason);
+
+        // Takip işareti kalkınca neden de silinir (veritabanı kuralı da bunu ister)
+        var response = await client.PutAsJsonAsync($"/api/meeting-notes/{note.Id}",
+            Request() with { RequiresFollowUp = false, FollowUpReason = FollowUpReasonText }, TestUsers.Json);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Null((await response.Content.ReadFromJsonAsync<MeetingNoteItem>(TestUsers.Json))!.FollowUpReason);
+
+        await using var db = fixture.CreateContext();
+        Assert.Null((await db.MeetingNotes.SingleAsync(n => n.Id == note.Id)).FollowUpReason);
+        Assert.False(await db.AuditLogs.AnyAsync(l => l.Details!.Contains(FollowUpReasonText)));
+    }
+
+    [Fact]
     public async Task Author_updates_note_and_change_is_audited_without_text()
     {
         var client = await TestUsers.ClientForAsync(fixture.Factory, AdvisorA1);
@@ -417,6 +443,7 @@ public class MeetingNotesApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
         Assert.Equal("Görüşme özeti boş olamaz.", await PostInvalid(Request() with { Summary = "  " }));
         Assert.Equal("Sonraki görüşme tarihi yalnızca takip işareti konulduğunda girilebilir.",
             await PostInvalid(Request() with { NextMeetingDate = Today.AddDays(3) }));
+        Assert.Equal("Takip nedenini yazın.", await PostInvalid(Request() with { RequiresFollowUp = true, FollowUpReason = "  " }));
 
         // Tanımsız enum metni JSON aşamasında reddedilir
         await PostInvalid(new { meetingDate = Today, meetingType = "Bilinmeyen", topic = "Other", summary = "x" });
@@ -510,7 +537,8 @@ public class MeetingNotesApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
             StudentId = student.Id, AdvisorId = advisor.Id, AuthorTitle = advisor.Title,
             AuthorFullName = $"{advisor.FirstName} {advisor.LastName}", MeetingDate = date, MeetingType = MeetingType.Online,
             Topic = MeetingTopic.Other, Summary = $"Not {date}", IsSharedWithStudent = shared,
-            RequiresFollowUp = followUp is not null, NextMeetingDate = followUp, CreatedAt = DateTime.UtcNow
+            RequiresFollowUp = followUp is not null, NextMeetingDate = followUp, CreatedAt = DateTime.UtcNow,
+            FollowUpReason = followUp is not null ? FollowUpReasonText : null
         };
         db.MeetingNotes.Add(note);
         await db.SaveChangesAsync();

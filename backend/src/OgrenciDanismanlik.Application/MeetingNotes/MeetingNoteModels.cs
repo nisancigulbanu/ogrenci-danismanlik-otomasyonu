@@ -16,7 +16,8 @@ public sealed record MeetingNoteRequest(
     bool IsSharedWithStudent,
     bool RequiresFollowUp,
     DateOnly? NextMeetingDate,
-    IReadOnlyList<int>? DiscussedAlertIds = null);
+    IReadOnlyList<int>? DiscussedAlertIds = null,
+    string? FollowUpReason = null);
 
 /// <summary>
 /// Danışmanın zaman çizelgesindeki bir not (yalnızca danışmana döner; öğrenci SharedNoteSummary alır).
@@ -34,6 +35,7 @@ public sealed record MeetingNoteItem(
     string? NextStep,
     bool IsSharedWithStudent,
     bool RequiresFollowUp,
+    string? FollowUpReason,
     DateOnly? NextMeetingDate,
     string AdvisorName,
     bool IsByFormerAdvisor,

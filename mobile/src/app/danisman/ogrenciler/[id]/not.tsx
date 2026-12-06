@@ -13,6 +13,7 @@ import { futureQuickDates, pastQuickDates } from '../../../../lib/dateInput'
 import { meetingTopicLabels, meetingTypeLabels, todayIsoDate } from '../../../../lib/format'
 import {
   DECISION_MAX,
+  FOLLOW_UP_REASON_MAX,
   initialNoteState,
   NEXT_STEP_MAX,
   noteInitialValuesFrom,
@@ -145,6 +146,15 @@ function NoteForm({
         <Checkbox label="Takip gerekiyor" checked={form.requiresFollowUp} onChange={(checked) => update('requiresFollowUp', checked)} />
         {form.requiresFollowUp ? (
           <View style={styles.followUp}>
+            <TextArea
+              label="Takip nedeni"
+              placeholder="Öğrenciyi neden takibe aldığınızı kısaca yazın"
+              maxLength={FOLLOW_UP_REASON_MAX}
+              value={form.followUpReason}
+              onChangeText={(text) => update('followUpReason', text)}
+              error={errors.followUpReason}
+            />
+            <AppText style={styles.muted}>Takip nedeni öğrenciye gösterilmez.</AppText>
             <DateField
               label="Sonraki görüşme tarihi (isteğe bağlı)"
               value={form.nextMeetingDate}
@@ -163,5 +173,5 @@ function NoteForm({
 
 const styles = StyleSheet.create({
   muted: { fontSize: fontSizes.sm, color: colors.textMuted },
-  followUp: { paddingLeft: spacing.xl, borderLeftWidth: 2, borderLeftColor: colors.border },
+  followUp: { gap: spacing.sm, paddingLeft: spacing.xl, borderLeftWidth: 2, borderLeftColor: colors.border },
 })

@@ -164,6 +164,11 @@ function MeetingNoteEntry({
             <span className={styles.detailLabel}>Sonraki adım:</span> {note.nextStep}
           </p>
         ) : null}
+        {note.requiresFollowUp ? (
+          <p className={styles.detail}>
+            <span className={styles.detailLabel}>Takip nedeni:</span> {note.followUpReason ?? 'Belirtilmemiş'}
+          </p>
+        ) : null}
 
         {/* Yazarın unvanı ve adı not yazılırken kaydedilir (danışman ayrılsa da kaybolmaz) */}
         <p className={styles.author}>

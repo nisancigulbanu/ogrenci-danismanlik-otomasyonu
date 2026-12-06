@@ -88,12 +88,12 @@ open_alerts = [a["id"] for a in alerts if a["discussedAt"] is None]
 today = dash["today"]
 note = {"meetingDate": today, "meetingType": "InPerson", "topic": "AcademicStatus",
         "summary": "Kabul testi: dönem planı konuşuldu.", "decision": "Haftalık çalışma planı", "nextStep": None,
-        "isSharedWithStudent": True, "requiresFollowUp": True,
+        "isSharedWithStudent": True, "requiresFollowUp": True, "followUpReason": "Kabul testi: GANO düşüşü izlenecek",
         "nextMeetingDate": (date.fromisoformat(today) + timedelta(days=14)).isoformat(), "discussedAlertIds": open_alerts[:1]}
 s, shared = advisor.post(f"/api/students/{student_id}/meeting-notes", note)
 check("paylaşılan, takipli not kaydedilir", s in (200, 201), s)
 private = {**note, "summary": "Kabul testi GİZLİ: yalnızca danışman", "isSharedWithStudent": False,
-           "requiresFollowUp": False, "nextMeetingDate": None, "discussedAlertIds": []}
+           "requiresFollowUp": False, "followUpReason": None, "nextMeetingDate": None, "discussedAlertIds": []}
 check("paylaşılmayan not kaydedilir", advisor.post(f"/api/students/{student_id}/meeting-notes", private)[0] in (200, 201))
 if open_alerts:
     alert = next(x for x in advisor.get(f"/api/students/{student_id}/alerts")[1]["items"] if x["id"] == open_alerts[0])

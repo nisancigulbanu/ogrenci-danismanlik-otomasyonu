@@ -123,7 +123,17 @@ export function AlertsSection({ studentId }: { studentId: number }) {
           </View>
         )
       })}
-      {query.data?.followUp ? <EmptyText>Takip işaretli bir görüşme notu var.</EmptyText> : null}
+      {query.data?.followUp ? (
+        <View style={styles.item}>
+          <AppText weight="semibold">Takipte</AppText>
+          <AppText style={styles.secondary}>
+            {formatDate(query.data.followUp.meetingDate)} görüşmesinde takip işareti konuldu
+            {query.data.followUp.nextMeetingDate ? ` · sonraki görüşme ${formatDate(query.data.followUp.nextMeetingDate)}` : ''}
+          </AppText>
+          {/* 8.1: takip nedeni; 8.1'den önce işaretlenmiş notlarda yoktur */}
+          <AppText style={styles.secondary}>Neden: {query.data.followUp.followUpReason ?? 'Belirtilmemiş'}</AppText>
+        </View>
+      ) : null}
     </Card>
   )
 }
@@ -197,6 +207,14 @@ function NoteEntry({ note, onDelete }: { note: MeetingNote; onDelete: () => void
             Sonraki adım:{' '}
           </AppText>
           {note.nextStep}
+        </AppText>
+      ) : null}
+      {note.requiresFollowUp ? (
+        <AppText style={styles.secondary}>
+          <AppText weight="semibold" style={styles.secondary}>
+            Takip nedeni:{' '}
+          </AppText>
+          {note.followUpReason ?? 'Belirtilmemiş'}
         </AppText>
       ) : null}
       <AppText style={styles.muted}>

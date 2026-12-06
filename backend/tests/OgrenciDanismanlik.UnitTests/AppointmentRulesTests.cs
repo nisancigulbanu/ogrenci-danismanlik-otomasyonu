@@ -333,4 +333,30 @@ public class AppointmentRulesTests
     [Fact]
     public void Slot_holding_statuses_match_database_filter() =>
         Assert.Equal([AppointmentStatus.Pending, AppointmentStatus.Proposed, AppointmentStatus.Approved], SlotHoldingStatuses);
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void Other_topic_requires_a_title(string? title) =>
+        Assert.Equal("\"Diğer\" konusu için konu başlığını yazın.", ValidateTopicTitle(MeetingTopic.Other, title));
+
+    [Fact]
+    public void Topic_title_has_a_maximum_length()
+    {
+        var max = new string('a', TopicTitleMaxLength);
+        Assert.Null(ValidateTopicTitle(MeetingTopic.Other, max));
+        Assert.Equal($"Konu başlığı en fazla {TopicTitleMaxLength} karakter olabilir.", ValidateTopicTitle(MeetingTopic.Other, max + "a"));
+    }
+
+    [Fact]
+    public void Topic_title_is_kept_only_for_other_topic()
+    {
+        // Başka konularda başlık denetlenmez ve kaydedilmez
+        Assert.Null(ValidateTopicTitle(MeetingTopic.Career, null));
+        Assert.Null(ValidateTopicTitle(MeetingTopic.Career, new string('a', TopicTitleMaxLength + 1)));
+        Assert.Null(TopicTitleFor(MeetingTopic.Career, "Yatay geçiş"));
+        Assert.Equal("Yatay geçiş", TopicTitleFor(MeetingTopic.Other, "  Yatay geçiş  "));
+        Assert.Null(TopicTitleFor(MeetingTopic.Other, "   "));
+    }
 }

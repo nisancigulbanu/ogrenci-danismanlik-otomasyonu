@@ -47,6 +47,9 @@ describe('danışman ana sayfası', () => {
     expect(screen.getByText('GANO 1.95')).toBeTruthy()
     expect(screen.getByText('+1')).toBeTruthy()
     expect(screen.getByText('Gecikti')).toBeTruthy()
+    // 8.1: takip nedeni (dikkat listesi ve planlanan görüşmeler) ve "Diğer" konusunun başlığı
+    expect(screen.getAllByText('Takip nedeni: GANO düşüşü izlenecek.')).toHaveLength(2)
+    expect(screen.getByText(/Diğer: Çift anadal başvurusu · Online/)).toBeTruthy()
     expect(await screen.findByText('2 belge incelemenizi bekliyor.')).toBeTruthy()
     // Sekme rozeti: bekleyen talep sayısı
     expect(screen.getByLabelText('Randevular, 1 bekleyen talep')).toBeTruthy()
@@ -145,6 +148,7 @@ describe('öğrenci detayı', () => {
 
     expect(await screen.findByText('Öğrenciyle paylaşıldı')).toBeTruthy()
     expect(screen.getByText('Takip · 18 Kas 2026')).toBeTruthy()
+    expect(screen.getByText('Takip nedeni: GANO düşüşü izlenecek.')).toBeTruthy()     // 8.1: notta takip nedeni
     expect(screen.getByRole('button', { name: 'Düzenle: 18 Eki 2026 notu' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Düzenle: 27 Eyl 2026 notu' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Sil: 27 Eyl 2026 notu' })).toBeNull()
@@ -249,6 +253,12 @@ describe('görüşme notu formu', () => {
     await fireEvent.press(screen.getByRole('checkbox', { name: 'Öğrenciyle paylaş' }))
     await fireEvent.press(screen.getByRole('checkbox', { name: 'Takip gerekiyor' }))
     await fireEvent.press(screen.getByRole('button', { name: 'Sonraki görüşme tarihi (isteğe bağlı): 1 hafta sonra' }))
+
+    // 8.1: takip işaretlenince neden zorunlu
+    await fireEvent.press(screen.getByRole('button', { name: 'Notu kaydet' }))
+    expect(screen.getByText('Takip nedenini yazın.')).toBeTruthy()
+    expect(count(calls, 'POST /api/students/1/meeting-notes')).toBe(0)
+    await fireEvent.changeText(screen.getByLabelText('Takip nedeni'), '  Ders yükü fazla  ')
     await fireEvent.press(screen.getByRole('button', { name: 'Notu kaydet' }))
 
     await waitFor(() => expect(count(calls, 'POST /api/students/1/meeting-notes')).toBe(1))
@@ -263,6 +273,7 @@ describe('görüşme notu formu', () => {
       nextStep: null,
       isSharedWithStudent: true,
       requiresFollowUp: true,
+      followUpReason: 'Ders yükü fazla',
       nextMeetingDate: week.toISOString().slice(0, 10),
       discussedAlertIds: [21],
     })

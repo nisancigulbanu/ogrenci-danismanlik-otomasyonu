@@ -12,6 +12,7 @@ public class MeetingNoteConfiguration : IEntityTypeConfiguration<MeetingNote>
         builder.Property(n => n.Summary).HasMaxLength(MeetingNoteRules.SummaryMaxLength);
         builder.Property(n => n.Decision).HasMaxLength(MeetingNoteRules.DecisionMaxLength);
         builder.Property(n => n.NextStep).HasMaxLength(MeetingNoteRules.NextStepMaxLength);
+        builder.Property(n => n.FollowUpReason).HasMaxLength(MeetingNoteRules.FollowUpReasonMaxLength);
 
         // Yazarın kopyası; uzunluklar Advisors tablosuyla uyumlu (Title 50, Ad + " " + Soyad en fazla 201)
         builder.Property(n => n.AuthorTitle).HasMaxLength(50);
@@ -34,7 +35,13 @@ public class MeetingNoteConfiguration : IEntityTypeConfiguration<MeetingNote>
             .HasForeignKey(n => n.AdvisorId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        builder.ToTable(t => t.HasCheckConstraint("CK_MeetingNotes_NextMeetingDate",
-            "[NextMeetingDate] IS NULL OR ([RequiresFollowUp] = 1 AND [NextMeetingDate] > [MeetingDate])"));
+        builder.ToTable(t =>
+        {
+            t.HasCheckConstraint("CK_MeetingNotes_NextMeetingDate",
+                "[NextMeetingDate] IS NULL OR ([RequiresFollowUp] = 1 AND [NextMeetingDate] > [MeetingDate])");
+            // Takip nedeni yalnızca takip işaretliyken tutulur (8.1). Eski takip notlarında boş olabildiği için
+            // zorunluluk uygulamada denetlenir.
+            t.HasCheckConstraint("CK_MeetingNotes_FollowUpReason", "[FollowUpReason] IS NULL OR [RequiresFollowUp] = 1");
+        });
     }
 }

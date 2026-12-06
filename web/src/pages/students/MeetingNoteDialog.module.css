@@ -42,9 +42,15 @@
   color: var(--text-muted);
 }
 
-.followUpDate {
+.followUpFields {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
   margin-top: 12px;
   margin-left: 28px;
+}
+
+.followUpDate {
   max-width: 260px;
 }
 
@@ -111,8 +117,11 @@
     flex-direction: column-reverse;
   }
 
-  .followUpDate {
+  .followUpFields {
     margin-left: 0;
+  }
+
+  .followUpDate {
     max-width: none;
   }
 }

@@ -66,6 +66,7 @@ public static class AppointmentRules
 {
     public const int DescriptionMaxLength = 500;
     public const int ResponseNoteMaxLength = 500;
+    public const int TopicTitleMaxLength = 100;
 
     /// <summary>Bir öğrencinin aynı anda en fazla açık (bekleyen + saat önerilmiş) talep sayısı.</summary>
     public const int MaxOpenRequests = 2;
@@ -248,4 +249,27 @@ public static class AppointmentRules
 
     /// <summary>Boş veya yalnızca boşluk olan metin null olur.</summary>
     public static string? Normalize(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+
+    /// <summary>
+    /// "Diğer" konusunun başlığını denetler (8.1): "Diğer" seçildiyse başlık zorunlu ve en fazla TopicTitleMaxLength karakter.
+    /// Başka konularda başlık denetlenmez (kaydedilirken TopicTitleFor ile atılır). Geçerliyse null, değilse Türkçe mesaj.
+    /// </summary>
+    public static string? ValidateTopicTitle(MeetingTopic topic, string? title)
+    {
+        if (topic != MeetingTopic.Other)
+        {
+            return null;
+        }
+        var normalized = Normalize(title);
+        if (normalized is null)
+        {
+            return "\"Diğer\" konusu için konu başlığını yazın.";
+        }
+        return normalized.Length > TopicTitleMaxLength
+            ? $"Konu başlığı en fazla {TopicTitleMaxLength} karakter olabilir."
+            : null;
+    }
+
+    /// <summary>Kaydedilecek başlık: yalnızca "Diğer" konusunda tutulur.</summary>
+    public static string? TopicTitleFor(MeetingTopic topic, string? title) => topic == MeetingTopic.Other ? Normalize(title) : null;
 }

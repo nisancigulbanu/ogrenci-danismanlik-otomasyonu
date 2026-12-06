@@ -49,7 +49,7 @@ describe('ana sayfa', () => {
   })
 
   it('accepts a proposed time from the home screen and reloads the dashboard', async () => {
-    const proposal = { id: 9, date: '2026-11-26', startTime: '10:00:00', meetingType: 'Online' as const, topic: 'Career' as const }
+    const proposal = { id: 9, date: '2026-11-26', startTime: '10:00:00', meetingType: 'Online' as const, topic: 'Career' as const, topicTitle: null }
     const { calls } = await openAs('/ogrenci', {
       'GET /api/student/dashboard': () => ok(dashboard({ proposals: [proposal], proposedCount: 1 })),
       'POST /api/appointments/9/accept': () => ok(appointment({ id: 9, status: 'Approved', effectiveStatus: 'Approved' })),
@@ -199,9 +199,34 @@ describe('randevular', () => {
       startTime: '14:00:00',
       meetingType: 'Online',
       topic: 'Internship',
+      topicTitle: null,
       description: null,
     })
     expect(await screen.findByText('Talebiniz danışmanınıza iletildi. Yanıtlanınca bildirim alırsınız.')).toBeTruthy()
+  })
+
+  it('asks for a required title when the topic is "Diğer" (8.1)', async () => {
+    const { calls } = await openAs('/ogrenci/randevular/yeni', {
+      'GET /api/appointment-slots': () => ok(slots()),
+      'POST /api/appointments': () => ok(appointment()),
+      'GET /api/appointments': () => ok(page([appointment()])),
+    })
+
+    await fireEvent.press(await screen.findByRole('tab', { name: 'Çarşamba 25 Kasım, 1 müsait saat' }))
+    await fireEvent.press(screen.getByRole('button', { name: '14:00, müsait' }))
+    expect(screen.queryByLabelText('Konu başlığı')).toBeNull()
+    await fireEvent.press(screen.getByRole('radio', { name: 'Diğer' }))
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Talebi gönder' }))
+    expect(screen.getByText('Konu başlığını yazın.')).toBeTruthy()
+    expect(count(calls, 'POST /api/appointments')).toBe(0)
+
+    await fireEvent.changeText(screen.getByLabelText('Konu başlığı'), '  Çift anadal başvurusu ')
+    expect(screen.queryByText('Konu başlığını yazın.')).toBeNull()
+    await fireEvent.press(screen.getByRole('button', { name: 'Talebi gönder' }))
+
+    await waitFor(() => expect(count(calls, 'POST /api/appointments')).toBe(1))
+    expect(calls.find((c) => c.key === 'POST /api/appointments')?.body).toMatchObject({ topic: 'Other', topicTitle: 'Çift anadal başvurusu' })
   })
 
   it('blocks new requests at the open-request limit', async () => {

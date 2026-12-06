@@ -48,6 +48,7 @@ function note(overrides: Partial<MeetingNote> = {}): MeetingNote {
     nextStep: null,
     isSharedWithStudent: false,
     requiresFollowUp: false,
+    followUpReason: null,
     nextMeetingDate: null,
     advisorName: 'Dr. Öğr. Üyesi Ayşe Kaya',
     isByFormerAdvisor: false,
@@ -95,6 +96,7 @@ describe('Görüşme notları zaman çizelgesi', () => {
           nextStep: 'Planı getirecek.',
           isSharedWithStudent: true,
           requiresFollowUp: true,
+          followUpReason: 'GANO düşüşü izlenecek.',
           nextMeetingDate: '2026-10-28',
         }),
         note({ id: 2, meetingDate: '2026-09-23', meetingType: 'Online', topic: 'CourseSelection', canDelete: false }),
@@ -112,6 +114,8 @@ describe('Görüşme notları zaman çizelgesi', () => {
     expect(within(first).getByText('Takip · 28 Eki 2026')).toBeInTheDocument()
     expect(first).toHaveTextContent('Alınan karar: Haftalık çalışma planı hazırlanacak.')
     expect(first).toHaveTextContent('Sonraki adım: Planı getirecek.')
+    expect(first).toHaveTextContent('Takip nedeni: GANO düşüşü izlenecek.')
+    expect(second).not.toHaveTextContent('Takip nedeni')
 
     // Butonlar sunucunun verdiği yetkiye göre
     expect(within(first).getByRole('button', { name: /Düzenle/ })).toBeInTheDocument()
@@ -165,6 +169,12 @@ describe('Görüşme notları zaman çizelgesi', () => {
     await userEvent.click(within(dialog).getByLabelText('Takip gerekiyor'))
     await userEvent.type(within(dialog).getByLabelText('Sonraki görüşme tarihi (isteğe bağlı)'), '2099-01-10')
 
+    // 8.1: takip işaretlenince neden zorunlu
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Notu kaydet' }))
+    expect(within(dialog).getByText('Takip nedenini yazın.')).toBeInTheDocument()
+    expect(posted).toHaveLength(0)
+    await userEvent.type(within(dialog).getByLabelText('Takip nedeni'), '  Ders yükü fazla  ')
+
     await userEvent.click(within(dialog).getByRole('button', { name: 'Notu kaydet' }))
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
@@ -177,6 +187,7 @@ describe('Görüşme notları zaman çizelgesi', () => {
       nextStep: null,
       isSharedWithStudent: true,
       requiresFollowUp: true,
+      followUpReason: 'Ders yükü fazla',
       nextMeetingDate: '2099-01-10',
       discussedAlertIds: [],
     })
@@ -311,7 +322,7 @@ describe('randevudan görüşme notu', () => {
       id: 7, studentId: 1, studentNumber: '220201034', studentFirstName: 'Mehmet', studentLastName: 'Yılmaz',
       advisorName: 'Dr. Öğr. Üyesi Ayşe Kaya', date: '2026-11-23', startTime: '10:40:00', endTime: '11:00:00',
       requestedDate: '2026-11-23', requestedStartTime: '10:40:00', timeChanged: false, meetingType: 'Online',
-      topic: 'Internship', description: null, responseNote: null, status: 'Completed', effectiveStatus: 'Completed',
+      topic: 'Internship', topicTitle: null, description: null, responseNote: null, status: 'Completed', effectiveStatus: 'Completed',
       cancelledByRole: null, createdAt: '2026-11-20T09:00:00Z', respondedAt: '2026-11-20T10:00:00Z',
       canApprove: false, canReject: false, canPropose: false, canAccept: false, canCancel: false, canMarkOutcome: true,
     }
@@ -341,7 +352,7 @@ describe('not formunda geçmiş görüşmelerden seçim', () => {
     id: 1, studentId: 1, studentNumber: '220201034', studentFirstName: 'Mehmet', studentLastName: 'Yılmaz',
     advisorName: 'Dr. Öğr. Üyesi Ayşe Kaya', date: '2026-11-23', startTime: '10:40:00', endTime: '11:00:00',
     requestedDate: '2026-11-23', requestedStartTime: '10:40:00', timeChanged: false, meetingType: 'Online',
-    topic: 'Internship', description: null, responseNote: null, status: 'Completed', effectiveStatus: 'Completed',
+    topic: 'Internship', topicTitle: null, description: null, responseNote: null, status: 'Completed', effectiveStatus: 'Completed',
     cancelledByRole: null, createdAt: '2026-11-20T09:00:00Z', respondedAt: '2026-11-20T10:00:00Z',
     canApprove: false, canReject: false, canPropose: false, canAccept: false, canCancel: false, canMarkOutcome: false,
     ...overrides,

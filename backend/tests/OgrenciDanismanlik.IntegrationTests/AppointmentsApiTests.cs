@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using OgrenciDanismanlik.Application.AdvisorAssignments;
 using OgrenciDanismanlik.Application.Appointments;
@@ -346,6 +347,41 @@ public class AppointmentsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
 
         // Uygulamadaki kontrol yarışta atlansa bile unique index ikinci kaydı reddeder
         await Assert.ThrowsAsync<DbUpdateException>(() => AddAsync(_seed.Elif, Future[0], AppointmentStatus.Approved));
+    }
+
+    [Fact]
+    public async Task Other_topic_requires_a_title_which_is_shown_and_audited_masked()
+    {
+        var client = await TestUsers.ClientForAsync(fixture.Factory, StudentMehmet);
+        object Body(string topic, string? title) => new
+        {
+            date = Future[0].Date, startTime = Future[0].StartTime, meetingType = "Online", topic, topicTitle = title
+        };
+
+        var missing = await client.PostAsJsonAsync("/api/appointments", Body("Other", "   "), TestUsers.Json);
+        Assert.Equal(HttpStatusCode.BadRequest, missing.StatusCode);
+        Assert.Equal("\"Diğer\" konusu için konu başlığını yazın.", (await missing.Content.ReadFromJsonAsync<ProblemDetails>())!.Title);
+
+        var response = await client.PostAsJsonAsync("/api/appointments", Body("Other", $"  {SecretText}  "), TestUsers.Json);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var item = (await response.Content.ReadFromJsonAsync<AppointmentItem>(TestUsers.Json))!;
+        Assert.Equal(MeetingTopic.Other, item.Topic);
+        Assert.Equal(SecretText, item.TopicTitle);
+
+        // Danışman listesinde de başlık görünür
+        var advisor = await TestUsers.ClientForAsync(fixture.Factory, AdvisorA1);
+        var pending = await GetListAsync(advisor, "/api/appointments?view=Pending");
+        Assert.Equal(SecretText, Assert.Single(pending.Items).TopicTitle);
+
+        // Başka konuda gönderilen başlık kaydedilmez
+        var career = await client.PostAsJsonAsync("/api/appointments",
+            new { date = Future[1].Date, startTime = Future[1].StartTime, meetingType = "Online", topic = "Career", topicTitle = "Yok sayılır" },
+            TestUsers.Json);
+        Assert.Equal(HttpStatusCode.Created, career.StatusCode);
+        Assert.Null((await career.Content.ReadFromJsonAsync<AppointmentItem>(TestUsers.Json))!.TopicTitle);
+
+        await using var db = fixture.CreateContext();
+        Assert.False(await db.AuditLogs.AnyAsync(l => l.Details!.Contains(SecretText)));
     }
 
     [Fact]

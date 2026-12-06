@@ -361,7 +361,7 @@ describe('Öğrenci detay', () => {
       id: 1, studentId: 1, studentNumber: '220201034', studentFirstName: 'Mehmet', studentLastName: 'Yılmaz',
       advisorName: 'Dr. Öğr. Üyesi Ayşe Kaya', date: '2026-11-25', startTime: '10:00:00', endTime: '10:20:00',
       requestedDate: '2026-11-25', requestedStartTime: '10:00:00', timeChanged: false, meetingType: 'InPerson',
-      topic: 'CourseSelection', description: null, responseNote: null, status: 'Approved', effectiveStatus: 'Approved',
+      topic: 'CourseSelection', topicTitle: null, description: null, responseNote: null, status: 'Approved', effectiveStatus: 'Approved',
       cancelledByRole: null, createdAt: '2026-11-18T09:00:00Z', respondedAt: null, canApprove: false, canReject: false,
       canPropose: false, canAccept: false, canCancel: false, canMarkOutcome: false, ...overrides,
     })

@@ -1,5 +1,5 @@
 import type { Appointment, DayOfWeek, MeetingTopic, MeetingType } from '../api/types'
-import { formatDate, meetingTopicLabels, meetingTypeLabels } from './format'
+import { appointmentTopicLabel, formatDate, meetingTopicLabels, meetingTypeLabels } from './format'
 
 /*
  * Randevu tarih ve saatleri sunucudan Türkiye duvar saati olarak gelir ("2026-10-28", "14:00:00").
@@ -103,9 +103,9 @@ export function appointmentBadge(item: Pick<Appointment, 'effectiveStatus' | 'ti
   }
 }
 
-/** "Ders seçimi · Yüz yüze" */
-export function appointmentSubtitle(item: { topic: MeetingTopic; meetingType: MeetingType }): string {
-  return `${meetingTopicLabels[item.topic]} · ${meetingTypeLabels[item.meetingType]}`
+/** "Ders seçimi · Yüz yüze"; "Diğer" konusunda başlıkla: "Diğer: Çift anadal başvurusu · Online" */
+export function appointmentSubtitle(item: { topic: MeetingTopic; topicTitle?: string | null; meetingType: MeetingType }): string {
+  return `${appointmentTopicLabel(item)} · ${meetingTypeLabels[item.meetingType]}`
 }
 
 /**

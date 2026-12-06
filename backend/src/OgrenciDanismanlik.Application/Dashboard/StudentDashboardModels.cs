@@ -24,7 +24,8 @@ public sealed record StudentDashboardAppointment(
     DateOnly Date,
     TimeOnly StartTime,
     MeetingType MeetingType,
-    MeetingTopic Topic);
+    MeetingTopic Topic,
+    string? TopicTitle);
 
 /// <summary>
 /// Öğrenci ana sayfası (rapor Bölüm 4 ve 12: danışman bilgisi, yaklaşan randevu, akademik özet).

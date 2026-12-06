@@ -55,7 +55,7 @@ public class AlertService(
         var followUp = await db.MeetingNotes.AsNoTracking()
             .Where(n => n.StudentId == studentId)
             .OrderByDescending(n => n.MeetingDate).ThenByDescending(n => n.Id)
-            .Select(n => new { n.Id, n.MeetingDate, n.NextMeetingDate, n.RequiresFollowUp })
+            .Select(n => new { n.Id, n.MeetingDate, n.NextMeetingDate, n.RequiresFollowUp, n.FollowUpReason })
             .FirstOrDefaultAsync(cancellationToken);
 
         var settings = await db.GetDepartmentSettingsAsync(student.DepartmentId, cancellationToken);
@@ -64,7 +64,7 @@ public class AlertService(
                 a.Id, a.Type,
                 a.Type == Domain.Enums.AlertType.LowGpa ? student.Gpa : null,
                 a.CreatedAt, a.DiscussedAt, a.DiscussedMeetingDate)).ToList(),
-            followUp is { RequiresFollowUp: true } ? new FollowUpInfo(followUp.Id, followUp.MeetingDate, followUp.NextMeetingDate) : null,
+            followUp is { RequiresFollowUp: true } ? new FollowUpInfo(followUp.Id, followUp.MeetingDate, followUp.NextMeetingDate, followUp.FollowUpReason) : null,
             settings.GpaThreshold));
     }
 

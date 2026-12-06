@@ -1159,6 +1159,25 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 
 ---
 
+## Aşama 8.1: Randevuda "Diğer" başlığı ve takip nedeni
+
+### K-151 · "Diğer" konusunun başlığı ayrı sütunda, zorunluluk uygulamada
+
+- **Karar:** Öğrenci randevu talebinde "Diğer"i seçerse kısa bir konu başlığı (en fazla 100 karakter) yazmak zorundadır. Başlık açıklamadan ayrı bir sütunda (`Appointments.TopicTitle`) tutulur.
+  - Veritabanı kuralı yalnızca "başlık varsa konu Diğer olmalı" der; zorunluluk uygulamada denetlenir, çünkü 8.1'den önceki "Diğer" randevularında başlık yoktur.
+  - Konu her yerde "Diğer: <başlık>" biçiminde gösterilir.
+- **Neden:** Hoca, açıklamadan ayrı, kısa ve zorunlu bir başlık istedi. Mevcut "Açıklama" alanı ise uzun ve isteğe bağlı. Ayrı sütun, başlığın listelerde ve panelde kısa bir etiket olarak gösterilmesini de kolaylaştırır.
+
+### K-152 · Takip nedeni notta tutulur, öğrenciye gösterilmez
+
+- **Karar:** Görüşme notunda "takip gerekiyor" işaretlenirken neden yazmak zorunludur (`MeetingNotes.FollowUpReason`, en fazla 300 karakter). İşaret kalkınca neden silinir.
+  - Neden; öğrenci detayının "Takipte" satırında, zaman çizelgesinde ve panelin dikkat listesi ile planlanan görüşmeler listesinde görünür.
+  - Danışman ve bölüm başkanı görür, öğrenci görmez (öğrencinin not tipinde alan yok, K-20 / K-75).
+  - Değeri audit log'a yazılmaz. Eski takip notlarında "Belirtilmemiş" yazar.
+- **Neden:** Takip, öğrencinin en son notundaki işaretten geliyor (K-31). Bu yüzden nedenin aynı notta tutulması ayrı bir tablo gerektirmez ve işaretle birlikte yaşar. Takip nedeni danışmanın iç değerlendirmesidir; diğer takip bilgileri gibi öğrenciye gitmez.
+
+---
+
 ## Sonraki adımlara bırakılanlar
 
 | Konu | Adım |
