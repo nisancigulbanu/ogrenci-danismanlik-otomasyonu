@@ -37,11 +37,15 @@ public class TestDatabaseFixture : IAsyncLifetime
     /// <summary>Her testin temiz bir veritabanıyla başlaması için tabloları boşaltır (FK sırasına göre). Roller migration'dan geldiği için kalır.</summary>
     public async Task ResetAsync()
     {
+        Factory.Emails.Reset();
         await using var db = CreateContext();
         await db.RefreshTokens.ExecuteDeleteAsync();
         await db.UserRoles.ExecuteDeleteAsync();
         await db.Users.ExecuteDeleteAsync();
         await db.Notifications.ExecuteDeleteAsync();
+        await db.EmailMessages.ExecuteDeleteAsync();
+        await db.EmailBatches.ExecuteDeleteAsync();
+        await db.EmailTemplates.ExecuteDeleteAsync();
         // Düzeltilmiş sürümler önceki belgeye bağlıdır; önce onlar silinir
         await db.Documents.Where(d => d.ReplacesDocumentId != null).ExecuteDeleteAsync();
         await db.Documents.ExecuteDeleteAsync();

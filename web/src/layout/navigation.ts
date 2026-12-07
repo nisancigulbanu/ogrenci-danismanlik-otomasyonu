@@ -5,6 +5,7 @@ import {
   Clock,
   FileText,
   House,
+  Mail,
   RefreshCw,
   ScrollText,
   Settings,
@@ -31,6 +32,7 @@ export const navigationByRole: Record<Role, NavItem[]> = {
     { path: '/ogrencilerim', label: 'Öğrencilerim', icon: Users },
     { path: '/randevular', label: 'Randevular', icon: Calendar, badge: 'appointments' },
     { path: '/belgeler', label: 'Belgeler', icon: FileText, badge: 'documents' },
+    { path: '/mailler', label: 'Mailler', icon: Mail },
     { path: '/raporlar', label: 'Raporlar', icon: ChartColumn, plannedStep: 'sonraki sürüm' },
   ],
   Student: [

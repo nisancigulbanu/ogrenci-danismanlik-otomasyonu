@@ -97,3 +97,14 @@ export type StudentAlert = Schemas['StudentAlertItem']
 
 export type ProposeAppointmentRequest = Schemas['ProposeAppointmentRequest']
 export type DocumentStatus = Schemas['DocumentStatus']
+
+// Mail (8.7): danışman öğrenci detayından tek öğrenciye yazar; şablon yönetimi ve toplu gönderim web'de
+export type EmailStatusInfo = Schemas['EmailStatusInfo']
+export type EmailTemplateItem = Schemas['EmailTemplateItem']
+export type EmailComposeRequest = Schemas['EmailComposeRequest']
+export type EmailPreview = Schemas['EmailPreview']
+export type EmailBatchItem = Schemas['EmailBatchItem']
+export type StudentEmailItem = Schemas['StudentEmailItem']
+export type StudentEmailPage = Schemas['PagedResultOfStudentEmailItem']
+export type EmailAddressChoice = Schemas['EmailAddressChoice']
+export type EmailStatus = Schemas['EmailStatus']

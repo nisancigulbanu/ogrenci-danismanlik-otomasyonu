@@ -11,6 +11,7 @@ import { StudentAppointmentsPage } from './pages/appointments/StudentAppointment
 import { AdvisorAssignmentPage } from './pages/assignments/AdvisorAssignmentPage'
 import { DepartmentAvailabilityPage } from './pages/availability/DepartmentAvailabilityPage'
 import { AdvisorDocumentsPage } from './pages/documents/AdvisorDocumentsPage'
+import { EmailsPage } from './pages/emails/EmailsPage'
 import { StudentDocumentsPage } from './pages/documents/StudentDocumentsPage'
 import { StudentHomePage } from './pages/home/StudentHomePage'
 import { LoginPage } from './pages/LoginPage'
@@ -121,6 +122,14 @@ export function App() {
           element={
             <RequireRole roles={['Advisor']}>
               <AdvisorDocumentsPage />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/mailler"
+          element={
+            <RequireRole roles={['Advisor']}>
+              <EmailsPage />
             </RequireRole>
           }
         />

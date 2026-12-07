@@ -33,5 +33,6 @@ Her alt adımdan önce hazırlanıp onaylanan ayrıntılı planlar. Genel plan: 
 | 8.4 Görüşmeleri Excel'e aktarma | [8.4-gorusmeleri-excel.md](8.4-gorusmeleri-excel.md) |
 | 8.5 Döneme göre müsaitlik ve bölüm başkanına çıktı | [8.5-donem-musaitlik.md](8.5-donem-musaitlik.md) |
 | 8.6 Belge kategorileri ve dönem sonu arşivi | [8.6-belge-kategorileri.md](8.6-belge-kategorileri.md) |
+| 8.7 Mail gönderme, şablonlar, okul ve kişisel mail | [8.7-mail.md](8.7-mail.md) |
 
 Yeni adımın planı onaylanınca buraya `<adım>-<kısa-ad>.md` adıyla eklenir.

@@ -22,6 +22,7 @@ import { AlertsCard } from './AlertsCard'
 import styles from './StudentDetailPage.module.css'
 import { MeetingNotesCard } from './MeetingNotesTimeline'
 import { StudentAppointmentsCard } from './StudentAppointmentsCard'
+import { StudentEmailsCard } from '../emails/StudentEmailsCard'
 
 type DetailMode = 'advisor' | 'department'
 
@@ -148,6 +149,9 @@ function StudentDetailView({ student, mode }: { student: StudentDetail; mode: De
 
       {/* Randevular (3.4): danışman kendisiyle olanları, bölüm başkanı tümünü salt okunur görür */}
       <StudentAppointmentsCard studentId={student.id} readOnly={!isAdvisor} />
+
+      {/* Mailler (8.7): danışman öğrenciye mail yazar; bölüm başkanı gönderilenleri salt okunur görür */}
+      <StudentEmailsCard studentId={student.id} studentName={name} readOnly={!isAdvisor} />
 
       {/* Burs (yemek bursu) puanı (5.7): danışman ve bölüm başkanı görür; ayarları bölüm başkanı değiştirir */}
       <ScholarshipScoreCard studentId={student.id} canEditSettings={!isAdvisor} />

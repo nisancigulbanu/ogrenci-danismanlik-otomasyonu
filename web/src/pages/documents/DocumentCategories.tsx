@@ -257,9 +257,10 @@ function CategoryForm({
           error={errors.dates}
         />
       </div>
-      {detail ? null : (
-        <p className={styles.cellNote}>Seçtiğiniz öğrencilere sistem içinde bildirim gider; sonradan eklediklerinize de gider.</p>
-      )}
+      <p className={styles.cellNote}>
+        {detail ? '' : 'Seçtiğiniz öğrencilere sistem içinde bildirim gider; sonradan eklediklerinize de gider. '}
+        Son gün yaklaşınca henüz yüklemeyenlere otomatik hatırlatma maili gider.
+      </p>
 
       <fieldset className={styles.studentPicker}>
         <legend className={styles.pickerLegend}>

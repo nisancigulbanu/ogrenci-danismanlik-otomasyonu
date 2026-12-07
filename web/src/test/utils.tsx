@@ -40,6 +40,20 @@ export function emptyInfoForm(studentId: number, canEdit: boolean): InfoFormResp
 }
 
 /** Her testte tanımlanmasına gerek olmayan istekler (üst bardaki dönem rozeti). Test kendi yanıtını verebilir. */
+export const emailStatus = {
+  enabled: true,
+  maxRecipients: 500,
+  subjectMaxLength: 150,
+  bodyMaxLength: 5000,
+  placeholders: [
+    { key: 'ad', label: 'Öğrencinin adı' },
+    { key: 'soyad', label: 'Öğrencinin soyadı' },
+    { key: 'ogrenciNo', label: 'Öğrenci numarası' },
+    { key: 'danisman', label: 'Danışmanın unvanı ve adı' },
+    { key: 'bolum', label: 'Bölüm adı' },
+  ],
+}
+
 const defaultHandlers: Record<string, Handler> = {
   'GET /api/terms/current': () => ({ status: 204 }),
   // Öğrenci listesindeki özel filtrenin alan kataloğu (8.3)
@@ -52,6 +66,9 @@ const defaultHandlers: Record<string, Handler> = {
   'GET /api/document-categories': () => ({ status: 200, body: [] }),
   'GET /api/student/document-categories': () => ({ status: 200, body: [] }),
   'GET /api/documents/archive-terms': () => ({ status: 200, body: [] }),
+  // Mail (8.7): açık, hazır şablon yok (testler aksini vermedikçe)
+  'GET /api/emails/status': () => ({ status: 200, body: emailStatus }),
+  'GET /api/email-templates': () => ({ status: 200, body: [] }),
   // Öğrenci detayındaki danışman geçmişi (5.3) ve bilgi formu (5.4) kartları; testlerde kullanılan öğrenci id'leri için boş
   ...Object.fromEntries(
     Array.from({ length: 10 }, (_, i) => i + 1).flatMap((id): [string, Handler][] => [
@@ -59,6 +76,8 @@ const defaultHandlers: Record<string, Handler> = {
       [`GET /api/students/${id}/info-form`, () => ({ status: 200, body: emptyInfoForm(id, false) })],
       // Burs puanı kartı (5.7): formu doldurulmamış öğrenci
       [`GET /api/students/${id}/scholarship-score`, () => ({ status: 200, body: noFormScore(id) })],
+      // Gönderilen mailler kartı (8.7)
+      [`GET /api/students/${id}/emails`, () => ({ status: 200, body: { items: [], totalCount: 0, page: 1, pageSize: 5 } })],
     ]),
   ),
   // Bölüm başkanının öğrenci listesindeki danışman filtresi (5.8)

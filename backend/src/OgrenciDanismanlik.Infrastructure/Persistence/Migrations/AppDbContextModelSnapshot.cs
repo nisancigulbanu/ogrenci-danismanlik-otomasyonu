@@ -725,6 +725,156 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                     b.ToTable("DocumentCategoryStudents");
                 });
 
+            modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.EmailBatch", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AddressChoice")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int>("AdvisorId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(5500)
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("DocumentCategoryId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("TemplateKey")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DocumentCategoryId");
+
+                    b.HasIndex("AdvisorId", "CreatedAt");
+
+                    b.ToTable("EmailBatches");
+                });
+
+            modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.EmailMessage", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(6500)
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("EmailBatchId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsPersonalAddress")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateTime>("NextAttemptAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("SentAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("ToAddress")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmailBatchId");
+
+                    b.HasIndex("StudentId");
+
+                    b.HasIndex("Status", "NextAttemptAt");
+
+                    b.ToTable("EmailMessages");
+                });
+
+            modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.EmailTemplate", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AdvisorId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(5000)
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AdvisorId");
+
+                    b.ToTable("EmailTemplates");
+                });
+
             modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.MeetingNote", b =>
                 {
                     b.Property<int>("Id")
@@ -1944,6 +2094,54 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                     b.Navigation("Student");
                 });
 
+            modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.EmailBatch", b =>
+                {
+                    b.HasOne("OgrenciDanismanlik.Domain.Entities.Advisor", "Advisor")
+                        .WithMany()
+                        .HasForeignKey("AdvisorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("OgrenciDanismanlik.Domain.Entities.DocumentCategory", "DocumentCategory")
+                        .WithMany()
+                        .HasForeignKey("DocumentCategoryId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Advisor");
+
+                    b.Navigation("DocumentCategory");
+                });
+
+            modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.EmailMessage", b =>
+                {
+                    b.HasOne("OgrenciDanismanlik.Domain.Entities.EmailBatch", "Batch")
+                        .WithMany("Messages")
+                        .HasForeignKey("EmailBatchId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("OgrenciDanismanlik.Domain.Entities.Student", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Batch");
+
+                    b.Navigation("Student");
+                });
+
+            modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.EmailTemplate", b =>
+                {
+                    b.HasOne("OgrenciDanismanlik.Domain.Entities.Advisor", "Advisor")
+                        .WithMany()
+                        .HasForeignKey("AdvisorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Advisor");
+                });
+
             modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.MeetingNote", b =>
                 {
                     b.HasOne("OgrenciDanismanlik.Domain.Entities.Advisor", "Advisor")
@@ -2118,6 +2316,11 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.DocumentCategory", b =>
                 {
                     b.Navigation("Students");
+                });
+
+            modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.EmailBatch", b =>
+                {
+                    b.Navigation("Messages");
                 });
 
             modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.Student", b =>

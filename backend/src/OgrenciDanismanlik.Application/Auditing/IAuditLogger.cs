@@ -56,4 +56,10 @@ public static class AuditActions
     public const string Created = "Created";
     public const string Updated = "Updated";
     public const string Deleted = "Deleted";
+
+    /// <summary>
+    /// Danışmanın öğrencilere mail göndermesi (8.7, EntityId = gönderim); detayda öğrenci ve mail sayısı, adres seçimi,
+    /// şablon ve alıcı seçimi (filtreler). Konu ve metin kayda yazılmaz.
+    /// </summary>
+    public const string EmailSent = "EmailSent";
 }

@@ -360,7 +360,7 @@ export const advisorHomeHandlers: Record<string, () => MockResult> = {
   'GET /api/document-categories': () => ok([]),
 }
 
-/** Öğrenci detayının bölümleri: detay, uyarılar, notlar, randevular, belgeler. */
+/** Öğrenci detayının bölümleri: detay, uyarılar, notlar, randevular, belgeler, mailler. */
 export function studentDetailHandlers(notes: MeetingNote[] = [meetingNote()], canCreate = true): Record<string, () => MockResult> {
   return {
     'GET /api/students/1': () => ok(studentDetail()),
@@ -370,5 +370,7 @@ export function studentDetailHandlers(notes: MeetingNote[] = [meetingNote()], ca
     'GET /api/documents': () => ok(documentList([])),
     'GET /api/students/1/info-form': () => ok(emptyForm(1, false)),
     'GET /api/students/1/scholarship-score': () => ok(noFormScore(1)),
+    // Gönderilen mailler (8.7): testler aksini vermedikçe yok
+    'GET /api/students/1/emails': () => ok(page([])),
   }
 }

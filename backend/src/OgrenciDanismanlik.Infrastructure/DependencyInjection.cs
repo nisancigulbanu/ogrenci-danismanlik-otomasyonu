@@ -8,10 +8,12 @@ using OgrenciDanismanlik.Application.Auditing;
 using OgrenciDanismanlik.Application.Auth;
 using OgrenciDanismanlik.Application.Common;
 using OgrenciDanismanlik.Application.Documents;
+using OgrenciDanismanlik.Application.Emails;
 using OgrenciDanismanlik.Application.MeetingNotes;
 using OgrenciDanismanlik.Application.Obis;
 using OgrenciDanismanlik.Application.Students;
 using OgrenciDanismanlik.Infrastructure.Auditing;
+using OgrenciDanismanlik.Infrastructure.Email;
 using OgrenciDanismanlik.Infrastructure.Export;
 using OgrenciDanismanlik.Infrastructure.Identity;
 using OgrenciDanismanlik.Infrastructure.Obis.Fake;
@@ -55,6 +57,11 @@ public static class DependencyInjection
         services.AddSingleton<IInfoFormPdfWriter, InfoFormPdfWriter>();
         services.AddSingleton<IDepartmentAvailabilityExcelWriter, DepartmentAvailabilityExcelWriter>();
         services.AddSingleton<IDepartmentAvailabilityPdfWriter, DepartmentAvailabilityPdfWriter>();
+
+        // Mail (8.7): SMTP gönderici ve kuyruk/hatırlatma görevi; Email:Enabled false iken görev başlamaz
+        services.Configure<EmailOptions>(configuration.GetSection(EmailOptions.SectionName));
+        services.TryAddSingleton<IEmailSender, SmtpEmailSender>();
+        services.AddHostedService<EmailBackgroundService>();
 
         AddIdentity(services, configuration);
         AddObis(services, configuration);

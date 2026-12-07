@@ -57,7 +57,7 @@ mobile/    Expo (React Native) + TypeScript
 
 ```bash
 # Veritabanı (kök dizinde; şifre .env'de, şablonu .env.example)
-docker compose up -d                       # SQL Server'ı başlat
+docker compose up -d                       # SQL Server'ı ve Mailpit'i başlat (gönderilen mailler: http://localhost:8025)
 
 # Backend (backend/ içinde)
 dotnet build

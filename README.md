@@ -79,7 +79,7 @@ flowchart LR
 
 ```bash
 cp .env.example .env          # şifreyi değiştirin (en az 8 karakter; büyük/küçük harf, rakam, sembol)
-docker compose up -d          # SQL Server 1433 portunda
+docker compose up -d          # SQL Server 1433 portunda; Mailpit (sahte mail sunucusu) 1025, arayüzü http://localhost:8025
 ```
 
 Çalıştığını anlamak için: `docker ps` çıktısında `ogrenci-danismanlik-mssql` "healthy" görünmeli.
@@ -181,6 +181,8 @@ Ayarlar `backend/src/OgrenciDanismanlik.Api/appsettings.json` dosyasında; gizli
 | `Notifications:RetentionDays` | `90` | Okunmuş bildirimlerin silinme süresi |
 | `Academic:TimeZoneId` | `Europe/Istanbul` | "Bugün" ve randevu saatlerinin saat dilimi |
 | `Documents:StoragePath` | `uploads` | Yüklenen belgelerin klasörü (veritabanında yalnızca meta bilgi) |
+| `Email:Enabled` / `Email:Smtp:*` | `false` (geliştirmede `true`, Mailpit `localhost:1025`) | Danışmanın öğrenciye mail göndermesi ve son gün hatırlatması (8.7); SMTP şifresi user-secrets / ortam değişkeninde |
+| `Email:ReminderDaysBefore` / `ReminderTime` / `RetentionDays` | `2` / `09:00` / `365` | Belge kategorisi hatırlatması kaç gün kala ve saat kaçta; maillerin saklanma süresi |
 | `WebAuth:AllowedOrigins` | geliştirmede `http://localhost:5173` | Web isteklerinde kabul edilen Origin'ler |
 | `DemoUsers:Enabled` | geliştirmede `true` | Demo danışmanlık kayıtlarını (not, randevu, belge, bildirim) oluştur; hesap açmaz (üretimde kapalı) |
 | `Auth:SystemAdminEmails` | geliştirmede `["sistem.yonetici@selcuk.edu.tr"]` | Sistem yöneticisi olarak girebilecek personel e-postaları (şifreyi yine OBİS doğrular) |

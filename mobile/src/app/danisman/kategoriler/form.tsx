@@ -143,9 +143,10 @@ function CategoryForm({ options, detail }: { options: CategoryStudentOption[]; d
           }
           error={errors.dates}
         />
-        {detail ? null : (
-          <AppText style={styles.muted}>Seçtiğiniz öğrencilere sistem içinde bildirim gider; sonradan eklediklerinize de gider.</AppText>
-        )}
+        <AppText style={styles.muted}>
+          {detail ? '' : 'Seçtiğiniz öğrencilere sistem içinde bildirim gider; sonradan eklediklerinize de gider. '}
+          Son gün yaklaşınca henüz yüklemeyenlere otomatik hatırlatma maili gider.
+        </AppText>
       </Card>
 
       <Card title={`Öğrenciler · ${selected.size} seçildi`}>

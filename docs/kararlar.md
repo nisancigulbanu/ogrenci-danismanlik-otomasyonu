@@ -1329,6 +1329,53 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
   - Migration'ın geri alınması kategori belgelerini "Diğer"e çevirir ve kategori adını açıklamaya yazar.
 - **Neden:** Dönem sonunda listenin kendiliğinden temizlenmesi istendi (kullanıcı kararı). Hesaplanan arşiv, zamanlanmış bir iş ve ek bir sütun gerektirmez. Bitmemiş işin arşive düşmesi ise danışmanın onu kaçırmasına yol açardı.
 
+### K-172 · Mail önce kuyruğa yazılır, arka planda SMTP ile gönderilir
+
+- **Durum:** 8.7, hoca isteği ("öğrenciye mail atılabilsin").
+- **Karar:** Gönderim isteği maili göndermez, veritabanına yazar: bir `EmailBatch` ve öğrenci başına bir `EmailMessage` (doldurulmuş konu ve metinle).
+  - `EmailBackgroundService` her 10 saniyede kuyruğu işler. Dakikada en fazla 60 mail gönderir; hata olursa 5 ve 30 dakika sonra yeniden dener, 3. denemeden sonra `Failed` olur.
+  - SMTP `IEmailSender` arkasındadır. Uygulamada MailKit kullanılır; testlerde `FakeEmailSender`.
+  - Geliştirmede Mailpit (docker-compose, arayüz http://localhost:8025) kullanılır. Zimbra bilgisi gelince yalnızca `Email:Smtp` ayarı değişir.
+  - Gönderen sistem adresidir, Reply-To danışmanın kurumsal adresidir. Mail düz metin olarak gider.
+  - `Email:Enabled=false` (varsayılan) iken gönderim 409 döner ve arka plan işi çalışmaz.
+- **Neden:** 500 öğrenciye gönderim isteği uzun sürer ve SMTP hatasıyla yarıda kalabilirdi. Kuyruk, hız sınırı ve yeniden deneme kurumsal sunucuyu zorlamaz ve hangi maillerin gidemediğini gösterir. Yanıtın danışmana gitmesi, öğrencinin sistem adresine yazmasını önler.
+
+### K-173 · Alıcılar: yalnızca aktif öğrenciler; okul, kişisel ya da ikisi
+
+- **Karar:** Danışman yalnızca aktif atanmış öğrencilerine yazar (`IStudentAccessPolicy` + `IsActive`). Görünmeyen bir id varsa istek 403 döner. Tek gönderim en fazla 500 öğrencidir.
+  - Alıcılar ya seçilen öğrencilerdir ya da öğrenci listesindeki hazır ve özel süzgeçlere uyanlardır (`SelectStudentIdsAsync`, Excel ile aynı).
+  - Kişisel adres yalnızca **gönderilmiş** bilgi formundan alınır; yoksa okul adresi kullanılır ve önizleme bunu sayar. "İkisi" seçilince aynı adres tekrar edilmez.
+  - Bölüm başkanı öğrenci detayında gönderilen mailleri salt okunur görür. Öğrenci ve sistem yöneticisi görmez.
+- **Neden:** Adresi danışman seçer (kullanıcı kararı). Taslaktaki adres öğrencinin onaylamadığı bir veri olabilir. Toplu gönderimde ekrandaki süzgeçlerin aynen kullanılması, danışmanın gördüğü listeyle gönderdiği listenin aynı olmasını sağlar.
+
+### K-174 · Hazır şablonlar ve danışmanın kendi şablonları; sabit alan listesi
+
+- **Karar:** Kodda 4 hazır şablon vardır (görüşmeye çağrı, belge hatırlatması, bilgi formu, duyuru); anahtarları `builtin:*`. Danışman en fazla 50 kendi şablonunu tutar, hazır şablonu kopyalayıp düzenleyebilir.
+  - Konu ve metinde yalnızca `{ad}`, `{soyad}`, `{ogrenciNo}`, `{danisman}`, `{bolum}` kullanılabilir. Bilinmeyen alan 400 döner.
+  - Elle yazılan maillere sistemden gönderildiğini ve yanıtın danışmana gideceğini söyleyen altbilgi eklenir.
+- **Neden:** Hazır ve kendi şablonları kullanıcı kararıdır. Alan listesinin sabit olması, T.C. no ya da sağlık bilgisi gibi alanların maile girmesini engeller (KVKK). Yanlış yazılan bir alanın öğrenciye `{isim}` olarak gitmesi de önlenir.
+
+### K-175 · Son gün hatırlatması: bir kez, iki gün kala, yalnızca yüklemeyenlere
+
+- **Karar:** Arka plan işi günde bir kez, `Email:ReminderTime`'dan (09:00) sonra çalışır. Son güne `ReminderDaysBefore` (2) gün kalan açık kategoriler için `DeadlineReminder` gönderimi yazar.
+  - Alıcılar: kategoride seçili, kategorinin danışmanına hâlâ aktif atanmış ve kategoriye belge yüklememiş öğrenciler. Mail okul adresine gider.
+  - Aynı gün açılmış kategoriye hatırlatma gitmez; açılış bildirimi zaten yeni gitmiştir.
+  - Kategori başına bir kez gönderilir.
+  - Hatırlatma danışmanın "Mailler" listesinde "Otomatik hatırlatma" olarak görünür.
+- **Neden:** Sistem içi bildirimler maile kopyalanmaz; mail yalnızca son günü kaçırmamak için kullanılır (kullanıcı kararı). Tek hatırlatma gürültü yapmaz. Danışmanı değişen öğrenciye eski danışmanın kategorisi için mail gitmez (K-168 ile tutarlı).
+
+### K-176 · KVKK: kayıtta içerik yok, mailler 365 gün saklanır
+
+- **Karar:** İşlem kaydına `EmailSent` yazılır: öğrenci ve mail sayısı, adres seçimi, şablon ve alıcıların nasıl seçildiği. Konu ve metin yazılmaz. Şablon değişiklikleri maskelenir (`[AuditMasked]`). Uygulama günlüğüne yalnızca mail kimliği yazılır.
+  - Doldurulmuş mail, öğrenci detayında gösterilmek için veritabanında tutulur. Gönderilmiş ve gönderilemeyen mailler 365 günden sonra silinir (`RetentionDays`); boşalan gönderim kayıtları da silinir.
+  - SMTP şifresi repoya girmez (user-secrets / ortam değişkeni).
+- **Neden:** Mail metni öğrenci hakkında kişisel bilgi içerebilir; işlem kaydı ve günlükler daha geniş kitleye açıktır (ilke 4). Danışmanın neyi ne zaman gönderdiğini görmesi gerekir, ama süresiz saklamaya gerek yoktur.
+
+### K-177 · Mail gönderiminde süzgeç elle bağlanır (OpenAPI şeması bozulmasın)
+
+- **Karar:** `POST /api/emails` ve `/preview` gövdede `EmailComposeRequest` alır. Süzgeç sorgu dizgesinden `TryUpdateModelAsync` ile `StudentListQuery`'ye bağlanır, eylem parametresi olarak bildirilmez.
+- **Neden:** .NET OpenAPI, bir POST eylemindeki boş olabilir enum sorgu parametresini (`InfoFormStatus?`) paylaşılan enum şemasına `null` ekleyerek yansıtıyordu. Bu, web ve mobil tiplerini bozuyordu. Genel bir şema dönüştürücü denendi; meşru olarak boş olabilen 6 enum'u (kan grubu vb.) da etkilediği için bırakıldı. Elle bağlamada üretilen tiplerde yalnızca ekleme var.
+
 ---
 
 ## Sonraki adımlara bırakılanlar
@@ -1337,9 +1384,9 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 | --- | --- |
 | Müsaitlikte belirli bir günü kapatma (izin, toplantı) | ileride |
 | Demo randevu verisi sahte OBİS servisinde oluşmuyor: `DemoAppointmentSeeder` danışmanı `ayse.kaya@` önekiyle arıyor, servis `akaya@` üretiyor; `tools/kabul-testi/api.py` de eski demo şifresini kullanıyor (8.5 duman testinde görüldü) | ileride |
-| E-posta ile bildirim | ileride |
+| Mail: HTML ve ek dosya; öğrencinin mail geçmişini görmesi; Zimbra SMTP bilgisinin Bilgi İşlem'den alınması (8.7) | ileride |
 | Belgelerde virüs taraması ve saklama süresi (arşiv 8.6'da) | ileride |
-| Belge kategorisinin son günü yaklaşınca hatırlatma; mobilde belge arşivi | ileride |
+| Mobilde belge arşivi (son gün hatırlatması 8.7'de yapıldı, K-175) | ileride |
 | Gerçek OBİS bağlantısı: Bilgi İşlem erişimi gelince `HttpObisDataSource`'un adresi/sözleşmesi uyarlanır ya da yeni bir `IObisDataSource` yazılır (`Obis:Source`) | ileride |
 | Web'de fotoğraf kırpma; mobil kamera akışının emülatörde denenmesi (5.6) | ileride |
 | Burs satırında düzenleme (şimdilik sil + yeniden ekle) | ileride |

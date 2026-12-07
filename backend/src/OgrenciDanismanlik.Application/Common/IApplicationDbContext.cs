@@ -30,6 +30,9 @@ public interface IApplicationDbContext
     DbSet<StudentScholarship> StudentScholarships { get; }
     DbSet<StudentPhoto> StudentPhotos { get; }
     DbSet<ScholarshipScoringSettings> ScholarshipScoringSettings { get; }
+    DbSet<EmailTemplate> EmailTemplates { get; }
+    DbSet<EmailBatch> EmailBatches { get; }
+    DbSet<EmailMessage> EmailMessages { get; }
 
     /// <summary>Birden fazla SaveChanges'ı tek transaction'da toplamak için (ör. eski atamayı kapat + yenisini aç).</summary>
     DatabaseFacade Database { get; }

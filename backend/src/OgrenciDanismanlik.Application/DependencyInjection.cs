@@ -5,6 +5,7 @@ using OgrenciDanismanlik.Application.Appointments;
 using OgrenciDanismanlik.Application.Common;
 using OgrenciDanismanlik.Application.Dashboard;
 using OgrenciDanismanlik.Application.Documents;
+using OgrenciDanismanlik.Application.Emails;
 using OgrenciDanismanlik.Application.InfoForms;
 using OgrenciDanismanlik.Application.MeetingNotes;
 using OgrenciDanismanlik.Application.Notifications;
@@ -48,6 +49,9 @@ public static class DependencyInjection
         services.AddScoped<IPhotoService, PhotoService>();
         services.AddScoped<IScholarshipScoreService, ScholarshipScoreService>();
         services.AddScoped<IScholarshipScoreCalculator, ScholarshipScoreCalculator>();
+        services.AddScoped<IEmailTemplateService, EmailTemplateService>();
+        services.AddScoped<IEmailService, EmailService>();
+        services.AddScoped<IEmailDispatcher, EmailDispatcher>();
         return services;
     }
 }

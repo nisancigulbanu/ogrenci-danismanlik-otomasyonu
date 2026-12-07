@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
-import { Download, Lock, MessagesSquare, X } from 'lucide-react'
+import { Download, Lock, Mail, MessagesSquare, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { ApiError } from '../../api/client'
@@ -29,6 +29,7 @@ import { errorText } from '../appointments/useAppointmentMutation'
 import { FormStatusBadge } from '../infoForm/FormProgress'
 import { CustomFilter } from './CustomFilter'
 import { MeetingNotesExportDialog } from './MeetingNotesExportDialog'
+import { ComposeEmailDialog } from '../emails/ComposeEmailDialog'
 import { PageHeader } from '../../components/PageHeader'
 import { Pagination } from '../../components/Pagination'
 import { SearchInput } from '../../components/SearchInput'
@@ -197,6 +198,7 @@ export function StudentListPage({ mode }: { mode: 'advisor' | 'department' }) {
     onSuccess: (blob) => saveBlob(blob, `ogrenciler-${new Date().toISOString().slice(0, 10)}.xlsx`),
   })
   const [meetingExportOpen, setMeetingExportOpen] = useState(false)
+  const [emailOpen, setEmailOpen] = useState(false)
   const [gpaMinText, setGpaMinText] = useState(searchParams.get('ganoMin') ?? '')
   const [scoreText, setScoreText] = useState(searchParams.get('puan') ?? '')
 
@@ -207,6 +209,12 @@ export function StudentListPage({ mode }: { mode: 'advisor' | 'department' }) {
         description={description}
         actions={
           <div className={styles.headerActions}>
+            {isAdvisor ? (
+              // Mail (8.7): ekrandaki filtrelere uyan tüm öğrencilere (yalnızca danışman)
+              <Button variant="secondary" onClick={() => setEmailOpen(true)} disabled={!total}>
+                <Mail size={16} aria-hidden="true" /> Mail gönder
+              </Button>
+            ) : null}
             <Button variant="secondary" onClick={() => setMeetingExportOpen(true)} disabled={!total}>
               <MessagesSquare size={16} aria-hidden="true" /> Görüşmeleri Excel'e aktar
             </Button>
@@ -223,6 +231,13 @@ export function StudentListPage({ mode }: { mode: 'advisor' | 'department' }) {
           fileName="gorusmeler"
           download={(dates) => meetingNotesApi.exportForList(params, dates)}
           onClose={() => setMeetingExportOpen(false)}
+        />
+      ) : null}
+      {emailOpen ? (
+        <ComposeEmailDialog
+          recipients={{ filters: params }}
+          scope={filtered ? `Ekrandaki filtrelere uyan ${total ?? 0} öğrenci` : `Danışmanlığınızdaki ${total ?? 0} öğrencinin tümü`}
+          onClose={() => setEmailOpen(false)}
         />
       ) : null}
       {exportExcel.isError ? (
