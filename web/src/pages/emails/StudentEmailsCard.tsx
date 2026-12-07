@@ -8,7 +8,7 @@ import { Button } from '../../components/Button'
 import { Card } from '../../components/Card'
 import { Pagination } from '../../components/Pagination'
 import { Spinner } from '../../components/Spinner'
-import { emailStatusBadge } from '../../lib/emails'
+import { addressSourceLabels, emailStatusBadge } from '../../lib/emails'
 import { formatDateTimeWithYear } from '../../lib/format'
 import { errorText } from '../appointments/useAppointmentMutation'
 import { ComposeEmailDialog } from './ComposeEmailDialog'
@@ -17,7 +17,7 @@ import styles from './Emails.module.css'
 const PAGE_SIZE = 5
 
 /**
- * Öğrenci detayında gönderilen mailler (8.7). Danışman buradan öğrenciye mail yazar; bölüm başkanı (readOnly) yalnızca
+ * Öğrenci detayında mailler (8.7; 8.8'den beri öğrencinin danışmana yazdıkları da). Danışman buradan öğrenciye mail yazar; bölüm başkanı (readOnly) yalnızca
  * görür. Liste öğrenciye giden doldurulmuş mailleri gösterir (otomatik belge hatırlatmaları dahil); yetki sunucuda.
  */
 export function StudentEmailsCard({ studentId, studentName, readOnly }: { studentId: number; studentName: string; readOnly: boolean }) {
@@ -30,7 +30,7 @@ export function StudentEmailsCard({ studentId, studentName, readOnly }: { studen
 
   return (
     <Card
-      title="Gönderilen mailler"
+      title="Mailler"
       actions={
         readOnly ? undefined : (
           <Button variant="secondary" onClick={() => setComposing(true)}>
@@ -44,7 +44,7 @@ export function StudentEmailsCard({ studentId, studentName, readOnly }: { studen
       ) : query.isPending ? (
         <Spinner label="Mailler yükleniyor" />
       ) : query.data.items.length === 0 ? (
-        <p className={styles.muted}>Bu öğrenciye sistemden henüz mail gönderilmedi.</p>
+        <p className={styles.muted}>Bu öğrenciyle sistemden henüz mail yazışılmadı.</p>
       ) : (
         <>
           <div className={styles.list}>
@@ -56,9 +56,12 @@ export function StudentEmailsCard({ studentId, studentName, readOnly }: { studen
                     <div className={styles.itemTitle}>
                       {m.subject}
                       {m.kind === 'DeadlineReminder' ? <Badge tone="info">Otomatik hatırlatma</Badge> : null}
+                      {m.kind === 'StudentToAdvisor' ? <Badge tone="info">Öğrenciden</Badge> : null}
                     </div>
                     <span className={styles.muted}>
-                      {formatDateTimeWithYear(m.createdAt)} · {m.advisorName} · {m.isPersonalAddress ? 'Kişisel' : 'Okul'} maili: {m.toAddress}
+                      {m.kind === 'StudentToAdvisor'
+                        ? `${formatDateTimeWithYear(m.createdAt)} · Öğrenciden danışmana (${m.advisorName}): ${m.toAddress}`
+                        : `${formatDateTimeWithYear(m.createdAt)} · ${m.advisorName} · ${addressSourceLabels[m.addressSource]} adres: ${m.toAddress}`}
                     </span>
                     <details>
                       <summary className={styles.muted}>Metni göster</summary>

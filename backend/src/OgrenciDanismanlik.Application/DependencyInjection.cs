@@ -51,6 +51,7 @@ public static class DependencyInjection
         services.AddScoped<IScholarshipScoreCalculator, ScholarshipScoreCalculator>();
         services.AddScoped<IEmailTemplateService, EmailTemplateService>();
         services.AddScoped<IEmailService, EmailService>();
+        services.AddScoped<IStudentEmailService, StudentEmailService>();
         services.AddScoped<IEmailDispatcher, EmailDispatcher>();
         return services;
     }

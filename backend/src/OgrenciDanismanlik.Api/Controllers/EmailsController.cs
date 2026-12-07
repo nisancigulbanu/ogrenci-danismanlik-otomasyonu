@@ -11,14 +11,24 @@ namespace OgrenciDanismanlik.Api.Controllers;
 
 /// <summary>
 /// Danışmanın öğrencilerine mail göndermesi ve mail şablonları (8.7). Yalnızca danışman gönderir ve yalnızca aktif
-/// öğrencilerine; bölüm başkanı öğrenci detayında gönderilenleri salt okunur görür. Kurallar EmailService'tedir.
+/// öğrencilerine; bölüm başkanı öğrenci detayında gönderilenleri salt okunur görür. Öğrenci yalnızca kendi aktif
+/// danışmanına yazar (8.8). Kurallar EmailService ve StudentEmailService'tedir.
 /// </summary>
-public class EmailsController(IEmailService emails, IEmailTemplateService templates) : ApiControllerBase
+public class EmailsController(IEmailService emails, IEmailTemplateService templates, IStudentEmailService studentEmails) : ApiControllerBase
 {
     /// <summary>Mail gönderimi açık mı; sınırlar ve kullanılabilecek alanlar ({ad} …).</summary>
     [HttpGet("api/emails/status")]
     [Authorize(Roles = $"{Roles.Advisor},{Roles.DepartmentAdmin}")]
     public ActionResult<EmailStatusInfo> Status() => emails.Status();
+
+    /// <summary>
+    /// Alıcılar ve her birinin gideceği adres(ler) (8.8): yazma penceresinde konu ve metinden bağımsız gösterilir. Alıcılar
+    /// önizlemedeki gibi seçilir; manualAddress yalnızca tek öğrencide.
+    /// </summary>
+    [HttpPost("api/emails/recipients")]
+    [Authorize(Roles = Roles.Advisor)]
+    public async Task<ActionResult<EmailRecipientList>> Recipients([FromBody] EmailRecipientsRequest request, CancellationToken cancellationToken) =>
+        FromResult(await emails.RecipientsAsync(request, await ListFilterAsync(), cancellationToken));
 
     /// <summary>
     /// Gönderim öncesi özet ve ilk öğrenci için doldurulmuş örnek. studentIds verilmezse alıcılar, sorgu dizesindeki öğrenci
@@ -70,6 +80,20 @@ public class EmailsController(IEmailService emails, IEmailTemplateService templa
     public async Task<ActionResult<PagedResult<StudentEmailItem>>> ListForStudent(int studentId, CancellationToken cancellationToken,
         [FromQuery] int page = 1, [FromQuery] int pageSize = 20) =>
         FromResult(await emails.ListForStudentAsync(studentId, page, pageSize, cancellationToken));
+
+    /// <summary>Öğrencinin "Danışmanıma mail" ekranı: açık mı, danışman, sınırlar ve son gönderdikleri (8.8).</summary>
+    [HttpGet("api/emails/to-advisor")]
+    [Authorize(Roles = Roles.Student)]
+    public async Task<ActionResult<MyAdvisorEmails>> MyAdvisorEmails(CancellationToken cancellationToken) =>
+        FromResult(await studentEmails.GetMineAsync(cancellationToken));
+
+    /// <summary>Öğrencinin aktif danışmanına mail (kurumsal adresine; arka planda gider).</summary>
+    [HttpPost("api/emails/to-advisor")]
+    [Authorize(Roles = Roles.Student)]
+    [ProducesResponseType<SentToAdvisorItem>(StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<SentToAdvisorItem>> SendToAdvisor(AdvisorEmailRequest request, CancellationToken cancellationToken) =>
+        FromCreatedResult(await studentEmails.SendAsync(request, cancellationToken), _ => "/api/emails/to-advisor");
 
     /// <summary>Hazır şablonlar ve danışmanın kendi şablonları.</summary>
     [HttpGet("api/email-templates")]

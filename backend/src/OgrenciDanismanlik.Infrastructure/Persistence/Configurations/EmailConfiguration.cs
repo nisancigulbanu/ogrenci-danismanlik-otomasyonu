@@ -47,6 +47,7 @@ public class EmailMessageConfiguration : IEntityTypeConfiguration<EmailMessage>
         // Doldurulmuş metin + alt bilgi satırı
         builder.Property(m => m.Body).HasMaxLength(EmailRules.BodyMaxLength + 1500);
         builder.Property(m => m.Status).HasConversion<string>().HasMaxLength(20);
+        builder.Property(m => m.AddressSource).HasConversion<string>().HasMaxLength(20);
         builder.Property(m => m.LastError).HasMaxLength(EmailRules.ErrorMaxLength);
 
         // Kuyruk: zamanı gelmiş bekleyen mailler

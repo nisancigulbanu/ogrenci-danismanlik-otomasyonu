@@ -13,7 +13,7 @@ import { Pagination } from '../../components/Pagination'
 import { Spinner } from '../../components/Spinner'
 import { TextField } from '../../components/TextField'
 import tableStyles from '../../components/Table.module.css'
-import { addressChoiceLabels, batchSummary, emailStatusBadge, validateContent } from '../../lib/emails'
+import { addressChoiceLabels, addressSourceLabels, batchSummary, emailStatusBadge, validateContent } from '../../lib/emails'
 import { formatDateTimeWithYear } from '../../lib/format'
 import { errorText } from '../appointments/useAppointmentMutation'
 import { EmailContentFields } from './EmailContentFields'
@@ -173,7 +173,7 @@ function BatchDialog({ id, onClose }: { id: number; onClose: () => void }) {
                       </td>
                       <td>
                         {m.toAddress}
-                        <div className={styles.muted}>{m.isPersonalAddress ? 'Kişisel' : 'Okul'}</div>
+                        <div className={styles.muted}>{addressSourceLabels[m.addressSource]}</div>
                       </td>
                       <td>
                         <Badge tone={badge.tone}>{badge.label}</Badge>

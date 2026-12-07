@@ -9,15 +9,17 @@ import { Button } from '../../components/Button'
 import { Dialog } from '../../components/Dialog'
 import { Select } from '../../components/Select'
 import { Spinner } from '../../components/Spinner'
-import { addressChoiceOptions, validateContent } from '../../lib/emails'
+import { addressChoiceOptions, validateContent, validateManualAddress } from '../../lib/emails'
 import { errorText } from '../appointments/useAppointmentMutation'
 import { EmailContentFields } from './EmailContentFields'
+import { RecipientAddresses } from './RecipientAddresses'
 import styles from './Emails.module.css'
 
 /**
  * Mail yazma penceresi (8.7). İki adımlı: önce şablon, konu, metin ve adres seçilir; "Önizle" alıcı sayısını, kişisel
  * adresi olmayanları ve ilk öğrenci için doldurulmuş maili gösterir; "Gönder" mailleri kuyruğa yazar (arka planda gider).
  * Alıcılar seçilen öğrenciler ya da öğrenci listesinin filtreleridir; yetki ve sınırlar sunucuda denetlenir.
+ * Gidecek adresler pencerede otomatik görünür; tek öğrenciye yazarken adres elle de girilebilir (8.8).
  */
 export function ComposeEmailDialog({
   recipients,
@@ -36,11 +38,19 @@ export function ComposeEmailDialog({
   const [subject, setSubject] = useState('')
   const [body, setBody] = useState('')
   const [addressChoice, setAddressChoice] = useState<EmailAddressChoice>('School')
-  const [errors, setErrors] = useState<{ subject?: string; body?: string }>({})
+  const [errors, setErrors] = useState<{ subject?: string; body?: string; manual?: string }>({})
+  // Elle girilen adres (yalnızca tek öğrenci); null ise kayıtlı adresler
+  const [manualAddress, setManualAddress] = useState<string | null>(null)
   const [preview, setPreview] = useState<EmailPreview>()
   const [sent, setSent] = useState<EmailBatchItem>()
 
-  const content = (): EmailContent => ({ subject, body, addressChoice, templateKey: templateKey || null })
+  const content = (): EmailContent => ({
+    subject,
+    body,
+    addressChoice,
+    templateKey: templateKey || null,
+    manualAddress: manualAddress === null ? null : manualAddress.trim(),
+  })
   const previewMutation = useMutation({ mutationFn: () => emailsApi.preview(recipients, content()), onSuccess: setPreview })
   const sendMutation = useMutation({
     mutationFn: () => emailsApi.send(recipients, content()),
@@ -61,9 +71,9 @@ export function ComposeEmailDialog({
   }
 
   const showPreview = () => {
-    const next = validateContent(subject, body)
+    const next = { ...validateContent(subject, body), manual: manualAddress === null ? undefined : validateManualAddress(manualAddress) }
     setErrors(next)
-    if (!next.subject && !next.body) previewMutation.mutate()
+    if (!next.subject && !next.body && !next.manual) previewMutation.mutate()
   }
 
   if (sent) {
@@ -102,6 +112,9 @@ export function ComposeEmailDialog({
             <Alert variant="info">
               {preview.missingPersonalCount} öğrencinin bilgi formunda kişisel mail adresi yok; bu öğrencilere okul mailinden gider.
             </Alert>
+          ) : null}
+          {manualAddress !== null ? (
+            <Alert variant="info">Mail yalnızca elle girdiğiniz {manualAddress.trim()} adresine gidecek.</Alert>
           ) : null}
           <p className={styles.hint}>Örnek: {preview.sampleStudentName} için doldurulmuş hali</p>
           <div className={styles.preview}>
@@ -159,7 +172,7 @@ export function ComposeEmailDialog({
             placeholders={status.data?.placeholders ?? []}
             errors={errors}
           />
-          <fieldset className={styles.choices}>
+          <fieldset className={styles.choices} disabled={manualAddress !== null}>
             <legend>Gönderilecek adres</legend>
             {addressChoiceOptions.map((o) => (
               <label key={o.value} className={styles.choice}>
@@ -174,6 +187,16 @@ export function ComposeEmailDialog({
               </label>
             ))}
           </fieldset>
+          <RecipientAddresses
+            recipients={recipients}
+            addressChoice={addressChoice}
+            manual={manualAddress}
+            manualError={errors.manual}
+            onManualChange={(value) => {
+              setManualAddress(value)
+              setErrors((e) => ({ ...e, manual: undefined }))
+            }}
+          />
           <p className={styles.hint}>
             Kişisel adres öğrencinin gönderdiği bilgi formundan alınır; yoksa okul mailine gider. Her öğrenciye ayrı mail gider, öğrenciler
             birbirinin adresini görmez. Yanıtlar sizin kurumsal adresinize gelir.

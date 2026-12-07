@@ -477,3 +477,53 @@ describe('bildirimler', () => {
     expect(within(tab).getByText('Bildirimler')).toBeTruthy()
   })
 })
+
+describe('danışmana mail (8.8)', () => {
+  const info = {
+    enabled: true,
+    advisorName: 'Dr. Öğr. Üyesi Ayşe Kaya',
+    dailyLimit: 5,
+    sentLast24Hours: 1,
+    subjectMaxLength: 150,
+    bodyMaxLength: 5000,
+    items: [
+      {
+        id: 9, subject: 'Ders kaydı', body: 'Hocam merhaba', advisorName: 'Dr. Öğr. Üyesi Ayşe Kaya', status: 'Sent' as const,
+        createdAt: '2026-11-20T09:00:00Z', sentAt: '2026-11-20T09:00:10Z',
+      },
+    ],
+  }
+
+  it('opens from the home screen, checks the fields and sends to the advisor', async () => {
+    const { app, calls } = await openAs('/ogrenci', {
+      'GET /api/emails/to-advisor': () => ok(info),
+      'POST /api/emails/to-advisor': () => ({ status: 201, body: { ...info.items[0], id: 10, status: 'Pending' } }),
+    })
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Mail yaz' }))
+    await waitFor(() => expect(app.getPathname()).toBe('/ogrenci/danismana-mail'))
+    expect(await screen.findByText('Alıcı: Dr. Öğr. Üyesi Ayşe Kaya')).toBeTruthy()
+    expect(screen.getByText('Ders kaydı')).toBeTruthy()
+    expect(screen.getByText(/kalan: 4/)).toBeTruthy()
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Gönder' }))
+    expect(screen.getByText('Mailin konusunu yazın.')).toBeTruthy()
+    expect(count(calls, 'POST /api/emails/to-advisor')).toBe(0)
+
+    await fireEvent.changeText(screen.getByLabelText('Konu'), 'Staj')
+    await fireEvent.changeText(screen.getByLabelText('Metin'), 'Görüşebilir miyiz?')
+    await fireEvent.press(screen.getByRole('button', { name: 'Gönder' }))
+
+    expect(await screen.findByText(/Mailiniz sıraya alındı/)).toBeTruthy()
+    expect(calls.filter((c) => c.key === 'POST /api/emails/to-advisor').map((c) => c.body)).toEqual([
+      { subject: 'Staj', body: 'Görüşebilir miyiz?' },
+    ])
+  })
+
+  it('keeps sending disabled when the daily limit is reached', async () => {
+    await openAs('/ogrenci/danismana-mail', { 'GET /api/emails/to-advisor': () => ok({ ...info, sentLast24Hours: 5 }) })
+
+    expect(await screen.findByText(/24 saat içinde en fazla 5 mail/)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Gönder' })).toBeDisabled()
+  })
+})

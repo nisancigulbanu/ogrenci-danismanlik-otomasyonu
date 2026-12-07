@@ -1959,6 +1959,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/emails/recipients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["EmailRecipientsRequest"];
+                    "text/json": components["schemas"]["EmailRecipientsRequest"];
+                    "application/*+json": components["schemas"]["EmailRecipientsRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["EmailRecipientList"];
+                        "application/json": components["schemas"]["EmailRecipientList"];
+                        "text/json": components["schemas"]["EmailRecipientList"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/emails/preview": {
         parameters: {
             query?: never;
@@ -2155,6 +2198,81 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/emails/to-advisor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["MyAdvisorEmails"];
+                        "application/json": components["schemas"]["MyAdvisorEmails"];
+                        "text/json": components["schemas"]["MyAdvisorEmails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AdvisorEmailRequest"];
+                    "text/json": components["schemas"]["AdvisorEmailRequest"];
+                    "application/*+json": components["schemas"]["AdvisorEmailRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["SentToAdvisorItem"];
+                        "application/json": components["schemas"]["SentToAdvisorItem"];
+                        "text/json": components["schemas"]["SentToAdvisorItem"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -3656,6 +3774,10 @@ export interface components {
             nextSevenDaysCount: number;
             upcomingAppointments: components["schemas"]["DashboardAppointment"][];
         };
+        AdvisorEmailRequest: {
+            subject: string;
+            body: string;
+        };
         AdvisorListItem: {
             /** Format: int32 */
             id: number;
@@ -4113,6 +4235,8 @@ export interface components {
         EffectiveDocumentStatus: "Pending" | "Reviewed" | "CorrectionRequested" | "Replaced";
         /** @enum {unknown} */
         EmailAddressChoice: "School" | "Personal" | "Both";
+        /** @enum {unknown} */
+        EmailAddressSource: "School" | "Personal" | "Manual";
         EmailBatchDetail: {
             batch: components["schemas"]["EmailBatchItem"];
             body: string;
@@ -4144,9 +4268,10 @@ export interface components {
             body: string;
             addressChoice: components["schemas"]["EmailAddressChoice"];
             templateKey?: null | string;
+            manualAddress?: null | string;
         };
         /** @enum {unknown} */
-        EmailKind: "Manual" | "DeadlineReminder";
+        EmailKind: "Manual" | "DeadlineReminder" | "StudentToAdvisor";
         EmailMessageItem: {
             /** Format: int32 */
             id: number;
@@ -4156,7 +4281,7 @@ export interface components {
             firstName: string;
             lastName: string;
             toAddress: string;
-            isPersonalAddress: boolean;
+            addressSource: components["schemas"]["EmailAddressSource"];
             status: components["schemas"]["EmailStatus"];
             /** Format: int32 */
             attempts: number;
@@ -4177,6 +4302,32 @@ export interface components {
             sampleStudentName: string;
             sampleSubject: string;
             sampleBody: string;
+        };
+        EmailRecipientAddress: {
+            address: string;
+            source: components["schemas"]["EmailAddressSource"];
+        };
+        EmailRecipientItem: {
+            /** Format: int32 */
+            studentId: number;
+            studentNumber: string;
+            firstName: string;
+            lastName: string;
+            addresses: components["schemas"]["EmailRecipientAddress"][];
+        };
+        EmailRecipientList: {
+            /** Format: int32 */
+            studentCount: number;
+            /** Format: int32 */
+            messageCount: number;
+            /** Format: int32 */
+            missingPersonalCount: number;
+            items: components["schemas"]["EmailRecipientItem"][];
+        };
+        EmailRecipientsRequest: {
+            studentIds: null | number[];
+            addressChoice: components["schemas"]["EmailAddressChoice"];
+            manualAddress?: null | string;
         };
         /** @enum {unknown} */
         EmailStatus: "Pending" | "Sent" | "Failed";
@@ -4440,6 +4591,19 @@ export interface components {
             label: string;
             /** Format: int32 */
             step: number;
+        };
+        MyAdvisorEmails: {
+            enabled: boolean;
+            advisorName: null | string;
+            /** Format: int32 */
+            dailyLimit: number;
+            /** Format: int32 */
+            sentLast24Hours: number;
+            /** Format: int32 */
+            subjectMaxLength: number;
+            /** Format: int32 */
+            bodyMaxLength: number;
+            items: components["schemas"]["SentToAdvisorItem"][];
         };
         NotificationItem: {
             /** Format: int32 */
@@ -4740,6 +4904,18 @@ export interface components {
         SelectObisSourceRequest: {
             source: string;
         };
+        SentToAdvisorItem: {
+            /** Format: int32 */
+            id: number;
+            subject: string;
+            body: string;
+            advisorName: string;
+            status: components["schemas"]["EmailStatus"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            sentAt: null | string;
+        };
         SharedNoteList: {
             items: components["schemas"]["SharedNoteSummary"][];
             /** Format: int32 */
@@ -4909,7 +5085,7 @@ export interface components {
             subject: string;
             body: string;
             toAddress: string;
-            isPersonalAddress: boolean;
+            addressSource: components["schemas"]["EmailAddressSource"];
             status: components["schemas"]["EmailStatus"];
             /** Format: date-time */
             createdAt: string;

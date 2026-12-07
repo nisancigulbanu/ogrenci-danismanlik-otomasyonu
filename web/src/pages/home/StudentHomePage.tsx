@@ -19,6 +19,7 @@ import { appointmentSubtitle, formatDayLong, formatTime } from '../../lib/appoin
 import { formatGpa, formatLongDateWithWeekday } from '../../lib/format'
 import { homeSummary } from '../../lib/studentHome'
 import { errorText, useAppointmentMutation } from '../appointments/useAppointmentMutation'
+import { AdvisorEmailsCard } from '../emails/AdvisorEmailsCard'
 import { SharedNoteEntry, SharedNotesDialog } from './SharedNotes'
 import styles from './StudentHomePage.module.css'
 
@@ -78,6 +79,7 @@ function Home({ data }: { data: StudentDashboard }) {
         <div className={`${styles.column} ${styles.actionColumn}`}>
           <AppointmentsCard data={data} />
           <DocumentsCard corrections={data.documentCorrectionCount} pending={data.documentPendingCount} />
+          <AdvisorEmailsCard />
         </div>
       </div>
     </>

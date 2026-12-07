@@ -61,8 +61,8 @@ public class EmailMessage
     public int StudentId { get; set; }
     public required string ToAddress { get; set; }
 
-    /// <summary>Okul adresi mi kişisel adres mi (alıcı listesinde gösterilir).</summary>
-    public bool IsPersonalAddress { get; set; }
+    /// <summary>Adresin kaynağı: okul (OBİS), kişisel (bilgi formu) ya da danışmanın elle girdiği (alıcı listesinde gösterilir).</summary>
+    public EmailAddressSource AddressSource { get; set; }
 
     public required string Subject { get; set; }
     public required string Body { get; set; }

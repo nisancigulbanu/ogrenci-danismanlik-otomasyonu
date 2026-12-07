@@ -182,11 +182,42 @@ Ayarlar `backend/src/OgrenciDanismanlik.Api/appsettings.json` dosyasında; gizli
 | `Academic:TimeZoneId` | `Europe/Istanbul` | "Bugün" ve randevu saatlerinin saat dilimi |
 | `Documents:StoragePath` | `uploads` | Yüklenen belgelerin klasörü (veritabanında yalnızca meta bilgi) |
 | `Email:Enabled` / `Email:Smtp:*` | `false` (geliştirmede `true`, Mailpit `localhost:1025`) | Danışmanın öğrenciye mail göndermesi ve son gün hatırlatması (8.7); SMTP şifresi user-secrets / ortam değişkeninde |
+| `Email:TestRedirectTo` | yok | Doluysa OBİS adreslerine (okul / kurumsal) giden mailler bu test kutusuna gider; bilgi formundaki kişisel adresler doğrudan gider (8.8). Gerçek SMTP ile denerken kullanılır, canlıda boş |
 | `Email:ReminderDaysBefore` / `ReminderTime` / `RetentionDays` | `2` / `09:00` / `365` | Belge kategorisi hatırlatması kaç gün kala ve saat kaçta; maillerin saklanma süresi |
 | `WebAuth:AllowedOrigins` | geliştirmede `http://localhost:5173` | Web isteklerinde kabul edilen Origin'ler |
 | `DemoUsers:Enabled` | geliştirmede `true` | Demo danışmanlık kayıtlarını (not, randevu, belge, bildirim) oluştur; hesap açmaz (üretimde kapalı) |
 | `Auth:SystemAdminEmails` | geliştirmede `["sistem.yonetici@selcuk.edu.tr"]` | Sistem yöneticisi olarak girebilecek personel e-postaları (şifreyi yine OBİS doğrular) |
 | `Obis:Fake:Password` | yok | Yalnızca `Obis:Source = Fake` iken (testler) sahte kimlik doğrulamanın kabul ettiği şifre |
+
+### Mailleri gerçek kutulara göndermek (sunum)
+
+Geliştirmede mailler Mailpit'te (http://localhost:8025) kalır. Gerçek kutulara göndermek için bir SMTP hesabı tanımlanır, ör. Gmail (hesapta iki adımlı doğrulama açık olmalı; Google hesabı → Güvenlik → **Uygulama şifreleri** ile 16 haneli şifre alınır). Bilgiler repoya değil user-secrets'a girer (`backend/` içinde):
+
+```bash
+dotnet user-secrets set "Email:Smtp:Host" "smtp.gmail.com" --project src/OgrenciDanismanlik.Api
+dotnet user-secrets set "Email:Smtp:Port" "587" --project src/OgrenciDanismanlik.Api
+dotnet user-secrets set "Email:Smtp:Security" "StartTls" --project src/OgrenciDanismanlik.Api
+dotnet user-secrets set "Email:Smtp:UserName" "<gmail adresiniz>" --project src/OgrenciDanismanlik.Api
+dotnet user-secrets set "Email:Smtp:Password" "<uygulama şifresi>" --project src/OgrenciDanismanlik.Api
+dotnet user-secrets set "Email:FromAddress" "<gmail adresiniz>" --project src/OgrenciDanismanlik.Api
+dotnet user-secrets set "Email:TestRedirectTo" "<mailleri görmek istediğiniz kutu>" --project src/OgrenciDanismanlik.Api
+```
+
+**Selçuk Üniversitesi okul hesabıyla (Zimbra):** Yukarıdaki komutlarda Gmail yerine okulun SMTP sunucusu yazılır; kullanıcı adı ve gönderen adres okul mail adresiniz, şifre Zimbra şifrenizdir.
+
+| Hesap | `Email:Smtp:Host` | Port / `Security` |
+|---|---|---|
+| Öğrenci (`…@ogr.selcuk.edu.tr`, webmail `ogrposta.selcuk.edu.tr`) | `ogrposta.selcuk.edu.tr` | `587` / `StartTls` (denendi, çalışıyor) |
+| Personel (`…@selcuk.edu.tr`) | `eposta.selcuk.edu.tr` | `587` / `StartTls` (öğrenci hesabı burada girişte reddedilir: `535 authentication failed`) |
+
+- Değerler tırnak içinde, `<…>` olmadan yazılır. Şifrede `$`, `!` gibi karakterler varsa PowerShell'de tek tırnak (`'…'`) kullanın.
+- Hangi sunucu olduğunu webmail adresinden anlayabilirsiniz; Zimbra'da SMTP sunucusu genelde webmail'le aynı adrestir.
+- Art arda hatalı girişte okul hesabı kilitlenebilir. Gönderilemeyen mail 5 ve 30 dakika sonra kendiliğinden yeniden denenir; ayarı düzeltene kadar API'yi kapatın.
+
+- **`TestRedirectTo` boş bırakılmamalı:** Sahte OBİS'teki adresler gerçek alan adındadır (`…@ogr.selcuk.edu.tr`); bu ayar olmadan "Okul maili" seçilince mail gerçek bir kişiye gidebilir. Ayar açıkken okul ve kurumsal adreslere giden mailler bu kutuya `[Test → asıl alıcı]` konusuyla düşer.
+- **Kendi adresinize göndermek:** Danışman olarak öğrenci detayında "Mail gönder"e basın, "Adresi elle gir" ile kendi adresinizi yazın; mail yalnızca o adrese gider (test yönlendirmesine takılmaz). Ya da öğrenci olarak bilgi formunda "kişisel e-posta"ya adresinizi yazıp formu gönderin; danışman "Kişisel mail" ya da "İkisi" seçerse mail o adrese gider.
+- **Öğrenciden danışmana:** Danışmanın adresi OBİS'ten geldiği için mail test kutusuna düşer.
+- Mailpit'e dönmek için: `dotnet user-secrets remove "Email:Smtp:Host"` (ve diğerleri) ya da `dotnet user-secrets clear`.
 
 Sunucuya kurulum için: [`docs/yayina-alma.md`](docs/yayina-alma.md).
 

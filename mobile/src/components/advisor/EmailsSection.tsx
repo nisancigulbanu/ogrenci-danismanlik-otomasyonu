@@ -5,7 +5,7 @@ import { emailsApi } from '../../api/emails'
 import type { StudentEmailItem } from '../../api/types'
 import { errorText } from '../../hooks/mutations'
 import { emailPath } from '../../lib/advisorNav'
-import { emailStatusBadge } from '../../lib/emails'
+import { addressSourceLabels, emailStatusBadge } from '../../lib/emails'
 import { formatLocalDate } from '../../lib/format'
 import { go } from '../../lib/nav'
 import { nextPageParam } from '../../lib/paging'
@@ -14,7 +14,7 @@ import { Badge, Card, EmptyText, LoadMore } from '../kit'
 import { Alert, AppText, Button, Loading } from '../ui'
 
 /**
- * Öğrenci detayında gönderilen mailler (8.7; web'deki "Gönderilen mailler" kartı). "Mail gönder" yalnızca bu öğrenciye
+ * Öğrenci detayında mailler (8.7; 8.8'den beri öğrencinin danışmana yazdıkları da; web'deki "Gönderilen mailler" kartı). "Mail gönder" yalnızca bu öğrenciye
  * yazma ekranını açar; şablon yönetimi ve filtreli toplu gönderim web'dedir.
  */
 export function EmailsSection({ studentId }: { studentId: number }) {
@@ -30,7 +30,7 @@ export function EmailsSection({ studentId }: { studentId: number }) {
     <Card title="Mailler" actions={<Button title="Mail gönder" small onPress={() => go(emailPath(studentId))} />}>
       {query.isPending ? <Loading label="Mailler yükleniyor" /> : null}
       {query.isError ? <Alert>{errorText(query.error, 'Mailler yüklenemedi.')}</Alert> : null}
-      {query.data && items.length === 0 ? <EmptyText>Bu öğrenciye sistemden henüz mail gönderilmedi.</EmptyText> : null}
+      {query.data && items.length === 0 ? <EmptyText>Bu öğrenciyle sistemden henüz mail yazışılmadı.</EmptyText> : null}
       {items.map((item) => (
         <EmailEntry key={item.id} item={item} />
       ))}
@@ -56,9 +56,11 @@ function EmailEntry({ item }: { item: StudentEmailItem }) {
         </AppText>
         <Badge tone={badge.tone}>{badge.label}</Badge>
         {item.kind === 'DeadlineReminder' ? <Badge tone="info">Otomatik hatırlatma</Badge> : null}
+        {item.kind === 'StudentToAdvisor' ? <Badge tone="info">Öğrenciden</Badge> : null}
       </View>
       <AppText style={styles.muted}>
-        {formatLocalDate(item.createdAt)} · {item.isPersonalAddress ? 'Kişisel' : 'Okul'} maili
+        {formatLocalDate(item.createdAt)} ·{' '}
+        {item.kind === 'StudentToAdvisor' ? `Öğrenciden danışmana (${item.advisorName})` : `${addressSourceLabels[item.addressSource]} adres`}
       </AppText>
       {open ? <AppText style={styles.body}>{item.body}</AppText> : null}
     </Pressable>

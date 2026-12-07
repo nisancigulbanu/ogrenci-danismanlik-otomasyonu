@@ -57,7 +57,12 @@ function Home({ data }: { data: StudentDashboard }) {
       {data.advisor ? (
         <AdvisorCard
           advisor={data.advisor}
-          actions={<Button title="Randevu talep et" small onPress={() => go(paths.studentNewAppointment)} />}
+          actions={
+            <View style={styles.row}>
+              <Button title="Randevu talep et" small onPress={() => go(paths.studentNewAppointment)} />
+              <Button title="Mail yaz" small variant="secondary" onPress={() => go(paths.studentAdvisorMail)} />
+            </View>
+          }
         />
       ) : (
         <Alert variant="info">Henüz atanmış bir danışmanınız yok. Danışmanınız atandığında bilgileri burada görünür.</Alert>

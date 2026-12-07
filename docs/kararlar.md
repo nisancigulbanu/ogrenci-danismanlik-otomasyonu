@@ -1378,6 +1378,23 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 
 ---
 
+### K-178 · Öğrenci yalnızca aktif danışmanına mail yazar; aynı kuyruk ve tablolar
+
+- **Karar:** Öğrenci "Danışmanıma mail" ile aktif danışmanına yazar; alıcıyı sunucu bulur, öğrenci seçemez. Mail danışmanın OBİS'teki kurumsal adresine gider, "Yanıtla" öğrencinin okul adresidir. 8.7'nin kuyruk ve tabloları kullanılır: yeni tür `EmailKind.StudentToAdvisor` (gönderimin danışmanı alıcı, mesajın öğrencisi gönderen). Danışman ve bölüm başkanı bu mailleri öğrenci detayındaki "Mailler" kartında "Öğrenciden" rozetiyle görür; danışmanın "Gönderilenler" listesine girmez. Öğrenci son 24 saatte en fazla 5 mail gönderir. Alanlar (`{ad}` …) doldurulmaz.
+- **Neden:** Hocanın isteği; ayrı tablo açmak veriyi bölerdi. `Kind` metin olarak tutulduğu için yeni değer migration gerektirmedi. Sınır kötüye kullanıma karşıdır.
+
+### K-179 · Test yönlendirmesi: OBİS adresleri test kutusuna, kişisel adresler doğrudan
+
+- **Karar:** `Email:TestRedirectTo` doluysa OBİS kaynaklı adreslere (öğrencinin okul adresi, danışmanın kurumsal adresi) giden mailler bu adrese gider, konunun başına `[Test → asıl alıcı]` yazılır. Kişinin kendi yazdığı kişisel adres (bilgi formu) yönlendirilmez. Kayıtta asıl alıcı kalır. Canlıda boştur.
+- **Neden:** Sunumda gerçek SMTP (ör. Gmail) ile maillerin gerçek kutulara düştüğünü göstermek istendi. Sahte OBİS'teki adresler gerçek alan adında (`ogr.selcuk.edu.tr`, `selcuk.edu.tr`); yönlendirme olmadan gerçek kişilere mail gidebilirdi (ilke 5). Kişisel adres kişinin bilerek girdiği adres olduğu için doğrudan gider.
+
+### K-180 · Gidecek adresler pencerede görünür; elle adres yalnızca tek öğrenciye
+
+- **Karar:** Mail penceresi (web ve mobil) seçilen adres türüne göre her öğrencinin gidecek adres(ler)ini kaynağıyla (Okul / Kişisel) otomatik gösterir (`POST /api/emails/recipients`). Danışman tek öğrenciye yazarken "Adresi elle gir" ile adresi değiştirebilir: alan kayıtlı ilk adresle dolu gelir, mail yalnızca o adrese gider. Toplu ya da filtreli gönderimde elle adres 400 döner. Adres sunucuda denetlenir (tek, düz adres; alan adında nokta). Elle yazılan adres öğrencinin kayıtlı adreslerinden biriyse o kaynakla saklanır. `EmailMessages.IsPersonalAddress` yerine `AddressSource` (School / Personal / Manual) tutulur. Migration `AddEmailAddressSource` eski kayıtları dönüştürür. Elle adres test yönlendirmesine takılmaz. İşlem kaydına "elle girilen adres" yazılır, adresin kendisi yazılmaz.
+- **Neden:** Danışman mailin nereye gideceğini görmeden gönderiyordu. Formu dolmamış ya da başka adres veren öğrenciye, sunumda da kendi adresine yazabilmesi istendi. Yanlış kişiye toplu mail gitme riski (KVKK) nedeniyle elle adres tek öğrenciyle sınırlandı. Listede doğru etiket için kaynak ayrı tutuldu; aynı bilgi iki sütunda olmasın diye eski sütun kaldırıldı.
+
+---
+
 ## Sonraki adımlara bırakılanlar
 
 | Konu | Adım |

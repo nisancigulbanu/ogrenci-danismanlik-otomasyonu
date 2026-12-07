@@ -6,12 +6,23 @@ import type {
   EmailBatchItem,
   EmailPreview,
   EmailTemplateItem,
+  SentToAdvisorItem,
   StudentDetail,
   StudentEmailItem,
   StudentPage,
 } from '../../api/types'
 import { batchSummary, insertPlaceholder } from '../../lib/emails'
-import { emailStatus, emptyAppointmentsHandler, emptyDocumentsHandler, mockFetch, renderApp, session, user } from '../../test/utils'
+import {
+  emailStatus,
+  emptyAppointmentsHandler,
+  emptyDocumentsHandler,
+  emptyStudentDashboard,
+  mockFetch,
+  myAdvisorEmails,
+  renderApp,
+  session,
+  user,
+} from '../../test/utils'
 
 const advisorSession = { 'POST /api/auth/refresh': () => ({ status: 200, body: session() }) }
 const departmentSession = {
@@ -120,8 +131,13 @@ describe('mail gönderme: öğrenci listesi (8.7)', () => {
       body: 'Merhaba {ad},\n\nGörüşelim.{danisman}',
       addressChoice: 'Personal',
       templateKey: 'builtin:gorusme',
+      manualAddress: null,
       studentIds: null,
     })
+    // Gidecek adresler aynı filtrelerle sorulur; toplu gönderimde adres elle girilemez (8.8)
+    const recipientsCall = calls.filter((c) => c.key === 'POST /api/emails/recipients').at(-1)!
+    expect(recipientsCall.query.get('classYear')).toBe('3')
+    expect(within(dialog).queryByRole('button', { name: 'Adresi elle gir' })).not.toBeInTheDocument()
 
     await u.click(within(dialog).getByRole('button', { name: '12 öğrenciye gönder' }))
     expect(await screen.findByRole('dialog', { name: 'Mail gönderildi' })).toHaveTextContent('12 öğrenciye (12 adres)')
@@ -174,7 +190,7 @@ describe('mail gönderme: öğrenci listesi (8.7)', () => {
 describe('mail gönderme: öğrenci detayı (8.7)', () => {
   const mail: StudentEmailItem = {
     id: 3, kind: 'DeadlineReminder', subject: 'Hatırlatma: "Staj defteri" için son gün 9 Ara 2026', body: 'Merhaba Mehmet,',
-    toAddress: '220201034@ogr.ornek.edu.tr', isPersonalAddress: false, status: 'Sent', createdAt: '2026-12-07T06:00:00Z',
+    toAddress: '220201034@ogr.ornek.edu.tr', addressSource: 'School', status: 'Sent', createdAt: '2026-12-07T06:00:00Z',
     sentAt: '2026-12-07T06:00:10Z', advisorName: 'Dr. Öğr. Üyesi Ayşe Kaya',
   }
 
@@ -198,7 +214,9 @@ describe('mail gönderme: öğrenci detayı (8.7)', () => {
 
     await u.click(screen.getByRole('button', { name: 'Mail gönder' }))
     const dialog = await screen.findByRole('dialog', { name: 'Mail gönder' })
-    expect(within(dialog).getByText('Mehmet Yılmaz')).toBeInTheDocument()
+    // Alıcı özeti ve gidecek adres listesi
+    expect(within(dialog).getAllByText('Mehmet Yılmaz', { exact: false })).toHaveLength(2)
+    expect(await within(dialog).findByText('220201034@ogr.ornek.edu.tr')).toBeInTheDocument()
     await u.type(within(dialog).getByLabelText('Konu'), 'Görüşme')
     await u.type(within(dialog).getByLabelText('Metin'), 'Merhaba')
     await u.click(within(dialog).getByRole('button', { name: 'Önizle' }))
@@ -206,6 +224,74 @@ describe('mail gönderme: öğrenci detayı (8.7)', () => {
     expect(await within(dialog).findByRole('button', { name: '1 öğrenciye gönder' })).toBeEnabled()
     expect(within(dialog).queryByText(/kişisel mail adresi yok/)).not.toBeInTheDocument()
     expect(bodies[0]).toMatchObject({ studentIds: [1], addressChoice: 'School', templateKey: null })
+  })
+
+  it('shows the addresses for the choice and lets the advisor type an address for one student', async () => {
+    const recipientBodies: unknown[] = []
+    const bodies: unknown[] = []
+    mockFetch({
+      ...advisorSession,
+      ...detailHandlers,
+      'POST /api/emails/recipients': ({ body }) => {
+        recipientBodies.push(body)
+        const both = (body as { addressChoice: string }).addressChoice === 'Both'
+        return {
+          status: 200,
+          body: {
+            studentCount: 1, messageCount: both ? 2 : 1, missingPersonalCount: 0,
+            items: [{
+              studentId: 1, studentNumber: '220201034', firstName: 'Mehmet', lastName: 'Yılmaz',
+              addresses: [
+                { address: '220201034@ogr.ornek.edu.tr', source: 'School' },
+                ...(both ? [{ address: 'mehmet@example.com', source: 'Personal' }] : []),
+              ],
+            }],
+          },
+        }
+      },
+      'POST /api/emails/preview': ({ body }) => {
+        bodies.push(body)
+        return { status: 200, body: { ...preview, studentCount: 1, messageCount: 1, missingPersonalCount: 0 } }
+      },
+    })
+    const u = userEvent.setup()
+    renderApp('/ogrencilerim/1')
+
+    await u.click(await screen.findByRole('button', { name: 'Mail gönder' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Mail gönder' })
+    const list = await within(dialog).findByRole('list', { name: 'Gidecek adresler' })
+    expect(within(list).getByText('Okul')).toBeInTheDocument()
+
+    // Adres türü değişince liste kendiliğinden güncellenir
+    await u.click(within(dialog).getByRole('radio', { name: 'İkisi' }))
+    expect(await within(dialog).findByText('mehmet@example.com')).toBeInTheDocument()
+    expect(within(dialog).getByText('Kişisel')).toBeInTheDocument()
+
+    // Elle adres: alan kayıtlı ilk adresle dolu gelir, danışman değiştirir; adres türü seçimi kapanır
+    await u.click(within(dialog).getByRole('button', { name: 'Adresi elle gir' }))
+    const field = within(dialog).getByLabelText('Mail adresi')
+    expect(field).toHaveValue('220201034@ogr.ornek.edu.tr')
+    expect(within(dialog).getByRole('radio', { name: 'İkisi' })).toBeDisabled()
+    await u.clear(field)
+    await u.type(field, 'ben@gmail')
+    await u.type(within(dialog).getByLabelText('Konu'), 'Görüşme')
+    await u.type(within(dialog).getByLabelText('Metin'), 'Merhaba')
+    await u.click(within(dialog).getByRole('button', { name: 'Önizle' }))
+    expect(within(dialog).getByText('Geçerli bir mail adresi yazın (ör. ad@ornek.com).')).toBeInTheDocument()
+    expect(bodies).toHaveLength(0)
+
+    await u.type(field, '.com')
+    await u.click(within(dialog).getByRole('button', { name: 'Önizle' }))
+    expect(await within(dialog).findByText('Mail yalnızca elle girdiğiniz ben@gmail.com adresine gidecek.')).toBeInTheDocument()
+    expect(bodies[0]).toMatchObject({ studentIds: [1], manualAddress: 'ben@gmail.com' })
+
+    // Düzenle → kayıtlı adreslere dön: istek yine elle adressiz
+    await u.click(within(dialog).getByRole('button', { name: 'Düzenle' }))
+    await u.click(within(dialog).getByRole('button', { name: 'Kayıtlı adreslere dön' }))
+    expect(await within(dialog).findByRole('list', { name: 'Gidecek adresler' })).toBeInTheDocument()
+    await u.click(within(dialog).getByRole('button', { name: 'Önizle' }))
+    await within(dialog).findByRole('button', { name: '1 öğrenciye gönder' })
+    expect(bodies[1]).toMatchObject({ manualAddress: null, addressChoice: 'Both' })
   })
 
   it('shows the mails read-only to the department head', async () => {
@@ -221,6 +307,83 @@ describe('mail gönderme: öğrenci detayı (8.7)', () => {
   })
 })
 
+describe('öğrenciden danışmana mail (8.8)', () => {
+  const studentSession = {
+    'POST /api/auth/refresh': () => ({
+      status: 200,
+      body: session(user({ userName: '220201034', displayName: 'Mehmet Yılmaz', roles: ['Student'], studentId: 1, advisorId: null })),
+    }),
+    'GET /api/student/dashboard': () => ({ status: 200, body: emptyStudentDashboard }),
+  }
+  const sent: SentToAdvisorItem = {
+    id: 9, subject: 'Ders kaydı', body: 'Hocam merhaba', advisorName: 'Dr. Öğr. Üyesi Ayşe Kaya', status: 'Sent',
+    createdAt: '2026-12-06T09:00:00Z', sentAt: '2026-12-06T09:00:10Z',
+  }
+
+  it('lists what the student wrote and sends a new mail to the advisor', async () => {
+    const bodies: unknown[] = []
+    mockFetch({
+      ...studentSession,
+      'GET /api/emails/to-advisor': () => ({ status: 200, body: { ...myAdvisorEmails, sentLast24Hours: 1, items: [sent] } }),
+      'POST /api/emails/to-advisor': ({ body }) => {
+        bodies.push(body)
+        return { status: 201, body: { ...sent, id: 10, status: 'Pending' } }
+      },
+    })
+    const u = userEvent.setup()
+    renderApp('/ana-sayfa')
+
+    const card = (await screen.findByRole('heading', { name: 'Danışmanıma mailler' })).closest('section')!
+    expect(await within(card).findByText('Ders kaydı')).toBeInTheDocument()
+    expect(within(card).getByText('Gönderildi')).toBeInTheDocument()
+
+    await u.click(within(card).getByRole('button', { name: 'Mail yaz' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Danışmanıma mail' })
+    expect(within(dialog).getByText('Dr. Öğr. Üyesi Ayşe Kaya')).toBeInTheDocument()
+    expect(within(dialog).getByText(/kalan: 4/)).toBeInTheDocument()
+
+    await u.click(within(dialog).getByRole('button', { name: 'Gönder' }))
+    expect(within(dialog).getByText('Mailin konusunu yazın.')).toBeInTheDocument()
+    expect(bodies).toHaveLength(0)
+
+    await u.type(within(dialog).getByLabelText('Konu'), 'Staj')
+    await u.type(within(dialog).getByLabelText('Metin'), 'Görüşebilir miyiz?')
+    await u.click(within(dialog).getByRole('button', { name: 'Gönder' }))
+
+    expect(await screen.findByRole('dialog', { name: 'Mail gönderildi' })).toBeInTheDocument()
+    expect(bodies[0]).toEqual({ subject: 'Staj', body: 'Görüşebilir miyiz?' })
+  })
+
+  it('disables writing when the daily limit is reached', async () => {
+    mockFetch({
+      ...studentSession,
+      'GET /api/emails/to-advisor': () => ({ status: 200, body: { ...myAdvisorEmails, sentLast24Hours: 5, items: [sent] } }),
+    })
+    renderApp('/ana-sayfa')
+
+    expect(await screen.findByText(/24 saat içinde en fazla 5 mail/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Mail yaz' })).toBeDisabled()
+  })
+
+  it('shows the advisor the mails the student wrote in the student detail', async () => {
+    const fromStudent: StudentEmailItem = {
+      id: 4, kind: 'StudentToAdvisor', subject: 'Ders kaydı', body: 'Hocam merhaba', toAddress: 'ayse.kaya@ornek.edu.tr',
+      addressSource: 'School', status: 'Sent', createdAt: '2026-12-06T09:00:00Z', sentAt: '2026-12-06T09:00:10Z',
+      advisorName: 'Dr. Öğr. Üyesi Ayşe Kaya',
+    }
+    mockFetch({
+      ...advisorSession,
+      ...detailHandlers,
+      'GET /api/students/1/emails': () => ({ status: 200, body: { items: [fromStudent], totalCount: 1, page: 1, pageSize: 5 } }),
+    })
+    renderApp('/ogrencilerim/1')
+
+    expect(await screen.findByText('Ders kaydı')).toBeInTheDocument()
+    expect(screen.getByText('Öğrenciden')).toBeInTheDocument()
+    expect(screen.getByText(/Öğrenciden danışmana \(Dr. Öğr. Üyesi Ayşe Kaya\): ayse.kaya@ornek.edu.tr/)).toBeInTheDocument()
+  })
+})
+
 describe('Mailler sayfası (8.7)', () => {
   it('lists sent batches and shows the recipients with failures first', async () => {
     const batchDetail: EmailBatchDetail = {
@@ -228,9 +391,9 @@ describe('Mailler sayfası (8.7)', () => {
       body: 'Merhaba {ad},',
       messages: [
         { id: 1, studentId: 2, studentNumber: '230201012', firstName: 'Elif', lastName: 'Şahin', toAddress: 'elif@example.com',
-          isPersonalAddress: true, status: 'Failed', attempts: 3, sentAt: null },
+          addressSource: 'Personal', status: 'Failed', attempts: 3, sentAt: null },
         { id: 2, studentId: 1, studentNumber: '220201034', firstName: 'Mehmet', lastName: 'Yılmaz', toAddress: 'mehmet@example.com',
-          isPersonalAddress: true, status: 'Sent', attempts: 1, sentAt: '2026-12-07T09:00:05Z' },
+          addressSource: 'Personal', status: 'Sent', attempts: 1, sentAt: '2026-12-07T09:00:05Z' },
       ],
     }
     mockFetch({

@@ -26,6 +26,14 @@ public class EmailOptions
     /// <summary>Gönderilmiş / gönderilemedi maillerin saklanma süresi (gün); gece görevi siler.</summary>
     public int RetentionDays { get; set; } = 365;
 
+    /// <summary>
+    /// Test yönlendirmesi (8.8; yalnızca geliştirme ve sunum). Doluysa OBİS'ten gelen adreslere (öğrencinin okul adresi,
+    /// danışmanın kurumsal adresi) giden mailler bu adrese gider; konuya asıl alıcı yazılır. Kişinin kendi yazdığı kişisel
+    /// adres yönlendirilmez. Sahte OBİS'teki adresler gerçek alan adındadır (ogr.selcuk.edu.tr); gerçek SMTP ile
+    /// denerken gerçek kişilere mail gitmesin diye kullanılır. Canlıda boş bırakılır.
+    /// </summary>
+    public string? TestRedirectTo { get; set; }
+
     public SmtpOptions Smtp { get; set; } = new();
 }
 

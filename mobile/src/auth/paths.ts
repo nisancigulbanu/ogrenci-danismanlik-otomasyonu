@@ -12,6 +12,7 @@ export const paths = {
   studentUpload: '/ogrenci/belgeler/yukle',
   studentNotes: '/ogrenci/notlar',
   studentInfoForm: '/ogrenci/bilgi-formu',
+  studentAdvisorMail: '/ogrenci/danismana-mail',
   studentNotifications: '/ogrenci/bildirimler',
   advisorHome: '/danisman',
   advisorStudents: '/danisman/ogrenciler',

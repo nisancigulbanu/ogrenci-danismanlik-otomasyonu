@@ -39,14 +39,13 @@ public class EmailDispatcher(
             .OrderBy(m => m.NextAttemptAt).ThenBy(m => m.Id)
             .Take(Math.Max(1, max))
             .Include(m => m.Batch).ThenInclude(b => b.Advisor)
+            .Include(m => m.Student)
             .ToListAsync(cancellationToken);
 
         var sent = 0;
         foreach (var message in due)
         {
-            var advisor = message.Batch.Advisor;
-            var envelope = new EmailEnvelope(message.ToAddress, advisor.Email,
-                $"{advisor.Title} {advisor.FirstName} {advisor.LastName}", message.Subject, message.Body);
+            var envelope = EmailRules.ApplyTestRedirect(Envelope(message), message.AddressSource, options.Value.TestRedirectTo);
             message.Attempts++;
             try
             {
@@ -151,6 +150,22 @@ public class EmailDispatcher(
             .Where(b => b.CreatedAt < cutoff && !b.Messages.Any())
             .ExecuteDeleteAsync(cancellationToken);
         return deleted;
+    }
+
+    /// <summary>
+    /// "Yanıtla" karşı tarafa gider: danışmanın mailinde danışmanın kurumsal adresine, öğrencinin danışmana yazdığı mailde
+    /// öğrencinin okul adresine (8.8).
+    /// </summary>
+    private static EmailEnvelope Envelope(EmailMessage message)
+    {
+        if (message.Batch.Kind == EmailKind.StudentToAdvisor)
+        {
+            var student = message.Student;
+            return new EmailEnvelope(message.ToAddress, student.Email, $"{student.FirstName} {student.LastName}", message.Subject, message.Body);
+        }
+        var advisor = message.Batch.Advisor;
+        return new EmailEnvelope(message.ToAddress, advisor.Email, $"{advisor.Title} {advisor.FirstName} {advisor.LastName}",
+            message.Subject, message.Body);
     }
 
     private static string ReminderBody(string firstName, string categoryName, DateOnly closesOn, string advisorName) =>

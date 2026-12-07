@@ -13,6 +13,10 @@ public interface IEmailService
 {
     EmailStatusInfo Status();
 
+    /// <summary>Alıcılar ve gidecekleri adresler (8.8; konu ve metin gerekmez); filtre yalnızca StudentIds verilmediğinde kullanılır.</summary>
+    Task<ServiceResult<EmailRecipientList>> RecipientsAsync(EmailRecipientsRequest request, StudentListQuery filter,
+        CancellationToken cancellationToken = default);
+
     /// <summary>Gönderim öncesi özet; filtre yalnızca StudentIds verilmediğinde kullanılır.</summary>
     Task<ServiceResult<EmailPreview>> PreviewAsync(EmailComposeRequest request, StudentListQuery filter, CancellationToken cancellationToken = default);
 
@@ -23,7 +27,7 @@ public interface IEmailService
     Task<ServiceResult<PagedResult<EmailBatchItem>>> ListAsync(int page, int pageSize, CancellationToken cancellationToken = default);
     Task<ServiceResult<EmailBatchDetail>> GetAsync(int id, CancellationToken cancellationToken = default);
 
-    /// <summary>Öğrenciye giden mailler (öğrenci detayı; aktif danışman ve bölüm başkanı).</summary>
+    /// <summary>Öğrenciye giden ve öğrencinin danışmana yazdığı mailler (öğrenci detayı; aktif danışman ve bölüm başkanı).</summary>
     Task<ServiceResult<PagedResult<StudentEmailItem>>> ListForStudentAsync(int studentId, int page, int pageSize,
         CancellationToken cancellationToken = default);
 }
@@ -33,6 +37,7 @@ public interface IEmailService
 /// - Yalnızca danışman gönderir ve yalnızca AKTİF öğrencilerine (IStudentAccessPolicy). Bölüm başkanı göndermez
 ///   (yazabildiği tek yer bölüm ayarları), öğrenci detayında gönderilenleri salt okunur görür.
 /// - Kişisel adres yalnızca GÖNDERİLMİŞ bilgi formundan alınır (taslak kullanılmaz); yoksa okul adresine gider.
+/// - Elle adres (8.8) yalnızca tek öğrenciye yazarken girilir; işlem kaydına adres değil, elle girildiği yazılır.
 /// - Her alıcıya ayrı mail (adresler birbirine görünmez); gönderim kuyruktan arka planda yapılır.
 /// - İşlem kaydına sayı, adres seçimi ve alıcı seçimi yazılır; konu ve metin yazılmaz.
 /// </summary>
@@ -51,6 +56,22 @@ public class EmailService(
         EmailRules.SubjectMaxLength, EmailRules.BodyMaxLength,
         EmailRules.Placeholders.Select(p => new EmailPlaceholder(p.Key, p.Label)).ToList());
 
+    public async Task<ServiceResult<EmailRecipientList>> RecipientsAsync(
+        EmailRecipientsRequest request, StudentListQuery filter, CancellationToken cancellationToken = default)
+    {
+        var prepared = await PrepareRecipientsAsync(request.StudentIds, request.AddressChoice, request.ManualAddress, filter, cancellationToken);
+        if (prepared.Failure is not null)
+        {
+            return ServiceResult<EmailRecipientList>.Fail(prepared.Failure.Value.Error, prepared.Failure.Value.Message);
+        }
+        var recipients = prepared.Recipients!;
+        var items = recipients.Select(r => new EmailRecipientItem(r.Id, r.StudentNumber, r.FirstName, r.LastName,
+            AddressesOf(r, request.AddressChoice, request.ManualAddress)
+                .Select(a => new EmailRecipientAddress(a.Address, a.Source)).ToList())).ToList();
+        return ServiceResult<EmailRecipientList>.Ok(new EmailRecipientList(
+            items.Count, items.Sum(i => i.Addresses.Count), MissingPersonal(recipients, request.AddressChoice, request.ManualAddress), items));
+    }
+
     public async Task<ServiceResult<EmailPreview>> PreviewAsync(
         EmailComposeRequest request, StudentListQuery filter, CancellationToken cancellationToken = default)
     {
@@ -62,10 +83,11 @@ public class EmailService(
         var (advisor, recipients) = (prepared.Advisor!, prepared.Recipients!);
         var first = recipients[0];
         var fields = Fields(first, advisor);
+        var manual = request.ManualAddress;
         return ServiceResult<EmailPreview>.Ok(new EmailPreview(
             recipients.Count,
-            recipients.Sum(r => EmailRules.Addresses(r.SchoolEmail, r.PersonalEmail, request.AddressChoice).Count),
-            request.AddressChoice == EmailAddressChoice.School ? 0 : recipients.Count(r => string.IsNullOrWhiteSpace(r.PersonalEmail)),
+            recipients.Sum(r => AddressesOf(r, request.AddressChoice, manual).Count),
+            MissingPersonal(recipients, request.AddressChoice, manual),
             $"{first.FirstName} {first.LastName}",
             EmailRules.Render(request.Subject.Trim(), fields),
             EmailRules.Render(EmailRules.NormalizeBody(request.Body), fields) + EmailRules.ManualFooter(advisor.Name, advisor.Email)));
@@ -103,13 +125,13 @@ public class EmailService(
         foreach (var r in recipients)
         {
             var fields = Fields(r, advisor);
-            foreach (var (address, isPersonal) in EmailRules.Addresses(r.SchoolEmail, r.PersonalEmail, request.AddressChoice))
+            foreach (var (address, source) in AddressesOf(r, request.AddressChoice, request.ManualAddress))
             {
                 batch.Messages.Add(new EmailMessage
                 {
                     StudentId = r.Id,
                     ToAddress = address,
-                    IsPersonalAddress = isPersonal,
+                    AddressSource = source,
                     Subject = EmailRules.Render(subject, fields),
                     Body = EmailRules.Render(body, fields) + footer,
                     Status = EmailStatus.Pending,
@@ -124,8 +146,12 @@ public class EmailService(
         var selection = request.StudentIds is null
             ? $"filtre ({StudentQueryService.DescribeFilters(filter)})"
             : "seçilen öğrenciler";
+        // Elle girilen adresin kendisi yazılmaz (kişisel veri); yalnızca kullanıldığı
+        var addressNote = batch.Messages.Any(m => m.AddressSource == EmailAddressSource.Manual)
+            ? "elle girilen adres"
+            : request.AddressChoice.ToString();
         await audit.LogAsync(AuditActions.EmailSent, currentUser.UserId, nameof(EmailBatch), batch.Id.ToString(),
-            details: $"{recipients.Count} öğrenci, {batch.Messages.Count} mail; adres={request.AddressChoice}; "
+            details: $"{recipients.Count} öğrenci, {batch.Messages.Count} mail; adres={addressNote}; "
                 + $"şablon={batch.TemplateKey ?? "yok"}; alıcılar={selection}",
             cancellationToken: cancellationToken);
 
@@ -139,8 +165,10 @@ public class EmailService(
             return Forbidden<PagedResult<EmailBatchItem>>();
         }
         (page, pageSize) = (Math.Max(1, page), Math.Clamp(pageSize, 1, MaxPageSize));
-        var total = await db.EmailBatches.CountAsync(b => b.AdvisorId == advisorId, cancellationToken);
-        var pageQuery = db.EmailBatches.Where(b => b.AdvisorId == advisorId)
+        // Öğrencinin danışmana yazdığı mailler (8.8) danışmanın gönderimi değildir; öğrenci detayında görünür
+        var own = db.EmailBatches.Where(b => b.AdvisorId == advisorId && b.Kind != EmailKind.StudentToAdvisor);
+        var total = await own.CountAsync(cancellationToken);
+        var pageQuery = own
             .OrderByDescending(b => b.CreatedAt).ThenByDescending(b => b.Id)
             .Skip((page - 1) * pageSize).Take(pageSize);
         var items = await ItemsQuery(pageQuery).ToListAsync(cancellationToken);
@@ -153,7 +181,7 @@ public class EmailService(
         {
             return Forbidden<EmailBatchDetail>();
         }
-        var batch = await db.EmailBatches.AsNoTracking().Where(b => b.Id == id)
+        var batch = await db.EmailBatches.AsNoTracking().Where(b => b.Id == id && b.Kind != EmailKind.StudentToAdvisor)
             .Select(b => new { b.AdvisorId, b.Body }).SingleOrDefaultAsync(cancellationToken);
         if (batch is null)
         {
@@ -170,7 +198,7 @@ public class EmailService(
             .OrderBy(m => m.Status == EmailStatus.Failed ? 0 : m.Status == EmailStatus.Pending ? 1 : 2)
             .ThenBy(m => m.Student.StudentNumber).ThenBy(m => m.Id)
             .Select(m => new EmailMessageItem(m.Id, m.StudentId, m.Student.StudentNumber, m.Student.FirstName, m.Student.LastName,
-                m.ToAddress, m.IsPersonalAddress, m.Status, m.Attempts, m.SentAt))
+                m.ToAddress, m.AddressSource, m.Status, m.Attempts, m.SentAt))
             .ToListAsync(cancellationToken);
         return ServiceResult<EmailBatchDetail>.Ok(new EmailBatchDetail(item, batch.Body, messages));
     }
@@ -194,7 +222,7 @@ public class EmailService(
         var total = await query.CountAsync(cancellationToken);
         var items = await query.OrderByDescending(m => m.Batch.CreatedAt).ThenByDescending(m => m.Id)
             .Skip((page - 1) * pageSize).Take(pageSize)
-            .Select(m => new StudentEmailItem(m.Id, m.Batch.Kind, m.Subject, m.Body, m.ToAddress, m.IsPersonalAddress, m.Status,
+            .Select(m => new StudentEmailItem(m.Id, m.Batch.Kind, m.Subject, m.Body, m.ToAddress, m.AddressSource, m.Status,
                 m.Batch.CreatedAt, m.SentAt, m.Batch.Advisor.Title + " " + m.Batch.Advisor.FirstName + " " + m.Batch.Advisor.LastName))
             .ToListAsync(cancellationToken);
         return ServiceResult<PagedResult<StudentEmailItem>>.Ok(new PagedResult<StudentEmailItem>(items, total, page, pageSize));
@@ -212,23 +240,46 @@ public class EmailService(
     /// <summary>Yetki, doğrulama ve alıcıların yüklenmesi (önizleme ve gönderim için ortak).</summary>
     private async Task<Prepared> PrepareAsync(EmailComposeRequest request, StudentListQuery filter, CancellationToken cancellationToken)
     {
+        if (!IsAdvisor(out _))
+        {
+            return new Prepared(null, null, (ServiceError.Forbidden, "Mail yalnızca danışmanlar tarafından gönderilebilir."));
+        }
+        if (EmailRules.Validate(request.Subject, request.Body) is { } error)
+        {
+            return new Prepared(null, null, (ServiceError.Validation, error));
+        }
+        return await PrepareRecipientsAsync(request.StudentIds, request.AddressChoice, request.ManualAddress, filter, cancellationToken);
+    }
+
+    /// <summary>Alıcıların seçimi ve yüklenmesi: yetki, adres seçimi, elle adres kuralı, sınır, yalnızca aktif öğrenciler.</summary>
+    private async Task<Prepared> PrepareRecipientsAsync(IReadOnlyList<int>? studentIds, EmailAddressChoice addressChoice,
+        string? manualAddress, StudentListQuery filter, CancellationToken cancellationToken)
+    {
         static Prepared Failed(ServiceError error, string message) => new(null, null, (error, message));
 
         if (!IsAdvisor(out var advisorId))
         {
             return Failed(ServiceError.Forbidden, "Mail yalnızca danışmanlar tarafından gönderilebilir.");
         }
-        if (!Enum.IsDefined(request.AddressChoice))
+        if (!Enum.IsDefined(addressChoice))
         {
             return Failed(ServiceError.Validation, "Mailin gideceği adresi seçin.");
         }
-        if (EmailRules.Validate(request.Subject, request.Body) is { } error)
+        if (manualAddress is not null)
         {
-            return Failed(ServiceError.Validation, error);
+            // Yanlış kişiye toplu mail gitmesin diye elle adres yalnızca tek öğrenciye yazarken
+            if (studentIds is not { Count: 1 })
+            {
+                return Failed(ServiceError.Validation, "Mail adresi yalnızca tek öğrenciye yazarken elle girilebilir.");
+            }
+            if (EmailRules.ValidateAddress(manualAddress) is { } addressError)
+            {
+                return Failed(ServiceError.Validation, addressError);
+            }
         }
 
         IReadOnlyList<int> ids;
-        if (request.StudentIds is { } explicitIds)
+        if (studentIds is { } explicitIds)
         {
             ids = explicitIds.Distinct().ToList();
             if (ids.Count == 0)
@@ -275,6 +326,19 @@ public class EmailService(
             .SingleAsync(cancellationToken);
         return new Prepared(advisor, recipients, null);
     }
+
+    /// <summary>Öğrencinin adres(ler)i: elle adres verildiyse yalnızca o (kayıtlı adreslerden biriyse o kaynakla), yoksa seçime göre.</summary>
+    private static IReadOnlyList<(string Address, EmailAddressSource Source)> AddressesOf(
+        Recipient r, EmailAddressChoice choice, string? manualAddress) =>
+        manualAddress is null
+            ? EmailRules.Addresses(r.SchoolEmail, r.PersonalEmail, choice)
+            : [EmailRules.ManualAddress(manualAddress, r.SchoolEmail, r.PersonalEmail)];
+
+    /// <summary>Kişisel adres istendiği halde formunda kişisel adresi olmayan (okul adresine düşen) öğrenci sayısı.</summary>
+    private static int MissingPersonal(IReadOnlyList<Recipient> recipients, EmailAddressChoice choice, string? manualAddress) =>
+        manualAddress is not null || choice == EmailAddressChoice.School
+            ? 0
+            : recipients.Count(r => string.IsNullOrWhiteSpace(r.PersonalEmail));
 
     private static EmailFields Fields(Recipient r, Sender advisor) =>
         new(r.FirstName, r.LastName, r.StudentNumber, advisor.Name, r.DepartmentName);

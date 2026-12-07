@@ -1,4 +1,4 @@
-import type { EmailAddressChoice, EmailBatchItem, EmailStatus } from '../api/types'
+import type { EmailAddressChoice, EmailAddressSource, EmailBatchItem, EmailStatus } from '../api/types'
 
 /** Sunucudaki sınırlarla aynı (EmailRules). */
 export const SUBJECT_MAX = 150
@@ -15,6 +15,20 @@ export const addressChoiceLabels: Record<EmailAddressChoice, string> = {
   School: 'Okul maili',
   Personal: 'Kişisel mail',
   Both: 'Okul ve kişisel mail',
+}
+
+/** Adresin kaynağı (8.8): okul = OBİS, kişisel = bilgi formu, elle = danışmanın tek öğrenciye yazarken girdiği. */
+export const addressSourceLabels: Record<EmailAddressSource, string> = {
+  School: 'Okul',
+  Personal: 'Kişisel',
+  Manual: 'Elle girilen',
+}
+
+/** Elle girilen adresin ön denetimi: tek, boşluksuz adres ve alan adında nokta (asıl denetim sunucuda). */
+export function validateManualAddress(address: string): string | undefined {
+  const text = address.trim()
+  if (!text) return 'Mail adresini yazın.'
+  return /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>.]+$/.test(text) ? undefined : 'Geçerli bir mail adresi yazın (ör. ad@ornek.com).'
 }
 
 export function emailStatusBadge(status: EmailStatus): { label: string; tone: 'success' | 'warning' | 'neutral' } {

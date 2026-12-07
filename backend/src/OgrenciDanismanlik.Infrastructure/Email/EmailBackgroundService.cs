@@ -30,6 +30,10 @@ public sealed class EmailBackgroundService(
             logger.LogInformation("Mail gönderimi kapalı (Email:Enabled = false).");
             return;
         }
+        if (!string.IsNullOrWhiteSpace(options.Value.TestRedirectTo))
+        {
+            logger.LogWarning("Mail test yönlendirmesi açık (Email:TestRedirectTo): OBİS adreslerine giden mailler test kutusuna gider.");
+        }
         var perTick = Math.Max(1, options.Value.MaxPerMinute * (int)Interval.TotalSeconds / 60);
         while (!stoppingToken.IsCancellationRequested)
         {

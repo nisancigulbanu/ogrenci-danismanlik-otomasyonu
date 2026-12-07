@@ -58,7 +58,7 @@ public class EmailRulesTests
     public void Addresses_follow_choice_and_fall_back_to_school(EmailAddressChoice choice, string? personal, string expected)
     {
         var addresses = EmailRules.Addresses("okul@ogr.edu.tr", personal, choice);
-        Assert.Equal(expected, string.Join(",", addresses.Select(a => a.Address + (a.IsPersonal ? "*" : ""))));
+        Assert.Equal(expected, string.Join(",", addresses.Select(a => a.Address + (a.Source == EmailAddressSource.Personal ? "*" : ""))));
     }
 
     [Theory]
@@ -94,5 +94,46 @@ public class EmailRulesTests
         Assert.Contains("Dr. Ayşe Kaya tarafından gönderildi", EmailRules.ManualFooter("Dr. Ayşe Kaya", "akaya@okul.edu.tr"));
         Assert.Contains("(akaya@okul.edu.tr)", EmailRules.ManualFooter("Dr. Ayşe Kaya", "akaya@okul.edu.tr"));
         Assert.Contains("danışmanınız Dr. Ayşe Kaya adına otomatik", EmailRules.ReminderFooter("Dr. Ayşe Kaya"));
+        Assert.Contains("öğrenciniz Ali Veli (220201001) tarafından gönderildi", EmailRules.StudentFooter("Ali Veli", "220201001", "a@ogr.test"));
+        Assert.Contains("(a@ogr.test)", EmailRules.StudentFooter("Ali Veli", "220201001", "a@ogr.test"));
     }
+
+    [Theory]
+    [InlineData(" ", "Metin", "Mailin konusunu yazın.")]
+    [InlineData("Konu\nikinci", "Metin", "Konu tek satır olmalı.")]
+    [InlineData("Konu", " ", "Mailin metnini yazın.")]
+    [InlineData("Konu", "{soru} serbest", null)]   // öğrencinin mailinde alan yok, süslü parantez serbest
+    public void Student_message_is_validated_without_placeholders(string subject, string body, string? expected) =>
+        Assert.Equal(expected, EmailRules.ValidateStudentMessage(subject, body));
+
+    [Theory]
+    [InlineData(EmailAddressSource.School, "test@kutu.com", "test@kutu.com", "[Test → ogr@okul.edu.tr] Konu")]   // OBİS adresi yönlendirilir
+    [InlineData(EmailAddressSource.Personal, "test@kutu.com", "ogr@okul.edu.tr", "Konu")]                         // kişisel adres yönlendirilmez
+    [InlineData(EmailAddressSource.Manual, "test@kutu.com", "ogr@okul.edu.tr", "Konu")]                           // elle girilen de yönlendirilmez
+    [InlineData(EmailAddressSource.School, "", "ogr@okul.edu.tr", "Konu")]                                        // yönlendirme kapalı
+    public void Test_redirect_only_changes_obis_addresses(EmailAddressSource source, string redirectTo, string expectedTo, string expectedSubject)
+    {
+        var envelope = new EmailEnvelope("ogr@okul.edu.tr", "danisman@okul.edu.tr", "Danışman", "Konu", "Metin");
+        var result = EmailRules.ApplyTestRedirect(envelope, source, redirectTo);
+        Assert.Equal((expectedTo, expectedSubject, "danisman@okul.edu.tr", "Metin"), (result.To, result.Subject, result.ReplyTo, result.Body));
+    }
+
+    [Theory]
+    [InlineData("ben@gmail.com", null)]
+    [InlineData("  ben@gmail.com ", null)]
+    [InlineData("", "Mail adresini yazın.")]
+    [InlineData("ben", "Geçerli bir mail adresi yazın (ör. ad@ornek.com).")]
+    [InlineData("ben@gmail", "Geçerli bir mail adresi yazın (ör. ad@ornek.com).")]
+    [InlineData("ben @gmail.com", "Geçerli bir mail adresi yazın (ör. ad@ornek.com).")]
+    [InlineData("Ben <ben@gmail.com>", "Geçerli bir mail adresi yazın (ör. ad@ornek.com).")]
+    [InlineData("a@x.com,b@y.com", "Geçerli bir mail adresi yazın (ör. ad@ornek.com).")]
+    public void Manual_address_must_be_a_single_plain_address(string address, string? expected) =>
+        Assert.Equal(expected, EmailRules.ValidateAddress(address));
+
+    [Theory]
+    [InlineData("ben@gmail.com", "ben@gmail.com", EmailAddressSource.Manual)]
+    [InlineData(" OKUL@ogr.edu.tr ", "okul@ogr.edu.tr", EmailAddressSource.School)]        // kayıtlı okul adresi
+    [InlineData("Kisisel@example.com", "kisisel@example.com", EmailAddressSource.Personal)] // formdaki kişisel adres
+    public void Manual_address_keeps_the_source_of_a_known_address(string manual, string expectedAddress, EmailAddressSource expectedSource) =>
+        Assert.Equal((expectedAddress, expectedSource), EmailRules.ManualAddress(manual, "okul@ogr.edu.tr", "kisisel@example.com"));
 }

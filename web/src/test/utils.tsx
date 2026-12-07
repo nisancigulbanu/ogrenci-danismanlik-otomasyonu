@@ -54,6 +54,33 @@ export const emailStatus = {
   ],
 }
 
+/** Mail penceresindeki gidecek adresler (8.8). */
+export const emailRecipients = {
+  studentCount: 1,
+  messageCount: 1,
+  missingPersonalCount: 0,
+  items: [
+    {
+      studentId: 1,
+      studentNumber: '220201034',
+      firstName: 'Mehmet',
+      lastName: 'Yılmaz',
+      addresses: [{ address: '220201034@ogr.ornek.edu.tr', source: 'School' }],
+    },
+  ],
+}
+
+/** Öğrencinin danışmana yazdıkları (8.8): açık, danışmanı var, henüz mail yok. */
+export const myAdvisorEmails = {
+  enabled: true,
+  advisorName: 'Dr. Öğr. Üyesi Ayşe Kaya',
+  dailyLimit: 5,
+  sentLast24Hours: 0,
+  subjectMaxLength: 150,
+  bodyMaxLength: 5000,
+  items: [],
+}
+
 const defaultHandlers: Record<string, Handler> = {
   'GET /api/terms/current': () => ({ status: 204 }),
   // Öğrenci listesindeki özel filtrenin alan kataloğu (8.3)
@@ -69,6 +96,10 @@ const defaultHandlers: Record<string, Handler> = {
   // Mail (8.7): açık, hazır şablon yok (testler aksini vermedikçe)
   'GET /api/emails/status': () => ({ status: 200, body: emailStatus }),
   'GET /api/email-templates': () => ({ status: 200, body: [] }),
+  // Mail penceresindeki gidecek adresler (8.8): tek öğrenci, okul adresi (testler aksini vermedikçe)
+  'POST /api/emails/recipients': () => ({ status: 200, body: emailRecipients }),
+  // Öğrenci ana sayfasındaki "Danışmanıma mailler" kartı (8.8): henüz mail yok
+  'GET /api/emails/to-advisor': () => ({ status: 200, body: myAdvisorEmails }),
   // Öğrenci detayındaki danışman geçmişi (5.3) ve bilgi formu (5.4) kartları; testlerde kullanılan öğrenci id'leri için boş
   ...Object.fromEntries(
     Array.from({ length: 10 }, (_, i) => i + 1).flatMap((id): [string, Handler][] => [

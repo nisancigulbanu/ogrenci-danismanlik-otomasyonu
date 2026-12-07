@@ -783,6 +783,11 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("AddressSource")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
                     b.Property<int>("Attempts")
                         .HasColumnType("int");
 
@@ -793,9 +798,6 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
 
                     b.Property<int>("EmailBatchId")
                         .HasColumnType("int");
-
-                    b.Property<bool>("IsPersonalAddress")
-                        .HasColumnType("bit");
 
                     b.Property<string>("LastError")
                         .HasMaxLength(300)

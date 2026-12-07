@@ -475,12 +475,17 @@ describe('mail (8.7)', () => {
   }
   const sentMail = {
     id: 3, kind: 'DeadlineReminder' as const, subject: 'Hatırlatma: "Staj defteri" için son gün 9 Ara 2026', body: 'Merhaba Mehmet,',
-    toAddress: '220201034@ogr.ornek.edu.tr', isPersonalAddress: false, status: 'Sent' as const, createdAt: '2026-12-07T06:00:00Z',
+    toAddress: '220201034@ogr.ornek.edu.tr', addressSource: 'School' as const, status: 'Sent' as const, createdAt: '2026-12-07T06:00:00Z',
     sentAt: '2026-12-07T06:00:10Z', advisorName: 'Dr. Öğr. Üyesi Ayşe Kaya',
   }
+  const recipients = (addresses: { address: string; source: 'School' | 'Personal' | 'Manual' }[]) => ({
+    studentCount: 1, messageCount: addresses.length, missingPersonalCount: 0,
+    items: [{ studentId: 1, studentNumber: '220201034', firstName: 'Mehmet', lastName: 'Yılmaz', addresses }],
+  })
   const mailHandlers = {
     'GET /api/emails/status': () => ok(status),
     'GET /api/email-templates': () => ok([template]),
+    'POST /api/emails/recipients': () => ok(recipients([{ address: '220201034@ogr.ornek.edu.tr', source: 'School' }])),
   }
 
   it('lists the mails sent to the student and opens the body', async () => {
@@ -519,11 +524,43 @@ describe('mail (8.7)', () => {
     expect(screen.getByText(/kişisel mail adresi yok; okul mailine gidecek/)).toBeTruthy()
     expect(last(calls, 'POST /api/emails/preview')?.body).toEqual({
       studentIds: [1], subject: 'Danışmanlık görüşmesi', body: 'Merhaba {ad}, {danisman}', addressChoice: 'Personal', templateKey: 'builtin:gorusme',
+      manualAddress: null,
     })
 
     await fireEvent.press(screen.getByRole('button', { name: 'Gönder' }))
     await waitFor(() => expect(app.getPathname()).toBe('/danisman/ogrenciler/1'))
     expect(count(calls, 'POST /api/emails')).toBe(1)
+  })
+
+  it('shows the address for the choice and sends to an address typed by the advisor (8.8)', async () => {
+    const { calls } = await openAs('/danisman/ogrenciler/1/mail', {
+      ...studentDetailHandlers(),
+      ...mailHandlers,
+      'POST /api/emails/recipients': (request: { body: unknown }) =>
+        ok((request.body as { addressChoice: string }).addressChoice === 'Both'
+          ? recipients([{ address: '220201034@ogr.ornek.edu.tr', source: 'School' }, { address: 'mehmet@example.com', source: 'Personal' }])
+          : recipients([{ address: '220201034@ogr.ornek.edu.tr', source: 'School' }])),
+      'POST /api/emails/preview': () => ok({ ...preview, missingPersonalCount: 0 }),
+    })
+
+    expect(await screen.findByText('220201034@ogr.ornek.edu.tr')).toBeTruthy()
+    await fireEvent.press(screen.getByRole('radio', { name: 'İkisi' }))
+    expect(await screen.findByText('mehmet@example.com')).toBeTruthy()
+    expect(screen.getByText('Kişisel')).toBeTruthy()
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Adresi elle gir' }))
+    expect(screen.getByLabelText('Mail adresi').props.value).toBe('220201034@ogr.ornek.edu.tr')
+    await fireEvent.changeText(screen.getByLabelText('Mail adresi'), 'ben@gmail')
+    await fireEvent.changeText(screen.getByLabelText('Konu'), 'Görüşme')
+    await fireEvent.changeText(screen.getByLabelText('Metin'), 'Merhaba')
+    await fireEvent.press(screen.getByRole('button', { name: 'Önizle' }))
+    expect(screen.getByText('Geçerli bir mail adresi yazın (ör. ad@ornek.com).')).toBeTruthy()
+    expect(count(calls, 'POST /api/emails/preview')).toBe(0)
+
+    await fireEvent.changeText(screen.getByLabelText('Mail adresi'), 'ben@gmail.com')
+    await fireEvent.press(screen.getByRole('button', { name: 'Önizle' }))
+    expect(await screen.findByText('Mail yalnızca elle girdiğiniz ben@gmail.com adresine gidecek.')).toBeTruthy()
+    expect(last(calls, 'POST /api/emails/preview')?.body).toMatchObject({ studentIds: [1], manualAddress: 'ben@gmail.com' })
   })
 
   it('keeps sending disabled while mail is turned off', async () => {

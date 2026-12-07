@@ -85,8 +85,8 @@ public class EmailsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
         Assert.Equal([_seed.Elif.Email, "mehmet@example.com"], Sent.Sent.Select(m => m.To).Order(StringComparer.Ordinal));
 
         await using var db = fixture.CreateContext();
-        Assert.Equal([(_seed.Elif.Id, false), (_seed.Mehmet.Id, true)],
-            await db.EmailMessages.OrderBy(m => m.StudentId == _seed.Mehmet.Id).Select(m => ValueTuple.Create(m.StudentId, m.IsPersonalAddress)).ToListAsync());
+        Assert.Equal([(_seed.Elif.Id, EmailAddressSource.School), (_seed.Mehmet.Id, EmailAddressSource.Personal)],
+            await db.EmailMessages.OrderBy(m => m.StudentId == _seed.Mehmet.Id).Select(m => ValueTuple.Create(m.StudentId, m.AddressSource)).ToListAsync());
     }
 
     [Fact]
@@ -291,7 +291,211 @@ public class EmailsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
         Assert.Equal(["Yeni"], await check.EmailBatches.Select(b => b.Subject).ToListAsync());
     }
 
+    // --- Alıcı adresleri ve elle adres (8.8) ---
+
+    [Fact]
+    public async Task Recipients_show_each_students_addresses_for_the_choice()
+    {
+        await AddFormAsync(_seed.Mehmet, "mehmet@example.com", submitted: true);
+        var advisor = await Client(AdvisorA1);
+
+        var list = await RecipientsAsync(advisor, new EmailRecipientsRequest([_seed.Mehmet.Id, _seed.Elif.Id], EmailAddressChoice.Both));
+
+        Assert.Equal((2, 3, 1), (list.StudentCount, list.MessageCount, list.MissingPersonalCount));
+        Assert.Equal(
+            [
+                (_seed.Mehmet.Id, $"{_seed.Mehmet.Email}:School,mehmet@example.com:Personal"),
+                (_seed.Elif.Id, $"{_seed.Elif.Email}:School"),   // formu yok: okul adresine düşer
+            ],
+            list.Items.OrderBy(i => i.StudentId != _seed.Mehmet.Id)
+                .Select(i => (i.StudentId, string.Join(",", i.Addresses.Select(a => $"{a.Address}:{a.Source}")))));
+
+        // Filtreyle de çalışır; başka danışmanın öğrencisi 403, diğer roller 403
+        var filtered = await RecipientsAsync(advisor, new EmailRecipientsRequest(null, EmailAddressChoice.School), "?search=" + StudentElif);
+        Assert.Equal(_seed.Elif.Id, Assert.Single(filtered.Items).StudentId);
+        Assert.Equal(HttpStatusCode.Forbidden, (await advisor.PostAsJsonAsync("/api/emails/recipients",
+            new EmailRecipientsRequest([_seed.Zeynep.Id], EmailAddressChoice.School), TestUsers.Json)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await (await Client("bolum.admin")).PostAsJsonAsync("/api/emails/recipients",
+            new EmailRecipientsRequest([_seed.Mehmet.Id], EmailAddressChoice.School), TestUsers.Json)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Manual_address_is_only_for_one_student_and_is_sent_as_is()
+    {
+        await AddFormAsync(_seed.Mehmet, "mehmet@example.com", submitted: true);
+        var advisor = await Client(AdvisorA1);
+        async Task<HttpStatusCode> Post(EmailComposeRequest request) =>
+            (await advisor.PostAsJsonAsync("/api/emails", request, TestUsers.Json)).StatusCode;
+
+        // Toplu gönderimde ve filtreyle elle adres girilemez; biçim denetlenir
+        Assert.Equal(HttpStatusCode.BadRequest, await Post(Compose([_seed.Mehmet.Id, _seed.Elif.Id], "Konu", "Metin") with { ManualAddress = "ben@gmail.com" }));
+        Assert.Equal(HttpStatusCode.BadRequest, await Post(Compose(null, "Konu", "Metin") with { ManualAddress = "ben@gmail.com" }));
+        Assert.Equal(HttpStatusCode.BadRequest, await Post(Compose([_seed.Mehmet.Id], "Konu", "Metin") with { ManualAddress = "ben@gmail" }));
+
+        var recipients = await RecipientsAsync(advisor,
+            new EmailRecipientsRequest([_seed.Mehmet.Id], EmailAddressChoice.Both, " ben@gmail.com "));
+        Assert.Equal(("ben@gmail.com", EmailAddressSource.Manual), (Assert.Single(Assert.Single(recipients.Items).Addresses).Address,
+            recipients.Items[0].Addresses[0].Source));
+        Assert.Equal((1, 0), (recipients.MessageCount, recipients.MissingPersonalCount));
+
+        // "İkisi" seçili olsa da yalnızca elle girilen adrese tek mail gider; test yönlendirmesi elle adresi değiştirmez
+        await SendAsync(advisor, Compose([_seed.Mehmet.Id], "Görüşme", "Merhaba {ad}", EmailAddressChoice.Both) with { ManualAddress = "ben@gmail.com" });
+        // Kayıtlı adres elle yazılırsa kaynağı korunur
+        await SendAsync(advisor, Compose([_seed.Mehmet.Id], "İkinci", "Metin") with { ManualAddress = "MEHMET@example.com" });
+        await using var redirected = fixture.Factory.WithWebHostBuilder(b => b.UseSetting("Email:TestRedirectTo", "test-kutusu@example.com"));
+        using (var scope = redirected.Services.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<IEmailDispatcher>().DispatchPendingAsync(100);
+        }
+        Assert.Equal([("ben@gmail.com", "Görüşme"), ("mehmet@example.com", "İkinci")],
+            Sent.Sent.Select(m => (m.To, m.Subject)).OrderBy(m => m.Subject, StringComparer.Ordinal).ToArray());
+
+        var list = (await advisor.GetFromJsonAsync<PagedResult<StudentEmailItem>>($"/api/students/{_seed.Mehmet.Id}/emails", TestUsers.Json))!;
+        Assert.Equal([EmailAddressSource.Personal, EmailAddressSource.Manual], list.Items.Select(i => i.AddressSource));
+
+        // KVKK: işlem kaydında elle girildiği yazılır, adresin kendisi yazılmaz
+        await using var db = fixture.CreateContext();
+        var logs = await db.AuditLogs.Where(l => l.Action == AuditActions.EmailSent).OrderBy(l => l.Id).Select(l => l.Details!).ToListAsync();
+        Assert.Contains("adres=elle girilen adres", logs[0]);
+        Assert.DoesNotContain("gmail", string.Join(" ", logs));
+    }
+
+    // --- Öğrenciden danışmana (8.8) ---
+
+    [Fact]
+    public async Task Student_mails_active_advisor_with_reply_to_student_and_advisor_sees_it_in_detail()
+    {
+        var student = await Client(StudentMehmet);
+
+        var created = await SendToAdvisorAsync(student, "Ders kaydı", "Hocam merhaba,\r\n{soru} hakkında görüşebilir miyiz?");
+        Assert.Equal((EmailStatus.Pending, "Dr. Öğr. Üyesi Test A1"), (created.Status, created.AdvisorName));
+
+        Assert.Equal(1, await DispatchAsync());
+        var mail = Assert.Single(Sent.Sent);
+        Assert.Equal((_seed.A1.Email, _seed.Mehmet.Email), (mail.To, mail.ReplyTo));
+        Assert.Equal("Ders kaydı", mail.Subject);
+        // Alanlar doldurulmaz: öğrencinin yazdığı süslü parantez olduğu gibi kalır
+        Assert.StartsWith("Hocam merhaba,\n{soru} hakkında", mail.Body);
+        Assert.Contains($"öğrenciniz Test {StudentMehmet} ({StudentMehmet}) tarafından gönderildi", mail.Body);
+
+        var mine = (await student.GetFromJsonAsync<MyAdvisorEmails>("/api/emails/to-advisor", TestUsers.Json))!;
+        Assert.Equal((true, "Dr. Öğr. Üyesi Test A1", 1, EmailRules.StudentDailyLimit), (mine.Enabled, mine.AdvisorName, mine.SentLast24Hours, mine.DailyLimit));
+        Assert.Equal(EmailStatus.Sent, Assert.Single(mine.Items).Status);
+
+        // Danışman ve bölüm başkanı öğrenci detayında görür; danışmanın "Gönderilenler" listesine girmez
+        foreach (var user in new[] { AdvisorA1, "bolum.admin" })
+        {
+            var list = (await (await Client(user)).GetFromJsonAsync<PagedResult<StudentEmailItem>>(
+                $"/api/students/{_seed.Mehmet.Id}/emails", TestUsers.Json))!;
+            Assert.Equal(EmailKind.StudentToAdvisor, Assert.Single(list.Items).Kind);
+        }
+        var advisor = await Client(AdvisorA1);
+        Assert.Equal(0, (await advisor.GetFromJsonAsync<PagedResult<EmailBatchItem>>("/api/emails", TestUsers.Json))!.TotalCount);
+        await using var db = fixture.CreateContext();
+        var batchId = await db.EmailBatches.Select(b => b.Id).SingleAsync();
+        Assert.Equal(HttpStatusCode.NotFound, (await advisor.GetAsync($"/api/emails/{batchId}")).StatusCode);
+
+        // KVKK: işlem kaydında konu ve metin yok
+        var log = await db.AuditLogs.SingleAsync(l => l.Action == AuditActions.EmailSent);
+        Assert.StartsWith("öğrenciden danışmana", log.Details);
+        Assert.DoesNotContain("Ders", log.Details);
+    }
+
+    [Fact]
+    public async Task Student_mail_is_validated_limited_and_only_for_students_with_an_advisor()
+    {
+        var student = await Client(StudentMehmet);
+        async Task<HttpStatusCode> Post(string subject, string body) =>
+            (await student.PostAsJsonAsync("/api/emails/to-advisor", new AdvisorEmailRequest(subject, body), TestUsers.Json)).StatusCode;
+
+        Assert.Equal(HttpStatusCode.BadRequest, await Post(" ", "Metin"));
+        Assert.Equal(HttpStatusCode.BadRequest, await Post("Konu\nikinci", "Metin"));
+        Assert.Equal(HttpStatusCode.BadRequest, await Post("Konu", new string('a', 5001)));
+
+        for (var i = 0; i < EmailRules.StudentDailyLimit; i++)
+        {
+            Assert.Equal(HttpStatusCode.Created, await Post($"Soru {i}", "Metin"));
+        }
+        Assert.Equal(HttpStatusCode.Conflict, await Post("Bir tane daha", "Metin"));
+
+        // 24 saat geçince yeniden gönderebilir
+        await using (var db = fixture.CreateContext())
+        {
+            await db.EmailBatches.ExecuteUpdateAsync(u => u.SetProperty(b => b.CreatedAt, DateTime.UtcNow.AddHours(-25)));
+        }
+        Assert.Equal(HttpStatusCode.Created, await Post("Ertesi gün", "Metin"));
+
+        // Danışmanı yoksa (atama bitti) gönderemez
+        await using (var db = fixture.CreateContext())
+        {
+            await db.AdvisorAssignments.Where(a => a.StudentId == _seed.Mehmet.Id)
+                .ExecuteUpdateAsync(u => u.SetProperty(a => a.EndDate, Today));
+        }
+        Assert.Equal(HttpStatusCode.Conflict, await Post("Konu", "Metin"));
+        Assert.Null((await student.GetFromJsonAsync<MyAdvisorEmails>("/api/emails/to-advisor", TestUsers.Json))!.AdvisorName);
+
+        foreach (var user in new[] { AdvisorA1, "bolum.admin", "sistem.admin" })
+        {
+            var client = await Client(user);
+            Assert.Equal(HttpStatusCode.Forbidden,
+                (await client.PostAsJsonAsync("/api/emails/to-advisor", new AdvisorEmailRequest("Konu", "Metin"), TestUsers.Json)).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/emails/to-advisor")).StatusCode);
+        }
+    }
+
+    [Fact]
+    public async Task Student_mail_is_refused_when_mail_is_disabled()
+    {
+        var token = (await Client(StudentMehmet)).DefaultRequestHeaders.Authorization!;
+        await using var disabled = fixture.Factory.WithWebHostBuilder(b => b.UseSetting("Email:Enabled", "false"));
+        var client = disabled.CreateClient();
+        client.DefaultRequestHeaders.Authorization = token;
+
+        Assert.False((await client.GetFromJsonAsync<MyAdvisorEmails>("/api/emails/to-advisor", TestUsers.Json))!.Enabled);
+        var response = await client.PostAsJsonAsync("/api/emails/to-advisor", new AdvisorEmailRequest("Konu", "Metin"), TestUsers.Json);
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Test_redirect_sends_obis_addresses_to_test_inbox_and_personal_addresses_directly()
+    {
+        await AddFormAsync(_seed.Mehmet, "mehmet@example.com", submitted: true);
+        await SendAsync(await Client(AdvisorA1), Compose([_seed.Mehmet.Id], "Duyuru", "Merhaba {ad}", EmailAddressChoice.Both));
+        await SendToAdvisorAsync(await Client(StudentMehmet), "Soru", "Metin");
+
+        await using var redirected = fixture.Factory.WithWebHostBuilder(b => b.UseSetting("Email:TestRedirectTo", "test-kutusu@example.com"));
+        using (var scope = redirected.Services.CreateScope())
+        {
+            Assert.Equal(3, await scope.ServiceProvider.GetRequiredService<IEmailDispatcher>().DispatchPendingAsync(100));
+        }
+
+        var expected = new[]
+        {
+            ("mehmet@example.com", "Duyuru"),   // kişisel adres: kişinin kendi yazdığı, yönlendirilmez
+            ("test-kutusu@example.com", $"[Test → {_seed.A1.Email}] Soru"),
+            ("test-kutusu@example.com", $"[Test → {_seed.Mehmet.Email}] Duyuru"),
+        };
+        Assert.Equal(expected.Order().ToArray(), Sent.Sent.Select(m => (m.To, m.Subject)).Order().ToArray());
+        // Kayıtta asıl alıcı kalır
+        await using var db = fixture.CreateContext();
+        Assert.DoesNotContain(await db.EmailMessages.Select(m => m.ToAddress).ToListAsync(), a => a == "test-kutusu@example.com");
+    }
+
     // --- Yardımcılar ---
+
+    private static async Task<EmailRecipientList> RecipientsAsync(HttpClient advisor, EmailRecipientsRequest request, string query = "")
+    {
+        var response = await advisor.PostAsJsonAsync("/api/emails/recipients" + query, request, TestUsers.Json);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<EmailRecipientList>(TestUsers.Json))!;
+    }
+
+    private static async Task<SentToAdvisorItem> SendToAdvisorAsync(HttpClient student, string subject, string body)
+    {
+        var response = await student.PostAsJsonAsync("/api/emails/to-advisor", new AdvisorEmailRequest(subject, body), TestUsers.Json);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<SentToAdvisorItem>(TestUsers.Json))!;
+    }
 
     private Task<HttpClient> Client(string user) => TestUsers.ClientForAsync(fixture.Factory, user);
 

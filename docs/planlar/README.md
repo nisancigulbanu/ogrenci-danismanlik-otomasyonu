@@ -34,5 +34,6 @@ Her alt adımdan önce hazırlanıp onaylanan ayrıntılı planlar. Genel plan: 
 | 8.5 Döneme göre müsaitlik ve bölüm başkanına çıktı | [8.5-donem-musaitlik.md](8.5-donem-musaitlik.md) |
 | 8.6 Belge kategorileri ve dönem sonu arşivi | [8.6-belge-kategorileri.md](8.6-belge-kategorileri.md) |
 | 8.7 Mail gönderme, şablonlar, okul ve kişisel mail | [8.7-mail.md](8.7-mail.md) |
+| 8.8 Öğrenciden danışmana mail, test yönlendirmesi, gidecek adresler ve elle adres | [8.8-ogrenci-maili.md](8.8-ogrenci-maili.md) |
 
 Yeni adımın planı onaylanınca buraya `<adım>-<kısa-ad>.md` adıyla eklenir.

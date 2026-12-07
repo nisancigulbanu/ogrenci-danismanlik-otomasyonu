@@ -18,6 +18,9 @@ public static partial class EmailRules
     public const int AddressMaxLength = 256;
     public const int ErrorMaxLength = 300;
 
+    /// <summary>Öğrencinin danışmana son 24 saatte gönderebileceği en çok mail (8.8; kötüye kullanıma karşı).</summary>
+    public const int StudentDailyLimit = 5;
+
     /// <summary>Kullanılabilecek alanlar ve açıklamaları (arayüzdeki alan düğmeleri).</summary>
     public static readonly IReadOnlyList<(string Key, string Label)> Placeholders =
     [
@@ -78,6 +81,38 @@ public static partial class EmailRules
         $"\n\n—\nBu mail Öğrenci Danışmanlık Sistemi üzerinden {advisorName} tarafından gönderildi. "
         + $"Yanıtınız danışmanınızın adresine ({advisorEmail}) gider.";
 
+    /// <summary>Öğrencinin danışmana yazdığı mailin altına eklenen bilgi satırı (8.8).</summary>
+    public static string StudentFooter(string studentName, string studentNumber, string studentEmail) =>
+        $"\n\n—\nBu mail Öğrenci Danışmanlık Sistemi üzerinden öğrenciniz {studentName} ({studentNumber}) tarafından gönderildi. "
+        + $"Yanıtınız öğrencinin okul adresine ({studentEmail}) gider.";
+
+    /// <summary>
+    /// Öğrencinin mailini doğrular: danışmanın mailiyle aynı sınırlar; alan ({ad} …) doldurulmadığı için süslü parantez
+    /// serbesttir.
+    /// </summary>
+    public static string? ValidateStudentMessage(string? subject, string? body)
+    {
+        if (string.IsNullOrWhiteSpace(subject)) return "Mailin konusunu yazın.";
+        if (subject.Trim().Length > SubjectMaxLength) return $"Konu en fazla {SubjectMaxLength} karakter olabilir.";
+        if (subject.Contains('\n') || subject.Contains('\r')) return "Konu tek satır olmalı.";
+        if (string.IsNullOrWhiteSpace(body)) return "Mailin metnini yazın.";
+        return body.Trim().Length > BodyMaxLength ? $"Metin en fazla {BodyMaxLength} karakter olabilir." : null;
+    }
+
+    /// <summary>
+    /// Test yönlendirmesi (8.8): yönlendirme adresi verilmişse ve alıcı OBİS kaynaklı bir adresse mail yönlendirme adresine
+    /// gider, konunun başına asıl alıcı yazılır. Kişinin kendi verdiği (kişisel) ya da danışmanın bilerek yazdığı (elle)
+    /// adres yönlendirilmez.
+    /// </summary>
+    public static EmailEnvelope ApplyTestRedirect(EmailEnvelope envelope, EmailAddressSource source, string? redirectTo)
+    {
+        if (source != EmailAddressSource.School || string.IsNullOrWhiteSpace(redirectTo))
+        {
+            return envelope;
+        }
+        return envelope with { To = redirectTo.Trim(), Subject = $"[Test → {envelope.To}] {envelope.Subject}" };
+    }
+
     /// <summary>Otomatik hatırlatmanın altına eklenen bilgi satırı.</summary>
     public static string ReminderFooter(string advisorName) =>
         $"\n\n—\nBu hatırlatma Öğrenci Danışmanlık Sistemi tarafından danışmanınız {advisorName} adına otomatik gönderildi.";
@@ -86,7 +121,7 @@ public static partial class EmailRules
     /// Alıcı adresleri: okul (OBİS), kişisel (gönderilmiş bilgi formundan) ya da ikisi. Kişisel adres yoksa okul adresine
     /// gider; iki adres aynıysa tek mail gider.
     /// </summary>
-    public static IReadOnlyList<(string Address, bool IsPersonal)> Addresses(
+    public static IReadOnlyList<(string Address, EmailAddressSource Source)> Addresses(
         string schoolEmail, string? personalEmail, EmailAddressChoice choice)
     {
         var personal = string.IsNullOrWhiteSpace(personalEmail) ? null : personalEmail.Trim();
@@ -96,10 +131,43 @@ public static partial class EmailRules
         }
         return choice switch
         {
-            EmailAddressChoice.Personal when personal is not null => [(personal, true)],
-            EmailAddressChoice.Both when personal is not null => [(schoolEmail, false), (personal, true)],
-            _ => [(schoolEmail, false)]
+            EmailAddressChoice.Personal when personal is not null => [(personal, EmailAddressSource.Personal)],
+            EmailAddressChoice.Both when personal is not null =>
+                [(schoolEmail, EmailAddressSource.School), (personal, EmailAddressSource.Personal)],
+            _ => [(schoolEmail, EmailAddressSource.School)]
         };
+    }
+
+    /// <summary>
+    /// Danışmanın elle girdiği adres (8.8): öğrencinin kayıtlı adreslerinden biriyse o kaynakla (okul / kişisel), değilse
+    /// "elle girilen" olarak döner. Biçim <see cref="ValidateAddress"/> ile önceden denetlenmelidir.
+    /// </summary>
+    public static (string Address, EmailAddressSource Source) ManualAddress(string manual, string schoolEmail, string? personalEmail)
+    {
+        var address = manual.Trim();
+        if (string.Equals(address, schoolEmail, StringComparison.OrdinalIgnoreCase))
+        {
+            return (schoolEmail, EmailAddressSource.School);
+        }
+        if (personalEmail is not null && string.Equals(address, personalEmail.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            return (personalEmail.Trim(), EmailAddressSource.Personal);
+        }
+        return (address, EmailAddressSource.Manual);
+    }
+
+    /// <summary>Elle girilen adresin biçimi: tek adres, boşluksuz, alan adında nokta; ilk hatanın Türkçe mesajı ya da null.</summary>
+    public static string? ValidateAddress(string? address)
+    {
+        if (string.IsNullOrWhiteSpace(address)) return "Mail adresini yazın.";
+        var text = address.Trim();
+        if (text.Length > AddressMaxLength) return $"Mail adresi en fazla {AddressMaxLength} karakter olabilir.";
+        var valid = !text.Any(char.IsWhiteSpace)
+            && System.Net.Mail.MailAddress.TryCreate(text, out var parsed)
+            && parsed.Address == text
+            && parsed.DisplayName.Length == 0
+            && parsed.Host.Contains('.') && !parsed.Host.StartsWith('.') && !parsed.Host.EndsWith('.');
+        return valid ? null : "Geçerli bir mail adresi yazın (ör. ad@ornek.com).";
     }
 
     /// <summary>
