@@ -46,9 +46,9 @@ const dashboard: StudentDashboard = {
     currentTermEcts: 11,
     obisLastSyncedAt: '2026-11-17T00:00:00Z',
   },
-  nextAppointment: { id: 5, date: '2026-11-25', startTime: '10:00:00', meetingType: 'InPerson', topic: 'CourseSelection' },
+  nextAppointment: { id: 5, date: '2026-11-25', startTime: '10:00:00', meetingType: 'InPerson', topic: 'CourseSelection', topicTitle: null },
   upcomingCount: 2,
-  proposals: [{ id: 7, date: '2026-11-27', startTime: '14:20:00', meetingType: 'Online', topic: 'Internship' }],
+  proposals: [{ id: 7, date: '2026-11-27', startTime: '14:20:00', meetingType: 'Online', topic: 'Other', topicTitle: 'Çift anadal' }],
   proposedCount: 1,
   pendingRequestCount: 1,
   documentCorrectionCount: 1,
@@ -128,6 +128,7 @@ describe('Öğrenci ana sayfası', () => {
     expect(card).toHaveTextContent('Ders seçimi · Yüz yüze')
     expect(card).toHaveTextContent('1 randevu daha')
     expect(card).toHaveTextContent('Önerilen saat: Cuma 27 Kasım, 14:20')
+    expect(card).toHaveTextContent('Diğer: Çift anadal · Online')     // 8.1: "Diğer" konusunun başlığı
     expect(card).toHaveTextContent('Danışmanınızın yanıtını bekleyen 1 talebiniz var.')
 
     fireEvent.click(within(card).getByRole('button', { name: 'Kabul et' }))

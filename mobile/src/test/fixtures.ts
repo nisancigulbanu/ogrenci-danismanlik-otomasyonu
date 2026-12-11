@@ -1,6 +1,7 @@
 /* Testlerde kullanılan örnek API yanıtları (sahte veri; gerçek öğrenci verisi kullanılmaz). */
 import { emptyForm } from './infoFormFixtures'
 import { noFormScore } from './scoringFixtures'
+import { filterCatalog } from './filterCatalogFixture'
 import type {
   AdvisorDashboard,
   Appointment,
@@ -41,7 +42,7 @@ export function dashboard(overrides: Partial<StudentDashboard> = {}): StudentDas
       currentTermEcts: 30,
       obisLastSyncedAt: '2026-11-20T00:30:00Z',
     },
-    nextAppointment: { id: 7, date: '2026-11-25', startTime: '14:00:00', meetingType: 'InPerson', topic: 'CourseSelection' },
+    nextAppointment: { id: 7, date: '2026-11-25', startTime: '14:00:00', meetingType: 'InPerson', topic: 'CourseSelection', topicTitle: null },
     upcomingCount: 1,
     proposals: [],
     proposedCount: 0,
@@ -70,6 +71,7 @@ export function appointment(overrides: Partial<Appointment> = {}): Appointment {
     timeChanged: false,
     meetingType: 'InPerson',
     topic: 'CourseSelection',
+    topicTitle: null,
     description: null,
     responseNote: null,
     status: 'Pending',
@@ -118,6 +120,8 @@ export function documentItem(overrides: Partial<DocumentItem> = {}): DocumentIte
     studentFirstName: 'Mehmet',
     studentLastName: 'Yılmaz',
     type: 'Internship',
+    documentCategoryId: null,
+    categoryName: null,
     description: null,
     fileName: 'staj-kabul.pdf',
     contentType: 'application/pdf',
@@ -134,6 +138,7 @@ export function documentItem(overrides: Partial<DocumentItem> = {}): DocumentIte
     canReview: false,
     canDelete: true,
     canReplace: false,
+    isArchived: false,
     ...overrides,
   }
 }
@@ -166,6 +171,8 @@ export const studentHomeHandlers: Record<string, () => MockResult> = {
   // Ana sayfadaki bilgi formu kartı (5.4)
   'GET /api/student/info-form': () => ok(emptyForm(1, true)),
   'GET /api/notifications/summary': () => ok({ unreadCount: 0, pendingAppointmentCount: 0, pendingDocumentCount: 0 }),
+  // Danışmanın istediği belgeler (8.6): testler aksini vermedikçe yok
+  'GET /api/student/document-categories': () => ok([]),
 }
 
 // --- Danışman ekranları ---
@@ -190,6 +197,7 @@ export function advisorDashboard(overrides: Partial<AdvisorDashboard> = {}): Adv
         classYear: 4,
         lastMeetingDate: '2026-10-18',
         requiresFollowUp: true,
+        followUpReason: 'GANO düşüşü izlenecek.',
         alerts: [{ type: 'LowGpa', count: 1, undiscussedCount: 1, gpa: 1.95 }],
       },
     ],
@@ -203,6 +211,7 @@ export function advisorDashboard(overrides: Partial<AdvisorDashboard> = {}): Adv
         nextMeetingDate: '2026-11-18',
         isOverdue: true,
         topic: 'AcademicStatus',
+        followUpReason: 'GANO düşüşü izlenecek.',
       },
     ],
     pendingRequestCount: 1,
@@ -217,7 +226,8 @@ export function advisorDashboard(overrides: Partial<AdvisorDashboard> = {}): Adv
         date: '2026-11-25',
         startTime: '14:00:00',
         meetingType: 'Online',
-        topic: 'Career',
+        topic: 'Other',
+        topicTitle: 'Çift anadal başvurusu',
         createdAt: '2026-11-19T09:00:00Z',
       },
     ],
@@ -234,6 +244,7 @@ export function advisorDashboard(overrides: Partial<AdvisorDashboard> = {}): Adv
         startTime: '10:40:00',
         meetingType: 'InPerson',
         topic: 'AcademicStatus',
+        topicTitle: null,
         createdAt: '2026-11-10T09:00:00Z',
       },
     ],
@@ -326,6 +337,7 @@ export function meetingNote(overrides: Partial<MeetingNote> = {}): MeetingNote {
     nextStep: null,
     isSharedWithStudent: true,
     requiresFollowUp: true,
+    followUpReason: 'GANO düşüşü izlenecek.',
     nextMeetingDate: '2026-11-18',
     advisorName: 'Dr. Öğr. Üyesi Ayşe Kaya',
     isByFormerAdvisor: false,
@@ -342,9 +354,13 @@ export function meetingNote(overrides: Partial<MeetingNote> = {}): MeetingNote {
 export const advisorHomeHandlers: Record<string, () => MockResult> = {
   'GET /api/advisor/dashboard': () => ok(advisorDashboard()),
   'GET /api/notifications/summary': () => ok({ unreadCount: 0, pendingAppointmentCount: 1, pendingDocumentCount: 2 }),
+  // Öğrenci listesindeki özel filtrenin alan kataloğu (8.3)
+  'GET /api/students/filter-fields': () => ok(filterCatalog),
+  // Belge kategorileri (8.6): testler aksini vermedikçe yok
+  'GET /api/document-categories': () => ok([]),
 }
 
-/** Öğrenci detayının bölümleri: detay, uyarılar, notlar, randevular, belgeler. */
+/** Öğrenci detayının bölümleri: detay, uyarılar, notlar, randevular, belgeler, mailler. */
 export function studentDetailHandlers(notes: MeetingNote[] = [meetingNote()], canCreate = true): Record<string, () => MockResult> {
   return {
     'GET /api/students/1': () => ok(studentDetail()),
@@ -354,5 +370,7 @@ export function studentDetailHandlers(notes: MeetingNote[] = [meetingNote()], ca
     'GET /api/documents': () => ok(documentList([])),
     'GET /api/students/1/info-form': () => ok(emptyForm(1, false)),
     'GET /api/students/1/scholarship-score': () => ok(noFormScore(1)),
+    // Gönderilen mailler (8.7): testler aksini vermedikçe yok
+    'GET /api/students/1/emails': () => ok(page([])),
   }
 }

@@ -69,15 +69,16 @@ public class AdvisorDashboardService(
                 s.Id, s.StudentNumber, s.FirstName, s.LastName,
                 Note = db.MeetingNotes.Where(n => n.StudentId == s.Id)
                     .OrderByDescending(n => n.MeetingDate).ThenByDescending(n => n.Id)
-                    .Select(n => new { n.NextMeetingDate, n.Topic })
+                    .Select(n => new { n.NextMeetingDate, n.Topic, n.FollowUpReason })
                     .First()
             })
             .ToListAsync(cancellationToken);
-        var followUpIds = followUps.Select(f => f.Id).ToHashSet();
+        var followUpReasons = followUps.ToDictionary(f => f.Id, f => f.Note.FollowUpReason);
 
         var ordered = AdvisorDashboardRules.OrderAttention(attention.Select(s => new DashboardStudent(
             s.Id, s.StudentNumber, s.FirstName, s.LastName, s.ClassYear, s.LastMeetingDate,
-            followUpIds.Contains(s.Id),
+            followUpReasons.ContainsKey(s.Id),
+            followUpReasons.GetValueOrDefault(s.Id),
             AdvisorDashboardRules.OrderAlertGroups(alertsByStudent[s.Id]
                 .GroupBy(a => a.Type)
                 .Select(g => new DashboardAlertGroup(
@@ -88,7 +89,7 @@ public class AdvisorDashboardService(
         var planned = AdvisorDashboardRules.OrderPlanned(followUps
             .Where(f => f.Note.NextMeetingDate is not null)
             .Select(f => new PlannedMeeting(f.Id, f.StudentNumber, f.FirstName, f.LastName, f.Note.NextMeetingDate!.Value,
-                AdvisorDashboardRules.IsOverdue(f.Note.NextMeetingDate.Value, today), f.Note.Topic)));
+                AdvisorDashboardRules.IsOverdue(f.Note.NextMeetingDate.Value, today), f.Note.Topic, f.Note.FollowUpReason)));
 
         // Randevular (3.1): yalnızca bu danışmanın ve aktif öğrencilerinin randevuları
         var now = clock.LocalNow;
@@ -132,5 +133,5 @@ public class AdvisorDashboardService(
     private static IQueryable<DashboardAppointment> ToDashboardAppointments(IQueryable<Appointment> query, int limit) =>
         query.Take(limit).Select(a => new DashboardAppointment(
             a.Id, a.StudentId, a.Student.StudentNumber, a.Student.FirstName, a.Student.LastName,
-            a.Date, a.StartTime, a.MeetingType, a.Topic, a.CreatedAt));
+            a.Date, a.StartTime, a.MeetingType, a.Topic, a.TopicTitle, a.CreatedAt));
 }

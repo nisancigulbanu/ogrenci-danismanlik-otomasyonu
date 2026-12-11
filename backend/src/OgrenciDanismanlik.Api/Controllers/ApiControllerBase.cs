@@ -67,7 +67,7 @@ public abstract class ApiControllerBase : ControllerBase
     protected ActionResult FromNoContentResult<T>(ServiceResult<T> result) =>
         result.Succeeded ? NoContent() : ServiceProblem(result);
 
-    private static ObjectResult ServiceProblem<T>(ServiceResult<T> result)
+    protected static ObjectResult ServiceProblem<T>(ServiceResult<T> result)
     {
         var status = result.Error switch
         {

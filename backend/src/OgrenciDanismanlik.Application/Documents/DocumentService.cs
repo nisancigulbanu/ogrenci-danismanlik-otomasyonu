@@ -1,5 +1,7 @@
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using OgrenciDanismanlik.Application.Appointments;
 using OgrenciDanismanlik.Application.Auditing;
 using OgrenciDanismanlik.Application.Common;
 using OgrenciDanismanlik.Application.Notifications;
@@ -13,7 +15,11 @@ namespace OgrenciDanismanlik.Application.Documents;
 public interface IDocumentService
 {
     Task<ServiceResult<DocumentList>> ListAsync(
-        DocumentView view, int? studentId, int page, int pageSize, CancellationToken cancellationToken = default);
+        DocumentView view, int? studentId, int page, int pageSize, DocumentListFilter? filter = null,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Arşivde belgesi olan geçmiş dönemler (yeniden eskiye), arşiv sekmesindeki dönem seçici için.</summary>
+    Task<ServiceResult<IReadOnlyList<DocumentArchiveTerm>>> ArchiveTermsAsync(int? studentId, CancellationToken cancellationToken = default);
 
     Task<ServiceResult<DocumentItem>> UploadAsync(
         DocumentUploadRequest request, DocumentUpload file, CancellationToken cancellationToken = default);
@@ -27,7 +33,8 @@ public interface IDocumentService
 /// Belge yükleme ve inceleme (rapor F10, Senaryo 4). Yetki kuralları:
 /// - Öğrenci yalnızca kendi belgelerini yükler, görür, indirir; yalnızca incelenmemiş belgesini siler.
 /// - Danışman yalnızca kendisine AKTİF atanmış öğrencilerin belgelerini (önceki dönemler dahil) görür, indirir, inceler.
-/// - Bölüm ve sistem yöneticisi belge görmez.
+/// - Bölüm yetkilisi öğrenci detayından kendi bölümündeki öğrencinin belgelerini salt okunur görür; sistem yöneticisi görmez.
+/// - 8.6: öğrenci danışmanının açtığı kategoriye ya da "Diğer"e yükler; geçmiş dönemin işi bitmiş belgeleri arşivdedir.
 /// Dosya türü ve boyutu DocumentRules ile sunucuda denetlenir; dosyalar IDocumentStorage ile diskte tutulur.
 /// </summary>
 public class DocumentService(
@@ -43,43 +50,52 @@ public class DocumentService(
     private const int MaxPageSize = 50;
 
     public async Task<ServiceResult<DocumentList>> ListAsync(
-        DocumentView view, int? studentId, int page, int pageSize, CancellationToken cancellationToken = default)
+        DocumentView view, int? studentId, int page, int pageSize, DocumentListFilter? filter = null,
+        CancellationToken cancellationToken = default)
     {
-        IQueryable<Document> scope;
-        if (IsStudent(out var ownStudentId))
+        filter ??= new DocumentListFilter();
+        var (scope, failure) = await ScopeAsync<DocumentList>(studentId, cancellationToken);
+        if (failure is not null)
         {
-            scope = db.Documents.AsNoTracking().Where(d => d.StudentId == ownStudentId);
-        }
-        else if (IsAdvisor(out _))
-        {
-            var visible = accessPolicy.VisibleStudents();
-            scope = db.Documents.AsNoTracking().Where(d => visible.Any(s => s.Id == d.StudentId));
-        }
-        else if (IsDepartmentAdmin() && studentId is not null)
-        {
-            // Bölüm yetkilisi yalnızca öğrenci detayından, tek öğrencinin belgelerini salt okunur görür (bölüm sınırı aşağıda)
-            scope = db.Documents.AsNoTracking();
-        }
-        else
-        {
-            return Fail<DocumentList>(ServiceError.Forbidden, "Belgeleri yalnızca öğrenciler ve danışmanlar görebilir.");
+            return failure;
         }
 
-        if (studentId is { } filter)
+        var archive = await ArchiveContextAsync(cancellationToken);
+        switch (filter.Scope)
         {
-            if (await CheckStudentAccessAsync<DocumentList>(filter, cancellationToken) is { } denied)
-            {
-                return denied;
-            }
-            scope = scope.Where(d => d.StudentId == filter);
+            case DocumentScope.Current:
+                scope = scope!.Where(IsCurrent(archive.CurrentTermStartUtc));
+                break;
+            case DocumentScope.Archive:
+                scope = scope!.Where(IsArchivedExpr(archive.CurrentTermStartUtc));
+                if (filter.AcademicYear is not null || filter.Season is not null)
+                {
+                    if (!AvailabilityTermRules.IsValidAcademicYear(filter.AcademicYear) || filter.Season is not { } season
+                        || !AvailabilityTermRules.IsProgramSeason(season))
+                    {
+                        return Fail<DocumentList>(ServiceError.Validation, "Geçerli bir dönem seçin (ör. 2025-2026 güz).");
+                    }
+                    var (from, to) = AvailabilityTermRules.Span(new AvailabilityTermKey(filter.AcademicYear!, season), archive.KnownTerms);
+                    var (fromUtc, toUtc) = (ToUtc(from), ToUtc(to.AddDays(1)));
+                    scope = scope.Where(d => d.UploadedAt >= fromUtc && d.UploadedAt < toUtc);
+                }
+                break;
+        }
+        if (filter.CategoryId is { } categoryId)
+        {
+            scope = scope!.Where(d => d.DocumentCategoryId == categoryId);
+        }
+        if (filter.Type is { } type)
+        {
+            scope = scope!.Where(d => d.Type == type);
         }
 
         var query = view switch
         {
-            DocumentView.Pending => scope.Where(d => d.Status == DocumentStatus.Pending).OrderBy(d => d.UploadedAt).ThenBy(d => d.Id),
-            DocumentView.Reviewed => scope.Where(d => d.Status != DocumentStatus.Pending)
+            DocumentView.Pending => scope!.Where(d => d.Status == DocumentStatus.Pending).OrderBy(d => d.UploadedAt).ThenBy(d => d.Id),
+            DocumentView.Reviewed => scope!.Where(d => d.Status != DocumentStatus.Pending)
                 .OrderByDescending(d => d.UploadedAt).ThenByDescending(d => d.Id),
-            _ => scope.OrderByDescending(d => d.UploadedAt).ThenByDescending(d => d.Id)
+            _ => scope!.OrderByDescending(d => d.UploadedAt).ThenByDescending(d => d.Id)
         };
 
         page = Math.Max(1, page);
@@ -90,8 +106,28 @@ public class DocumentService(
         var isStudent = IsStudent(out var sid);
         var pending = isStudent ? await PendingCountAsync(sid, cancellationToken) : 0;
         return ServiceResult<DocumentList>.Ok(new DocumentList(
-            rows.Select(ToItem).ToList(), total, page, pageSize,
+            rows.Select(r => ToItem(r, archive.CurrentTermStartUtc)).ToList(), total, page, pageSize,
             CanUpload: isStudent && DocumentRules.CanOpenNewPending(pending), pending, DocumentRules.MaxPendingPerStudent));
+    }
+
+    public async Task<ServiceResult<IReadOnlyList<DocumentArchiveTerm>>> ArchiveTermsAsync(
+        int? studentId, CancellationToken cancellationToken = default)
+    {
+        var (scope, failure) = await ScopeAsync<IReadOnlyList<DocumentArchiveTerm>>(studentId, cancellationToken);
+        if (failure is not null)
+        {
+            return failure;
+        }
+        var archive = await ArchiveContextAsync(cancellationToken);
+        var uploads = await scope!.Where(IsArchivedExpr(archive.CurrentTermStartUtc))
+            .Select(d => d.UploadedAt).Distinct().ToListAsync(cancellationToken);
+        var terms = uploads
+            .Select(u => AvailabilityTermRules.ForDate(LocalDate(u), archive.KnownTerms))
+            .Distinct()
+            .OrderByDescending(AvailabilityTermRules.Order)
+            .Select(t => new DocumentArchiveTerm(t.AcademicYear, t.Season, t.Label))
+            .ToList();
+        return ServiceResult<IReadOnlyList<DocumentArchiveTerm>>.Ok(terms);
     }
 
     public async Task<ServiceResult<DocumentItem>> UploadAsync(
@@ -102,13 +138,15 @@ public class DocumentService(
             return Fail<DocumentItem>(ServiceError.Forbidden, "Belgeyi yalnızca öğrenciler yükleyebilir.");
         }
 
-        // Düzeltilmiş sürüm: önceki belge öğrencinin kendisinin olmalı ve "düzeltme istendi" durumunda olmalı; tür ondan alınır
+        // Düzeltilmiş sürüm: önceki belge öğrencinin kendisinin olmalı ve "düzeltme istendi" durumunda olmalı; tür ve
+        // kategori ondan alınır (kategori kapanmış olsa da düzeltme gönderilebilir, düzeltmeyi danışman istemiştir)
         var type = request.Type;
+        int? categoryId = null;
         if (request.ReplacesDocumentId is { } replacesId)
         {
             var previous = await db.Documents.AsNoTracking()
                 .Where(d => d.Id == replacesId)
-                .Select(d => new { d.StudentId, d.Status, d.Type, HasReplacement = db.Documents.Any(r => r.ReplacesDocumentId == d.Id) })
+                .Select(d => new { d.StudentId, d.Status, d.Type, d.DocumentCategoryId, HasReplacement = db.Documents.Any(r => r.ReplacesDocumentId == d.Id) })
                 .SingleOrDefaultAsync(cancellationToken);
             if (previous is null)
             {
@@ -124,6 +162,30 @@ public class DocumentService(
                     "Düzeltilmiş sürüm yalnızca \"düzeltme istendi\" durumundaki ve henüz yenisi gönderilmemiş belgeye yüklenebilir.");
             }
             type = previous.Type;
+            categoryId = previous.DocumentCategoryId;
+        }
+        else if (request.CategoryId is { } requestedCategoryId)
+        {
+            // Kategori: öğrencinin şu anki aktif danışmanınca ona açılmış olmalı (değilse yok sayılır: 404) ve bugün açık olmalı
+            var category = await DocumentCategoryService.VisibleToStudent(db, studentId)
+                .Where(c => c.Id == requestedCategoryId)
+                .Select(c => new { c.OpensOn, c.ClosesOn, c.ClosedAt })
+                .SingleOrDefaultAsync(cancellationToken);
+            if (category is null)
+            {
+                return Fail<DocumentItem>(ServiceError.NotFound, "Belge kategorisi bulunamadı ya da size açık değil.");
+            }
+            var state = DocumentCategoryRules.StateOf(category.OpensOn, category.ClosesOn, category.ClosedAt, clock.Today);
+            if (DocumentCategoryRules.ValidateUpload(state) is { } categoryError)
+            {
+                return Fail<DocumentItem>(ServiceError.Validation, categoryError);
+            }
+            type = DocumentType.Category;
+            categoryId = requestedCategoryId;
+        }
+        else if (DocumentRules.ValidateNewUploadType(type) is { } typeError)
+        {
+            return Fail<DocumentItem>(ServiceError.Validation, typeError);
         }
 
         if (DocumentRules.ValidateDetails(type, request.Description) is { } detailError)
@@ -158,6 +220,7 @@ public class DocumentService(
             StudentId = studentId,
             ReplacesDocumentId = request.ReplacesDocumentId,
             Type = type,
+            DocumentCategoryId = categoryId,
             Description = DocumentRules.Normalize(request.Description),
             OriginalFileName = DocumentRules.SafeDisplayName(file.FileName),
             StoredFileName = storedName,
@@ -284,6 +347,71 @@ public class DocumentService(
     }
 
     /// <summary>
+    /// Kullanıcının görebileceği belgeler: öğrenci kendisininkileri, danışman aktif öğrencilerininkileri, bölüm yetkilisi
+    /// yalnızca öğrenci detayından (studentId ile) tek öğrencininkileri. studentId verilirse erişim ayrıca denetlenir.
+    /// </summary>
+    private async Task<(IQueryable<Document>? Scope, ServiceResult<T>? Failure)> ScopeAsync<T>(
+        int? studentId, CancellationToken cancellationToken)
+    {
+        IQueryable<Document> scope;
+        if (IsStudent(out var ownStudentId))
+        {
+            scope = db.Documents.AsNoTracking().Where(d => d.StudentId == ownStudentId);
+        }
+        else if (IsAdvisor(out _))
+        {
+            var visible = accessPolicy.VisibleStudents();
+            scope = db.Documents.AsNoTracking().Where(d => visible.Any(s => s.Id == d.StudentId));
+        }
+        else if (IsDepartmentAdmin() && studentId is not null)
+        {
+            // Bölüm yetkilisi yalnızca öğrenci detayından, tek öğrencinin belgelerini salt okunur görür (bölüm sınırı aşağıda)
+            scope = db.Documents.AsNoTracking();
+        }
+        else
+        {
+            return (null, Fail<T>(ServiceError.Forbidden, "Belgeleri yalnızca öğrenciler ve danışmanlar görebilir."));
+        }
+
+        if (studentId is { } filter)
+        {
+            if (await CheckStudentAccessAsync<T>(filter, cancellationToken) is { } denied)
+            {
+                return (null, denied);
+            }
+            scope = scope.Where(d => d.StudentId == filter);
+        }
+        return (scope, null);
+    }
+
+    /// <summary>Arşiv için bugünün dönemi ve başlangıcı (UTC). Dönem kuralı 8.5'teki gibi: OBİS dönemi, yoksa ay kuralı.</summary>
+    private async Task<ArchiveContext> ArchiveContextAsync(CancellationToken cancellationToken)
+    {
+        var known = await AvailabilityService.LoadKnownTermsAsync(db, cancellationToken);
+        var current = AvailabilityTermRules.ForDate(clock.Today, known);
+        var (start, _) = AvailabilityTermRules.Span(current, known);
+        return new ArchiveContext(known, ToUtc(start));
+    }
+
+    /// <summary>İşi bitmiş (incelendi ya da yenisi gönderilmiş düzeltme) ve bu dönemden önce yüklenmiş: arşivde.</summary>
+    private Expression<Func<Document, bool>> IsArchivedExpr(DateTime currentTermStartUtc) =>
+        d => d.UploadedAt < currentTermStartUtc
+            && (d.Status == DocumentStatus.Reviewed
+                || (d.Status == DocumentStatus.CorrectionRequested && db.Documents.Any(r => r.ReplacesDocumentId == d.Id)));
+
+    /// <summary>Arşivde olmayan: bu dönemin belgeleri ve işi bitmemiş eski belgeler (bekleyen, düzeltme beklenen).</summary>
+    private Expression<Func<Document, bool>> IsCurrent(DateTime currentTermStartUtc) =>
+        d => d.UploadedAt >= currentTermStartUtc
+            || d.Status == DocumentStatus.Pending
+            || (d.Status == DocumentStatus.CorrectionRequested && !db.Documents.Any(r => r.ReplacesDocumentId == d.Id));
+
+    private DateTime ToUtc(DateOnly localDate) =>
+        TimeZoneInfo.ConvertTimeToUtc(localDate.ToDateTime(TimeOnly.MinValue), clock.TimeZone);
+
+    private DateOnly LocalDate(DateTime utc) =>
+        DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), clock.TimeZone));
+
+    /// <summary>
     /// Belgeyi bulur; öğrenci yalnızca kendisininkine, danışman yalnızca aktif öğrencisininkine, bölüm yetkilisi kendi
     /// bölümündekine erişir. İnceleme ve silme ayrıca rolü kendisi denetler (bölüm yetkilisi yalnızca görüntüler).
     /// </summary>
@@ -318,7 +446,8 @@ public class DocumentService(
     private async Task<ServiceResult<DocumentItem>> LoadItemAsync(int id, CancellationToken cancellationToken)
     {
         var row = await Project(db.Documents.AsNoTracking().Where(d => d.Id == id)).SingleAsync(cancellationToken);
-        return ServiceResult<DocumentItem>.Ok(ToItem(row));
+        var archive = await ArchiveContextAsync(cancellationToken);
+        return ServiceResult<DocumentItem>.Ok(ToItem(row, archive.CurrentTermStartUtc));
     }
 
     private IQueryable<DocumentRow> Project(IQueryable<Document> query) =>
@@ -327,24 +456,26 @@ public class DocumentService(
             d.Student.StudentNumber,
             d.Student.FirstName,
             d.Student.LastName,
+            d.DocumentCategory == null ? null : d.DocumentCategory.Name,
             d.ReviewedByAdvisor == null ? null : d.ReviewedByAdvisor.Title + " " + d.ReviewedByAdvisor.FirstName + " " + d.ReviewedByAdvisor.LastName,
             d.ReplacesDocument == null ? null : d.ReplacesDocument.OriginalFileName,
             db.Documents.Where(r => r.ReplacesDocumentId == d.Id).Select(r => (int?)r.Id).FirstOrDefault()));
 
-    private DocumentItem ToItem(DocumentRow row)
+    private DocumentItem ToItem(DocumentRow row, DateTime currentTermStartUtc)
     {
         var d = row.Document;
         var hasReplacement = row.ReplacedById is not null;
         var isOwner = IsStudent(out var studentId) && d.StudentId == studentId;
         return new DocumentItem(
             d.Id, d.StudentId, row.StudentNumber, row.FirstName, row.LastName,
-            d.Type, d.Description, d.OriginalFileName, d.ContentType, d.SizeBytes, d.UploadedAt,
+            d.Type, d.DocumentCategoryId, row.CategoryName, d.Description, d.OriginalFileName, d.ContentType, d.SizeBytes, d.UploadedAt,
             d.Status, DocumentRules.EffectiveStatus(d.Status, hasReplacement),
             d.ReviewNote, row.ReviewedByName, d.ReviewedAt,
             d.ReplacesDocumentId, row.ReplacesFileName, row.ReplacedById,
             CanReview: IsAdvisor(out _) && DocumentRules.CanReview(d.Status),
             CanDelete: DocumentRules.CanDelete(d.Status, isOwner),
-            CanReplace: isOwner && DocumentRules.CanReplace(d.Status, hasReplacement));
+            CanReplace: isOwner && DocumentRules.CanReplace(d.Status, hasReplacement),
+            IsArchived: DocumentCategoryRules.IsArchived(LocalDate(d.UploadedAt), LocalDate(currentTermStartUtc), d.Status, hasReplacement));
     }
 
     private bool IsStudent(out int studentId)
@@ -363,7 +494,9 @@ public class DocumentService(
 
     private static ServiceResult<T> Fail<T>(ServiceError error, string message) => ServiceResult<T>.Fail(error, message);
 
+    private sealed record ArchiveContext(IReadOnlyList<TermPeriod> KnownTerms, DateTime CurrentTermStartUtc);
+
     private sealed record DocumentRow(
-        Document Document, string StudentNumber, string FirstName, string LastName,
+        Document Document, string StudentNumber, string FirstName, string LastName, string? CategoryName,
         string? ReviewedByName, string? ReplacesFileName, int? ReplacedById);
 }

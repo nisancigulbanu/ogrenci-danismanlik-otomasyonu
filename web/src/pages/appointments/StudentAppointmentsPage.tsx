@@ -13,6 +13,7 @@ import { Select } from '../../components/Select'
 import { Spinner } from '../../components/Spinner'
 import tableStyles from '../../components/Table.module.css'
 import { TextArea } from '../../components/TextArea'
+import { TextField } from '../../components/TextField'
 import { WeekSlotPicker, type SelectedSlot } from '../../components/WeekSlotPicker'
 import {
   appointmentBadge,
@@ -23,13 +24,15 @@ import {
   formatTime,
   responseNoteLabel,
 } from '../../lib/appointments'
-import { meetingTopicLabels, meetingTypeLabels } from '../../lib/format'
+import { appointmentTopicLabel, meetingTopicLabels, meetingTypeLabels } from '../../lib/format'
 import { NoteActionDialog } from './AppointmentDialogs'
 import styles from './Appointments.module.css'
 import { errorText, useAppointmentMutation } from './useAppointmentMutation'
 
 const PAGE_SIZE = 10
 const DESCRIPTION_MAX = 500
+/** Sunucudaki AppointmentRules.TopicTitleMaxLength ile aynı. */
+const TOPIC_TITLE_MAX = 100
 const topicOptions = (Object.keys(meetingTopicLabels) as MeetingTopic[]).map((t) => ({ value: t, label: meetingTopicLabels[t] }))
 
 /**
@@ -67,14 +70,25 @@ function RequestForm({ slots, busy, onWeekChange }: { slots: AppointmentSlots; b
   const [selected, setSelected] = useState<SelectedSlot | null>(null)
   const [meetingType, setMeetingType] = useState<MeetingType>('InPerson')
   const [topic, setTopic] = useState<MeetingTopic>('AcademicStatus')
+  const [topicTitle, setTopicTitle] = useState('')
+  const [topicTitleError, setTopicTitleError] = useState<string>()
   const [description, setDescription] = useState('')
   const [error, setError] = useState<string>()
   const [sent, setSent] = useState(false)
   const mutation = useAppointmentMutation(
     (slot: SelectedSlot) =>
-      appointmentsApi.create({ date: slot.date, startTime: slot.startTime, meetingType, topic, description: description.trim() || null }),
+      appointmentsApi.create({
+        date: slot.date,
+        startTime: slot.startTime,
+        meetingType,
+        topic,
+        // Başlık yalnızca "Diğer" konusunda gönderilir (sunucu başka konularda zaten yok sayar)
+        topicTitle: topic === 'Other' ? topicTitle.trim() : null,
+        description: description.trim() || null,
+      }),
     () => {
       setSelected(null)
+      setTopicTitle('')
       setDescription('')
       setSent(true)
     },
@@ -82,8 +96,14 @@ function RequestForm({ slots, busy, onWeekChange }: { slots: AppointmentSlots; b
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
+    // Kural sunucuda da denetlenir; burada yalnızca hızlı geri bildirim için tekrarlanır
+    const missingTitle = topic === 'Other' && topicTitle.trim() === ''
+    setTopicTitleError(missingTitle ? 'Konu başlığını yazın.' : undefined)
     if (!selected) {
       setError('Önce bir saat seçin.')
+      return
+    }
+    if (missingTitle) {
       return
     }
     setSent(false)
@@ -137,7 +157,29 @@ function RequestForm({ slots, busy, onWeekChange }: { slots: AppointmentSlots; b
             </div>
           </fieldset>
 
-          <Select label="Konu" options={topicOptions} value={topic} onChange={(e) => setTopic(e.target.value as MeetingTopic)} />
+          <Select
+            label="Konu"
+            options={topicOptions}
+            value={topic}
+            onChange={(e) => {
+              setTopic(e.target.value as MeetingTopic)
+              setTopicTitleError(undefined)
+            }}
+          />
+          {topic === 'Other' ? (
+            <TextField
+              label="Konu başlığı"
+              hint="Görüşmek istediğiniz konuyu kısaca yazın."
+              required
+              maxLength={TOPIC_TITLE_MAX}
+              value={topicTitle}
+              error={topicTitleError}
+              onChange={(e) => {
+                setTopicTitle(e.target.value)
+                if (e.target.value.trim()) setTopicTitleError(undefined)
+              }}
+            />
+          ) : null}
           <TextArea
             label="Açıklama (isteğe bağlı)"
             rows={4}
@@ -204,7 +246,7 @@ function MyRequests() {
                   return (
                     <tr key={item.id}>
                       <td className={styles.nowrap}>{formatAppointmentDateTime(item.date, item.startTime)}</td>
-                      <td>{meetingTopicLabels[item.topic]}</td>
+                      <td>{appointmentTopicLabel(item)}</td>
                       <td>{meetingTypeLabels[item.meetingType]}</td>
                       <td className={styles.statusCell}>
                         <Badge tone={badge.tone}>{badge.label}</Badge>

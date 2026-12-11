@@ -1,5 +1,5 @@
 import { apiFetch, logoutSession, setSession } from './client'
-import type { AuthResponse, KvkkNotice, LoginRequest } from './types'
+import type { AuthResponse, KvkkDocuments, KvkkNotice, LoginRequest } from './types'
 
 /** Token döndüren işlemler oturumu da günceller (access token belleğe, yeni refresh token güvenli depoya). */
 async function withSession(request: Promise<AuthResponse>): Promise<AuthResponse> {
@@ -14,7 +14,12 @@ export const authApi = {
 
   getKvkkNotice: () => apiFetch<KvkkNotice>('/api/kvkk/notice'),
 
-  acceptKvkk: () => withSession(apiFetch<AuthResponse>('/api/kvkk/consent', { method: 'POST' })),
+  /** Tüm KVKK metinleri ve role göre onay maddeleri (9.3). */
+  getKvkkDocuments: () => apiFetch<KvkkDocuments>('/api/kvkk/documents'),
+
+  /** Rolün tüm maddeleri gönderilmeli (rıza vermeden sisteme girilmez, 9.3). */
+  acceptKvkk: (acceptedItems: string[]) =>
+    withSession(apiFetch<AuthResponse>('/api/kvkk/consent', { method: 'POST', body: JSON.stringify({ acceptedItems }) })),
 
   logout: logoutSession,
 }

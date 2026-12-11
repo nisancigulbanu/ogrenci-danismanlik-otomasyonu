@@ -31,7 +31,11 @@ export default function AdvisorLayout() {
         },
         { name: 'bildirimler', title: 'Bildirimler', icon: Bell, badge: badge(summary.data?.unreadCount) },
       ]}
-      hidden={[{ name: 'belgeler', title: 'Belgeler' }]}
+      hidden={[
+        { name: 'belgeler', title: 'Belgeler' },
+        // Belge kategorileri (8.6): liste → form; belgeler ekranından açılır
+        { name: 'kategoriler', title: 'Belge kategorileri', stack: true },
+      ]}
     />
   )
 }

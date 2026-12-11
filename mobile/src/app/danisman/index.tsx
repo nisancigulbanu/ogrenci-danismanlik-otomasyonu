@@ -152,7 +152,17 @@ function AttentionRow({ student }: { student: DashboardStudent }) {
         <Badge tone={badge.tone}>{badge.label}</Badge>
         {badge.extraCount > 0 ? <Badge>+{badge.extraCount}</Badge> : null}
       </View>
+      {student.requiresFollowUp ? <FollowUpReason reason={student.followUpReason} /> : null}
     </Pressable>
+  )
+}
+
+/** Takip nedeni (8.1): iki satırda kısaltılır, tamamı öğrenci detayında görünür. */
+function FollowUpReason({ reason }: { reason?: string | null }) {
+  return (
+    <AppText style={styles.secondary} numberOfLines={2}>
+      Takip nedeni: {reason ?? 'Belirtilmemiş'}
+    </AppText>
   )
 }
 
@@ -223,6 +233,7 @@ function PlannedMeetingsCard({ meetings, total }: { meetings: PlannedMeeting[]; 
               {m.isOverdue ? <Badge tone="warning">Gecikti</Badge> : null}
               <Badge tone="info">{meetingTopicLabels[m.topic]}</Badge>
             </View>
+            <FollowUpReason reason={m.followUpReason} />
           </Pressable>
         )
       })}

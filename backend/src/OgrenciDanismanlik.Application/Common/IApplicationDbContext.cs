@@ -22,12 +22,19 @@ public interface IApplicationDbContext
     DbSet<AdvisorAvailability> AdvisorAvailabilities { get; }
     DbSet<Appointment> Appointments { get; }
     DbSet<Document> Documents { get; }
+    DbSet<DocumentCategory> DocumentCategories { get; }
+    DbSet<DocumentCategoryStudent> DocumentCategoryStudents { get; }
     DbSet<Notification> Notifications { get; }
     DbSet<SyncRun> SyncRuns { get; }
     DbSet<StudentInfoForm> StudentInfoForms { get; }
     DbSet<StudentScholarship> StudentScholarships { get; }
     DbSet<StudentPhoto> StudentPhotos { get; }
     DbSet<ScholarshipScoringSettings> ScholarshipScoringSettings { get; }
+    DbSet<EmailTemplate> EmailTemplates { get; }
+    DbSet<EmailBatch> EmailBatches { get; }
+    DbSet<EmailMessage> EmailMessages { get; }
+    DbSet<ObisConnectionSettings> ObisConnectionSettings { get; }
+    DbSet<ConsentRecord> ConsentRecords { get; }
 
     /// <summary>Birden fazla SaveChanges'ı tek transaction'da toplamak için (ör. eski atamayı kapat + yenisini aç).</summary>
     DatabaseFacade Database { get; }

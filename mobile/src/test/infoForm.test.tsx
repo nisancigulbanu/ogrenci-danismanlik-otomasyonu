@@ -1,8 +1,8 @@
 import * as Sharing from 'expo-sharing'
 import { fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library'
-import type { InfoFormRequest } from '../api/types'
+import type { InfoFormDraftRequest, InfoFormRequest } from '../api/types'
 import { studentDetailHandlers, advisorHomeHandlers, studentHomeHandlers } from './fixtures'
-import { emptyForm, filledForm, provinces } from './infoFormFixtures'
+import { draftForm, filledFields, filledForm, provinces } from './infoFormFixtures'
 import { mockFetch, ok, resetMobileState, session, user, type MockResult } from './utils'
 
 type Handlers = Record<string, (request: { body: unknown }) => MockResult>
@@ -24,37 +24,13 @@ async function openAsStudent(url: string, handlers: Handlers = {}) {
 }
 
 const choose = (group: string, option: string) => fireEvent.press(within(screen.getByLabelText(group)).getByLabelText(option))
+/** Adım göstergesindeki düğme ("5. Burs değerlendirme: 1 eksik"). */
+const stepButton = (title: RegExp) => screen.getByLabelText(title)
+const declaration = /doğru ve eksiksiz olarak doldurulduğunu beyan ederim/
+const completeDraft = () => ({ ...draftForm(1, true), fields: filledFields, completion: { percent: 100, filled: 30, required: 30, missing: [] } })
+const echoDraft = ({ body }: { body: unknown }) => ok({ ...draftForm(1, true), fields: (body as InfoFormDraftRequest).fields })
 
-/** Yalnızca zorunlu alanları doldurur. */
-async function fillRequired() {
-  await choose('Kaldığınız yer *', 'KYK yurdu')
-  for (const question of [
-    'Engel durumu: raporlu bir engeliniz var mı? *',
-    'Kronik hastalığınız var mı? *',
-    'Şehit veya gazi çocuğu musunuz? *',
-    'Yetiştirme yurdunda kaldınız mı? *',
-    'Ailede engelli birey var mı? *',
-    'Burs veya öğrenim kredisi alıyor musunuz? *',
-    'Raporu olmayan bir sağlık sorununuz var mı? *',
-    'Milli sporcu musunuz? *',
-    'Son bir yıl içinde afetzede oldunuz mu? *',
-  ]) {
-    await choose(question, 'Hayır')
-  }
-  await choose('Anne: hayatta mı? *', 'Evet')
-  await choose('Baba: hayatta mı? *', 'Hayır')
-  await fireEvent.changeText(screen.getByLabelText('Ailenizin ortalama aylık geliri (TL) *'), '25.000')
-  await choose('Ailenizin oturduğu ev *', 'Kira')
-  await fireEvent.changeText(screen.getByLabelText('Okul öncesi, ilköğretim ve ortaokulda okuyan *'), '0')
-  await fireEvent.changeText(screen.getByLabelText('Lise ve açık öğretimde okuyan *'), '0')
-  await fireEvent.changeText(screen.getByLabelText('Üniversitede (kent içi) okuyan *'), '0')
-  await fireEvent.changeText(screen.getByLabelText('Üniversitede (kent dışı) okuyan *'), '1')
-  await fireEvent.changeText(screen.getByLabelText('Toplam kardeş sayısı *'), '2')
-  await choose('Çalışıyor musunuz? *', 'Çalışmıyorum')
-  await fireEvent.changeText(screen.getByLabelText('Hanede yaşayan kişi sayısı (siz dahil) *'), '4')
-}
-
-describe('bilgi formu (öğrenci)', () => {
+describe('bilgi formu (öğrenci, adım adım)', () => {
   it('reminds on the home screen and opens the form', async () => {
     const { app } = await openAsStudent('/ogrenci')
 
@@ -62,113 +38,159 @@ describe('bilgi formu (öğrenci)', () => {
     await fireEvent.press(screen.getByText('Formu doldur'))
 
     await waitFor(() => expect(app.getPathname()).toBe('/ogrenci/bilgi-formu'))
-    expect(await screen.findByText('Formu gönder', {}, slow)).toBeTruthy()
+    expect(await screen.findByText('Kaydet ve devam et', {}, slow)).toBeTruthy()
   })
 
-  it('checks required fields before sending anything', async () => {
-    const { calls } = await openAsStudent('/ogrenci/bilgi-formu')
+  it('reminds a draft with its percent on the home screen', async () => {
+    await openAsStudent('/ogrenci', { 'GET /api/student/info-form': () => ok(draftForm(1, true)) })
 
-    await fireEvent.press(await screen.findByText('Formu gönder', {}, slow))
-
-    expect(screen.getAllByText(/Formda düzeltilmesi gereken \d+ alan var/).length).toBeGreaterThan(0)
-    expect(screen.getByText('Hanedeki kişi sayısı zorunludur.')).toBeTruthy()
-    expect(screen.getByText('Bilgilerin doğruluğunu beyan etmeniz gerekiyor.')).toBeTruthy()
-    expect(calls.some((c) => c.key === 'PUT /api/student/info-form')).toBe(false)
+    expect(await screen.findByText('Bilgi formunuz taslakta (%93 dolu); henüz göndermediniz.', {}, slow)).toBeTruthy()
+    expect(screen.getByText('Forma devam et')).toBeTruthy()
   })
 
-  it('sends the form with a province chosen from the searchable list and shows the saved message', async () => {
-    let sent: InfoFormRequest | undefined
+  it('saves the step as a draft with a province from the searchable list and moves on', async () => {
+    let sent: InfoFormDraftRequest | undefined
     await openAsStudent('/ogrenci/bilgi-formu', {
-      'PUT /api/student/info-form': ({ body }) => {
-        sent = body as InfoFormRequest
-        return ok({ ...emptyForm(1, true), fields: sent.fields, submittedAt: '2026-12-01T10:00:00Z' })
+      'PUT /api/student/info-form': (request) => {
+        sent = request.body as InfoFormDraftRequest
+        return echoDraft(request)
       },
     })
-    await screen.findByText('Formu gönder', {}, slow)
 
-    await fillRequired()
-    await fireEvent.press(screen.getByLabelText('Doğum yeri (il): seçilmedi'))
+    await fireEvent.changeText(await screen.findByLabelText('Cep tel no *', {}, slow), '0532 123 45 67')
+    await fireEvent.press(screen.getByLabelText('Doğum yeri (il) *: seçilmedi'))
     await fireEvent.changeText(screen.getByLabelText('İl ara'), 'kon')
     expect(screen.queryByLabelText('Ankara')).toBeNull()
     await fireEvent.press(screen.getByLabelText('Konya'))
-    expect(screen.getByLabelText('Doğum yeri (il): Konya')).toBeTruthy()
-    await fireEvent.changeText(screen.getByLabelText('T.C. kimlik no'), '10000000146')
-    await fireEvent.press(screen.getByLabelText('Araba'))
-    // Vefat eden babanın telefonu ve sosyal güvencesi sorulmaz; ikisi hayatta olmadığı için birliktelik de sorulmaz
-    expect(screen.queryByLabelText('Baba: Cep tel no')).toBeNull()
-    expect(screen.queryByLabelText('Baba: sosyal güvencesi var mı?')).toBeNull()
-    expect(screen.queryByLabelText('Anne-baba birlikte mi yaşıyor? *')).toBeNull()
-    await fireEvent.press(screen.getByLabelText(/doğru ve eksiksiz olarak doldurulduğunu beyan ederim/))
-    await fireEvent.press(screen.getByText('Formu gönder'))
+    await fireEvent.press(screen.getByText('Kaydet ve devam et'))
 
-    expect((await screen.findAllByText(/Formunuz kaydedildi/, {}, slow)).length).toBeGreaterThan(0)
-    expect(sent!.declarationAccepted).toBe(true)
-    expect(sent!.fields).toMatchObject({
-      nationalId: '10000000146',
-      housing: 'KykDormitory',
-      birthProvinceCode: 42,
-      ownsCar: true,
-      siblingsInUniversityOutOfCity: 1,
-      householdSize: 4,
-      householdMonthlyIncome: 25000,
-      familyHome: 'Rented',
-      employment: 'None',
-      receivesScholarship: false,
-      mother: { isAlive: true },
-      father: { isAlive: false },
-    })
-    expect(await screen.findByText('Değişiklikleri kaydet', {}, slow)).toBeTruthy()
+    expect(await screen.findByText('Taslak kaydedildi. Formu son adımda gönderebilirsiniz.', {}, slow)).toBeTruthy()
+    expect(screen.getByLabelText('Kaldığınız yer *')).toBeTruthy()
+    expect(sent).toEqual({ fields: expect.objectContaining({ mobilePhone: '0532 123 45 67', birthProvinceCode: 42, housing: null }) })
   })
 
-  it('shows server field errors under the related fields', async () => {
+  it('stays on the step on a format error and saves an empty draft otherwise', async () => {
+    const { calls } = await openAsStudent('/ogrenci/bilgi-formu', { 'PUT /api/student/info-form': echoDraft })
+
+    await fireEvent.changeText(await screen.findByLabelText('T.C. kimlik no', {}, slow), '12345678951')
+    await fireEvent.press(screen.getByText('Kaydet ve devam et'))
+    expect(screen.getByText('Geçerli bir T.C. kimlik numarası girin (11 hane).')).toBeTruthy()
+    expect(calls.some((c) => c.key === 'PUT /api/student/info-form')).toBe(false)
+
+    await fireEvent.changeText(screen.getByLabelText('T.C. kimlik no'), '')
+    await fireEvent.press(screen.getByText('Kaydet ve devam et'))
+    // Boş alanlar taslakta serbesttir
+    await waitFor(() => expect(calls.some((c) => c.key === 'PUT /api/student/info-form')).toBe(true))
+  })
+
+  it('moves on without saving when nothing changed', async () => {
+    const { calls } = await openAsStudent('/ogrenci/bilgi-formu')
+
+    await fireEvent.press(await screen.findByText('Kaydet ve devam et', {}, slow))
+
+    expect(await screen.findByLabelText('Kaldığınız yer *')).toBeTruthy()
+    expect(calls.some((c) => c.key === 'PUT /api/student/info-form')).toBe(false)
+  })
+
+  it('shows step states, the missing list and keeps sending closed below 100 percent', async () => {
+    const { calls } = await openAsStudent('/ogrenci/bilgi-formu', { 'GET /api/student/info-form': () => ok(draftForm(1, true)) })
+
+    expect(await screen.findByText('Taslak · %93', {}, slow)).toBeTruthy()
+    expect(screen.getByText('%93 dolu')).toBeTruthy()
+    expect(stepButton(/^1\. Kimlik ve iletişim: Tamam$/)).toBeTruthy()
+    expect(stepButton(/^2\. Adres, sağlık ve özel durumlar: 1 eksik$/)).toBeTruthy()
+
+    await fireEvent.press(stepButton(/^6\. Özet ve gönder/))
+    const missing = await screen.findByTestId('missing-fields')
+    expect(within(missing).getByText('Engel durumu')).toBeTruthy()
+    expect(within(missing).getByText('Araç sayısı')).toBeTruthy()
+    expect(screen.queryByText('PDF indir')).toBeNull()
+    await fireEvent.press(screen.getByLabelText(declaration))
+    await fireEvent.press(screen.getByText('Formu gönder'))
+    expect(calls.some((c) => c.key === 'POST /api/student/info-form/submit')).toBe(false)
+
+    await fireEvent.press(within(missing).getAllByText('Bu adıma git')[0])
+    expect(await screen.findByLabelText('Kaldığınız yer *')).toBeTruthy()
+  })
+
+  it('sends a complete draft with the declaration', async () => {
+    let sent: InfoFormRequest | undefined
+    await openAsStudent('/ogrenci/bilgi-formu', {
+      'GET /api/student/info-form': () => ok(completeDraft()),
+      'POST /api/student/info-form/submit': ({ body }) => {
+        sent = body as InfoFormRequest
+        return ok(filledForm(1, true))
+      },
+    })
+    await fireEvent.press(await screen.findByLabelText(/^6\. Özet ve gönder/, {}, slow))
+    expect(await screen.findByText('Tüm zorunlu alanlar dolu.')).toBeTruthy()
+
+    await fireEvent.press(screen.getByText('Formu gönder'))
+    expect(screen.getByText('Bilgilerin doğruluğunu beyan etmeniz gerekiyor.')).toBeTruthy()
+    await fireEvent.press(screen.getByLabelText(declaration))
+    await fireEvent.press(screen.getByText('Formu gönder'))
+
+    expect(await screen.findByText(/Formunuz gönderildi/, {}, slow)).toBeTruthy()
+    expect(sent).toEqual({ fields: filledFields, declarationAccepted: true })
+    expect(await screen.findByText('Değişiklikleri gönder', {}, slow)).toBeTruthy()
+  })
+
+  it('shows server field errors with a way back to their step', async () => {
     await openAsStudent('/ogrenci/bilgi-formu', {
       'GET /api/student/info-form': () => ok(filledForm(1, true)),
-      'PUT /api/student/info-form': () => ({
+      'POST /api/student/info-form/submit': () => ({
         status: 400,
         body: { title: 'Formda düzeltilmesi gereken alanlar var.', errors: { mobilePhone: 'Cep telefonu geçerli bir telefon numarası olmalıdır (ör. 0532 123 45 67).' } },
       }),
     })
+    await fireEvent.press(await screen.findByLabelText(/^6\. Özet ve gönder/, {}, slow))
 
-    expect(await screen.findByLabelText('Önceki mezun olduğunuz okul', {}, slow)).toHaveProp('value', 'Konya Anadolu Lisesi')
-    expect(screen.getByLabelText('T.C. kimlik no')).toHaveProp('value', '10000000146')
-    await fireEvent.press(screen.getByLabelText(/doğru ve eksiksiz olarak doldurulduğunu beyan ederim/))
-    await fireEvent.press(screen.getByText('Değişiklikleri kaydet'))
+    await fireEvent.press(await screen.findByLabelText(declaration))
+    await fireEvent.press(screen.getByText('Değişiklikleri gönder'))
 
-    expect(await screen.findByText('Cep telefonu geçerli bir telefon numarası olmalıdır (ör. 0532 123 45 67).', {}, slow)).toBeTruthy()
+    expect(await screen.findByText(/Hatalı adımlar: 1\. Kimlik ve iletişim/, {}, slow)).toBeTruthy()
+    await fireEvent.press(screen.getByText('1. adımdaki hataya git'))
+    expect(await screen.findByText('Cep telefonu geçerli bir telefon numarası olmalıdır (ör. 0532 123 45 67).')).toBeTruthy()
   })
 
-  it('checks the national id and asks who the disabled family member is', async () => {
-    const { calls } = await openAsStudent('/ogrenci/bilgi-formu')
-    await screen.findByText('Formu gönder', {}, slow)
+  it('moves between the steps of a submitted form without saving and loads its values', async () => {
+    const { calls } = await openAsStudent('/ogrenci/bilgi-formu', { 'GET /api/student/info-form': () => ok(filledForm(1, true)) })
 
-    await fillRequired()
-    await fireEvent.changeText(screen.getByLabelText('T.C. kimlik no'), '12345678951')
+    expect(await screen.findByLabelText('T.C. kimlik no', {}, slow)).toHaveProp('value', '10000000146')
+    await fireEvent.changeText(screen.getByLabelText('Uyruğu'), 'x')
+    await fireEvent.press(screen.getByText('Devam et'))
+
+    expect(await screen.findByLabelText('Önceki mezun olduğunuz okul')).toHaveProp('value', 'Konya Anadolu Lisesi')
+    expect(calls.some((c) => c.key === 'PUT /api/student/info-form')).toBe(false)
+  })
+
+  it('asks about the parents relationship only when both are alive, and who is disabled in the family', async () => {
+    await openAsStudent('/ogrenci/bilgi-formu', { 'PUT /api/student/info-form': echoDraft })
+    await fireEvent.press(await screen.findByLabelText(/^3\. Anne-baba/, {}, slow))
+
+    await choose('Anne: hayatta mı? *', 'Evet')
+    await choose('Baba: hayatta mı? *', 'Hayır')
+    expect(screen.queryByLabelText('Baba: Cep tel no')).toBeNull()
+    expect(screen.queryByLabelText('Baba: sosyal güvencesi var mı?')).toBeNull()
+    expect(screen.queryByLabelText('Anne-baba birlikte mi yaşıyor? *')).toBeNull()
+    await choose('Baba: hayatta mı? *', 'Evet')
+    expect(screen.getByLabelText('Anne-baba birlikte mi yaşıyor? *')).toBeTruthy()
+
+    await fireEvent.press(stepButton(/^4\. Aile ve ekonomik durum/))
+    await screen.findByLabelText('Ailede engelli birey var mı? *', {}, slow)
     await choose('Ailede engelli birey var mı? *', 'Evet')
     expect(screen.queryByLabelText('Kardeş: açıklama')).toBeNull()
     await fireEvent.press(screen.getByLabelText('Kardeş'))
     expect(screen.getByLabelText('Kardeş: açıklama')).toBeTruthy()
-    await fireEvent.press(screen.getByLabelText('Kardeş'))
-    await fireEvent.press(screen.getByLabelText(/doğru ve eksiksiz olarak doldurulduğunu beyan ederim/))
-    await fireEvent.press(screen.getByText('Formu gönder'))
-
-    expect(screen.getByText('Geçerli bir T.C. kimlik numarası girin (11 hane).')).toBeTruthy()
-    expect(screen.getByText('Engelli bireyin anne, baba ya da kardeş olduğunu işaretleyin.')).toBeTruthy()
-    expect(calls.some((c) => c.key === 'PUT /api/student/info-form')).toBe(false)
   })
 
-  it('opens the faculty form pdf only once the form is saved', async () => {
+  it('opens the faculty form pdf of a submitted form from the summary', async () => {
     await openAsStudent('/ogrenci/bilgi-formu', { 'GET /api/student/info-form': () => ok(filledForm(1, true)) })
+    await fireEvent.press(await screen.findByLabelText(/^6\. Özet ve gönder/, {}, slow))
 
-    await fireEvent.press(await screen.findByText('PDF indir', {}, slow))
+    await fireEvent.press(await screen.findByText('PDF indir'))
 
     await waitFor(() => expect(Sharing.shareAsync).toHaveBeenCalledWith(expect.stringMatching(/ogrenci-bilgi-formu-\d+\.pdf$/), expect.objectContaining({ mimeType: 'application/pdf' })))
-  })
-
-  it('has no pdf button before the form is filled', async () => {
-    await openAsStudent('/ogrenci/bilgi-formu')
-
-    await screen.findByText('Formu gönder', {}, slow)
-    expect(screen.queryByText('PDF indir')).toBeNull()
   })
 })
 
@@ -181,7 +203,7 @@ describe('burslarım (öğrenci)', () => {
         return { status: 201, body: { id: 5, type: 'KykScholarship', name: 'KYK Bursu', monthlyAmount: 3000, isRepayable: false } }
       },
     })
-    await screen.findByText('Formu gönder', {}, slow)
+    await fireEvent.press(await screen.findByLabelText(/^5\. Burs değerlendirme/, {}, slow))
     await choose('Burs veya öğrenim kredisi alıyor musunuz? *', 'Evet')
 
     await fireEvent.press(screen.getByText('Burs ekle'))
@@ -199,7 +221,7 @@ describe('burslarım (öğrenci)', () => {
 
   it('asks for institution name and burs/kredi choice for other institutions', async () => {
     await openAsStudent('/ogrenci/bilgi-formu')
-    await screen.findByText('Formu gönder', {}, slow)
+    await fireEvent.press(await screen.findByLabelText(/^5\. Burs değerlendirme/, {}, slow))
     await choose('Burs veya öğrenim kredisi alıyor musunuz? *', 'Evet')
 
     await choose('Eklenecek burs türü', 'Başka kurum, vakıf veya belediye')
@@ -215,6 +237,7 @@ describe('burslarım (öğrenci)', () => {
       'GET /api/student/info-form': () => ok(filledForm(1, true)),
       'DELETE /api/student/scholarships/2': () => ({ status: 204 }),
     })
+    await fireEvent.press(await screen.findByLabelText(/^5\. Burs değerlendirme/, {}, slow))
     expect(await screen.findAllByTestId('scholarship-row', {}, slow)).toHaveLength(2)
 
     await fireEvent.press(screen.getByLabelText('Sil: Türkiye Diyanet Vakfı'))
@@ -260,12 +283,31 @@ describe('bilgi formu (danışman)', () => {
     await waitFor(() => expect(Sharing.shareAsync).toHaveBeenCalledWith(expect.stringMatching(/\.pdf$/), expect.objectContaining({ mimeType: 'application/pdf' })))
   })
 
-  it('says when the student has not filled the form', async () => {
+  it('says when the student has not opened the form', async () => {
     resetMobileState('R0')
     mockFetch({ ...advisorHomeHandlers, ...studentDetailHandlers(), 'POST /api/auth/refresh': () => ok(session(advisor)) })
     await renderRouter('./src/app', { initialUrl: '/danisman/ogrenciler/1' })
 
-    expect(await screen.findByText('Öğrenci formu henüz doldurmadı.', {}, slow)).toBeTruthy()
+    expect(await screen.findByText('Öğrenci formu henüz açmadı.', {}, slow)).toBeTruthy()
+    expect(screen.getByText('Açılmadı')).toBeTruthy()
+    expect(screen.queryByText('PDF indir')).toBeNull()
+  })
+
+  it('shows a draft read only with its progress and missing fields, without pdf', async () => {
+    resetMobileState('R0')
+    mockFetch({
+      ...advisorHomeHandlers,
+      ...studentDetailHandlers(),
+      'POST /api/auth/refresh': () => ok(session(advisor)),
+      'GET /api/students/1/info-form': () => ok(draftForm(1, false)),
+    })
+    await renderRouter('./src/app', { initialUrl: '/danisman/ogrenciler/1' })
+
+    const view = await screen.findByTestId('info-form-view', {}, slow)
+    expect(within(view).getByText('Taslak · %93')).toBeTruthy()
+    expect(within(view).getByText(/Taslak — öğrenci henüz göndermedi/)).toBeTruthy()
+    await fireEvent.press(within(view).getByLabelText('Eksik zorunlu alanlar (2)'))
+    expect(within(view).getByText('Araç sayısı')).toBeTruthy()
     expect(screen.queryByText('PDF indir')).toBeNull()
   })
 })

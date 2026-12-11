@@ -11,6 +11,7 @@ import {
   StudentDocumentsSection,
 } from '../../../../components/advisor/StudentSections'
 import { ScholarshipScoreSection } from '../../../../components/advisor/ScholarshipScoreSection'
+import { EmailsSection } from '../../../../components/advisor/EmailsSection'
 import { Alert, Button, Loading, Screen } from '../../../../components/ui'
 import { errorText } from '../../../../hooks/mutations'
 import { useRefreshOnFocus } from '../../../../hooks/useRefreshOnFocus'
@@ -31,7 +32,7 @@ export default function StudentDetailScreen() {
   const refreshAll = useCallback(
     () =>
       Promise.all(
-        [['student', id], ['curriculum-progress', id], ['alerts', id], ['meeting-notes', id], ['appointments', 'student', id], ['documents', 'student', id], ['info-form', id], ['scholarship-score', id]].map(
+        [['student', id], ['curriculum-progress', id], ['alerts', id], ['meeting-notes', id], ['appointments', 'student', id], ['documents', 'student', id], ['info-form', id], ['scholarship-score', id], ['emails', 'student', id]].map(
           (queryKey) => queryClient.invalidateQueries({ queryKey }),
         ),
       ),
@@ -66,6 +67,7 @@ export default function StudentDetailScreen() {
       <AlertsSection studentId={id} />
       <StudentAppointmentsSection studentId={id} />
       <StudentDocumentsSection studentId={id} />
+      <EmailsSection studentId={id} />
       <ScholarshipScoreSection studentId={id} />
       <InfoFormSection studentId={id} />
     </Screen>

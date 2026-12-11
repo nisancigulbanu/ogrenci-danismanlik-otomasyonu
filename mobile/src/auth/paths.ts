@@ -12,12 +12,15 @@ export const paths = {
   studentUpload: '/ogrenci/belgeler/yukle',
   studentNotes: '/ogrenci/notlar',
   studentInfoForm: '/ogrenci/bilgi-formu',
+  studentAdvisorMail: '/ogrenci/danismana-mail',
   studentNotifications: '/ogrenci/bildirimler',
   advisorHome: '/danisman',
   advisorStudents: '/danisman/ogrenciler',
   advisorAppointments: '/danisman/randevular',
   advisorPropose: '/danisman/randevular/oner',
   advisorDocuments: '/danisman/belgeler',
+  advisorCategories: '/danisman/kategoriler',
+  advisorCategoryForm: '/danisman/kategoriler/form',
   advisorNotifications: '/danisman/bildirimler',
 } as const
 

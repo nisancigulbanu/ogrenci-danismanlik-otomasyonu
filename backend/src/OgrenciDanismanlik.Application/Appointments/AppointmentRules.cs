@@ -66,6 +66,7 @@ public static class AppointmentRules
 {
     public const int DescriptionMaxLength = 500;
     public const int ResponseNoteMaxLength = 500;
+    public const int TopicTitleMaxLength = 100;
 
     /// <summary>Bir öğrencinin aynı anda en fazla açık (bekleyen + saat önerilmiş) talep sayısı.</summary>
     public const int MaxOpenRequests = 2;
@@ -144,6 +145,27 @@ public static class AppointmentRules
         }
         return slots.Distinct().OrderBy(s => s.Date).ThenBy(s => s.StartTime).ToList();
     }
+
+    /// <summary>
+    /// Döneme göre müsaitlik (8.5): haftanın her günü kendi döneminin programından dilimlere bölünür. Hafta iki döneme
+    /// yayılırsa (ör. ocak sonu – şubat başı) pazartesi güzün, cuma baharın saatlerini alabilir.
+    /// </summary>
+    public static IReadOnlyList<SlotTime> GenerateSlots(AvailabilitySchedule schedule, DateOnly weekStart, int slotMinutes) =>
+        Enumerable.Range(0, 5)
+            .Select(weekStart.AddDays)
+            .SelectMany(date => GenerateSlots(
+                schedule.WindowsFor(date).Where(w => w.DayOfWeek == date.DayOfWeek), weekStart, slotMinutes))
+            .OrderBy(s => s.Date).ThenBy(s => s.StartTime)
+            .ToList();
+
+    /// <summary>Randevu, tarihinin dönemindeki programın dilimlerinden birine denk geliyor mu?</summary>
+    public static bool IsWithinAvailability(DateOnly date, TimeOnly startTime, AvailabilitySchedule schedule, int slotMinutes) =>
+        IsWithinAvailability(date, startTime, schedule.WindowsFor(date), slotMinutes);
+
+    /// <summary>ValidateSlot, tarihin dönemindeki programla.</summary>
+    public static string? ValidateSlot(
+        DateOnly date, TimeOnly startTime, AvailabilitySchedule schedule, int slotMinutes, DateTime now, int horizonDays) =>
+        ValidateSlot(date, startTime, schedule.WindowsFor(date), slotMinutes, now, horizonDays);
 
     /// <summary>
     /// Randevu danışmanın haftalık müsait dilimlerinden birine denk geliyor mu? Müsaitlik sonradan değiştirilirse
@@ -248,4 +270,27 @@ public static class AppointmentRules
 
     /// <summary>Boş veya yalnızca boşluk olan metin null olur.</summary>
     public static string? Normalize(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+
+    /// <summary>
+    /// "Diğer" konusunun başlığını denetler (8.1): "Diğer" seçildiyse başlık zorunlu ve en fazla TopicTitleMaxLength karakter.
+    /// Başka konularda başlık denetlenmez (kaydedilirken TopicTitleFor ile atılır). Geçerliyse null, değilse Türkçe mesaj.
+    /// </summary>
+    public static string? ValidateTopicTitle(MeetingTopic topic, string? title)
+    {
+        if (topic != MeetingTopic.Other)
+        {
+            return null;
+        }
+        var normalized = Normalize(title);
+        if (normalized is null)
+        {
+            return "\"Diğer\" konusu için konu başlığını yazın.";
+        }
+        return normalized.Length > TopicTitleMaxLength
+            ? $"Konu başlığı en fazla {TopicTitleMaxLength} karakter olabilir."
+            : null;
+    }
+
+    /// <summary>Kaydedilecek başlık: yalnızca "Diğer" konusunda tutulur.</summary>
+    public static string? TopicTitleFor(MeetingTopic topic, string? title) => topic == MeetingTopic.Other ? Normalize(title) : null;
 }

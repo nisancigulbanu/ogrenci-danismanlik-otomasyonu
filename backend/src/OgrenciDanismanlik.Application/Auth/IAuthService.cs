@@ -15,8 +15,11 @@ public interface IAuthService
 
     Task<AuthResult<UserInfo>> GetUserAsync(string userId, CancellationToken cancellationToken = default);
 
-    /// <summary>KVKK aydınlatma metninin güncel sürümünü onaylar ve yeni token çifti döner.</summary>
-    Task<AuthResult<AuthResponse>> AcceptKvkkNoticeAsync(string userId, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// KVKK metinlerinin güncel sürümünü onaylar (9.3): rolün tüm maddeleri işaretli olmalıdır (rıza vermeden sisteme
+    /// girilmez). Her madde ConsentRecords'a yazılır; yeni token çifti döner.
+    /// </summary>
+    Task<AuthResult<AuthResponse>> AcceptKvkkNoticeAsync(string userId, KvkkConsentRequest request, CancellationToken cancellationToken = default);
 
     /// <summary>Oturumun aktif rolünü değiştirir (yalnızca kullanıcının sahip olduğu rollere); mevcut refresh token iptal edilir, yeni çift döner.</summary>
     Task<AuthResult<AuthResponse>> SwitchRoleAsync(string userId, string refreshToken, string role, CancellationToken cancellationToken = default);
@@ -44,4 +47,7 @@ public interface ITokenService
 public interface IKvkkNoticeProvider
 {
     KvkkNotice GetNotice();
+
+    /// <summary>Tüm KVKK metinleri ve role göre onay maddeleri (9.3).</summary>
+    KvkkDocuments GetDocuments();
 }

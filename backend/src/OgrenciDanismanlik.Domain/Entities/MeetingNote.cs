@@ -46,6 +46,13 @@ public class MeetingNote : IAuditedEntity
     /// <summary>Danışmanın takip işareti (öğrenciye gösterilmez).</summary>
     public bool RequiresFollowUp { get; set; }
 
+    /// <summary>
+    /// Danışmanın öğrenciyi neden takibe aldığı (8.1). Takip işaretlenirken zorunludur, işaret kalkınca silinir.
+    /// 8.1'den önce işaretlenmiş notlarda boş olabilir. Öğrenciye gösterilmez; serbest metin olduğu için audit log'a yazılmaz.
+    /// </summary>
+    [AuditMasked]
+    public string? FollowUpReason { get; set; }
+
     /// <summary>Planlanan sonraki görüşme; yalnızca takip işareti varken dolu olur.</summary>
     public DateOnly? NextMeetingDate { get; set; }
 

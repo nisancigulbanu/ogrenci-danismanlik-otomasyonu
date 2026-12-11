@@ -33,7 +33,8 @@ function item(overrides: Partial<StudentListItem> = {}): StudentListItem {
     requiresAttention: false,
     gpaAtRisk: false,
     graduationEcts: 240,
-    formFilled: true,
+    formStatus: 'Submitted',
+    formPercent: 100,
     scholarshipScore: 72,
     needsMealScholarship: true,
     ...overrides,
@@ -94,31 +95,41 @@ describe('Öğrenci listesi: bilgi formu ve burs filtreleri (5.8)', () => {
 
   it('reads filters from the address bar, opens the panel and ignores unknown values', async () => {
     const calls = mockFetch({ ...advisorSession, ...provinces, 'GET /api/students': () => ({ status: 200, body: page([item()]) }) })
-    renderApp('/ogrencilerim?aileIli=42&form=hayir&kanGrubu=mor&ganoMin=3,5&yemekBursu=evet')
+    renderApp('/ogrencilerim?aileIli=42&form=taslak&kanGrubu=mor&ganoMin=3,5&yemekBursu=evet')
 
     expect(await screen.findByRole('group', { name: 'Bilgi formu ve burs filtreleri' })).toBeInTheDocument()
     const query = calls.find((c) => c.key === 'GET /api/students')!.query
     expect(query.get('familyProvinceCode')).toBe('42')
-    expect(query.get('formFilled')).toBe('false')
+    expect(query.get('formStatus')).toBe('Draft')
     expect(query.get('gpaMin')).toBe('3.5')
     expect(query.get('needsMealScholarship')).toBe('true')
     expect(query.has('bloodType')).toBe(false)
   })
 
-  it('shows the scholarship score column', async () => {
+  it('shows the form status and scholarship score columns', async () => {
     mockFetch({
       ...advisorSession,
       'GET /api/students': () => ({
         status: 200,
-        body: page([item(), item({ id: 2, firstName: 'Can', formFilled: false, scholarshipScore: null, needsMealScholarship: null })]),
+        body: page([
+          item(),
+          item({ id: 2, firstName: 'Can', formStatus: 'NotStarted', formPercent: 0, scholarshipScore: null, needsMealScholarship: null }),
+          item({ id: 3, firstName: 'Ece', formStatus: 'Draft', formPercent: 70, scholarshipScore: null, needsMealScholarship: null }),
+        ]),
       }),
     })
     renderApp('/ogrencilerim')
 
     const mehmet = (await screen.findByText('Mehmet Yılmaz')).closest('tr')!
+    expect(within(mehmet).getByText('Gönderildi')).toBeInTheDocument()
     expect(within(mehmet).getByText('72')).toBeInTheDocument()
     expect(within(mehmet).getByText('Yemek bursu')).toBeInTheDocument()
-    expect(within(screen.getByText('Can Yılmaz').closest('tr')!).getByText('Form yok')).toBeInTheDocument()
+    const can = within(screen.getByText('Can Yılmaz').closest('tr')!)
+    expect(can.getByText('Açılmadı')).toBeInTheDocument()
+    expect(can.getByText('Form gönderilmedi')).toBeInTheDocument()
+    const ece = within(screen.getByText('Ece Yılmaz').closest('tr')!)
+    expect(ece.getByText('Taslak · %70')).toBeInTheDocument()
+    expect(ece.getByText('Form gönderilmedi')).toBeInTheDocument()
   })
 
   it('exports exactly the filtered list to Excel without paging', async () => {
@@ -130,7 +141,7 @@ describe('Öğrenci listesi: bilgi formu ve burs filtreleri (5.8)', () => {
     const u = userEvent.setup()
     renderApp('/ogrencilerim?sinif=3&sehitGazi=evet&sayfa=2')
 
-    await u.click(await screen.findByRole('button', { name: /Excel'e aktar/ }))
+    await u.click(await screen.findByRole('button', { name: "Excel'e aktar" }))
 
     await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalled())
     const exportQuery = calls.find((c) => c.key === 'GET /api/students/export')!.query

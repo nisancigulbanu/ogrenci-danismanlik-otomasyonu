@@ -42,7 +42,7 @@ public class DocumentsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
     {
         var client = await TestUsers.ClientForAsync(fixture.Factory, StudentMehmet);
 
-        var response = await UploadAsync(client, @"C:\fakepath\staj_kabul.pdf", PdfBytes, DocumentType.Internship, "  Yaz stajı  ");
+        var response = await UploadAsync(client, @"C:\fakepath\staj_kabul.pdf", PdfBytes, DocumentType.Other, "  Yaz stajı  ");
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var item = (await response.Content.ReadFromJsonAsync<DocumentItem>(TestUsers.Json))!;
@@ -95,8 +95,22 @@ public class DocumentsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
     {
         var client = await TestUsers.ClientForAsync(fixture.Factory, StudentMehmet);
 
-        Assert.Equal(HttpStatusCode.BadRequest, (await UploadAsync(client, "a.pdf", PdfBytes, DocumentType.Other)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await UploadAsync(client, "a.pdf", PdfBytes, DocumentType.Other, description: null)).StatusCode);
         Assert.Equal(HttpStatusCode.Created, (await UploadAsync(client, "a.pdf", PdfBytes, DocumentType.Other, "Burs formu")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Legacy_types_are_no_longer_accepted_for_new_uploads()
+    {
+        var client = await TestUsers.ClientForAsync(fixture.Factory, StudentMehmet);
+
+        // 8.6: Staj / Dilekçe / Ders muafiyeti yerine danışman kategori açar; kategorisiz yalnızca "Diğer"
+        foreach (var type in new[] { DocumentType.Internship, DocumentType.Petition, DocumentType.CourseExemption, DocumentType.Category })
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, (await UploadAsync(client, "a.pdf", PdfBytes, type)).StatusCode);
+        }
+        await using var db = fixture.CreateContext();
+        Assert.Equal(0, await db.Documents.CountAsync());
     }
 
     [Fact]
@@ -327,8 +341,8 @@ public class DocumentsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
     // --- Yardımcılar ---
 
     private static Task<HttpResponseMessage> UploadAsync(
-        HttpClient client, string fileName, byte[] content, DocumentType type = DocumentType.Petition,
-        string? description = null, int? replaces = null)
+        HttpClient client, string fileName, byte[] content, DocumentType type = DocumentType.Other,
+        string? description = "Burs formu", int? replaces = null)
     {
         var form = new MultipartFormDataContent();
         var file = new ByteArrayContent(content);

@@ -1,19 +1,21 @@
 import * as DocumentPicker from 'expo-document-picker'
+import { useQuery } from '@tanstack/react-query'
 import { router, useLocalSearchParams } from 'expo-router'
 import { X } from 'lucide-react-native'
 import { useRef, useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { UploadAbortedError } from '../../../api/client'
-import { documentsApi, type PickedFile } from '../../../api/documents'
+import { documentCategoriesApi, documentsApi, type PickedFile } from '../../../api/documents'
 import type { DocumentType } from '../../../api/types'
 import { paths } from '../../../auth/paths'
 import { Card, ChipGroup, ProgressBar } from '../../../components/kit'
-import { Alert, AppText, Button, Screen, TextField } from '../../../components/ui'
+import { Alert, AppText, Button, Loading, Screen, TextField } from '../../../components/ui'
 import { errorText, useDocumentMutation } from '../../../hooks/mutations'
 import { ACCEPTED_MIME_TYPES, checkFile, DESCRIPTION_MAX, documentTypeLabels, fileKindLabel, formatFileSize } from '../../../lib/documents'
+import { formatDate } from '../../../lib/format'
 import { colors, fontSizes, radii, spacing } from '../../../theme'
 
-const typeOptions = (Object.keys(documentTypeLabels) as DocumentType[]).map((t) => ({ value: t, label: documentTypeLabels[t] }))
+const OTHER = 'Other'
 
 /** Uzantıdan MIME türü (seçici türü vermezse). Sunucu dosya imzasını ayrıca denetler. */
 function mimeFromName(name: string): string {
@@ -24,28 +26,50 @@ function mimeFromName(name: string): string {
 }
 
 /**
- * Belge yükleme (tasarım 14, rapor Senaryo 4). Dosya telefondaki dosya seçiciden seçilir; uzantı ve boyut burada ön
+ * Belge yükleme (tasarım 14, rapor Senaryo 4, 8.6). Belge, danışmanın açtığı açık bir kategoriye ya da "Diğer"e
+ * yüklenir ("kategori" parametresi seçili gelir). Dosya telefondaki dosya seçiciden seçilir; uzantı ve boyut burada ön
  * kontrol edilir, asıl denetim (dosya imzası dahil) sunucudadır. "yerine" parametresiyle, düzeltme istenen belgenin
- * yeni sürümü gönderilir (tür kilitli, danışman notu gösterilir).
+ * yeni sürümü gönderilir (belge kilitli, danışman notu gösterilir; tür ve kategori sunucuda önceki belgeden alınır).
  */
 export default function UploadDocument() {
-  const params = useLocalSearchParams<{ yerine?: string; tur?: string; ad?: string; not?: string }>()
+  const params = useLocalSearchParams<{ yerine?: string; tur?: string; etiket?: string; ad?: string; not?: string; kategori?: string }>()
   const replacesId = params.yerine ? Number(params.yerine) : null
   const replacing = replacesId !== null && Number.isInteger(replacesId) && replacesId > 0
-  const initialType = params.tur && params.tur in documentTypeLabels ? (params.tur as DocumentType) : 'Internship'
+  const replacingType = params.tur && params.tur in documentTypeLabels ? (params.tur as DocumentType) : 'Other'
+  const categories = useQuery({
+    queryKey: ['document-categories', 'student'],
+    queryFn: documentCategoriesApi.forStudent,
+    enabled: !replacing,
+  })
+  const openCategories = (categories.data ?? []).filter((c) => c.canUpload)
 
-  const [type, setType] = useState<DocumentType>(initialType)
+  const [picked, setPicked] = useState<string | null>(params.kategori ? `cat:${params.kategori}` : null)
   const [description, setDescription] = useState('')
   const [file, setFile] = useState<PickedFile | null>(null)
   const [progress, setProgress] = useState(0)
   const [errors, setErrors] = useState<{ file?: string; description?: string }>({})
   const abortRef = useRef<AbortController | null>(null)
 
+  // Seçim yoksa ilk açık kategori, o da yoksa "Diğer"; listede olmayan (kapanmış) kategori seçilemez
+  const choices = [
+    ...openCategories.map((c) => ({ value: `cat:${c.id}`, label: `${c.name} (son gün ${formatDate(c.closesOn)})` })),
+    { value: OTHER, label: 'Diğer' },
+  ]
+  const choice = picked && choices.some((c) => c.value === picked) ? picked : (choices[0]?.value ?? OTHER)
+  const categoryId = !replacing && choice.startsWith('cat:') ? Number(choice.slice(4)) : null
+  const isOther = replacing ? replacingType === 'Other' : choice === OTHER
+
   const upload = useDocumentMutation(
     (selected: PickedFile) => {
       abortRef.current = new AbortController()
       return documentsApi.upload(
-        { file: selected, type, description: description.trim() || null, replacesDocumentId: replacing ? replacesId : null },
+        {
+          file: selected,
+          type: replacing ? replacingType : 'Other',
+          categoryId,
+          description: description.trim() || null,
+          replacesDocumentId: replacing ? replacesId : null,
+        },
         { onProgress: setProgress, signal: abortRef.current.signal },
       )
     },
@@ -67,7 +91,7 @@ export default function UploadDocument() {
   const submit = () => {
     const next: typeof errors = {}
     if (!file) next.file = 'Göndermek için bir dosya seçin.'
-    if (type === 'Other' && !description.trim()) next.description = '"Diğer" türü için belgenin ne olduğunu yazın.'
+    if (isOther && !description.trim()) next.description = '"Diğer" için belgenin ne olduğunu yazın.'
     setErrors(next)
     if (next.file || next.description || !file) return
     upload.mutate(file)
@@ -81,7 +105,7 @@ export default function UploadDocument() {
   }
 
   const uploadError = upload.isError && !(upload.error instanceof UploadAbortedError) ? upload.error : null
-  const isOther = type === 'Other'
+  if (!replacing && categories.isPending) return <Loading label="Belgeler yükleniyor" />
 
   return (
     <Screen inTabs>
@@ -93,19 +117,30 @@ export default function UploadDocument() {
         ) : null}
         {uploadError ? <Alert>{errorText(uploadError, 'Belge gönderilemedi. Lütfen tekrar deneyin.')}</Alert> : null}
 
-        <ChipGroup
-          label="Belge türü"
-          options={typeOptions}
-          value={type}
-          disabled={replacing || upload.isPending}
-          onChange={(value) => {
-            setType(value)
-            setErrors((e) => ({ ...e, description: undefined }))
-          }}
-        />
+        {categories.isError ? <Alert>{errorText(categories.error, 'Danışmanınızın istediği belgeler yüklenemedi.')}</Alert> : null}
+        {replacing ? (
+          <ChipGroup
+            label="Belge"
+            options={[{ value: 'replacing', label: params.etiket || documentTypeLabels[replacingType] }]}
+            value="replacing"
+            disabled
+            onChange={() => undefined}
+          />
+        ) : (
+          <ChipGroup
+            label="Belge"
+            options={choices}
+            value={choice}
+            disabled={upload.isPending}
+            onChange={(value) => {
+              setPicked(value)
+              setErrors((e) => ({ ...e, description: undefined }))
+            }}
+          />
+        )}
         <TextField
           label={isOther ? 'Açıklama' : 'Açıklama (isteğe bağlı)'}
-          placeholder="ör. Yaz stajı kabul yazısı"
+          placeholder={isOther ? 'ör. Burs başvuru formu' : 'ör. İmzalı sürüm'}
           maxLength={DESCRIPTION_MAX}
           value={description}
           editable={!upload.isPending}

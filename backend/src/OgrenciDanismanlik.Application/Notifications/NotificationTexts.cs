@@ -58,15 +58,31 @@ public static class NotificationTexts
 
     // --- Belge ---
 
-    public static NotificationText DocumentUploaded(string studentName, DocumentType type, bool isCorrectedVersion) =>
+    public static NotificationText DocumentUploaded(string studentName, string documentLabel, bool isCorrectedVersion) =>
         new(NotificationType.DocumentUploaded, isCorrectedVersion ? "Düzeltilmiş belge gönderildi" : "Yeni belge",
-            $"{studentName} · {DocumentTypeLabel(type)}", AdvisorDocumentsLink);
+            $"{studentName} · {documentLabel}", AdvisorDocumentsLink);
 
-    public static NotificationText DocumentReviewed(DocumentType type) =>
-        new(NotificationType.DocumentReviewed, "Belgeniz incelendi", DocumentTypeLabel(type), StudentDocumentsLink);
+    public static NotificationText DocumentReviewed(string documentLabel) =>
+        new(NotificationType.DocumentReviewed, "Belgeniz incelendi", documentLabel, StudentDocumentsLink);
 
-    public static NotificationText DocumentCorrectionRequested(DocumentType type) =>
-        new(NotificationType.DocumentCorrectionRequested, "Belgeniz için düzeltme istendi", DocumentTypeLabel(type), StudentDocumentsLink);
+    public static NotificationText DocumentCorrectionRequested(string documentLabel) =>
+        new(NotificationType.DocumentCorrectionRequested, "Belgeniz için düzeltme istendi", documentLabel, StudentDocumentsLink);
+
+    /// <summary>
+    /// Danışman belge kategorisi açtı (8.6): "Danışmanınız "Staj defteri" belgesini istiyor · Son gün: 30 Eyl 2027".
+    /// Açılış ileri bir gündeyse "1 Haz 2027'de açılacak" da yazar.
+    /// </summary>
+    public static NotificationText DocumentRequested(string categoryName, DateOnly opensOn, DateOnly closesOn, DateOnly today) =>
+        new(NotificationType.DocumentRequested, $"Danışmanınız \"{categoryName}\" belgesini istiyor",
+            (opensOn > today ? $"Yükleme {Day(opensOn)} tarihinde açılacak · " : "") + $"Son gün: {Day(closesOn)}",
+            StudentDocumentsLink);
+
+    /// <summary>"30 Eyl 2027"</summary>
+    public static string Day(DateOnly date) => date.ToString("d MMM yyyy", Turkish);
+
+    /// <summary>Belgenin bildirimde ve listelerde görünen adı: kategoriye yüklendiyse kategorinin adı, değilse türü.</summary>
+    public static string DocumentLabel(DocumentType type, string? categoryName) =>
+        type == DocumentType.Category && categoryName is not null ? categoryName : DocumentTypeLabel(type);
 
     // --- Danışman ataması ---
 
@@ -111,11 +127,12 @@ public static class NotificationTexts
         _ => "Diğer"
     };
 
-    private static string DocumentTypeLabel(DocumentType type) => type switch
+    public static string DocumentTypeLabel(DocumentType type) => type switch
     {
         DocumentType.Internship => "Staj belgesi",
         DocumentType.Petition => "Dilekçe",
         DocumentType.CourseExemption => "Ders muafiyet talebi",
+        DocumentType.Category => "Belge",
         _ => "Diğer"
     };
 

@@ -34,6 +34,8 @@ export function useDocumentMutation<TVariables, TResult>(mutationFn: (variables:
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['documents'] }),
+        // Kategorilerdeki "kim yükledi" ve öğrencinin istenen belgeleri (8.6)
+        queryClient.invalidateQueries({ queryKey: ['document-categories'] }),
         queryClient.invalidateQueries({ queryKey: ['student-dashboard'] }),
         queryClient.invalidateQueries({ queryKey: ['advisor-dashboard'] }),
         queryClient.invalidateQueries({ queryKey: ['notifications'] }),
@@ -70,4 +72,19 @@ export function useNoteMutation<TVariables, TResult>(
 /** Sunucunun Türkçe hata mesajı veya bağlantı hatası metni; ikisi de değilse verilen genel mesaj. */
 export function errorText(error: unknown, fallback: string): string {
   return error instanceof ApiError || error instanceof NetworkError ? error.message : fallback
+}
+
+/** Belge kategorisini değiştiren istek (8.6): kategoriler ve belge listeleri yenilenir. */
+export function useCategoryMutation<TVariables, TResult>(mutationFn: (variables: TVariables) => Promise<TResult>, onSuccess?: () => void) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn,
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['document-categories'] }),
+        queryClient.invalidateQueries({ queryKey: ['documents'] }),
+      ])
+      onSuccess?.()
+    },
+  })
 }

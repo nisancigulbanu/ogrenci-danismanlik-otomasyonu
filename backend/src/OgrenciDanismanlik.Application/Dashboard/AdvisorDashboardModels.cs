@@ -25,6 +25,7 @@ public sealed record DashboardStudent(
     int ClassYear,
     DateOnly? LastMeetingDate,
     bool RequiresFollowUp,
+    string? FollowUpReason,
     IReadOnlyList<DashboardAlertGroup> Alerts);
 
 /// <summary>
@@ -37,7 +38,8 @@ public sealed record PlannedMeeting(
     string LastName,
     DateOnly NextMeetingDate,
     bool IsOverdue,
-    MeetingTopic Topic);
+    MeetingTopic Topic,
+    string? FollowUpReason = null);
 
 /// <summary>Paneldeki randevu satırı ("Bekleyen talepler" ve "Yaklaşan randevular" kartları).</summary>
 public sealed record DashboardAppointment(
@@ -50,6 +52,7 @@ public sealed record DashboardAppointment(
     TimeOnly StartTime,
     MeetingType MeetingType,
     MeetingTopic Topic,
+    string? TopicTitle,
     DateTime CreatedAt);
 
 /// <summary>

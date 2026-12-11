@@ -1,31 +1,36 @@
 namespace OgrenciDanismanlik.ObisMock;
 
-// Sahte OBİS servisinin JSON sözleşmesi: okulun test servisinin (https://tf.selcuk.edu.tr/testapi, openapi.json) birebir
-// aynısı. Alan adları JSON'da snake_case yazılır (OgrenciNo → ogrenci_no). Servis yalnızca bu alanları verir;
-// e-posta, AKTS, dönem bilgisi ve bölüm başkanı yoktur.
+// Sahte OBİS servisinin JSON sözleşmesi: okulun öğrenci API'sinin (sürüm 2.1, https://tf.selcuk.edu.tr/testapi,
+// openapi.json) birebir aynısı. Alan adları JSON'da snake_case yazılır (OgrenciNo → ogrenci_no).
 
-/// <summary>Danışmanın öğrencisi (servisteki "Ogrenci").</summary>
+/// <summary>Öğrenci (servisteki "Ogrenci").</summary>
 public sealed record OgrenciResponse(
-    string OgrenciNo, string AdSoyad, string Fakulte, string Bolum, int Sinif, decimal Gano,
-    bool MezunOlabilir, string OgrenimDurumu, string Uyruk);
+    string OgrenciNo, string Ad, string Soyad, string Cinsiyet, string Fakulte, string? Birimkod, string Bolum,
+    string OgretimTuru, string OkulTuru, int Sinif, decimal Gano, decimal Akts, string OgrenimDurumu, string Uyruk);
 
-/// <summary>Tek öğrencinin bilgileri ve danışmanı (servisteki "OgrenciDetay").</summary>
+/// <summary>GET /ogrenci/{ogrenci_no}: öğrenci ve danışmanı (servisteki "OgrenciDetay").</summary>
 public sealed record OgrenciDetayResponse(
-    string OgrenciNo, string AdSoyad, string Fakulte, string Bolum, int Sinif, decimal Gano,
-    bool MezunOlabilir, string OgrenimDurumu, string Uyruk, string DanismanSicil, string? Danisman);
+    string OgrenciNo, string Ad, string Soyad, string Cinsiyet, string Fakulte, string? Birimkod, string Bolum,
+    string OgretimTuru, string OkulTuru, int Sinif, decimal Gano, decimal Akts, string OgrenimDurumu, string Uyruk,
+    string? Danisman, string? DanismanEposta);
 
-/// <summary>GET /danisman/{sicil}/ogrenciler. Danisman: "Unvan Ad Soyad" (personel listesinde yoksa null).</summary>
+/// <summary>GET /danisman/{eposta}.</summary>
 public sealed record DanismanOgrencileriResponse(
-    string DanismanSicil, string? Danisman, int OgrenciSayisi, IReadOnlyList<OgrenciResponse> Ogrenciler);
+    string UnvanAdSoyad, string Eposta, int OgrenciSayisi, IReadOnlyList<OgrenciResponse> Ogrenciler);
 
-public sealed record PersonelResponse(string Sicil, string Unvan, string AdSoyad, string UnvanAdSoyad);
+/// <summary>Bölümün danışmanı. E-posta henüz eşleştirilmemişse null.</summary>
+public sealed record BirimDanismaniResponse(string UnvanAdSoyad, string? Eposta, int OgrenciSayisi);
 
-/// <summary>GET /birim/{birimkod}/personel.</summary>
-public sealed record BirimPersoneliResponse(
-    string Birimkod, string? BirimAdi, string? Fakulte, int PersonelSayisi, IReadOnlyList<PersonelResponse> Personel);
+/// <summary>GET /birim/{birimkod}/danismanlar.</summary>
+public sealed record BirimDanismanlariResponse(
+    string Birimkod, string Bolum, string Fakulte, int DanismanSayisi, IReadOnlyList<BirimDanismaniResponse> Danismanlar);
 
-/// <summary>GET /birimler satırı.</summary>
-public sealed record BirimOzetiResponse(string Birimkod, string? BirimAdi, string? Fakulte, int PersonelSayisi);
+/// <summary>Bölüm ayarı: birim kodu ve bölüm başkanı.</summary>
+public sealed record BolumAyariResponse(
+    string Birimkod, string Bolum, string Fakulte, string? BolumBaskani, string? BolumBaskaniEposta, string? SonGuncelleme);
+
+/// <summary>GET /ayarlar.</summary>
+public sealed record AyarlarResponse(string? SonGuncelleme, IReadOnlyList<BolumAyariResponse> Bolumler);
 
 /// <summary>POST /hesap/dogrula gövdesi. Şifre adres satırında değil gövdede gider.</summary>
 public sealed record HesapDogrulamaIstegi(string? Eposta, string? Sifre);

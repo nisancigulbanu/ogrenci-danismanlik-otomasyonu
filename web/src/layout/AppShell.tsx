@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeftRight, LogOut, Menu, X } from 'lucide-react'
+import { ArrowLeftRight, LogOut, Menu, ShieldCheck, X } from 'lucide-react'
 import { useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router'
 import { termsApi } from '../api/students'
@@ -101,6 +101,10 @@ export function AppShell() {
               {roleLabels[role]} görünümüne geç
             </button>
           ))}
+          <NavLink to="/kvkk-ve-gizlilik" className={styles.logoutButton}>
+            <ShieldCheck size={18} aria-hidden="true" />
+            KVKK ve gizlilik
+          </NavLink>
           <button type="button" className={styles.logoutButton} onClick={handleLogout}>
             <LogOut size={18} aria-hidden="true" />
             Çıkış yap

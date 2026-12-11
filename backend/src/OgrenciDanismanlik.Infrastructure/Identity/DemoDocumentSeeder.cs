@@ -10,6 +10,7 @@ namespace OgrenciDanismanlik.Infrastructure.Identity;
 
 /// <summary>
 /// YALNIZCA GELİŞTİRME İÇİN: demo danışmanın (ayse.kaya) öğrencilerine tasarım 14'teki gibi birkaç SAHTE belge ekler.
+/// 8.6: üç öğrenciye açık bir "Staj defteri" kategorisi de açılır (biri yükledi, ikisi yüklemedi).
 /// Dosyalar kodda üretilir ("Örnek belge - gerçek veri değildir" yazan tek sayfalık PDF ve 1x1 PNG); gerçek belge içermez.
 /// </summary>
 internal static class DemoDocumentSeeder
@@ -77,15 +78,32 @@ internal static class DemoDocumentSeeder
             await New(second, "staj_kabul_yazisi.pdf", DocumentType.Internship, "Yaz stajı kabul yazısı", 2)
         };
 
-        // Düzeltme istenen ve yerine yenisi gönderilen belge
-        var original = await New(third, "staj_defteri.pdf", DocumentType.Internship, null, 10, DocumentStatus.CorrectionRequested,
+        // Danışmanın açtığı kategori: bugünden 12 gün önce açıldı, 20 gün sonra kapanır
+        var today = clock.Today;
+        var category = new DocumentCategory
+        {
+            AdvisorId = advisor.Id,
+            Name = "Staj defteri",
+            Description = "Yaz stajı defterinizi kurum onay sayfasıyla birlikte yükleyin.",
+            OpensOn = today.AddDays(-12),
+            ClosesOn = today.AddDays(20),
+            CreatedAt = now.AddDays(-12),
+            Students = studentIds.Select(id => new DocumentCategoryStudent { StudentId = id, AddedAt = now.AddDays(-12) }).ToList()
+        };
+        db.DocumentCategories.Add(category);
+        await db.SaveChangesAsync();
+
+        // Düzeltme istenen ve yerine yenisi gönderilen belge (kategoriye yüklendi)
+        var original = await New(third, "staj_defteri.pdf", DocumentType.Category, null, 10, DocumentStatus.CorrectionRequested,
             "Kurum onay sayfası imzasız.");
+        original.DocumentCategoryId = category.Id;
         db.Documents.AddRange(documents);
         db.Documents.Add(original);
         await db.SaveChangesAsync();
 
-        var replacement = await New(third, "staj_defteri_imzali.pdf", DocumentType.Internship, null, 3);
+        var replacement = await New(third, "staj_defteri_imzali.pdf", DocumentType.Category, null, 3);
         replacement.ReplacesDocumentId = original.Id;
+        replacement.DocumentCategoryId = category.Id;
         db.Documents.Add(replacement);
         await db.SaveChangesAsync();
         return documents.Count + 2;

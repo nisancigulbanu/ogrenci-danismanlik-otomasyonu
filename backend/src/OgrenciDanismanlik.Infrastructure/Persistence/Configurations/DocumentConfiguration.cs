@@ -30,11 +30,15 @@ public class DocumentConfiguration : IEntityTypeConfiguration<Document>
 
         builder.HasOne(d => d.Student).WithMany().HasForeignKey(d => d.StudentId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne(d => d.ReplacesDocument).WithMany().HasForeignKey(d => d.ReplacesDocumentId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(d => d.DocumentCategory).WithMany().HasForeignKey(d => d.DocumentCategoryId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne(d => d.ReviewedByAdvisor).WithMany().HasForeignKey(d => d.ReviewedByAdvisorId).OnDelete(DeleteBehavior.Restrict);
 
         builder.ToTable(t =>
         {
             t.HasCheckConstraint("CK_Documents_Size", "[SizeBytes] > 0");
+            // Kategoriye yüklenen belgenin kategorisi vardır; diğer türlerde kategori olmaz (8.6)
+            t.HasCheckConstraint("CK_Documents_Category",
+                "([Type] = 'Category' AND [DocumentCategoryId] IS NOT NULL) OR ([Type] <> 'Category' AND [DocumentCategoryId] IS NULL)");
             t.HasCheckConstraint("CK_Documents_Review", "([Status] = 'Pending' AND [ReviewedAt] IS NULL) OR ([Status] <> 'Pending' AND [ReviewedAt] IS NOT NULL)");
         });
     }

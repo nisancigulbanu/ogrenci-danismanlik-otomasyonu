@@ -28,6 +28,10 @@ public class Appointment : IAuditedEntity
     public MeetingType MeetingType { get; set; }
     public MeetingTopic Topic { get; set; }
 
+    /// <summary>Konu "Diğer" ise öğrencinin yazdığı kısa başlık (zorunlu); başka konularda boştur (8.1).</summary>
+    [AuditMasked]
+    public string? TopicTitle { get; set; }
+
     // Serbest metinler kişisel bilgi içerebilir; audit log'a içerikleri yazılmaz
     [AuditMasked]
     public string? Description { get; set; }

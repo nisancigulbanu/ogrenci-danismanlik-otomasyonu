@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using OgrenciDanismanlik.Application.Common;
 using OgrenciDanismanlik.Application.MeetingNotes;
+using OgrenciDanismanlik.Application.Students;
 using OgrenciDanismanlik.Domain;
 
 namespace OgrenciDanismanlik.Api.Controllers;
@@ -10,8 +12,50 @@ namespace OgrenciDanismanlik.Api.Controllers;
 /// yalnızca paylaşılan notlar, notun yazarı, 24 saatlik silme süresi) MeetingNoteService'tedir.
 /// Not: sınıf ve metot üzerindeki [Authorize] nitelikleri VE ile birleştiği için roller her metotta ayrı yazılır.
 /// </summary>
-public class MeetingNotesController(IMeetingNoteService notes) : ApiControllerBase
+public class MeetingNotesController(
+    IMeetingNoteService notes, IMeetingNoteExportService exporter, IMeetingNoteExcelWriter excel, IAppClock clock) : ApiControllerBase
 {
+    private const string XlsxContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+    /// <summary>
+    /// Görüşmeleri Excel'e aktarır (8.4): öğrenci listesiyle aynı filtre parametreleri (hazır filtreler ve c koşulları) ve
+    /// aynı öğrenci sırası; from/to (yyyy-MM-dd, isteğe bağlı) görüşme tarihi aralığı. Not metinleri dosyaya girer.
+    /// Yalnızca danışman (aktif öğrencileri) ve bölüm yetkilisi (bölümü). Dışa aktarma kayda geçer.
+    /// </summary>
+    [HttpGet("api/students/meeting-notes/export")]
+    [Authorize(Roles = $"{Roles.Advisor},{Roles.DepartmentAdmin}")]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, XlsxContentType)]
+    public async Task<ActionResult> ExportForList([FromQuery] StudentListQuery query, [FromQuery(Name = "c")] string[]? c,
+        [FromQuery] DateOnly? from, [FromQuery] DateOnly? to, CancellationToken cancellationToken)
+    {
+        query.SetConditions(c);
+        return ToFile(await exporter.ExportForListAsync(query, from, to, cancellationToken), "gorusmeler");
+    }
+
+    /// <summary>Tek öğrencinin görüşmelerini Excel'e aktarır (8.4); from/to isteğe bağlı görüşme tarihi aralığı.</summary>
+    [HttpGet("api/students/{studentId:int}/meeting-notes/export")]
+    [Authorize(Roles = $"{Roles.Advisor},{Roles.DepartmentAdmin}")]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, XlsxContentType)]
+    public async Task<ActionResult> ExportForStudent(int studentId, [FromQuery] DateOnly? from, [FromQuery] DateOnly? to,
+        CancellationToken cancellationToken)
+    {
+        var result = await exporter.ExportForStudentAsync(studentId, from, to, cancellationToken);
+        var prefix = result.Value?.Students.FirstOrDefault()?.StudentNumber is { } number ? $"gorusmeler-{number}" : "gorusmeler";
+        return ToFile(result, prefix);
+    }
+
+    private ActionResult ToFile(ServiceResult<MeetingNoteExport> result, string prefix)
+    {
+        if (!result.Succeeded)
+        {
+            return FromResult(result).Result!;
+        }
+        var now = clock.LocalNow;
+        var bytes = excel.Write(result.Value!, now);
+        Response.Headers.CacheControl = "private, no-store";
+        return File(bytes, XlsxContentType, $"{prefix}-{now:yyyy-MM-dd-HHmm}.xlsx");
+    }
+
     /// <summary>
     /// Öğrencinin tüm görüşme notları (eski danışmanlarınınkiler dahil), en yeni önce. Öğrencinin aktif danışmanı ve
     /// bölüm yetkilisi (kendi bölümü, salt okunur) görebilir.

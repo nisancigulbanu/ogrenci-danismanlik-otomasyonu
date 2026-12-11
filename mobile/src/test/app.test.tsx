@@ -4,7 +4,19 @@ import { mockFetch, ok, resetMobileState, session, storedRefreshToken, user } fr
 
 const advisor = user({ userName: 'ayse.kaya@selcuk.edu.tr', displayName: 'Dr. Öğr. Üyesi Ayşe Kaya', roles: ['Advisor'], studentId: null, advisorId: 1 })
 const deptAdmin = user({ userName: 'furkan.sari2@selcuk.edu.tr', displayName: 'Prof. Dr. Furkan Sarı', roles: ['DepartmentAdmin'], studentId: null, departmentId: 1 })
-const kvkkNotice = { version: '1.0', content: '# Aydınlatma metni\n\nVerileriniz **yalnızca** danışmanlık için işlenir.\n\n- Madde bir' }
+const doc = (title: string, body = 'Metin.') => ({ title, content: `# ${title}\n\n${body}` })
+const kvkkDocuments = {
+  version: '4.0',
+  notice: doc('Aydınlatma metni', 'Verileriniz **yalnızca** danışmanlık için işlenir.\n\n- Madde bir'),
+  explicitConsent: doc('Açık rıza metni'),
+  staffConfidentiality: doc('Gizlilik taahhütnamesi'),
+  cookies: doc('Çerez bilgilendirmesi'),
+  studentItems: [
+    { key: 'notice', kind: 'NoticeRead', label: 'Aydınlatma metnini okudum.' },
+    { key: 'advisor-access', kind: 'AdvisorAccess', label: 'Danışmanım görebilir.' },
+  ],
+  staffItems: [{ key: 'notice', kind: 'NoticeRead', label: 'Aydınlatma metnini okudum.' }],
+}
 
 /** Uygulamayı gerçek rota klasörüyle çizer (src/app). */
 const renderApp = (initialUrl = '/') => renderRouter('./src/app', { initialUrl })
@@ -197,11 +209,15 @@ describe('rota klasörü', () => {
 
 describe('hesap kurulumu: KVKK onayı (şifre adımı yok)', () => {
   it('asks for consent after the first login and then opens the home screen', async () => {
+    let consentBody: unknown
     resetMobileState('R0')
     mockFetch({
       'POST /api/auth/refresh': () => ok(session(user({ kvkkConsentRequired: true }))),
-      'GET /api/kvkk/notice': () => ok(kvkkNotice),
-      'POST /api/kvkk/consent': () => ok(session(user(), { refresh: 'R-kvkk' })),
+      'GET /api/kvkk/documents': () => ok(kvkkDocuments),
+      'POST /api/kvkk/consent': ({ body }) => {
+        consentBody = body
+        return ok(session(user(), { refresh: 'R-kvkk' }))
+      },
       ...studentHomeHandlers,
     })
     const app = await renderApp()
@@ -210,18 +226,24 @@ describe('hesap kurulumu: KVKK onayı (şifre adımı yok)', () => {
     expect(app.getPathname()).toBe('/kvkk')
     expect(screen.getByText('Hesap kurulumu')).toBeTruthy()
     expect(await screen.findByText('Verileriniz yalnızca danışmanlık için işlenir.')).toBeTruthy()
-    await fireEvent.press(screen.getByRole('button', { name: 'Okudum, onaylıyorum' }))
+    const button = screen.getByRole('button', { name: 'Onaylıyorum, devam et' })
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Aydınlatma metnini okudum.' }))
+    // Bir madde eksikken devam edilemez
+    expect(button.props.accessibilityState?.disabled).toBe(true)
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Danışmanım görebilir.' }))
+    await fireEvent.press(button)
 
     expect(await screen.findByText('Hoş geldiniz, Mehmet')).toBeTruthy()
     expect(app.getPathname()).toBe('/ogrenci')
     expect(storedRefreshToken()).toBe('R-kvkk')
+    expect(consentBody).toEqual({ acceptedItems: ['notice', 'advisor-access'] })
   })
 
   it('opens KVKK directly when only consent is missing and blocks the tabs until then', async () => {
     resetMobileState('R0')
     mockFetch({
       'POST /api/auth/refresh': () => ok(session(user({ kvkkConsentRequired: true }))),
-      'GET /api/kvkk/notice': () => ok(kvkkNotice),
+      'GET /api/kvkk/documents': () => ok(kvkkDocuments),
     })
 
     const app = await renderApp('/ogrenci')

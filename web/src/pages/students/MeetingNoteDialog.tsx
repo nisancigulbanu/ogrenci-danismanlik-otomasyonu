@@ -14,13 +14,14 @@ import { TextArea } from '../../components/TextArea'
 import { TextField } from '../../components/TextField'
 import { describeAlert } from '../../lib/alerts'
 import { formatAppointmentDateTime } from '../../lib/appointments'
-import { meetingTopicLabels, meetingTypeLabels, todayIsoDate } from '../../lib/format'
+import { appointmentTopicLabel, meetingTopicLabels, meetingTypeLabels, todayIsoDate } from '../../lib/format'
 import styles from './MeetingNoteDialog.module.css'
 
 // Sunucudaki MeetingNoteRules ile aynı sınırlar (asıl kontrol sunucudadır)
 const SUMMARY_MAX = 4000
 const DECISION_MAX = 2000
 const NEXT_STEP_MAX = 1000
+const FOLLOW_UP_REASON_MAX = 300
 
 interface FormState {
   meetingDate: string
@@ -31,12 +32,14 @@ interface FormState {
   nextStep: string
   isSharedWithStudent: boolean
   requiresFollowUp: boolean
+  /** Takip nedeni (8.1): takip işaretlenince zorunlu */
+  followUpReason: string
   nextMeetingDate: string
   /** Bu görüşmede ele alınan uyarılar ("görüşüldü" olarak bu nota bağlanır) */
   discussedAlertIds: number[]
 }
 
-type FieldErrors = Partial<Record<'meetingDate' | 'summary' | 'nextMeetingDate', string>>
+type FieldErrors = Partial<Record<'meetingDate' | 'summary' | 'followUpReason' | 'nextMeetingDate', string>>
 
 /** Yeni not için ön doldurulan alanlar (ör. tamamlanan randevudan: tarih, tür, konu). */
 export type MeetingNoteInitialValues = Partial<Pick<FormState, 'meetingDate' | 'meetingType' | 'topic'>>
@@ -51,6 +54,7 @@ function initialState(note?: MeetingNote, initialValues?: MeetingNoteInitialValu
     nextStep: note?.nextStep ?? '',
     isSharedWithStudent: note?.isSharedWithStudent ?? false,
     requiresFollowUp: note?.requiresFollowUp ?? false,
+    followUpReason: note?.followUpReason ?? '',
     nextMeetingDate: note?.nextMeetingDate ?? '',
     discussedAlertIds: note?.discussedAlertIds ?? [],
   }
@@ -66,6 +70,9 @@ function validateMeetingNote(form: FormState, today: string, originalDate?: stri
   }
   if (!form.summary.trim()) {
     errors.summary = 'Görüşme özetini yazın.'
+  }
+  if (form.requiresFollowUp && !form.followUpReason.trim()) {
+    errors.followUpReason = 'Takip nedenini yazın.'
   }
   if (form.requiresFollowUp && form.nextMeetingDate && form.meetingDate && form.nextMeetingDate <= form.meetingDate) {
     errors.nextMeetingDate = 'Sonraki görüşme tarihi, görüşme tarihinden sonra olmalıdır.'
@@ -83,6 +90,7 @@ function toRequest(form: FormState): MeetingNoteRequest {
     nextStep: form.nextStep.trim() || null,
     isSharedWithStudent: form.isSharedWithStudent,
     requiresFollowUp: form.requiresFollowUp,
+    followUpReason: form.requiresFollowUp ? form.followUpReason.trim() : null,
     nextMeetingDate: form.requiresFollowUp && form.nextMeetingDate ? form.nextMeetingDate : null,
     discussedAlertIds: form.discussedAlertIds,
   }
@@ -212,7 +220,7 @@ export function MeetingNoteDialog({
                   >
                     <span className={styles.meetingWhen}>{formatAppointmentDateTime(appointment.date, appointment.startTime)}</span>
                     <span className={styles.meetingWhat}>
-                      {meetingTypeLabels[appointment.meetingType]} · {meetingTopicLabels[appointment.topic]}
+                      {meetingTypeLabels[appointment.meetingType]} · {appointmentTopicLabel(appointment)}
                     </span>
                     {existing ? (
                       <span className={styles.meetingNoted}>{existing.canEdit ? 'Not var · düzenlemek için seçin' : 'Not var (başka danışman)'}</span>
@@ -309,15 +317,27 @@ export function MeetingNoteDialog({
               onChange={(e) => update('requiresFollowUp', e.target.checked)}
             />
             {form.requiresFollowUp ? (
-              <div className={styles.followUpDate}>
-                <TextField
-                  label="Sonraki görüşme tarihi (isteğe bağlı)"
-                  type="date"
-                  min={form.meetingDate || undefined}
-                  value={form.nextMeetingDate}
-                  onChange={(e) => update('nextMeetingDate', e.target.value)}
-                  error={errors.nextMeetingDate}
+              <div className={styles.followUpFields}>
+                <TextArea
+                  label="Takip nedeni"
+                  hint="Öğrenciyi neden takibe aldığınızı kısaca yazın. Öğrenciye gösterilmez."
+                  required
+                  rows={2}
+                  maxLength={FOLLOW_UP_REASON_MAX}
+                  value={form.followUpReason}
+                  onChange={(e) => update('followUpReason', e.target.value)}
+                  error={errors.followUpReason}
                 />
+                <div className={styles.followUpDate}>
+                  <TextField
+                    label="Sonraki görüşme tarihi (isteğe bağlı)"
+                    type="date"
+                    min={form.meetingDate || undefined}
+                    value={form.nextMeetingDate}
+                    onChange={(e) => update('nextMeetingDate', e.target.value)}
+                    error={errors.nextMeetingDate}
+                  />
+                </div>
               </div>
             ) : null}
           </div>

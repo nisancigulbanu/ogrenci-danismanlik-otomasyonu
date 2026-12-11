@@ -114,7 +114,7 @@ public class InfoFormRulesTests
     [Fact]
     public void Declaration_must_be_accepted()
     {
-        var errors = InfoFormRules.Validate(new InfoFormRequest(Valid(), DeclarationAccepted: false), Today);
+        var errors = InfoFormRules.ValidateSubmit(new InfoFormRequest(Valid(), DeclarationAccepted: false), 0, Today);
 
         Assert.Equal(["declarationAccepted"], errors.Keys);
     }
@@ -149,7 +149,7 @@ public class InfoFormRulesTests
         Assert.False(form.DisabledFamilyMemberIsMother);
         Assert.Null(form.DisabledSiblingDescription);
         Assert.Null(form.StudentMonthlyIncome);
-        Assert.Equal(0, form.RealEstateCount);
+        Assert.Null(form.RealEstateCount);         // 8.2: cevaplanmamış sayı 0'a çevrilmez (taslakta eksik görünür)
         Assert.False(form.OwnsCar);
         Assert.Equal("Ayşe", form.MotherFullName);
         Assert.Equal(2010, form.MotherDeathYear);
@@ -188,7 +188,61 @@ public class InfoFormRulesTests
     }
 
     private static Dictionary<string, string> Validate(InfoFormFields fields) =>
-        InfoFormRules.Validate(new InfoFormRequest(fields, DeclarationAccepted: true), Today);
+        InfoFormRules.ValidateSubmit(new InfoFormRequest(fields, DeclarationAccepted: true), 0, Today);
+
+    // ---- 8.2: taslak ve gönderim ----
+
+    [Fact]
+    public void Empty_draft_has_no_format_errors()
+    {
+        Assert.Empty(InfoFormRules.ValidateFormat(InfoFormCompletion.EmptyFields, Today));
+    }
+
+    [Fact]
+    public void Draft_still_checks_the_format_of_entered_values()
+    {
+        var draft = InfoFormCompletion.EmptyFields with { MobilePhone = "12345", SiblingCount = 0, SiblingsInHighSchool = 2 };
+
+        Assert.Equal(["mobilePhone", "siblingCount"], InfoFormRules.ValidateFormat(draft, Today).Keys.Order());
+    }
+
+    [Fact]
+    public void Submit_requires_every_required_field()
+    {
+        var errors = InfoFormRules.ValidateSubmit(new InfoFormRequest(InfoFormCompletion.EmptyFields, true), 0, Today);
+
+        Assert.Equal(InfoFormCompletion.UnconditionalCount, errors.Count);
+        Assert.Equal("Cep telefonu zorunludur.", errors["mobilePhone"]);
+    }
+
+    [Fact]
+    public void Submit_needs_scholarship_rows_when_the_answer_is_yes()
+    {
+        var yes = Valid() with { ReceivesScholarship = true };
+
+        Assert.Equal(["receivesScholarship"], Validate(yes).Keys);
+        Assert.Empty(InfoFormRules.ValidateSubmit(new InfoFormRequest(yes, true), 1, Today));
+    }
+
+    [Fact]
+    public void Scholarship_rows_with_a_no_answer_conflict_even_in_a_draft()
+    {
+        Assert.NotNull(InfoFormRules.ScholarshipConflict(Valid() with { ReceivesScholarship = false }, 1));
+        Assert.Null(InfoFormRules.ScholarshipConflict(InfoFormCompletion.EmptyFields, 1));
+    }
+
+    [Fact]
+    public void Apply_keeps_unanswered_questions_empty()
+    {
+        var form = new StudentInfoForm();
+
+        InfoFormRules.Apply(form, InfoFormCompletion.EmptyFields);
+
+        Assert.Null(form.HasReportedDisability);
+        Assert.Null(form.MotherIsAlive);
+        Assert.Null(form.RealEstateCount);
+        Assert.Equal(0, form.SiblingsInUniversity);
+    }
 
     private static ParentInfo Deceased(int year) => new(null, null, null, null, null, null, null, false, year);
 

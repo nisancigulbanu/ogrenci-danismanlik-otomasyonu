@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { Appointment, StudentDetail, StudentListItem, StudentPage } from '../../api/types'
-import { filledForm } from '../../test/infoFormFixtures'
+import { draftForm, filledForm } from '../../test/infoFormFixtures'
 import { mockFetch, renderApp, session, user, emptyDocumentsHandler, emptyAppointmentsHandler } from '../../test/utils'
 
 const advisorSession = { 'POST /api/auth/refresh': () => ({ status: 200, body: session() }) }
@@ -67,6 +67,7 @@ const detail: StudentDetail = {
   ],
   advisor: { id: 1, title: 'Dr. Öğr. Üyesi', firstName: 'Ayşe', lastName: 'Kaya', email: 'ayse.kaya@ornek.edu.tr' },
   obisLastSyncedAt: '2026-11-17T00:00:00Z',
+  consentStatus: 'Given',
 }
 
 describe('Öğrencilerim listesi', () => {
@@ -251,7 +252,8 @@ describe('Bölüm başkanı öğrenci detayı', () => {
     expect(screen.getByRole('heading', { name: 'Danışman geçmişi' })).toBeInTheDocument()
 
     // Bilgi formu kartı (5.4): öğrenci henüz doldurmadı
-    expect(await screen.findByText('Öğrenci formu henüz doldurmadı.')).toBeInTheDocument()
+    expect(await screen.findByText('Öğrenci formu henüz açmadı.')).toBeInTheDocument()
+    expect(screen.getByText('Açılmadı')).toBeInTheDocument()
 
     // Randevu işlem bağlantıları bölüm başkanına gösterilmez
     expect(screen.queryByRole('link', { name: 'Randevular ekranı' })).not.toBeInTheDocument()
@@ -315,8 +317,32 @@ describe('Öğrenci detay', () => {
     expect(within(income).getByText('KYK Öğrenim Kredisi')).toBeInTheDocument()
     expect(within(income).getByText('Türkiye Diyanet Vakfı')).toBeInTheDocument()
     expect(within(income).getByText('Kredi')).toBeInTheDocument()
-    // Form doldurulmuş: fakülte formu PDF'i indirilebilir (6.1); başka düğme yok (salt okunur)
+    // Form gönderilmiş: fakülte formu PDF'i indirilebilir (6.1); başka düğme yok (salt okunur)
     expect(within(card).getAllByRole('button').map((b) => b.textContent?.trim())).toEqual(['PDF indir'])
+    expect(within(card).getByText('Gönderildi')).toBeInTheDocument()
+    expect(within(card).getByText('%100 dolu')).toBeInTheDocument()
+  })
+
+  it('shows a draft read only with its progress and missing fields, without pdf', async () => {
+    mockFetch({
+      ...advisorSession,
+      'GET /api/students/1': () => ({ status: 200, body: detail }),
+      ...noNotes,
+      'GET /api/students/1/info-form': () => ({ status: 200, body: draftForm(1, false) }),
+    })
+    const u = userEvent.setup()
+    renderApp('/ogrencilerim/1')
+
+    const card = (await screen.findByRole('heading', { name: 'Bilgi formu' })).closest('section') as HTMLElement
+    expect(await within(card).findByText('Taslak · %93')).toBeInTheDocument()
+    expect(within(card).getByText(/Taslak — öğrenci henüz göndermedi/)).toBeInTheDocument()
+    expect(within(card).getByRole('progressbar', { name: 'Form doluluğu' })).toHaveAttribute('aria-valuenow', '93')
+    await u.click(within(card).getByText('Eksik zorunlu alanlar (2)'))
+    expect(within(card).getByText('Araç sayısı')).toBeInTheDocument()
+    // Cevaplanmamış soru "Yok" değil "—" görünür
+    const health = within(card).getByText('Sağlık ve özel durumlar').closest('details')!
+    expect(within(health).getByText('Engel durumu').nextElementSibling).toHaveTextContent('—')
+    expect(within(card).queryByRole('button', { name: 'PDF indir' })).not.toBeInTheDocument()
   })
 
   it('downloads the info form pdf of the student', async () => {
@@ -361,7 +387,7 @@ describe('Öğrenci detay', () => {
       id: 1, studentId: 1, studentNumber: '220201034', studentFirstName: 'Mehmet', studentLastName: 'Yılmaz',
       advisorName: 'Dr. Öğr. Üyesi Ayşe Kaya', date: '2026-11-25', startTime: '10:00:00', endTime: '10:20:00',
       requestedDate: '2026-11-25', requestedStartTime: '10:00:00', timeChanged: false, meetingType: 'InPerson',
-      topic: 'CourseSelection', description: null, responseNote: null, status: 'Approved', effectiveStatus: 'Approved',
+      topic: 'CourseSelection', topicTitle: null, description: null, responseNote: null, status: 'Approved', effectiveStatus: 'Approved',
       cancelledByRole: null, createdAt: '2026-11-18T09:00:00Z', respondedAt: null, canApprove: false, canReject: false,
       canPropose: false, canAccept: false, canCancel: false, canMarkOutcome: false, ...overrides,
     })

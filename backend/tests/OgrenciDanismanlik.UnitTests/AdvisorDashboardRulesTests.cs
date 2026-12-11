@@ -83,5 +83,5 @@ public class AdvisorDashboardRulesTests
         new(type, count, undiscussed, Gpa: null);
 
     private static DashboardStudent Student(string lastName, DateOnly? lastMeeting, params DashboardAlertGroup[] alerts) =>
-        new(lastName.Length, "000", "Test", lastName, 2, lastMeeting, RequiresFollowUp: alerts.Length == 0, alerts);
+        new(lastName.Length, "000", "Test", lastName, 2, lastMeeting, RequiresFollowUp: alerts.Length == 0, FollowUpReason: null, alerts);
 }

@@ -1,14 +1,16 @@
-import { useId, type TextareaHTMLAttributes } from 'react'
+import { useId, type Ref, type TextareaHTMLAttributes } from 'react'
 import styles from './TextField.module.css'
 
 interface TextAreaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
   label: string
   error?: string
   hint?: string
+  /** İmleç konumu gerekirse (ör. mail metnine alan ekleme) */
+  ref?: Ref<HTMLTextAreaElement>
 }
 
 /** Çok satırlı metin alanı; görünüm ve erişilebilirlik TextField ile aynıdır. maxLength varsa kalan karakter gösterilir. */
-export function TextArea({ label, error, hint, id, maxLength, value, ...rest }: TextAreaProps) {
+export function TextArea({ label, error, hint, id, maxLength, value, ref, ...rest }: TextAreaProps) {
   const generatedId = useId()
   const inputId = id ?? generatedId
   const describedBy = error ? `${inputId}-error` : hint ? `${inputId}-hint` : undefined
@@ -20,6 +22,7 @@ export function TextArea({ label, error, hint, id, maxLength, value, ...rest }: 
         {label}
       </label>
       <textarea
+        ref={ref}
         id={inputId}
         className={`${styles.input} ${styles.textarea} ${error ? styles.invalid : ''}`}
         aria-invalid={error ? true : undefined}

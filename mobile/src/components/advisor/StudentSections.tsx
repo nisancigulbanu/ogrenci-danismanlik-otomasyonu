@@ -36,6 +36,12 @@ const PAGE_SIZE = 10
 /* Öğrenci detayının bölümleri (tasarım 6; web'deki StudentDetailPage ve kartları). Yetki kontrolü sunucudadır. */
 
 /** OBİS verisi: gri panel. Danışman GANO eşiğini görür; eşik altı turuncu ve metinli. */
+const consentLabels: Record<NonNullable<StudentDetail['consentStatus']>, string> = {
+  Given: 'KVKK rızası verildi',
+  Pending: 'KVKK rızası bekleniyor',
+  Withdrawn: 'KVKK rızası geri alındı',
+}
+
 export function ObsSection({ student }: { student: StudentDetail }) {
   const threshold = student.gpaRiskThreshold
   const thresholdText = `${threshold.toFixed(2)} altı`
@@ -59,6 +65,12 @@ export function ObsSection({ student }: { student: StudentDetail }) {
           {student.hasDisciplinaryPenalty ? <Badge tone="warning">Disiplin cezası var</Badge> : null}
           {student.exceedsNormalDuration ? <Badge tone="warning">Normal öğrenim süresini aştı</Badge> : null}
         </View>
+        {/* KVKK rıza durumu (9.3): danışmanlık verisi, OBS rozetlerinden ayrı; eski sunucu alanı göndermezse gösterilmez */}
+        {student.consentStatus ? (
+          <View style={[styles.row, styles.flags]}>
+            <Badge tone={student.consentStatus === 'Given' ? 'success' : 'warning'}>{consentLabels[student.consentStatus]}</Badge>
+          </View>
+        ) : null}
       </View>
       <View style={styles.tiles}>
         <StatTile label="GANO" value={formatGpa(student.gpa)} warning={isGpaBelow(student.gpa, threshold)} warningText={thresholdText} />
@@ -123,7 +135,17 @@ export function AlertsSection({ studentId }: { studentId: number }) {
           </View>
         )
       })}
-      {query.data?.followUp ? <EmptyText>Takip işaretli bir görüşme notu var.</EmptyText> : null}
+      {query.data?.followUp ? (
+        <View style={styles.item}>
+          <AppText weight="semibold">Takipte</AppText>
+          <AppText style={styles.secondary}>
+            {formatDate(query.data.followUp.meetingDate)} görüşmesinde takip işareti konuldu
+            {query.data.followUp.nextMeetingDate ? ` · sonraki görüşme ${formatDate(query.data.followUp.nextMeetingDate)}` : ''}
+          </AppText>
+          {/* 8.1: takip nedeni; 8.1'den önce işaretlenmiş notlarda yoktur */}
+          <AppText style={styles.secondary}>Neden: {query.data.followUp.followUpReason ?? 'Belirtilmemiş'}</AppText>
+        </View>
+      ) : null}
     </Card>
   )
 }
@@ -136,7 +158,7 @@ export function InfoFormSection({ studentId }: { studentId: number }) {
       {query.isPending ? <Loading label="Bilgi formu yükleniyor" /> : null}
       {query.isError ? <Alert>{errorText(query.error, 'Bilgi formu yüklenemedi.')}</Alert> : null}
       {query.data ? <InfoFormView form={query.data} /> : null}
-      {query.data?.fields ? <InfoFormPdfButton studentId={studentId} /> : null}
+      {query.data?.status === 'Submitted' ? <InfoFormPdfButton studentId={studentId} /> : null}
     </Card>
   )
 }
@@ -197,6 +219,14 @@ function NoteEntry({ note, onDelete }: { note: MeetingNote; onDelete: () => void
             Sonraki adım:{' '}
           </AppText>
           {note.nextStep}
+        </AppText>
+      ) : null}
+      {note.requiresFollowUp ? (
+        <AppText style={styles.secondary}>
+          <AppText weight="semibold" style={styles.secondary}>
+            Takip nedeni:{' '}
+          </AppText>
+          {note.followUpReason ?? 'Belirtilmemiş'}
         </AppText>
       ) : null}
       <AppText style={styles.muted}>

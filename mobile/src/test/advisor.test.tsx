@@ -47,6 +47,9 @@ describe('danışman ana sayfası', () => {
     expect(screen.getByText('GANO 1.95')).toBeTruthy()
     expect(screen.getByText('+1')).toBeTruthy()
     expect(screen.getByText('Gecikti')).toBeTruthy()
+    // 8.1: takip nedeni (dikkat listesi ve planlanan görüşmeler) ve "Diğer" konusunun başlığı
+    expect(screen.getAllByText('Takip nedeni: GANO düşüşü izlenecek.')).toHaveLength(2)
+    expect(screen.getByText(/Diğer: Çift anadal başvurusu · Online/)).toBeTruthy()
     expect(await screen.findByText('2 belge incelemenizi bekliyor.')).toBeTruthy()
     // Sekme rozeti: bekleyen talep sayısı
     expect(screen.getByLabelText('Randevular, 1 bekleyen talep')).toBeTruthy()
@@ -145,6 +148,7 @@ describe('öğrenci detayı', () => {
 
     expect(await screen.findByText('Öğrenciyle paylaşıldı')).toBeTruthy()
     expect(screen.getByText('Takip · 18 Kas 2026')).toBeTruthy()
+    expect(screen.getByText('Takip nedeni: GANO düşüşü izlenecek.')).toBeTruthy()     // 8.1: notta takip nedeni
     expect(screen.getByRole('button', { name: 'Düzenle: 18 Eki 2026 notu' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Düzenle: 27 Eyl 2026 notu' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Sil: 27 Eyl 2026 notu' })).toBeNull()
@@ -249,6 +253,12 @@ describe('görüşme notu formu', () => {
     await fireEvent.press(screen.getByRole('checkbox', { name: 'Öğrenciyle paylaş' }))
     await fireEvent.press(screen.getByRole('checkbox', { name: 'Takip gerekiyor' }))
     await fireEvent.press(screen.getByRole('button', { name: 'Sonraki görüşme tarihi (isteğe bağlı): 1 hafta sonra' }))
+
+    // 8.1: takip işaretlenince neden zorunlu
+    await fireEvent.press(screen.getByRole('button', { name: 'Notu kaydet' }))
+    expect(screen.getByText('Takip nedenini yazın.')).toBeTruthy()
+    expect(count(calls, 'POST /api/students/1/meeting-notes')).toBe(0)
+    await fireEvent.changeText(screen.getByLabelText('Takip nedeni'), '  Ders yükü fazla  ')
     await fireEvent.press(screen.getByRole('button', { name: 'Notu kaydet' }))
 
     await waitFor(() => expect(count(calls, 'POST /api/students/1/meeting-notes')).toBe(1))
@@ -263,6 +273,7 @@ describe('görüşme notu formu', () => {
       nextStep: null,
       isSharedWithStudent: true,
       requiresFollowUp: true,
+      followUpReason: 'Ders yükü fazla',
       nextMeetingDate: week.toISOString().slice(0, 10),
       discussedAlertIds: [21],
     })
@@ -355,6 +366,217 @@ describe('randevular', () => {
     await waitFor(() => expect(opened.app.getPathname()).toBe('/danisman/ogrenciler/1/not'))
     expect(await screen.findByDisplayValue('18.11.2026')).toBeTruthy()
     expect(screen.getByRole('radio', { name: 'Kariyer' })).toBeSelected()
+  })
+})
+
+describe('belge kategorileri (8.6)', () => {
+  const category = {
+    id: 12,
+    name: 'Staj defteri',
+    description: null,
+    opensOn: '2026-12-01',
+    closesOn: '2026-12-31',
+    closedAt: null,
+    state: 'Open' as const,
+    studentCount: 20,
+    submittedCount: 12,
+    pendingCount: 3,
+    documentCount: 14,
+    canEdit: true,
+    canClose: true,
+    canDelete: false,
+  }
+  const options = [
+    { id: 1, studentNumber: '220201034', firstName: 'Mehmet', lastName: 'Yılmaz', classYear: 3 },
+    { id: 2, studentNumber: '230201012', firstName: 'Elif', lastName: 'Aydın', classYear: 2 },
+  ]
+
+  it('filters documents by category and opens category management', async () => {
+    const { app, calls } = await openAs('/danisman/belgeler', {
+      'GET /api/documents': () => ok(documentList([])),
+      'GET /api/document-categories': () => ok([category]),
+      'GET /api/document-categories/12': () =>
+        ok({
+          category,
+          students: [
+            { studentId: 2, studentNumber: '230201012', firstName: 'Elif', lastName: 'Aydın', classYear: 2, status: 'NotSubmitted', lastUploadedAt: null, isActiveAdvisee: true },
+          ],
+        }),
+    })
+
+    await fireEvent.press(await screen.findByRole('radio', { name: 'Staj defteri' }))
+    await waitFor(() => expect(last(calls, 'GET /api/documents')?.search).toContain('categoryId=12'))
+    expect(last(calls, 'GET /api/documents')?.search).toContain('scope=Current')
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Belge kategorileri' }))
+    await waitFor(() => expect(app.getPathname()).toBe('/danisman/kategoriler'))
+    expect(await screen.findByText('1 Ara 2026 – 31 Ara 2026 · 12/20 öğrenci yükledi · 3 belge incelenmeyi bekliyor')).toBeTruthy()
+    expect(screen.getByText('Açık')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Staj defteri: sil' })).toBeNull()
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Staj defteri: kim yükledi' }))
+    expect(await screen.findByText('Elif Aydın')).toBeTruthy()
+    expect(screen.getByText('Yüklemedi')).toBeTruthy()
+  })
+
+  it('opens a category for selected students', async () => {
+    let body: unknown
+    const { app } = await openAs('/danisman/kategoriler', {
+      'GET /api/document-categories/student-options': () => ok(options),
+      'POST /api/document-categories': (request) => {
+        body = request.body
+        return { status: 201, body: { category, students: [] } }
+      },
+    })
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Yeni kategori' }))
+    await waitFor(() => expect(app.getPathname()).toBe('/danisman/kategoriler/form'))
+    await screen.findByRole('checkbox', { name: /Mehmet Yılmaz/ })
+
+    // Ad ve öğrenci zorunlu
+    await fireEvent.press(screen.getByRole('button', { name: 'Kategoriyi aç' }))
+    expect(await screen.findByText('Kategorinin adını yazın.')).toBeTruthy()
+    expect(screen.getByText('Kategorinin açılacağı en az bir öğrenci seçin.')).toBeTruthy()
+
+    await fireEvent.changeText(screen.getByLabelText('Kategori adı'), ' Staj defteri ')
+    await fireEvent.changeText(screen.getByLabelText('Açılış günü'), '01.12.2026')
+    await fireEvent.changeText(screen.getByLabelText('Son gün'), '31.12.2026')
+    await fireEvent.press(screen.getByRole('radio', { name: '2. sınıf' }))
+    expect(screen.queryByRole('checkbox', { name: /Mehmet Yılmaz/ })).toBeNull()
+    await fireEvent.press(screen.getByRole('button', { name: 'Görünenleri seç' }))
+    expect(screen.getByText('Öğrenciler · 1 seçildi')).toBeTruthy()
+    await fireEvent.press(screen.getByRole('button', { name: 'Kategoriyi aç' }))
+
+    await waitFor(() =>
+      expect(body).toEqual({ name: 'Staj defteri', description: null, opensOn: '2026-12-01', closesOn: '2026-12-31', studentIds: [2] }),
+    )
+    await waitFor(() => expect(app.getPathname()).toBe('/danisman/kategoriler'))
+  })
+})
+
+describe('mail (8.7)', () => {
+  const status = {
+    enabled: true,
+    maxRecipients: 500,
+    subjectMaxLength: 150,
+    bodyMaxLength: 5000,
+    placeholders: [
+      { key: 'ad', label: 'Öğrencinin adı' },
+      { key: 'danisman', label: 'Danışmanın unvanı ve adı' },
+    ],
+  }
+  const template = {
+    key: 'builtin:gorusme', id: null, name: 'Görüşmeye çağrı', subject: 'Danışmanlık görüşmesi',
+    body: 'Merhaba {ad},', builtIn: true, updatedAt: null,
+  }
+  const preview = {
+    studentCount: 1, messageCount: 1, missingPersonalCount: 1, sampleStudentName: 'Mehmet Yılmaz',
+    sampleSubject: 'Danışmanlık görüşmesi', sampleBody: 'Merhaba Mehmet, Dr. Öğr. Üyesi Ayşe Kaya',
+  }
+  const sentMail = {
+    id: 3, kind: 'DeadlineReminder' as const, subject: 'Hatırlatma: "Staj defteri" için son gün 9 Ara 2026', body: 'Merhaba Mehmet,',
+    toAddress: '220201034@ogr.ornek.edu.tr', addressSource: 'School' as const, status: 'Sent' as const, createdAt: '2026-12-07T06:00:00Z',
+    sentAt: '2026-12-07T06:00:10Z', advisorName: 'Dr. Öğr. Üyesi Ayşe Kaya',
+  }
+  const recipients = (addresses: { address: string; source: 'School' | 'Personal' | 'Manual' }[]) => ({
+    studentCount: 1, messageCount: addresses.length, missingPersonalCount: 0,
+    items: [{ studentId: 1, studentNumber: '220201034', firstName: 'Mehmet', lastName: 'Yılmaz', addresses }],
+  })
+  const mailHandlers = {
+    'GET /api/emails/status': () => ok(status),
+    'GET /api/email-templates': () => ok([template]),
+    'POST /api/emails/recipients': () => ok(recipients([{ address: '220201034@ogr.ornek.edu.tr', source: 'School' }])),
+  }
+
+  it('lists the mails sent to the student and opens the body', async () => {
+    await openAs('/danisman/ogrenciler/1', { ...studentDetailHandlers(), 'GET /api/students/1/emails': () => ok(page([sentMail])) })
+
+    const entry = await screen.findByRole('button', { name: /^Hatırlatma: "Staj defteri" için son gün 9 Ara 2026, Gönderildi/ })
+    expect(screen.getByText('Otomatik hatırlatma')).toBeTruthy()
+    expect(screen.queryByText('Merhaba Mehmet,')).toBeNull()
+    await fireEvent.press(entry)
+    expect(screen.getByText('Merhaba Mehmet,')).toBeTruthy()
+  })
+
+  it('writes to this student from a template: validates, previews, then sends and goes back', async () => {
+    const { app, calls } = await openAs('/danisman/ogrenciler/1', {
+      ...studentDetailHandlers(),
+      ...mailHandlers,
+      'POST /api/emails/preview': () => ok(preview),
+      'POST /api/emails': () => ({ status: 201, body: {} }),
+    })
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Mail gönder' }))
+    await waitFor(() => expect(app.getPathname()).toBe('/danisman/ogrenciler/1/mail'))
+    await fireEvent.press(await screen.findByRole('button', { name: 'Önizle' }))
+    expect(screen.getByText('Mailin konusunu yazın.')).toBeTruthy()
+    expect(screen.getByText('Mailin metnini yazın.')).toBeTruthy()
+    expect(count(calls, 'POST /api/emails/preview')).toBe(0)
+
+    await fireEvent.press(screen.getByRole('radio', { name: 'Görüşmeye çağrı' }))
+    expect(screen.getByLabelText('Konu').props.value).toBe('Danışmanlık görüşmesi')
+    await fireEvent.press(screen.getByRole('button', { name: 'Danışmanın unvanı ve adı alanını ekle' }))
+    expect(screen.getByLabelText('Metin').props.value).toBe('Merhaba {ad}, {danisman}')
+    await fireEvent.press(screen.getByRole('radio', { name: 'Kişisel mail' }))
+    await fireEvent.press(screen.getByRole('button', { name: 'Önizle' }))
+
+    expect(await screen.findByText('Merhaba Mehmet, Dr. Öğr. Üyesi Ayşe Kaya')).toBeTruthy()
+    expect(screen.getByText(/kişisel mail adresi yok; okul mailine gidecek/)).toBeTruthy()
+    expect(last(calls, 'POST /api/emails/preview')?.body).toEqual({
+      studentIds: [1], subject: 'Danışmanlık görüşmesi', body: 'Merhaba {ad}, {danisman}', addressChoice: 'Personal', templateKey: 'builtin:gorusme',
+      manualAddress: null,
+    })
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Gönder' }))
+    await waitFor(() => expect(app.getPathname()).toBe('/danisman/ogrenciler/1'))
+    expect(count(calls, 'POST /api/emails')).toBe(1)
+  })
+
+  it('shows the address for the choice and sends to an address typed by the advisor (8.8)', async () => {
+    const { calls } = await openAs('/danisman/ogrenciler/1/mail', {
+      ...studentDetailHandlers(),
+      ...mailHandlers,
+      'POST /api/emails/recipients': (request: { body: unknown }) =>
+        ok((request.body as { addressChoice: string }).addressChoice === 'Both'
+          ? recipients([{ address: '220201034@ogr.ornek.edu.tr', source: 'School' }, { address: 'mehmet@example.com', source: 'Personal' }])
+          : recipients([{ address: '220201034@ogr.ornek.edu.tr', source: 'School' }])),
+      'POST /api/emails/preview': () => ok({ ...preview, missingPersonalCount: 0 }),
+    })
+
+    expect(await screen.findByText('220201034@ogr.ornek.edu.tr')).toBeTruthy()
+    await fireEvent.press(screen.getByRole('radio', { name: 'İkisi' }))
+    expect(await screen.findByText('mehmet@example.com')).toBeTruthy()
+    expect(screen.getByText('Kişisel')).toBeTruthy()
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Adresi elle gir' }))
+    expect(screen.getByLabelText('Mail adresi').props.value).toBe('220201034@ogr.ornek.edu.tr')
+    await fireEvent.changeText(screen.getByLabelText('Mail adresi'), 'ben@gmail')
+    await fireEvent.changeText(screen.getByLabelText('Konu'), 'Görüşme')
+    await fireEvent.changeText(screen.getByLabelText('Metin'), 'Merhaba')
+    await fireEvent.press(screen.getByRole('button', { name: 'Önizle' }))
+    expect(screen.getByText('Geçerli bir mail adresi yazın (ör. ad@ornek.com).')).toBeTruthy()
+    expect(count(calls, 'POST /api/emails/preview')).toBe(0)
+
+    await fireEvent.changeText(screen.getByLabelText('Mail adresi'), 'ben@gmail.com')
+    await fireEvent.press(screen.getByRole('button', { name: 'Önizle' }))
+    expect(await screen.findByText('Mail yalnızca elle girdiğiniz ben@gmail.com adresine gidecek.')).toBeTruthy()
+    expect(last(calls, 'POST /api/emails/preview')?.body).toMatchObject({ studentIds: [1], manualAddress: 'ben@gmail.com' })
+  })
+
+  it('keeps sending disabled while mail is turned off', async () => {
+    await openAs('/danisman/ogrenciler/1/mail', {
+      ...studentDetailHandlers(),
+      ...mailHandlers,
+      'GET /api/emails/status': () => ok({ ...status, enabled: false }),
+      'POST /api/emails/preview': () => ok({ ...preview, missingPersonalCount: 0 }),
+    })
+
+    expect(await screen.findByText(/Mail gönderimi şu anda kapalı/)).toBeTruthy()
+    await fireEvent.changeText(screen.getByLabelText('Konu'), 'Duyuru')
+    await fireEvent.changeText(screen.getByLabelText('Metin'), 'Merhaba')
+    await fireEvent.press(screen.getByRole('button', { name: 'Önizle' }))
+    const send = await screen.findByRole('button', { name: 'Gönder' })
+    expect(send.props.accessibilityState?.disabled).toBe(true)
   })
 })
 

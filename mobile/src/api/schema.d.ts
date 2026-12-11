@@ -1034,7 +1034,10 @@ export interface paths {
         };
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    academicYear?: string;
+                    season?: components["schemas"]["TermSeason"];
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -1082,6 +1085,129 @@ export interface paths {
                 };
             };
         };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/availability/me/impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AvailabilityRequest"];
+                    "text/json": components["schemas"]["AvailabilityRequest"];
+                    "application/*+json": components["schemas"]["AvailabilityRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["AvailabilityImpact"];
+                        "application/json": components["schemas"]["AvailabilityImpact"];
+                        "text/json": components["schemas"]["AvailabilityImpact"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/department/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    academicYear?: string;
+                    season?: components["schemas"]["TermSeason"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["DepartmentAvailability"];
+                        "application/json": components["schemas"]["DepartmentAvailability"];
+                        "text/json": components["schemas"]["DepartmentAvailability"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/department/availability/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    academicYear?: string;
+                    season?: components["schemas"]["TermSeason"];
+                    format?: components["schemas"]["AvailabilityExportFormat"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": components["schemas"]["FileContentResult"];
+                        "application/pdf": components["schemas"]["FileContentResult"];
+                    };
+                };
+            };
+        };
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -1153,6 +1279,378 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/dev/obis-source": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ObisSourceResponse"];
+                        "application/json": components["schemas"]["ObisSourceResponse"];
+                        "text/json": components["schemas"]["ObisSourceResponse"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SelectObisSourceRequest"];
+                    "text/json": components["schemas"]["SelectObisSourceRequest"];
+                    "application/*+json": components["schemas"]["SelectObisSourceRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ObisSourceResponse"];
+                        "application/json": components["schemas"]["ObisSourceResponse"];
+                        "text/json": components["schemas"]["ObisSourceResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/document-categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["DocumentCategoryItem"][];
+                        "application/json": components["schemas"]["DocumentCategoryItem"][];
+                        "text/json": components["schemas"]["DocumentCategoryItem"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DocumentCategoryRequest"];
+                    "text/json": components["schemas"]["DocumentCategoryRequest"];
+                    "application/*+json": components["schemas"]["DocumentCategoryRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["DocumentCategoryDetail"];
+                        "application/json": components["schemas"]["DocumentCategoryDetail"];
+                        "text/json": components["schemas"]["DocumentCategoryDetail"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/document-categories/student-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["CategoryStudentOption"][];
+                        "application/json": components["schemas"]["CategoryStudentOption"][];
+                        "text/json": components["schemas"]["CategoryStudentOption"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/document-categories/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["DocumentCategoryDetail"];
+                        "application/json": components["schemas"]["DocumentCategoryDetail"];
+                        "text/json": components["schemas"]["DocumentCategoryDetail"];
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DocumentCategoryRequest"];
+                    "text/json": components["schemas"]["DocumentCategoryRequest"];
+                    "application/*+json": components["schemas"]["DocumentCategoryRequest"];
+                };
+            };
+            responses: {
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/document-categories/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["DocumentCategoryDetail"];
+                        "application/json": components["schemas"]["DocumentCategoryDetail"];
+                        "text/json": components["schemas"]["DocumentCategoryDetail"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/student/document-categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["StudentDocumentCategory"][];
+                        "application/json": components["schemas"]["StudentDocumentCategory"][];
+                        "text/json": components["schemas"]["StudentDocumentCategory"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/documents": {
         parameters: {
             query?: never;
@@ -1167,6 +1665,11 @@ export interface paths {
                     studentId?: number;
                     page?: number;
                     pageSize?: number;
+                    scope?: components["schemas"]["DocumentScope"];
+                    categoryId?: number;
+                    type?: components["schemas"]["DocumentType"];
+                    academicYear?: string;
+                    season?: components["schemas"]["TermSeason"];
                 };
                 header?: never;
                 path?: never;
@@ -1200,6 +1703,8 @@ export interface paths {
                     "multipart/form-data": {
                         File?: components["schemas"]["IFormFile"];
                         Type?: components["schemas"]["DocumentType"];
+                        /** Format: int32 */
+                        CategoryId?: number;
                         Description?: string;
                         /** Format: int32 */
                         ReplacesDocumentId?: number;
@@ -1231,6 +1736,45 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/documents/archive-terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    studentId?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["DocumentArchiveTerm"][];
+                        "application/json": components["schemas"]["DocumentArchiveTerm"][];
+                        "text/json": components["schemas"]["DocumentArchiveTerm"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1378,6 +1922,491 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/emails/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["EmailStatusInfo"];
+                        "application/json": components["schemas"]["EmailStatusInfo"];
+                        "text/json": components["schemas"]["EmailStatusInfo"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/emails/recipients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["EmailRecipientsRequest"];
+                    "text/json": components["schemas"]["EmailRecipientsRequest"];
+                    "application/*+json": components["schemas"]["EmailRecipientsRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["EmailRecipientList"];
+                        "application/json": components["schemas"]["EmailRecipientList"];
+                        "text/json": components["schemas"]["EmailRecipientList"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/emails/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["EmailComposeRequest"];
+                    "text/json": components["schemas"]["EmailComposeRequest"];
+                    "application/*+json": components["schemas"]["EmailComposeRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["EmailPreview"];
+                        "application/json": components["schemas"]["EmailPreview"];
+                        "text/json": components["schemas"]["EmailPreview"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/emails": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    page?: number;
+                    pageSize?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["PagedResultOfEmailBatchItem"];
+                        "application/json": components["schemas"]["PagedResultOfEmailBatchItem"];
+                        "text/json": components["schemas"]["PagedResultOfEmailBatchItem"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["EmailComposeRequest"];
+                    "text/json": components["schemas"]["EmailComposeRequest"];
+                    "application/*+json": components["schemas"]["EmailComposeRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["EmailBatchItem"];
+                        "application/json": components["schemas"]["EmailBatchItem"];
+                        "text/json": components["schemas"]["EmailBatchItem"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/emails/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["EmailBatchDetail"];
+                        "application/json": components["schemas"]["EmailBatchDetail"];
+                        "text/json": components["schemas"]["EmailBatchDetail"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/students/{studentId}/emails": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    page?: number;
+                    pageSize?: number;
+                };
+                header?: never;
+                path: {
+                    studentId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["PagedResultOfStudentEmailItem"];
+                        "application/json": components["schemas"]["PagedResultOfStudentEmailItem"];
+                        "text/json": components["schemas"]["PagedResultOfStudentEmailItem"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/emails/to-advisor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["MyAdvisorEmails"];
+                        "application/json": components["schemas"]["MyAdvisorEmails"];
+                        "text/json": components["schemas"]["MyAdvisorEmails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AdvisorEmailRequest"];
+                    "text/json": components["schemas"]["AdvisorEmailRequest"];
+                    "application/*+json": components["schemas"]["AdvisorEmailRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["SentToAdvisorItem"];
+                        "application/json": components["schemas"]["SentToAdvisorItem"];
+                        "text/json": components["schemas"]["SentToAdvisorItem"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/email-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["EmailTemplateItem"][];
+                        "application/json": components["schemas"]["EmailTemplateItem"][];
+                        "text/json": components["schemas"]["EmailTemplateItem"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["EmailTemplateRequest"];
+                    "text/json": components["schemas"]["EmailTemplateRequest"];
+                    "application/*+json": components["schemas"]["EmailTemplateRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["EmailTemplateItem"];
+                        "application/json": components["schemas"]["EmailTemplateItem"];
+                        "text/json": components["schemas"]["EmailTemplateItem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/email-templates/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["EmailTemplateRequest"];
+                    "text/json": components["schemas"]["EmailTemplateRequest"];
+                    "application/*+json": components["schemas"]["EmailTemplateRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["EmailTemplateItem"];
+                        "application/json": components["schemas"]["EmailTemplateItem"];
+                        "text/json": components["schemas"]["EmailTemplateItem"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/student/info-form": {
         parameters: {
             query?: never;
@@ -1416,6 +2445,50 @@ export interface paths {
             };
             requestBody: {
                 content: {
+                    "application/json": components["schemas"]["InfoFormDraftRequest"];
+                    "text/json": components["schemas"]["InfoFormDraftRequest"];
+                    "application/*+json": components["schemas"]["InfoFormDraftRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["InfoFormResponse"];
+                        "application/json": components["schemas"]["InfoFormResponse"];
+                        "text/json": components["schemas"]["InfoFormResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/student/info-form/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
                     "application/json": components["schemas"]["InfoFormRequest"];
                     "text/json": components["schemas"]["InfoFormRequest"];
                     "application/*+json": components["schemas"]["InfoFormRequest"];
@@ -1435,7 +2508,6 @@ export interface paths {
                 };
             };
         };
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1705,6 +2777,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/kvkk/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["KvkkDocuments"];
+                        "application/json": components["schemas"]["KvkkDocuments"];
+                        "text/json": components["schemas"]["KvkkDocuments"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/kvkk/consent": {
         parameters: {
             query?: never;
@@ -1721,7 +2830,13 @@ export interface paths {
                 path?: never;
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["KvkkConsentRequest"];
+                    "text/json": components["schemas"]["KvkkConsentRequest"];
+                    "application/*+json": components["schemas"]["KvkkConsentRequest"];
+                };
+            };
             responses: {
                 /** @description OK */
                 200: {
@@ -1736,6 +2851,220 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/kvkk/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["MyConsent"];
+                        "application/json": components["schemas"]["MyConsent"];
+                        "text/json": components["schemas"]["MyConsent"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/kvkk/me/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/pdf": unknown;
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/kvkk/me/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["WithdrawConsentRequest"];
+                    "text/json": components["schemas"]["WithdrawConsentRequest"];
+                    "application/*+json": components["schemas"]["WithdrawConsentRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/students/meeting-notes/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    Search?: string;
+                    ClassYear?: number;
+                    GpaMin?: number;
+                    GpaMax?: number;
+                    Status?: string;
+                    ObisStatus?: components["schemas"]["StudentStatus"];
+                    CanGraduate?: boolean;
+                    IncludeInactive?: boolean;
+                    AdvisorId?: number;
+                    FormStatus?: components["schemas"]["InfoFormStatus"];
+                    MartyrOrVeteranRelative?: boolean;
+                    BirthProvinceCode?: number;
+                    FamilyProvinceCode?: number;
+                    ReportedDisability?: boolean;
+                    UnreportedHealthIssue?: boolean;
+                    BloodType?: components["schemas"]["BloodType"];
+                    Scholarship?: string;
+                    ScoreMin?: number;
+                    NeedsMealScholarship?: boolean;
+                    Conditions?: string[];
+                    HasCounselingFilters?: boolean;
+                    Sort?: string;
+                    Page?: number;
+                    PageSize?: number;
+                    c?: string[];
+                    from?: string;
+                    to?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": components["schemas"]["FileContentResult"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/students/{studentId}/meeting-notes/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    from?: string;
+                    to?: string;
+                };
+                header?: never;
+                path: {
+                    studentId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": components["schemas"]["FileContentResult"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2063,6 +3392,113 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/settings/obis-connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ObisConnectionDto"];
+                        "application/json": components["schemas"]["ObisConnectionDto"];
+                        "text/json": components["schemas"]["ObisConnectionDto"];
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ObisConnectionRequest"];
+                    "text/json": components["schemas"]["ObisConnectionRequest"];
+                    "application/*+json": components["schemas"]["ObisConnectionRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ObisConnectionDto"];
+                        "application/json": components["schemas"]["ObisConnectionDto"];
+                        "text/json": components["schemas"]["ObisConnectionDto"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/obis-connection/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ObisConnectionTestRequest"];
+                    "text/json": components["schemas"]["ObisConnectionTestRequest"];
+                    "application/*+json": components["schemas"]["ObisConnectionTestRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ObisConnectionTestResult"];
+                        "application/json": components["schemas"]["ObisConnectionTestResult"];
+                        "text/json": components["schemas"]["ObisConnectionTestResult"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/student/photo": {
         parameters: {
             query?: never;
@@ -2338,7 +3774,7 @@ export interface paths {
                     CanGraduate?: boolean;
                     IncludeInactive?: boolean;
                     AdvisorId?: number;
-                    FormFilled?: boolean;
+                    FormStatus?: components["schemas"]["InfoFormStatus"];
                     MartyrOrVeteranRelative?: boolean;
                     BirthProvinceCode?: number;
                     FamilyProvinceCode?: number;
@@ -2348,10 +3784,12 @@ export interface paths {
                     Scholarship?: string;
                     ScoreMin?: number;
                     NeedsMealScholarship?: boolean;
+                    Conditions?: string[];
                     HasCounselingFilters?: boolean;
                     Sort?: string;
                     Page?: number;
                     PageSize?: number;
+                    c?: string[];
                 };
                 header?: never;
                 path?: never;
@@ -2397,7 +3835,7 @@ export interface paths {
                     CanGraduate?: boolean;
                     IncludeInactive?: boolean;
                     AdvisorId?: number;
-                    FormFilled?: boolean;
+                    FormStatus?: components["schemas"]["InfoFormStatus"];
                     MartyrOrVeteranRelative?: boolean;
                     BirthProvinceCode?: number;
                     FamilyProvinceCode?: number;
@@ -2407,10 +3845,12 @@ export interface paths {
                     Scholarship?: string;
                     ScoreMin?: number;
                     NeedsMealScholarship?: boolean;
+                    Conditions?: string[];
                     HasCounselingFilters?: boolean;
                     Sort?: string;
                     Page?: number;
                     PageSize?: number;
+                    c?: string[];
                 };
                 header?: never;
                 path?: never;
@@ -2427,6 +3867,43 @@ export interface paths {
                         "text/plain": components["schemas"]["PagedResultOfStudentListItem"];
                         "application/json": components["schemas"]["PagedResultOfStudentListItem"];
                         "text/json": components["schemas"]["PagedResultOfStudentListItem"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/students/filter-fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["StudentFilterCatalogResponse"];
+                        "application/json": components["schemas"]["StudentFilterCatalogResponse"];
+                        "text/json": components["schemas"]["StudentFilterCatalogResponse"];
                     };
                 };
             };
@@ -2558,6 +4035,10 @@ export interface components {
             nextSevenDaysCount: number;
             upcomingAppointments: components["schemas"]["DashboardAppointment"][];
         };
+        AdvisorEmailRequest: {
+            subject: string;
+            body: string;
+        };
         AdvisorListItem: {
             /** Format: int32 */
             id: number;
@@ -2618,6 +4099,7 @@ export interface components {
             timeChanged: boolean;
             meetingType: components["schemas"]["MeetingType"];
             topic: components["schemas"]["MeetingTopic"];
+            topicTitle: null | string;
             description: null | string;
             responseNote: null | string;
             status: components["schemas"]["AppointmentStatus"];
@@ -2657,7 +4139,7 @@ export interface components {
         /** @enum {unknown} */
         AppointmentStatus: "Pending" | "Proposed" | "Approved" | "Rejected" | "Cancelled" | "Completed" | "NoShow";
         /** @enum {unknown} */
-        AppointmentView: "All" | "Pending" | "Proposed" | "Upcoming" | "Outcome" | "Past";
+        AppointmentView: "All" | "Pending" | "Proposed" | "Upcoming" | "Outcome" | "Past" | "OutsideAvailability";
         AssignmentHistory: {
             /** Format: int32 */
             studentId: number;
@@ -2722,15 +4204,35 @@ export interface components {
             refreshTokenExpiresAt: string;
             user: components["schemas"]["UserInfo"];
         };
+        /** @enum {unknown} */
+        AvailabilityExportFormat: "Xlsx" | "Pdf";
+        AvailabilityImpact: {
+            outsideAppointments: components["schemas"]["AppointmentItem"][];
+        };
         AvailabilityRequest: {
             windows: components["schemas"]["AvailabilityWindow"][];
+            academicYear?: null | string;
+            season?: null | components["schemas"]["TermSeason"];
         };
         AvailabilityResponse: {
             /** Format: int32 */
             slotMinutes: number;
             /** Format: int32 */
             bookingHorizonDays: number;
+            academicYear: string;
+            season: components["schemas"]["TermSeason"];
+            termLabel: string;
+            isEditable: boolean;
             windows: components["schemas"]["AvailabilityWindow"][];
+            terms: components["schemas"]["AvailabilityTermOption"][];
+        };
+        AvailabilityTermOption: {
+            academicYear: string;
+            season: components["schemas"]["TermSeason"];
+            label: string;
+            isCurrent: boolean;
+            isEditable: boolean;
+            hasWindows: boolean;
         };
         AvailabilityWindow: {
             dayOfWeek: components["schemas"]["DayOfWeek"];
@@ -2741,6 +4243,29 @@ export interface components {
         };
         /** @enum {unknown} */
         BloodType: "APositive" | "ANegative" | "BPositive" | "BNegative" | "AbPositive" | "AbNegative" | "ZeroPositive" | "ZeroNegative" | null;
+        CategoryStudentOption: {
+            /** Format: int32 */
+            id: number;
+            studentNumber: string;
+            firstName: string;
+            lastName: string;
+            /** Format: int32 */
+            classYear: number;
+        };
+        /** @enum {unknown} */
+        CategorySubmissionStatus: "NotSubmitted" | "Pending" | "Reviewed" | "CorrectionRequested";
+        ConsentHistoryItem: {
+            kind: components["schemas"]["ConsentKind"];
+            label: string;
+            version: string;
+            granted: boolean;
+            /** Format: date-time */
+            occurredAt: string;
+        };
+        /** @enum {unknown} */
+        ConsentKind: "NoticeRead" | "AdvisorAccess" | "SpecialCategoryData" | "Scholarship" | "StaffConfidentiality";
+        /** @enum {unknown} */
+        ConsentStatus: "Given" | "Pending" | "Withdrawn";
         CreateAppointmentRequest: {
             /** Format: date */
             date: string;
@@ -2749,6 +4274,7 @@ export interface components {
             meetingType: components["schemas"]["MeetingType"];
             topic: components["schemas"]["MeetingTopic"];
             description: null | string;
+            topicTitle?: null | string;
         };
         CurrentAssignment: {
             /** Format: int32 */
@@ -2794,6 +4320,7 @@ export interface components {
             startTime: string;
             meetingType: components["schemas"]["MeetingType"];
             topic: components["schemas"]["MeetingTopic"];
+            topicTitle: null | string;
             /** Format: date-time */
             createdAt: string;
         };
@@ -2808,10 +4335,36 @@ export interface components {
             /** Format: date */
             lastMeetingDate: null | string;
             requiresFollowUp: boolean;
+            followUpReason: null | string;
             alerts: components["schemas"]["DashboardAlertGroup"][];
         };
         /** @enum {unknown} */
         DayOfWeek: "Sunday" | "Monday" | "Tuesday" | "Wednesday" | "Thursday" | "Friday" | "Saturday";
+        DepartmentAvailability: {
+            departmentName: string;
+            facultyName: string;
+            academicYear: string;
+            season: components["schemas"]["TermSeason"];
+            termLabel: string;
+            /** Format: int32 */
+            slotMinutes: number;
+            advisors: components["schemas"]["DepartmentAvailabilityAdvisor"][];
+            terms: components["schemas"]["AvailabilityTermOption"][];
+            /** Format: int32 */
+            missingCount?: number;
+        };
+        DepartmentAvailabilityAdvisor: {
+            /** Format: int32 */
+            advisorId: number;
+            title: string;
+            firstName: string;
+            lastName: string;
+            email: string;
+            windows: components["schemas"]["AvailabilityWindow"][];
+            /** Format: int32 */
+            weeklyMinutes: number;
+            fullName?: null | string;
+        };
         DepartmentSettingsDto: {
             /** Format: double */
             gpaThreshold: number;
@@ -2831,6 +4384,63 @@ export interface components {
             settings: components["schemas"]["DepartmentSettingsDto"];
             evaluation: components["schemas"]["AlertEvaluationResult"];
         };
+        DocumentArchiveTerm: {
+            academicYear: string;
+            season: components["schemas"]["TermSeason"];
+            label: string;
+        };
+        DocumentCategoryDetail: {
+            category: components["schemas"]["DocumentCategoryItem"];
+            students: components["schemas"]["DocumentCategoryStudentItem"][];
+        };
+        DocumentCategoryItem: {
+            /** Format: int32 */
+            id: number;
+            name: string;
+            description: null | string;
+            /** Format: date */
+            opensOn: string;
+            /** Format: date */
+            closesOn: string;
+            /** Format: date-time */
+            closedAt: null | string;
+            state: components["schemas"]["DocumentCategoryState"];
+            /** Format: int32 */
+            studentCount: number;
+            /** Format: int32 */
+            submittedCount: number;
+            /** Format: int32 */
+            pendingCount: number;
+            /** Format: int32 */
+            documentCount: number;
+            canEdit: boolean;
+            canClose: boolean;
+            canDelete: boolean;
+        };
+        DocumentCategoryRequest: {
+            name: null | string;
+            description: null | string;
+            /** Format: date */
+            opensOn: string;
+            /** Format: date */
+            closesOn: string;
+            studentIds: null | number[];
+        };
+        /** @enum {unknown} */
+        DocumentCategoryState: "Upcoming" | "Open" | "Closed";
+        DocumentCategoryStudentItem: {
+            /** Format: int32 */
+            studentId: number;
+            studentNumber: string;
+            firstName: string;
+            lastName: string;
+            /** Format: int32 */
+            classYear: number;
+            status: components["schemas"]["CategorySubmissionStatus"];
+            /** Format: date-time */
+            lastUploadedAt: null | string;
+            isActiveAdvisee: boolean;
+        };
         DocumentItem: {
             /** Format: int32 */
             id: number;
@@ -2840,6 +4450,9 @@ export interface components {
             studentFirstName: string;
             studentLastName: string;
             type: components["schemas"]["DocumentType"];
+            /** Format: int32 */
+            documentCategoryId: null | number;
+            categoryName: null | string;
             description: null | string;
             fileName: string;
             contentType: string;
@@ -2861,6 +4474,7 @@ export interface components {
             canReview: boolean;
             canDelete: boolean;
             canReplace: boolean;
+            isArchived: boolean;
         };
         DocumentList: {
             items: components["schemas"]["DocumentItem"][];
@@ -2877,9 +4491,11 @@ export interface components {
             maxPending: number;
         };
         /** @enum {unknown} */
+        DocumentScope: "All" | "Current" | "Archive";
+        /** @enum {unknown} */
         DocumentStatus: "Pending" | "Reviewed" | "CorrectionRequested";
         /** @enum {unknown} */
-        DocumentType: "Internship" | "Petition" | "CourseExemption" | "Other";
+        DocumentType: "Internship" | "Petition" | "CourseExemption" | "Other" | "Category";
         /** @enum {unknown} */
         DocumentView: "All" | "Pending" | "Reviewed";
         /** @enum {unknown} */
@@ -2890,6 +4506,130 @@ export interface components {
         EffectiveAppointmentStatus: "Pending" | "Proposed" | "Approved" | "Rejected" | "Cancelled" | "Completed" | "NoShow" | "Expired" | "AwaitingOutcome";
         /** @enum {unknown} */
         EffectiveDocumentStatus: "Pending" | "Reviewed" | "CorrectionRequested" | "Replaced";
+        /** @enum {unknown} */
+        EmailAddressChoice: "School" | "Personal" | "Both";
+        /** @enum {unknown} */
+        EmailAddressSource: "School" | "Personal" | "Manual";
+        EmailBatchDetail: {
+            batch: components["schemas"]["EmailBatchItem"];
+            body: string;
+            messages: components["schemas"]["EmailMessageItem"][];
+        };
+        EmailBatchItem: {
+            /** Format: int32 */
+            id: number;
+            kind: components["schemas"]["EmailKind"];
+            subject: string;
+            addressChoice: components["schemas"]["EmailAddressChoice"];
+            categoryName: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int32 */
+            studentCount: number;
+            /** Format: int32 */
+            messageCount: number;
+            /** Format: int32 */
+            sentCount: number;
+            /** Format: int32 */
+            pendingCount: number;
+            /** Format: int32 */
+            failedCount: number;
+        };
+        EmailComposeRequest: {
+            studentIds: null | number[];
+            subject: string;
+            body: string;
+            addressChoice: components["schemas"]["EmailAddressChoice"];
+            templateKey?: null | string;
+            manualAddress?: null | string;
+        };
+        /** @enum {unknown} */
+        EmailKind: "Manual" | "DeadlineReminder" | "StudentToAdvisor";
+        EmailMessageItem: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            studentId: number;
+            studentNumber: string;
+            firstName: string;
+            lastName: string;
+            toAddress: string;
+            addressSource: components["schemas"]["EmailAddressSource"];
+            status: components["schemas"]["EmailStatus"];
+            /** Format: int32 */
+            attempts: number;
+            /** Format: date-time */
+            sentAt: null | string;
+        };
+        EmailPlaceholder: {
+            key: string;
+            label: string;
+        };
+        EmailPreview: {
+            /** Format: int32 */
+            studentCount: number;
+            /** Format: int32 */
+            messageCount: number;
+            /** Format: int32 */
+            missingPersonalCount: number;
+            sampleStudentName: string;
+            sampleSubject: string;
+            sampleBody: string;
+        };
+        EmailRecipientAddress: {
+            address: string;
+            source: components["schemas"]["EmailAddressSource"];
+        };
+        EmailRecipientItem: {
+            /** Format: int32 */
+            studentId: number;
+            studentNumber: string;
+            firstName: string;
+            lastName: string;
+            addresses: components["schemas"]["EmailRecipientAddress"][];
+        };
+        EmailRecipientList: {
+            /** Format: int32 */
+            studentCount: number;
+            /** Format: int32 */
+            messageCount: number;
+            /** Format: int32 */
+            missingPersonalCount: number;
+            items: components["schemas"]["EmailRecipientItem"][];
+        };
+        EmailRecipientsRequest: {
+            studentIds: null | number[];
+            addressChoice: components["schemas"]["EmailAddressChoice"];
+            manualAddress?: null | string;
+        };
+        /** @enum {unknown} */
+        EmailStatus: "Pending" | "Sent" | "Failed";
+        EmailStatusInfo: {
+            enabled: boolean;
+            /** Format: int32 */
+            maxRecipients: number;
+            /** Format: int32 */
+            subjectMaxLength: number;
+            /** Format: int32 */
+            bodyMaxLength: number;
+            placeholders: components["schemas"]["EmailPlaceholder"][];
+        };
+        EmailTemplateItem: {
+            key: string;
+            /** Format: int32 */
+            id: null | number;
+            name: string;
+            subject: string;
+            body: string;
+            builtIn: boolean;
+            /** Format: date-time */
+            updatedAt: null | string;
+        };
+        EmailTemplateRequest: {
+            name: string;
+            subject: string;
+            body: string;
+        };
         EntityTagHeaderValue: {
             tag?: components["schemas"]["StringSegment"];
             isWeak?: boolean;
@@ -2915,6 +4655,32 @@ export interface components {
             entityTag?: null | components["schemas"]["EntityTagHeaderValue"];
             enableRangeProcessing?: boolean;
         };
+        FilterFieldInfo: {
+            key: string;
+            label: string;
+            group: string;
+            isObis: boolean;
+            type: components["schemas"]["FilterFieldType"];
+            operators: string[];
+            options: null | components["schemas"]["FilterOption"][];
+            /** Format: double */
+            min: null | number;
+            /** Format: double */
+            max: null | number;
+            /** Format: int32 */
+            decimals: number;
+            unit: null | string;
+        };
+        /** @enum {unknown} */
+        FilterFieldType: "Number" | "Date" | "Boolean" | "Choice";
+        FilterOperatorInfo: {
+            key: string;
+            label: string;
+        };
+        FilterOption: {
+            value: string;
+            label: string;
+        };
         FollowUpInfo: {
             /** Format: int32 */
             meetingNoteId: number;
@@ -2922,9 +4688,23 @@ export interface components {
             meetingDate: string;
             /** Format: date */
             nextMeetingDate: null | string;
+            followUpReason: null | string;
         };
         /** Format: binary */
         IFormFile: string;
+        InfoFormCompletionResult: {
+            /** Format: int32 */
+            percent: number;
+            /** Format: int32 */
+            filled: number;
+            /** Format: int32 */
+            required: number;
+            missing: components["schemas"]["MissingField"][];
+            isComplete?: boolean;
+        };
+        InfoFormDraftRequest: {
+            fields: components["schemas"]["InfoFormFields"];
+        };
         InfoFormFields: {
             nationalId: null | string;
             bloodType: null | components["schemas"]["BloodType"];
@@ -3008,6 +4788,31 @@ export interface components {
             scholarships: components["schemas"]["ScholarshipItem"][];
             /** Format: date-time */
             photoUploadedAt: null | string;
+            status: components["schemas"]["InfoFormStatus"];
+            completion: components["schemas"]["InfoFormCompletionResult"];
+        };
+        /** @enum {unknown} */
+        InfoFormStatus: "NotStarted" | "Draft" | "Submitted";
+        KvkkConsentItem: {
+            key: string;
+            kind: components["schemas"]["ConsentKind"];
+            label: string;
+        };
+        KvkkConsentRequest: {
+            acceptedItems: null | string[];
+        };
+        KvkkDocument: {
+            title: string;
+            content: string;
+        };
+        KvkkDocuments: {
+            version: string;
+            notice: components["schemas"]["KvkkDocument"];
+            explicitConsent: components["schemas"]["KvkkDocument"];
+            staffConfidentiality: components["schemas"]["KvkkDocument"];
+            cookies: components["schemas"]["KvkkDocument"];
+            studentItems: components["schemas"]["KvkkConsentItem"][];
+            staffItems: components["schemas"]["KvkkConsentItem"][];
         };
         KvkkNotice: {
             version: string;
@@ -3033,6 +4838,7 @@ export interface components {
             nextStep: null | string;
             isSharedWithStudent: boolean;
             requiresFollowUp: boolean;
+            followUpReason: null | string;
             /** Format: date */
             nextMeetingDate: null | string;
             advisorName: string;
@@ -3068,11 +4874,39 @@ export interface components {
             /** Format: date */
             nextMeetingDate: null | string;
             discussedAlertIds?: null | number[];
+            followUpReason?: null | string;
         };
         /** @enum {unknown} */
         MeetingTopic: "AcademicStatus" | "CourseSelection" | "Internship" | "Career" | "Personal" | "Other";
         /** @enum {unknown} */
         MeetingType: "InPerson" | "Online" | "Phone";
+        MissingField: {
+            key: string;
+            label: string;
+            /** Format: int32 */
+            step: number;
+        };
+        MyAdvisorEmails: {
+            enabled: boolean;
+            advisorName: null | string;
+            /** Format: int32 */
+            dailyLimit: number;
+            /** Format: int32 */
+            sentLast24Hours: number;
+            /** Format: int32 */
+            subjectMaxLength: number;
+            /** Format: int32 */
+            bodyMaxLength: number;
+            items: components["schemas"]["SentToAdvisorItem"][];
+        };
+        MyConsent: {
+            currentVersion: string;
+            isStudent: boolean;
+            /** Format: date-time */
+            consentedAt: null | string;
+            consentedVersion: null | string;
+            history: components["schemas"]["ConsentHistoryItem"][];
+        };
         NotificationItem: {
             /** Format: int32 */
             id: number;
@@ -3106,7 +4940,62 @@ export interface components {
             pendingDocumentCount: number;
         };
         /** @enum {unknown} */
-        NotificationType: "AppointmentRequested" | "AppointmentApproved" | "AppointmentRejected" | "AppointmentProposed" | "AppointmentProposalAccepted" | "AppointmentCancelled" | "DocumentUploaded" | "DocumentReviewed" | "DocumentCorrectionRequested" | "AdvisorChanged" | "StudentsAssigned" | "AlertsSummary" | "SyncFailed";
+        NotificationType: "AppointmentRequested" | "AppointmentApproved" | "AppointmentRejected" | "AppointmentProposed" | "AppointmentProposalAccepted" | "AppointmentCancelled" | "DocumentUploaded" | "DocumentReviewed" | "DocumentCorrectionRequested" | "DocumentRequested" | "AdvisorChanged" | "StudentsAssigned" | "AlertsSummary" | "SyncFailed";
+        ObisConnectionDto: {
+            baseUrl: string;
+            hasApiKey: boolean;
+            departmentCodes: string[];
+            /** Format: int32 */
+            requestDelayMilliseconds: number;
+            /** Format: int32 */
+            timeoutSeconds: number;
+            origin: string;
+            /** Format: date-time */
+            updatedAt: null | string;
+            updatedByName: null | string;
+            allowedHosts: string[];
+            dataSource: string;
+            devSourceLabel: null | string;
+        };
+        ObisConnectionRequest: {
+            baseUrl: string;
+            apiKey: null | string;
+            removeApiKey: boolean;
+            departmentCodes: string[];
+            /** Format: int32 */
+            requestDelayMilliseconds: number;
+            /** Format: int32 */
+            timeoutSeconds: number;
+        };
+        ObisConnectionTestRequest: {
+            baseUrl: string;
+            apiKey: null | string;
+            /** Format: int32 */
+            timeoutSeconds: number;
+        };
+        ObisConnectionTestResult: {
+            succeeded: boolean;
+            message: string;
+            serviceVersion: null | string;
+            counts: null | {
+                [key: string]: number;
+            };
+            /** Format: int64 */
+            elapsedMilliseconds: number;
+        };
+        ObisSourceOptionResponse: {
+            key: string;
+            label: string;
+            baseUrl: string;
+        };
+        ObisSourceResponse: {
+            current: string;
+            options: components["schemas"]["ObisSourceOptionResponse"][];
+            ready: boolean;
+            /** Format: int32 */
+            students: number;
+            message: null | string;
+        };
         PagedResultOfAdvisorListItem: {
             items: components["schemas"]["AdvisorListItem"][];
             /** Format: int32 */
@@ -3118,6 +5007,24 @@ export interface components {
         };
         PagedResultOfAppointmentItem: {
             items: components["schemas"]["AppointmentItem"][];
+            /** Format: int32 */
+            totalCount: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+        };
+        PagedResultOfEmailBatchItem: {
+            items: components["schemas"]["EmailBatchItem"][];
+            /** Format: int32 */
+            totalCount: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+        };
+        PagedResultOfStudentEmailItem: {
+            items: components["schemas"]["StudentEmailItem"][];
             /** Format: int32 */
             totalCount: number;
             /** Format: int32 */
@@ -3174,6 +5081,7 @@ export interface components {
             nextMeetingDate: string;
             isOverdue: boolean;
             topic: components["schemas"]["MeetingTopic"];
+            followUpReason?: null | string;
         };
         ProblemDetails: {
             type?: null | string;
@@ -3337,6 +5245,21 @@ export interface components {
             max: number;
             detail: string;
         };
+        SelectObisSourceRequest: {
+            source: string;
+        };
+        SentToAdvisorItem: {
+            /** Format: int32 */
+            id: number;
+            subject: string;
+            body: string;
+            advisorName: string;
+            status: components["schemas"]["EmailStatus"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            sentAt: null | string;
+        };
         SharedNoteList: {
             items: components["schemas"]["SharedNoteSummary"][];
             /** Format: int32 */
@@ -3447,6 +5370,7 @@ export interface components {
             startTime: string;
             meetingType: components["schemas"]["MeetingType"];
             topic: components["schemas"]["MeetingTopic"];
+            topicTitle: null | string;
         };
         StudentDetail: {
             /** Format: int32 */
@@ -3484,9 +5408,44 @@ export interface components {
             advisor: null | components["schemas"]["AdvisorSummary"];
             /** Format: date-time */
             obisLastSyncedAt: null | string;
+            consentStatus: components["schemas"]["ConsentStatus"];
+        };
+        StudentDocumentCategory: {
+            /** Format: int32 */
+            id: number;
+            name: string;
+            description: null | string;
+            /** Format: date */
+            opensOn: string;
+            /** Format: date */
+            closesOn: string;
+            state: components["schemas"]["DocumentCategoryState"];
+            status: components["schemas"]["CategorySubmissionStatus"];
+            canUpload: boolean;
+        };
+        StudentEmailItem: {
+            /** Format: int32 */
+            id: number;
+            kind: components["schemas"]["EmailKind"];
+            subject: string;
+            body: string;
+            toAddress: string;
+            addressSource: components["schemas"]["EmailAddressSource"];
+            status: components["schemas"]["EmailStatus"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            sentAt: null | string;
+            advisorName: string;
         };
         /** @enum {unknown} */
         StudentEmployment: "None" | "PartTime" | "FullTimeInsured" | null;
+        StudentFilterCatalogResponse: {
+            fields: components["schemas"]["FilterFieldInfo"][];
+            operators: components["schemas"]["FilterOperatorInfo"][];
+            /** Format: int32 */
+            maxConditions: number;
+        };
         /** @enum {unknown} */
         StudentHousing: "WithFamily" | "KykDormitory" | "PrivateDormitory" | "StudentHouse" | "Other" | null;
         StudentListItem: {
@@ -3511,7 +5470,9 @@ export interface components {
             gpaAtRisk: null | boolean;
             /** Format: int32 */
             graduationEcts: number;
-            formFilled?: null | boolean;
+            formStatus?: null | components["schemas"]["InfoFormStatus"];
+            /** Format: int32 */
+            formPercent?: null | number;
             /** Format: int32 */
             scholarshipScore?: null | number;
             needsMealScholarship?: null | boolean;
@@ -3577,6 +5538,9 @@ export interface components {
             /** Format: int32 */
             departmentId: null | number;
             kvkkConsentRequired: boolean;
+        };
+        WithdrawConsentRequest: {
+            confirm: boolean;
         };
     };
     responses: never;

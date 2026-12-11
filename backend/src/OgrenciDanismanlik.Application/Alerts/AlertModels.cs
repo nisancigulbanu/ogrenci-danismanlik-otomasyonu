@@ -18,7 +18,8 @@ public sealed record StudentAlertItem(
     DateOnly? DiscussedMeetingDate);
 
 /// <summary>Elle takip: öğrencinin en son görüşme notunda takip işareti varsa doludur.</summary>
-public sealed record FollowUpInfo(int MeetingNoteId, DateOnly MeetingDate, DateOnly? NextMeetingDate);
+/// FollowUpReason: takip nedeni (8.1); 8.1'den önce işaretlenmiş notlarda boş.
+public sealed record FollowUpInfo(int MeetingNoteId, DateOnly MeetingDate, DateOnly? NextMeetingDate, string? FollowUpReason);
 
 /// <summary>Öğrencinin kapanmamış uyarıları (açık önce, sonra en yeni) ve elle takip bilgisi.</summary>
 public sealed record StudentAlerts(IReadOnlyList<StudentAlertItem> Items, FollowUpInfo? FollowUp, decimal GpaThreshold);

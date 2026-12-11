@@ -16,7 +16,7 @@ public class ObisOptions
     /// <summary>Sistemde tanımlı bölümler: verisi OBİS'ten çekilecek 6 haneli bölüm kodları (ör. 331100).</summary>
     public List<string> DepartmentCodes { get; set; } = [];
 
-    /// <summary>Bölüm başkanları: birim kodu → personel sicili (Http kaynağında servis başkanı vermez).</summary>
+    /// <summary>Bölüm başkanını elle belirleme: birim kodu → başkanın e-postası (ya da "@" öncesi). Boşsa başkan servisin "ayarlar" ucundan gelir.</summary>
     public Dictionary<string, string> DepartmentHeads { get; set; } = [];
 
     /// <summary>Danışman ve bölüm başkanı e-posta alan adı (ör. selcuk.edu.tr). Boşsa alan adı denetlenmez.</summary>
@@ -26,6 +26,12 @@ public class ObisOptions
     public string? StudentEmailDomain { get; set; }
 
     public HttpSourceOptions Http { get; set; } = new();
+
+    /// <summary>
+    /// Panelden (OBİS bağlantısı) girilebilecek servis sunucuları, ör. tf.selcuk.edu.tr. Giriş şifreleri OBİS adresine
+    /// gönderildiği için panelden yalnızca bu sunuculara geçilebilir; yeni sunucu kod değişmeden bu listeye eklenir.
+    /// </summary>
+    public List<string> AllowedHosts { get; set; } = [];
 
     /// <summary>Uygulama açılırken öğrenci tablosu boşsa senkronizasyonu bir kez çalıştırır (geliştirme ortamı için).</summary>
     public bool SyncOnStartup { get; set; }

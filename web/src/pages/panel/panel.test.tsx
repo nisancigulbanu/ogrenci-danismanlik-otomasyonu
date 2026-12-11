@@ -24,6 +24,7 @@ function student(overrides: Partial<DashboardStudent>): DashboardStudent {
     classYear: 3,
     lastMeetingDate: '2026-10-14',
     requiresFollowUp: false,
+    followUpReason: null,
     alerts: [],
     ...overrides,
   }
@@ -42,6 +43,7 @@ function appointment(overrides: Partial<DashboardAppointment>): DashboardAppoint
     startTime: '13:00:00',
     meetingType: 'InPerson',
     topic: 'CourseSelection',
+    topicTitle: null,
     createdAt: '2026-11-18T09:00:00Z',
     ...overrides,
   }
@@ -78,11 +80,11 @@ const dashboard: AdvisorDashboard = {
       lastName: 'Şahin',
       alerts: [{ type: 'LowGpa', count: 1, undiscussedCount: 0, gpa: 1.96 }],
     }),
-    student({ id: 4, firstName: 'Ece', lastName: 'Kurt', requiresFollowUp: true }),
+    student({ id: 4, firstName: 'Ece', lastName: 'Kurt', requiresFollowUp: true, followUpReason: 'Uyum sorunları izlenecek.' }),
   ],
   plannedCount: 6,
   plannedMeetings: [
-    { studentId: 4, studentNumber: '230201004', firstName: 'Ece', lastName: 'Kurt', nextMeetingDate: '2026-11-17', isOverdue: true, topic: 'AcademicStatus' },
+    { studentId: 4, studentNumber: '230201004', firstName: 'Ece', lastName: 'Kurt', nextMeetingDate: '2026-11-17', isOverdue: true, topic: 'AcademicStatus', followUpReason: 'Uyum sorunları izlenecek.' },
     { studentId: 5, studentNumber: '230201005', firstName: 'Can', lastName: 'Öztürk', nextMeetingDate: '2026-11-23', isOverdue: false, topic: 'Internship' },
   ],
   pendingRequestCount: 3,
@@ -140,6 +142,10 @@ describe('danışman paneli', () => {
     expect(within(rows[1]!).getByText('GANO 1.72')).toBeInTheDocument()
     expect(within(rows[2]!).getByText('GANO 1.96 · görüşüldü')).toBeInTheDocument()
     expect(within(rows[3]!).getByText('Takip')).toBeInTheDocument()
+    // 8.1: takip nedeni; 8.1'den önceki takip işaretlerinde "Belirtilmemiş"
+    expect(rows[3]).toHaveTextContent('Takip nedeni: Uyum sorunları izlenecek.')
+    expect(rows[0]).toHaveTextContent('Takip nedeni: Belirtilmemiş')
+    expect(rows[1]).not.toHaveTextContent('Takip nedeni')
 
     expect(within(card).getByRole('link', { name: 'Tümünü gör (7)' })).toHaveAttribute('href', '/ogrencilerim?durum=dikkat')
   })
@@ -153,6 +159,7 @@ describe('danışman paneli', () => {
     const rows = within(card).getAllByRole('listitem')
     expect(rows[0]).toHaveTextContent('Ece Kurt')
     expect(rows[0]).toHaveTextContent('17 Kas 2026 · Akademik durum')
+    expect(within(rows[0]!).getByTitle('Takip nedeni: Uyum sorunları izlenecek.')).toBeInTheDocument()
     expect(within(rows[0]!).getByText('Gecikti')).toBeInTheDocument()
     expect(within(rows[1]!).queryByText('Gecikti')).not.toBeInTheDocument()
     expect(rows[1]).toHaveTextContent('PZT')

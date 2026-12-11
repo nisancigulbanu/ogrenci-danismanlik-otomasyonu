@@ -8,7 +8,7 @@ using OgrenciDanismanlik.Infrastructure.Persistence;
 namespace OgrenciDanismanlik.Infrastructure.Identity;
 
 /// <summary>
-/// YALNIZCA GELİŞTİRME İÇİN: demo danışmana (ayse.kaya) haftalık müsaitlik ve birkaç SAHTE randevu ekler.
+/// YALNIZCA GELİŞTİRME İÇİN: demo danışmana (ayse.kaya) bu ve sonraki dönem için haftalık müsaitlik ve birkaç SAHTE randevu ekler.
 /// Tablolar boşsa çalışır; tarihler bugüne göre hesaplanır ki panelde her zaman bekleyen talep ve yaklaşan randevu görünsün.
 /// </summary>
 internal static class DemoAppointmentSeeder
@@ -39,10 +39,15 @@ internal static class DemoAppointmentSeeder
             return 0;
         }
 
-        db.AdvisorAvailabilities.AddRange(Windows.Select(w => new AdvisorAvailability
-        {
-            AdvisorId = advisor.Id, DayOfWeek = w.DayOfWeek, StartTime = w.StartTime, EndTime = w.EndTime
-        }));
+        // Döneme göre müsaitlik (8.5): aynı program bu döneme ve bir sonraki döneme yazılır; demo randevuları dönem
+        // sınırına denk gelse de müsait saatlerin içinde kalır
+        var current = await AvailabilityService.CurrentTermAsync(db, clock, CancellationToken.None);
+        db.AdvisorAvailabilities.AddRange(new[] { current, AvailabilityTermRules.Next(current) }.SelectMany(term =>
+            Windows.Select(w => new AdvisorAvailability
+            {
+                AdvisorId = advisor.Id, AcademicYear = term.AcademicYear, Season = term.Season,
+                DayOfWeek = w.DayOfWeek, StartTime = w.StartTime, EndTime = w.EndTime
+            })));
 
         // Danışmanın aktif öğrencilerinden: önce Mehmet Yılmaz, sonra numara sırasıyla
         var studentIds = await db.AdvisorAssignments
@@ -69,7 +74,7 @@ internal static class DemoAppointmentSeeder
             .ToList();
 
         Appointment New(int studentId, SlotTime slot, AppointmentStatus status, MeetingType type, MeetingTopic topic,
-            string? description, int createdDaysAgo) => new()
+            string? description, int createdDaysAgo, string? topicTitle = null) => new()
         {
             StudentId = studentId,
             AdvisorId = advisor.Id,
@@ -80,6 +85,7 @@ internal static class DemoAppointmentSeeder
             RequestedStartTime = slot.StartTime,
             MeetingType = type,
             Topic = topic,
+            TopicTitle = topic == MeetingTopic.Other ? topicTitle : null,
             Description = description,
             Status = status,
             CreatedAt = nowUtc.AddDays(-createdDaysAgo),
@@ -101,7 +107,8 @@ internal static class DemoAppointmentSeeder
             // Onaylı, yaklaşan randevular
             New(mehmet, future[2], AppointmentStatus.Approved, MeetingType.InPerson, MeetingTopic.AcademicStatus,
                 "Hazırladığım haftalık çalışma planını göstermek istiyorum.", createdDaysAgo: 3),
-            New(fourth, future[6], AppointmentStatus.Approved, MeetingType.Online, MeetingTopic.Career, null, createdDaysAgo: 4),
+            New(fourth, future[6], AppointmentStatus.Approved, MeetingType.Online, MeetingTopic.Other, null, createdDaysAgo: 4,
+                topicTitle: "Çift anadal başvurusu"),
 
             // Sonuç bekleyen (saati geçmiş onaylı) ve tamamlanmış randevular
             New(fifth, Past(daysAgo: 1, hour: 10), AppointmentStatus.Approved, MeetingType.InPerson, MeetingTopic.AcademicStatus,

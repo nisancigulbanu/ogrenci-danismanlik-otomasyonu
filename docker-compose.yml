@@ -19,5 +19,15 @@ services:
       start_period: 20s
     restart: unless-stopped
 
+  # Geliştirmede giden mailleri yakalar (8.7): mailler kimseye gitmez, http://localhost:8025 adresinde görünür.
+  # API, Development ayarında SMTP olarak localhost:1025'i kullanır.
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: ogrenci-danismanlik-mailpit
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+    restart: unless-stopped
+
 volumes:
   mssql-data:

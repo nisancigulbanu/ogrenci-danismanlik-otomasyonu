@@ -194,3 +194,7 @@
     padding-right: 16px;
   }
 }
+
+a.logoutButton {
+  text-decoration: none;
+}

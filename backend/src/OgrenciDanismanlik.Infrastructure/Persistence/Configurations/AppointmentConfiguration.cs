@@ -13,6 +13,7 @@ public class AppointmentConfiguration : IEntityTypeConfiguration<Appointment>
     public void Configure(EntityTypeBuilder<Appointment> builder)
     {
         builder.Property(a => a.Description).HasMaxLength(AppointmentRules.DescriptionMaxLength);
+        builder.Property(a => a.TopicTitle).HasMaxLength(AppointmentRules.TopicTitleMaxLength);
         builder.Property(a => a.ResponseNote).HasMaxLength(AppointmentRules.ResponseNoteMaxLength);
         builder.Property(a => a.CancelledByRole).HasMaxLength(20);
         builder.Property(a => a.RowVersion).IsRowVersion();
@@ -41,6 +42,12 @@ public class AppointmentConfiguration : IEntityTypeConfiguration<Appointment>
             .HasForeignKey(a => a.AdvisorId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        builder.ToTable(t => t.HasCheckConstraint("CK_Appointments_Times", "[EndTime] > [StartTime]"));
+        builder.ToTable(t =>
+        {
+            t.HasCheckConstraint("CK_Appointments_Times", "[EndTime] > [StartTime]");
+            // Başlık yalnızca "Diğer" konusunda tutulur (8.1). 8.1'den önceki "Diğer" kayıtlarında boş olabildiği için
+            // zorunluluk veritabanında değil, uygulamada denetlenir.
+            t.HasCheckConstraint("CK_Appointments_TopicTitle", "[TopicTitle] IS NULL OR [Topic] = 'Other'");
+        });
     }
 }

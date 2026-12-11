@@ -49,7 +49,7 @@ describe('ana sayfa', () => {
   })
 
   it('accepts a proposed time from the home screen and reloads the dashboard', async () => {
-    const proposal = { id: 9, date: '2026-11-26', startTime: '10:00:00', meetingType: 'Online' as const, topic: 'Career' as const }
+    const proposal = { id: 9, date: '2026-11-26', startTime: '10:00:00', meetingType: 'Online' as const, topic: 'Career' as const, topicTitle: null }
     const { calls } = await openAs('/ogrenci', {
       'GET /api/student/dashboard': () => ok(dashboard({ proposals: [proposal], proposedCount: 1 })),
       'POST /api/appointments/9/accept': () => ok(appointment({ id: 9, status: 'Approved', effectiveStatus: 'Approved' })),
@@ -199,9 +199,34 @@ describe('randevular', () => {
       startTime: '14:00:00',
       meetingType: 'Online',
       topic: 'Internship',
+      topicTitle: null,
       description: null,
     })
     expect(await screen.findByText('Talebiniz danışmanınıza iletildi. Yanıtlanınca bildirim alırsınız.')).toBeTruthy()
+  })
+
+  it('asks for a required title when the topic is "Diğer" (8.1)', async () => {
+    const { calls } = await openAs('/ogrenci/randevular/yeni', {
+      'GET /api/appointment-slots': () => ok(slots()),
+      'POST /api/appointments': () => ok(appointment()),
+      'GET /api/appointments': () => ok(page([appointment()])),
+    })
+
+    await fireEvent.press(await screen.findByRole('tab', { name: 'Çarşamba 25 Kasım, 1 müsait saat' }))
+    await fireEvent.press(screen.getByRole('button', { name: '14:00, müsait' }))
+    expect(screen.queryByLabelText('Konu başlığı')).toBeNull()
+    await fireEvent.press(screen.getByRole('radio', { name: 'Diğer' }))
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Talebi gönder' }))
+    expect(screen.getByText('Konu başlığını yazın.')).toBeTruthy()
+    expect(count(calls, 'POST /api/appointments')).toBe(0)
+
+    await fireEvent.changeText(screen.getByLabelText('Konu başlığı'), '  Çift anadal başvurusu ')
+    expect(screen.queryByText('Konu başlığını yazın.')).toBeNull()
+    await fireEvent.press(screen.getByRole('button', { name: 'Talebi gönder' }))
+
+    await waitFor(() => expect(count(calls, 'POST /api/appointments')).toBe(1))
+    expect(calls.find((c) => c.key === 'POST /api/appointments')?.body).toMatchObject({ topic: 'Other', topicTitle: 'Çift anadal başvurusu' })
   })
 
   it('blocks new requests at the open-request limit', async () => {
@@ -301,7 +326,7 @@ describe('belgeler', () => {
     expect(await screen.findByText('sozlesme.pdf')).toBeTruthy()
     await fireEvent.press(screen.getByRole('radio', { name: 'Diğer' }))
     await fireEvent.press(screen.getByRole('button', { name: 'Danışmana gönder' }))
-    expect(screen.getByText('"Diğer" türü için belgenin ne olduğunu yazın.')).toBeTruthy()
+    expect(screen.getByText('"Diğer" için belgenin ne olduğunu yazın.')).toBeTruthy()
     expect(uploads).toHaveLength(0)
 
     await fireEvent.changeText(screen.getByLabelText('Açıklama'), 'Staj sözleşmesi')
@@ -317,7 +342,7 @@ describe('belgeler', () => {
     expect(count(calls, 'GET /api/documents')).toBeGreaterThan(0)
   })
 
-  it('sends a corrected version linked to the original, with the type locked', async () => {
+  it('sends a corrected version linked to the original, with the document locked', async () => {
     const uploads = mockUpload(() => ({ status: 201, body: documentItem({ id: 9 }) }))
     await openAs('/ogrenci/belgeler', {
       'GET /api/documents': () =>
@@ -339,8 +364,10 @@ describe('belgeler', () => {
 
     await fireEvent.press(await screen.findByRole('button', { name: 'Düzeltilmiş sürümü yükle: dilekce.pdf' }))
     expect(await screen.findByText('"dilekce.pdf" belgesinin düzeltilmiş sürümünü gönderiyorsunuz. Danışman notu: İmza eksik.')).toBeTruthy()
+    // Belge kilitli: yalnızca düzeltilen belge görünür, kategori listesi istenmez
     expect(screen.getByRole('radio', { name: 'Dilekçe' })).toBeSelected()
-    expect(screen.getByRole('radio', { name: 'Staj belgesi' })).toBeDisabled()
+    expect(screen.getByRole('radio', { name: 'Dilekçe' })).toBeDisabled()
+    expect(screen.queryByRole('radio', { name: 'Diğer' })).toBeNull()
 
     pickFile('dilekce-imzali.pdf', 3000)
     await fireEvent.press(screen.getByRole('button', { name: 'Dosya seç' }))
@@ -348,6 +375,54 @@ describe('belgeler', () => {
 
     await waitFor(() => expect(uploads).toHaveLength(1))
     expect(formFields(uploads[0].body)).toMatchObject({ type: 'Petition', replacesDocumentId: '6' })
+  })
+})
+
+describe('istenen belgeler (8.6)', () => {
+  const pick = DocumentPicker.getDocumentAsync as jest.Mock
+  const category = {
+    id: 12,
+    name: 'Staj defteri',
+    description: 'Kurum onay sayfasıyla',
+    opensOn: '2026-11-01',
+    closesOn: '2026-12-31',
+    state: 'Open' as const,
+    status: 'NotSubmitted' as const,
+    canUpload: true,
+  }
+
+  it('lists requested documents and uploads to the chosen category', async () => {
+    const uploads = mockUpload(() => ({ status: 201, body: documentItem({ id: 8 }) }))
+    const { app, calls } = await openAs('/ogrenci/belgeler', {
+      'GET /api/documents': () => ok(documentList([])),
+      'GET /api/student/document-categories': () =>
+        ok([
+          category,
+          { ...category, id: 14, name: 'Transkript', description: null, opensOn: '2027-01-05', closesOn: '2027-01-20', state: 'Upcoming', canUpload: false },
+        ]),
+    })
+
+    expect(await screen.findByText('Danışmanınızın istediği belgeler')).toBeTruthy()
+    expect(screen.getByText('Son gün: 31 Ara 2026 · Kurum onay sayfasıyla')).toBeTruthy()
+    expect(screen.getAllByText('Yüklemedi')).toHaveLength(2)
+    expect(screen.getByText('Yükleme 5 Oca 2027 tarihinde açılacak · son gün 20 Oca 2027')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Transkript belgesini yükle' })).toBeNull()
+    // Mobilde liste bu dönemin belgeleridir (arşiv web'de)
+    expect(calls.find((c) => c.key === 'GET /api/documents')?.search).toContain('scope=Current')
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Staj defteri belgesini yükle' }))
+    await waitFor(() => expect(app.getPathname()).toBe('/ogrenci/belgeler/yukle'))
+    expect(await screen.findByRole('radio', { name: 'Staj defteri (son gün 31 Ara 2026)' })).toBeSelected()
+    expect(screen.queryByRole('radio', { name: /Transkript/ })).toBeNull()
+
+    pick.mockResolvedValueOnce({ canceled: false, assets: [{ uri: 'file:///cache/defter.pdf', name: 'defter.pdf', size: 2000, mimeType: 'application/pdf' }] })
+    await fireEvent.press(screen.getByRole('button', { name: 'Dosya seç' }))
+    await screen.findByText('defter.pdf')
+    // Kategoride açıklama isteğe bağlı
+    await fireEvent.press(screen.getByRole('button', { name: 'Danışmana gönder' }))
+
+    await waitFor(() => expect(uploads).toHaveLength(1))
+    expect(formFields(uploads[0].body)).toMatchObject({ type: 'Other', categoryId: '12' })
   })
 })
 
@@ -400,5 +475,55 @@ describe('bildirimler', () => {
     expect(await screen.findByText('9+')).toBeTruthy()
     const tab = screen.getByLabelText('Bildirimler, 9+ okunmamış')
     expect(within(tab).getByText('Bildirimler')).toBeTruthy()
+  })
+})
+
+describe('danışmana mail (8.8)', () => {
+  const info = {
+    enabled: true,
+    advisorName: 'Dr. Öğr. Üyesi Ayşe Kaya',
+    dailyLimit: 5,
+    sentLast24Hours: 1,
+    subjectMaxLength: 150,
+    bodyMaxLength: 5000,
+    items: [
+      {
+        id: 9, subject: 'Ders kaydı', body: 'Hocam merhaba', advisorName: 'Dr. Öğr. Üyesi Ayşe Kaya', status: 'Sent' as const,
+        createdAt: '2026-11-20T09:00:00Z', sentAt: '2026-11-20T09:00:10Z',
+      },
+    ],
+  }
+
+  it('opens from the home screen, checks the fields and sends to the advisor', async () => {
+    const { app, calls } = await openAs('/ogrenci', {
+      'GET /api/emails/to-advisor': () => ok(info),
+      'POST /api/emails/to-advisor': () => ({ status: 201, body: { ...info.items[0], id: 10, status: 'Pending' } }),
+    })
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Mail yaz' }))
+    await waitFor(() => expect(app.getPathname()).toBe('/ogrenci/danismana-mail'))
+    expect(await screen.findByText('Alıcı: Dr. Öğr. Üyesi Ayşe Kaya')).toBeTruthy()
+    expect(screen.getByText('Ders kaydı')).toBeTruthy()
+    expect(screen.getByText(/kalan: 4/)).toBeTruthy()
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Gönder' }))
+    expect(screen.getByText('Mailin konusunu yazın.')).toBeTruthy()
+    expect(count(calls, 'POST /api/emails/to-advisor')).toBe(0)
+
+    await fireEvent.changeText(screen.getByLabelText('Konu'), 'Staj')
+    await fireEvent.changeText(screen.getByLabelText('Metin'), 'Görüşebilir miyiz?')
+    await fireEvent.press(screen.getByRole('button', { name: 'Gönder' }))
+
+    expect(await screen.findByText(/Mailiniz sıraya alındı/)).toBeTruthy()
+    expect(calls.filter((c) => c.key === 'POST /api/emails/to-advisor').map((c) => c.body)).toEqual([
+      { subject: 'Staj', body: 'Görüşebilir miyiz?' },
+    ])
+  })
+
+  it('keeps sending disabled when the daily limit is reached', async () => {
+    await openAs('/ogrenci/danismana-mail', { 'GET /api/emails/to-advisor': () => ok({ ...info, sentLast24Hours: 5 }) })
+
+    expect(await screen.findByText(/24 saat içinde en fazla 5 mail/)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Gönder' })).toBeDisabled()
   })
 })

@@ -113,6 +113,8 @@ public class AdvisorDashboardApiTests(TestDatabaseFixture fixture) : IAsyncLifet
         var ece = dashboard.AttentionStudents[4];
         Assert.Empty(ece.Alerts);
         Assert.True(ece.RequiresFollowUp);
+        Assert.Equal($"Takip nedeni {_seed.Ece.StudentNumber}", ece.FollowUpReason);   // 8.1: panelde takip nedeni
+        Assert.Null(dashboard.AttentionStudents[0].FollowUpReason);                     // takip işareti olmayan öğrenci
     }
 
     [Fact]
@@ -245,6 +247,7 @@ public class AdvisorDashboardApiTests(TestDatabaseFixture fixture) : IAsyncLifet
         StudentId = student.Id, AdvisorId = advisor.Id, AuthorTitle = advisor.Title,
         AuthorFullName = $"{advisor.FirstName} {advisor.LastName}", MeetingDate = date, MeetingType = MeetingType.InPerson,
         Topic = MeetingTopic.AcademicStatus, Summary = $"Not {date}", RequiresFollowUp = followUp is not null,
+        FollowUpReason = followUp is not null ? $"Takip nedeni {student.StudentNumber}" : null,
         NextMeetingDate = followUp, CreatedAt = DateTime.UtcNow
     };
 }

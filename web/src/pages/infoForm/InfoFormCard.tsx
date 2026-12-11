@@ -19,6 +19,7 @@ import {
 } from '../../lib/infoForm'
 import { errorText } from '../appointments/useAppointmentMutation'
 import styles from './InfoForm.module.css'
+import { FormProgressBar, FormStatusBadge, MissingList } from './FormProgress'
 import { InfoFormPdfButton } from './InfoFormPdfButton'
 import { StudentPhotoView } from './PhotoCard'
 import { ScholarshipList } from './ScholarshipsEditor'
@@ -26,7 +27,9 @@ import { ScholarshipList } from './ScholarshipsEditor'
 /**
  * Öğrenci detayında bilgi formu, salt okunur. Danışman kendi aktif öğrencisi için, bölüm başkanı bölümündeki
  * her öğrenci için görür (yetki sunucuda; her görüntüleme kayda geçer). Bölümler kapalı başlar: sağlık gibi özel
- * nitelikli bilgiler ekranda ancak açıkça istenince görünür. Form doldurulmuşsa fakülte formu düzeninde PDF indirilebilir (6.1).
+ * nitelikli bilgiler ekranda ancak açıkça istenince görünür. Form gönderilmişse fakülte formu düzeninde PDF indirilebilir (6.1).
+ * 8.2: kartın başında durum (gönderildi / taslak / açılmadı), doluluk ve eksik zorunlu alanlar; taslağın değerleri
+ * "öğrenci henüz göndermedi" uyarısıyla salt okunur görünür (PDF ve burs puanı yalnızca gönderilmiş formdan).
  */
 export function InfoFormCard({ studentId, studentNumber }: { studentId: number; studentNumber: string }) {
   const query = useQuery({ queryKey: ['info-form', studentId], queryFn: () => infoFormsApi.getForStudent(studentId) })
@@ -34,7 +37,7 @@ export function InfoFormCard({ studentId, studentNumber }: { studentId: number; 
     <Card
       title="Bilgi formu"
       actions={
-        query.data?.fields ? (
+        query.data?.status === 'Submitted' ? (
           <InfoFormPdfButton load={() => infoFormsApi.pdfForStudent(studentId)} fileName={`ogrenci-bilgi-formu-${studentNumber}.pdf`} />
         ) : null
       }
@@ -95,6 +98,7 @@ function ParentItems({ parent }: { parent: ParentInfo | null | undefined }) {
 
 /** "Anne, kardeş (açıklama)" */
 function disabledMembers(f: NonNullable<InfoFormResponse['fields']>): string {
+  if (f.hasDisabledFamilyMember === null) return '—'
   if (!f.hasDisabledFamilyMember) return 'Yok'
   const who = [
     f.disabledFamilyMemberIsMother && 'Anne',
@@ -104,13 +108,39 @@ function disabledMembers(f: NonNullable<InfoFormResponse['fields']>): string {
   return who.join(', ')
 }
 
+/** Formun durumu, doluluğu ve eksik zorunlu alanları (danışman ve bölüm başkanı için). */
+function FormProgressSummary({ form }: { form: InfoFormResponse }) {
+  return (
+    <div className={styles.view}>
+      <div className={styles.progressHeader}>
+        <FormStatusBadge status={form.status} percent={form.completion.percent} />
+        <FormProgressBar percent={form.completion.percent} />
+      </div>
+      {form.completion.missing.length > 0 ? (
+        <details className={styles.section}>
+          <summary>Eksik zorunlu alanlar ({form.completion.missing.length})</summary>
+          <MissingList missing={form.completion.missing} />
+        </details>
+      ) : null}
+    </div>
+  )
+}
+
+/** Evet/hayır sorusunun gösterimi: cevaplanmamışsa (taslak) "—". */
+function answer(value: boolean | null | undefined, yes: string, no = 'Yok'): string | null {
+  return value === true ? yes : value === false ? no : null
+}
+
+const count = (value: number | null | undefined) => (value === null || value === undefined ? '—' : String(value))
+
 export function InfoFormView({ form }: { form: InfoFormResponse }) {
   const f = form.fields
   if (!f) {
     return (
       <div className={styles.view}>
         {form.photoUploadedAt ? <StudentPhotoView studentId={form.studentId} uploadedAt={form.photoUploadedAt} name="Öğrencinin" /> : null}
-        <p className={styles.empty}>Öğrenci formu henüz doldurmadı.</p>
+        <FormProgressSummary form={form} />
+        <p className={styles.empty}>Öğrenci formu henüz açmadı.</p>
       </div>
     )
   }
@@ -124,9 +154,13 @@ export function InfoFormView({ form }: { form: InfoFormResponse }) {
   return (
     <div className={styles.view}>
       <StudentPhotoView studentId={form.studentId} uploadedAt={form.photoUploadedAt} name="Öğrencinin" />
+      <FormProgressSummary form={form} />
+      {form.status === 'Draft' ? (
+        <Alert variant="info">Taslak — öğrenci henüz göndermedi. Değerler değişebilir; burs puanı ve PDF gönderildikten sonra oluşur.</Alert>
+      ) : null}
       <p className={styles.meta}>
-        İlk gönderim {formatDateTimeWithYear(form.submittedAt!)}
-        {form.updatedAt ? ` · son güncelleme ${formatDateTimeWithYear(form.updatedAt)}` : ''}
+        {form.submittedAt ? `İlk gönderim ${formatDateTimeWithYear(form.submittedAt)}` : 'Taslak'}
+        {form.updatedAt ? ` · son ${form.submittedAt ? 'güncelleme' : 'kayıt'} ${formatDateTimeWithYear(form.updatedAt)}` : ''}
       </p>
       {priority.length > 0 ? (
         <ul className={styles.badges} aria-label="Öncelikli gruplar">
@@ -158,9 +192,12 @@ export function InfoFormView({ form }: { form: InfoFormResponse }) {
 
       <Section title="Sağlık ve özel durumlar">
         <Item label="Engel durumu">
-          {f.hasReportedDisability ? `%${f.disabilityPercentage}${f.disabilityDescription ? ` ${f.disabilityDescription}` : ''}` : 'Yok'}
+          {answer(
+            f.hasReportedDisability,
+            `%${f.disabilityPercentage ?? '—'}${f.disabilityDescription ? ` ${f.disabilityDescription}` : ''}`,
+          )}
         </Item>
-        <Item label="Kronik hastalık">{f.hasChronicCondition ? `Var: ${f.chronicConditionDescription ?? ''}` : 'Yok'}</Item>
+        <Item label="Kronik hastalık">{answer(f.hasChronicCondition, `Var: ${f.chronicConditionDescription ?? ''}`)}</Item>
         <Item label="Şehit veya gazi çocuğu">{yesNo(f.isMartyrOrVeteranRelative)}</Item>
         <Item label="Yetiştirme yurdunda kaldı">{yesNo(f.grewUpInStateCare)}</Item>
       </Section>
@@ -183,8 +220,9 @@ export function InfoFormView({ form }: { form: InfoFormResponse }) {
             .join(', ') || 'Hiçbiri'}
         </Item>
         <Item label="Kardeşler" wide>
-          {`Toplam ${f.siblingCount} · okul öncesi/ilköğretim/ortaokul ${f.siblingsInPrimarySchool}, lise ${f.siblingsInHighSchool}, ` +
-            `üniversite kent içi ${f.siblingsInUniversityInCity}, kent dışı ${f.siblingsInUniversityOutOfCity}`}
+          {`Toplam ${count(f.siblingCount)} · okul öncesi/ilköğretim/ortaokul ${count(f.siblingsInPrimarySchool)}, ` +
+            `lise ${count(f.siblingsInHighSchool)}, üniversite kent içi ${count(f.siblingsInUniversityInCity)}, ` +
+            `kent dışı ${count(f.siblingsInUniversityOutOfCity)}`}
         </Item>
       </Section>
 
@@ -196,8 +234,8 @@ export function InfoFormView({ form }: { form: InfoFormResponse }) {
         </Item>
         {f.employment && f.employment !== 'None' ? <Item label="Aylık geliri">{formatAmount(f.studentMonthlyIncome)}</Item> : null}
         <Item label="Hanedeki kişi sayısı">{f.householdSize}</Item>
-        <Item label="Gayrimenkul / araç">{`${f.realEstateCount ?? 0} gayrimenkul, ${f.vehicleCount ?? 0} araç`}</Item>
-        <Item label="Raporsuz sağlık sorunu">{f.hasUnreportedHealthIssue ? `Var: ${f.unreportedHealthIssueDescription ?? ''}` : 'Yok'}</Item>
+        <Item label="Gayrimenkul / araç">{`${count(f.realEstateCount)} gayrimenkul, ${count(f.vehicleCount)} araç`}</Item>
+        <Item label="Raporsuz sağlık sorunu">{answer(f.hasUnreportedHealthIssue, `Var: ${f.unreportedHealthIssueDescription ?? ''}`)}</Item>
         <Item label="Milli sporcu">{yesNo(f.isNationalAthlete)}</Item>
         <Item label="Afetzede (son 1 yıl)">{yesNo(f.isDisasterVictim)}</Item>
       </Section>

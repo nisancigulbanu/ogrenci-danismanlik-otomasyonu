@@ -101,3 +101,9 @@
     align-items: flex-start;
   }
 }
+
+.consent {
+  margin-top: 8px;
+  font-size: var(--font-size-sm);
+  color: var(--text-muted);
+}

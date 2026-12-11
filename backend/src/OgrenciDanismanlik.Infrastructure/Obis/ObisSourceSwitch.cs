@@ -45,8 +45,8 @@ public class ObisSourceOption
     public int? RequestDelayMilliseconds { get; set; }
 
     /// <summary>
-    /// Bölüm başkanları: birim kodu → personel sicili. Servis başkanı vermediği için buradan tanımlanır; sicil o birimin
-    /// personel listesinde olmalıdır. Boşsa Obis:DepartmentHeads.
+    /// Bölüm başkanını elle belirleme: birim kodu → başkanın e-postası (ya da "@" öncesi); o bölümün danışmanlarından biri
+    /// olmalıdır. Boşsa Obis:DepartmentHeads, o da boşsa servisin "ayarlar" ucundaki başkan.
     /// </summary>
     public Dictionary<string, string> DepartmentHeads { get; set; } = [];
 }

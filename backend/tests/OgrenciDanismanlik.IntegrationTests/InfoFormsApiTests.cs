@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using OgrenciDanismanlik.Application.Auditing;
 using OgrenciDanismanlik.Application.InfoForms;
+using OgrenciDanismanlik.Application.Scholarships;
 using OgrenciDanismanlik.Domain;
 using OgrenciDanismanlik.Domain.Entities;
 using OgrenciDanismanlik.Domain.Enums;
@@ -18,6 +19,7 @@ namespace OgrenciDanismanlik.IntegrationTests;
 public class InfoFormsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
 {
     private const string MyFormUrl = "/api/student/info-form";
+    private const string SubmitUrl = "/api/student/info-form/submit";
     private const string SecretText = "GİZLİ-SAĞLIK-BİLGİSİ";
     private Seed _seed = null!;
 
@@ -47,7 +49,7 @@ public class InfoFormsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
     {
         var client = await TestUsers.ClientForAsync(fixture.Factory, "mehmet");
 
-        var response = await client.PutAsJsonAsync(MyFormUrl, new InfoFormRequest(ValidFields() with
+        var response = await client.PostAsJsonAsync(SubmitUrl, new InfoFormRequest(ValidFields() with
         {
             HighSchool = "  Konya Anadolu Lisesi  ",
             Nationality = "   ",
@@ -96,7 +98,7 @@ public class InfoFormsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
         await SaveAsync(client, ValidFields());
         var first = (await client.GetFromJsonAsync<InfoFormResponse>(MyFormUrl, TestUsers.Json))!;
 
-        var response = await client.PutAsJsonAsync(MyFormUrl,
+        var response = await client.PostAsJsonAsync(SubmitUrl,
             new InfoFormRequest(ValidFields() with { HouseholdSize = 6 }, true), TestUsers.Json);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -113,7 +115,7 @@ public class InfoFormsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
     {
         var client = await TestUsers.ClientForAsync(fixture.Factory, "mehmet");
 
-        var response = await client.PutAsJsonAsync(MyFormUrl, new InfoFormRequest(EmptyFields(), false), TestUsers.Json);
+        var response = await client.PostAsJsonAsync(SubmitUrl, new InfoFormRequest(EmptyFields(), false), TestUsers.Json);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var errors = await ErrorsAsync(response);
@@ -123,7 +125,10 @@ public class InfoFormsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
             "isMartyrOrVeteranRelative", "grewUpInStateCare", "isNationalAthlete", "isDisasterVictim",
             "mother.isAlive", "father.isAlive", "householdSize", "householdMonthlyIncome", "familyHome",
             "hasDisabledFamilyMember", "siblingCount", "siblingsInUniversityInCity", "siblingsInUniversityOutOfCity",
-            "siblingsInHighSchool", "siblingsInPrimarySchool", "employment", "receivesScholarship", "declarationAccepted"
+            "siblingsInHighSchool", "siblingsInPrimarySchool", "employment", "receivesScholarship", "declarationAccepted",
+            // 8.2'de zorunlu olanlar
+            "mobilePhone", "personalEmail", "birthDate", "birthProvinceCode", "familyProvinceCode", "familyPhone",
+            "realEstateCount", "vehicleCount"
         ];
         Assert.Equal(required.Order(), errors.Keys.Order());
         Assert.Equal("Hanedeki kişi sayısı zorunludur.", errors["householdSize"]);
@@ -136,7 +141,7 @@ public class InfoFormsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
     {
         var client = await TestUsers.ClientForAsync(fixture.Factory, "mehmet");
 
-        var response = await client.PutAsJsonAsync(MyFormUrl, new InfoFormRequest(ValidFields() with
+        var response = await client.PostAsJsonAsync(SubmitUrl, new InfoFormRequest(ValidFields() with
         {
             HasReportedDisability = true,
             DisabilityPercentage = null,
@@ -201,6 +206,99 @@ public class InfoFormsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
             && l.EntityId == _seed.Zeynep.Id.ToString()));
     }
 
+    // ---- 8.2: adım adım form, taslak ve gönderim ----
+
+    [Fact]
+    public async Task Draft_is_saved_with_empty_required_fields_and_reports_progress()
+    {
+        var client = await TestUsers.ClientForAsync(fixture.Factory, "mehmet");
+
+        var response = await client.PutAsJsonAsync(MyFormUrl, new InfoFormDraftRequest(EmptyFields() with
+        {
+            MobilePhone = "0532 123 45 67",
+            PersonalEmail = "mehmet@example.com"
+        }), TestUsers.Json);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var draft = (await response.Content.ReadFromJsonAsync<InfoFormResponse>(TestUsers.Json))!;
+        Assert.Equal(InfoFormStatus.Draft, draft.Status);
+        Assert.Null(draft.SubmittedAt);
+        Assert.Equal(2, draft.Completion.Filled);
+        Assert.Equal(InfoFormCompletion.UnconditionalCount, draft.Completion.Required);
+        Assert.Equal(2 * 100 / InfoFormCompletion.UnconditionalCount, draft.Completion.Percent);
+        Assert.Equal("birthDate", draft.Completion.Missing[0].Key);
+        Assert.Equal(1, draft.Completion.Missing[0].Step);
+        Assert.Null(draft.Fields!.HasReportedDisability);           // cevaplanmamış soru "hayır" sayılmaz
+    }
+
+    [Fact]
+    public async Task Draft_checks_only_the_format_of_entered_values()
+    {
+        var client = await TestUsers.ClientForAsync(fixture.Factory, "mehmet");
+
+        var response = await client.PutAsJsonAsync(MyFormUrl, new InfoFormDraftRequest(EmptyFields() with
+        {
+            MobilePhone = "abc",
+            NationalId = "12345678951"
+        }), TestUsers.Json);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(["mobilePhone", "nationalId"], (await ErrorsAsync(response)).Keys.Order());
+    }
+
+    [Fact]
+    public async Task Incomplete_form_cannot_be_submitted()
+    {
+        var client = await TestUsers.ClientForAsync(fixture.Factory, "mehmet");
+
+        var response = await client.PostAsJsonAsync(SubmitUrl,
+            new InfoFormRequest(ValidFields() with { VehicleCount = null }, true), TestUsers.Json);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("Araç sayısı zorunludur.", (await ErrorsAsync(response))["vehicleCount"]);
+    }
+
+    [Fact]
+    public async Task Submitting_a_draft_marks_it_submitted_and_it_never_falls_back_to_draft()
+    {
+        var client = await TestUsers.ClientForAsync(fixture.Factory, "mehmet");
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync(MyFormUrl,
+            new InfoFormDraftRequest(ValidFields() with { VehicleCount = null }), TestUsers.Json)).StatusCode);
+
+        var submitted = await client.PostAsJsonAsync(SubmitUrl, new InfoFormRequest(ValidFields(), true), TestUsers.Json);
+        Assert.Equal(HttpStatusCode.OK, submitted.StatusCode);
+        var form = (await submitted.Content.ReadFromJsonAsync<InfoFormResponse>(TestUsers.Json))!;
+        Assert.Equal(InfoFormStatus.Submitted, form.Status);
+        Assert.Equal(100, form.Completion.Percent);
+        Assert.NotNull(form.SubmittedAt);
+
+        // Gönderilmiş formda taslak ucu da zorunlu alanları ister
+        var emptied = await client.PutAsJsonAsync(MyFormUrl,
+            new InfoFormDraftRequest(ValidFields() with { VehicleCount = null }), TestUsers.Json);
+        Assert.Equal(HttpStatusCode.BadRequest, emptied.StatusCode);
+        Assert.Contains("vehicleCount", (await ErrorsAsync(emptied)).Keys);
+        var after = (await client.GetFromJsonAsync<InfoFormResponse>(MyFormUrl, TestUsers.Json))!;
+        Assert.Equal(InfoFormStatus.Submitted, after.Status);
+        Assert.Equal(1, after.Fields!.VehicleCount);
+    }
+
+    [Fact]
+    public async Task Advisor_sees_draft_progress_but_no_pdf_or_score_for_it()
+    {
+        var student = await TestUsers.ClientForAsync(fixture.Factory, "mehmet");
+        await student.PutAsJsonAsync(MyFormUrl, new InfoFormDraftRequest(ValidFields() with { VehicleCount = null }), TestUsers.Json);
+        var client = await TestUsers.ClientForAsync(fixture.Factory, "a1");
+
+        var form = (await client.GetFromJsonAsync<InfoFormResponse>(StudentFormUrl(_seed.Mehmet), TestUsers.Json))!;
+        Assert.Equal(InfoFormStatus.Draft, form.Status);
+        Assert.Equal(["vehicleCount"], form.Completion.Missing.Select(m => m.Key));
+        Assert.Equal(1, form.Fields!.SiblingsInHighSchool);          // taslak değerleri salt okunur görünür
+
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(StudentPdfUrl(_seed.Mehmet))).StatusCode);
+        var score = (await client.GetFromJsonAsync<ScholarshipScore>($"/api/students/{_seed.Mehmet.Id}/scholarship-score", TestUsers.Json))!;
+        Assert.Null(score.Total);
+    }
+
     [Fact]
     public async Task Department_admin_reads_forms_of_own_department_but_cannot_write()
     {
@@ -211,7 +309,7 @@ public class InfoFormsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
         Assert.False(form.CanEdit);
         Assert.NotNull(form.Fields);
 
-        var write = await client.PutAsJsonAsync(MyFormUrl, new InfoFormRequest(ValidFields(), true), TestUsers.Json);
+        var write = await client.PostAsJsonAsync(SubmitUrl, new InfoFormRequest(ValidFields(), true), TestUsers.Json);
         Assert.Equal(HttpStatusCode.Forbidden, write.StatusCode);
     }
 
@@ -232,7 +330,9 @@ public class InfoFormsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
 
         Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(MyFormUrl)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden,
-            (await client.PutAsJsonAsync(MyFormUrl, new InfoFormRequest(ValidFields(), true), TestUsers.Json)).StatusCode);
+            (await client.PostAsJsonAsync(SubmitUrl, new InfoFormRequest(ValidFields(), true), TestUsers.Json)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await client.PutAsJsonAsync(MyFormUrl, new InfoFormDraftRequest(ValidFields()), TestUsers.Json)).StatusCode);
     }
 
     [Theory]
@@ -253,7 +353,9 @@ public class InfoFormsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
 
         Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(MyFormUrl)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden,
-            (await client.PutAsJsonAsync(MyFormUrl, new InfoFormRequest(ValidFields(), true), TestUsers.Json)).StatusCode);
+            (await client.PostAsJsonAsync(SubmitUrl, new InfoFormRequest(ValidFields(), true), TestUsers.Json)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await client.PutAsJsonAsync(MyFormUrl, new InfoFormDraftRequest(ValidFields()), TestUsers.Json)).StatusCode);
     }
 
     [Fact]
@@ -387,6 +489,7 @@ public class InfoFormsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
         BirthDate = new DateOnly(2003, 5, 10),
         Housing = StudentHousing.KykDormitory,
         FamilyProvinceCode = 6,
+        FamilyPhone = "0332 000 00 00",
         HasReportedDisability = false,
         HasChronicCondition = false,
         IsMartyrOrVeteranRelative = false,
@@ -422,7 +525,7 @@ public class InfoFormsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
 
     private async Task SaveAsync(HttpClient client, InfoFormFields fields)
     {
-        var response = await client.PutAsJsonAsync(MyFormUrl, new InfoFormRequest(fields, true), TestUsers.Json);
+        var response = await client.PostAsJsonAsync(SubmitUrl, new InfoFormRequest(fields, true), TestUsers.Json);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 

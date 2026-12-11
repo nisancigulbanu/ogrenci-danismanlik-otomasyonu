@@ -38,6 +38,7 @@ const detail: StudentDetail = {
   termResults: [],
   advisor: null,
   obisLastSyncedAt: null,
+  consentStatus: 'Given',
 }
 
 function alert(overrides: Partial<StudentAlert>): StudentAlert {
@@ -54,7 +55,7 @@ function alert(overrides: Partial<StudentAlert>): StudentAlert {
 
 const alerts: StudentAlerts = {
   gpaThreshold: 2.5,
-  followUp: { meetingNoteId: 7, meetingDate: '2026-10-14', nextMeetingDate: '2026-12-03' },
+  followUp: { meetingNoteId: 7, meetingDate: '2026-10-14', nextMeetingDate: '2026-12-03', followUpReason: 'Ailevi sorunlar' },
   items: [alert({ id: 1 })],
 }
 
@@ -83,6 +84,7 @@ describe('Uyarılar kartı', () => {
     expect(items[0]).toHaveTextContent('GANO 1.84')
     expect(items[1]).toHaveTextContent('Takipte')
     expect(items[1]).toHaveTextContent('sonraki görüşme 3 Ara 2026')
+    expect(items[1]).toHaveTextContent('Neden: Ailevi sorunlar')
     // Ders verisi kapsam dışı (5.9): devamsızlık, ders tekrarı ve eksik ders uyarısı yok
     expect(card).not.toHaveTextContent(/Devamsızlık|Ders tekrarı|zorunlu ders/)
     // GANO kutusu da sunucudaki eşiği kullanır: son dönem 2.30 < 2.50

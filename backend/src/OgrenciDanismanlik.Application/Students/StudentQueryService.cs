@@ -1,3 +1,4 @@
+using OgrenciDanismanlik.Application.Auth;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using OgrenciDanismanlik.Application.Alerts;
@@ -6,6 +7,7 @@ using OgrenciDanismanlik.Application.Common;
 using OgrenciDanismanlik.Application.InfoForms;
 using OgrenciDanismanlik.Application.Scholarships;
 using OgrenciDanismanlik.Application.Settings;
+using OgrenciDanismanlik.Application.Students.Filters;
 using OgrenciDanismanlik.Application.Terms;
 using OgrenciDanismanlik.Domain;
 using OgrenciDanismanlik.Domain.Entities;
@@ -20,6 +22,12 @@ public interface IStudentQueryService
 
     /// <summary>Excel'e aktarma (5.8): listeyle aynı filtre ve sıra, sayfalama yok. Yalnızca danışman ve bölüm yetkilisi.</summary>
     Task<ServiceResult<IReadOnlyList<StudentExportRow>>> ExportAsync(StudentListQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Listeyle aynı filtre ve sıradaki öğrencilerin Id'leri, sayfalama yok (8.4 görüşmeler Excel'i ekrandaki öğrencilerle
+    /// aynı olsun diye). Yalnızca danışman ve bölüm yetkilisi.
+    /// </summary>
+    Task<ServiceResult<IReadOnlyList<int>>> SelectStudentIdsAsync(StudentListQuery query, CancellationToken cancellationToken = default);
 }
 
 /// <summary>Öğrenci listesi ve detay (OBS bilgileri). Ders ve not listesi kapsam dışıdır (5.9). Tüm erişimler IStudentAccessPolicy'den geçer.</summary>
@@ -29,7 +37,9 @@ public class StudentQueryService(
     ICurrentUser currentUser,
     IAuditLogger audit,
     ITermCalendar termCalendar,
-    IScholarshipScoreCalculator scoreCalculator) : IStudentQueryService
+    IScholarshipScoreCalculator scoreCalculator,
+    IAppClock clock,
+    IKvkkNoticeProvider kvkkNotice) : IStudentQueryService
 {
     /// <summary>Türkçe harfler için (ı/I, i/İ eşleşmesi; Ç, Ş, Ü sıralaması) sorguda kullanılan karşılaştırma kuralı.</summary>
     internal const string TurkishCollation = "Turkish_CI_AS";
@@ -103,24 +113,46 @@ public class StudentQueryService(
                 .ToListAsync(cancellationToken)).ToHashSet();
         }
         // Bilgi formu ve burs puanı (5.8): yalnızca danışman ve bölüm yetkilisi; puan tek noktada hesaplanır
-        HashSet<int>? formIds = null;
+        IReadOnlyDictionary<int, (InfoFormStatus Status, int Percent)>? progress = null;
         IReadOnlyDictionary<int, ScholarshipScore>? scores = null;
         if (includeAlerts && items.Count > 0)
         {
             var pageIds = items.Select(i => i.Id).ToList();
-            formIds = (await db.StudentInfoForms.AsNoTracking()
-                .Where(f => pageIds.Contains(f.StudentId)).Select(f => f.StudentId).ToListAsync(cancellationToken)).ToHashSet();
+            progress = await LoadFormProgressAsync(pageIds, cancellationToken);
             scores = await scoreCalculator.CalculateAsync(pageIds, cancellationToken);
         }
         items = items.Select(i => i with
         {
             RequiresAttention = attentionIds?.Contains(i.Id),
-            FormFilled = formIds?.Contains(i.Id),
+            FormStatus = progress?[i.Id].Status,
+            FormPercent = progress?[i.Id].Percent,
             ScholarshipScore = scores?[i.Id].Total,
             NeedsMealScholarship = scores?[i.Id].NeedsMealScholarship
         }).ToList();
 
         return ServiceResult<PagedResult<StudentListItem>>.Ok(new PagedResult<StudentListItem>(items, totalCount, page, pageSize));
+    }
+
+    /// <summary>
+    /// Formun durumu ve doluluk yüzdesi (8.2): yüzde saklanmaz, tek noktada (InfoFormCompletion) bellekte hesaplanır.
+    /// Formu olmayan öğrenci "açılmadı" ve %0'dır.
+    /// </summary>
+    private async Task<IReadOnlyDictionary<int, (InfoFormStatus Status, int Percent)>> LoadFormProgressAsync(
+        IReadOnlyCollection<int> ids, CancellationToken cancellationToken)
+    {
+        var forms = await db.StudentInfoForms.AsNoTracking()
+            .Where(f => ids.Contains(f.StudentId))
+            .ToDictionaryAsync(f => f.StudentId, cancellationToken);
+        var rowCounts = await db.StudentScholarships.AsNoTracking()
+            .Where(s => ids.Contains(s.StudentId))
+            .GroupBy(s => s.StudentId)
+            .Select(g => new { g.Key, Count = g.Count() })
+            .ToDictionaryAsync(g => g.Key, g => g.Count, cancellationToken);
+        return ids.Distinct().ToDictionary(id => id, id =>
+        {
+            var form = forms.GetValueOrDefault(id);
+            return (InfoFormCompletion.StatusOf(form), InfoFormCompletion.Compute(form, rowCounts.GetValueOrDefault(id)).Percent);
+        });
     }
 
     /// <summary>Filtrelemenin sonucu: sıralı sorgu ya da hata.</summary>
@@ -163,6 +195,11 @@ public class StudentQueryService(
         if (query.ScoreMin is < 0 or > 100)
         {
             return Filtered.Fail(ServiceError.Validation, "Burs puanı 0 ile 100 arasında olmalıdır.");
+        }
+        var (conditions, conditionError) = StudentFilterCatalog.Parse(query.Conditions);
+        if (conditionError is not null)
+        {
+            return Filtered.Fail(ServiceError.Validation, conditionError);
         }
         var scholarshipFilter = query.Scholarship?.Trim().ToLowerInvariant();
         if (scholarshipFilter is not (null or "" or "any" or "none" or "kyk"))
@@ -209,12 +246,24 @@ public class StudentQueryService(
             students = students.Where(s => s.AdvisorAssignments.Any(a => a.AdvisorId == advisorId && a.EndDate == null));
         }
 
-        // Bilgi formuna dayanan filtreler: formu olmayan öğrenci bu filtrelerin hiçbirine girmez (bilgisi yok)
-        var forms = db.StudentInfoForms;
-        if (query.FormFilled is { } formFilled)
+        // Formun durumu (8.2)
+        var allForms = db.StudentInfoForms;
+        switch (query.FormStatus)
         {
-            students = students.Where(s => forms.Any(x => x.StudentId == s.Id) == formFilled);
+            case InfoFormStatus.NotStarted:
+                students = students.Where(s => !allForms.Any(x => x.StudentId == s.Id));
+                break;
+            case InfoFormStatus.Draft:
+                students = students.Where(s => allForms.Any(x => x.StudentId == s.Id && x.SubmittedAt == null));
+                break;
+            case InfoFormStatus.Submitted:
+                students = students.Where(s => allForms.Any(x => x.StudentId == s.Id && x.SubmittedAt != null));
+                break;
         }
+
+        // Bilgi formuna dayanan filtreler yalnızca gönderilmiş formu kullanır (8.2): formu olmayan ya da taslakta
+        // bekleyen öğrenci bu filtrelerin hiçbirine girmez (bilgisi henüz beyan edilmedi)
+        var forms = db.StudentInfoForms.Where(x => x.SubmittedAt != null);
         if (query.MartyrOrVeteranRelative is { } martyr)
         {
             students = students.Where(s => forms.Any(x => x.StudentId == s.Id && x.IsMartyrOrVeteranRelative == martyr));
@@ -270,6 +319,33 @@ public class StudentQueryService(
             default:
                 return Filtered.Fail(ServiceError.Validation,
                     $"Geçersiz durum: '{query.Status}'. Kullanılabilir değerler: attention, normal.");
+        }
+
+        // Özel filtre (8.3): SQL'e çevrilebilen koşullar veritabanında; hepsi sağlanmalı (VE)
+        var today = clock.Today;
+        foreach (var condition in conditions.Where(c => StudentFilterCatalog.ComputedOf(c) is null))
+        {
+            students = StudentFilterCatalog.Apply(students, condition, db, today);
+        }
+
+        // Burs puanı ve form doluluğu saklanmaz: kalan öğrencilerde tek hesap noktasında hesaplanıp süzülür (en sona
+        // bırakılır ki aday az olsun)
+        var computed = conditions.Where(c => StudentFilterCatalog.ComputedOf(c) is not null).ToList();
+        if (computed.Count > 0)
+        {
+            var candidateIds = await students.Select(s => s.Id).ToListAsync(cancellationToken);
+            var needsScore = computed.Any(c => StudentFilterCatalog.ComputedOf(c) != StudentFilterCatalog.ComputedValue.FormPercent);
+            var scores = needsScore ? await scoreCalculator.CalculateAsync(candidateIds, cancellationToken) : null;
+            var progress = computed.Any(c => StudentFilterCatalog.ComputedOf(c) == StudentFilterCatalog.ComputedValue.FormPercent)
+                ? await LoadFormProgressAsync(candidateIds, cancellationToken)
+                : null;
+            var matching = candidateIds.Where(id => computed.All(c => StudentFilterCatalog.Matches(c, StudentFilterCatalog.ComputedOf(c) switch
+            {
+                StudentFilterCatalog.ComputedValue.ScholarshipScore => scores![id].Total,
+                StudentFilterCatalog.ComputedValue.NeedsMealScholarship => scores![id].NeedsMealScholarship,
+                _ => progress![id].Percent
+            }))).ToList();
+            students = students.Where(s => matching.Contains(s.Id));
         }
 
         // Burs puanı saklanmaz: kalan öğrencilerin puanı tek hesap noktasında hesaplanıp süzülür
@@ -333,8 +409,9 @@ public class StudentQueryService(
             .Where(StudentAttention.RequiresAttention(db))
             .Select(s => s.Id)
             .ToListAsync(cancellationToken)).ToHashSet();
+        var progress = await LoadFormProgressAsync(ids, cancellationToken);
         var forms = await db.StudentInfoForms.AsNoTracking()
-            .Where(f => ids.Contains(f.StudentId))
+            .Where(f => ids.Contains(f.StudentId) && f.SubmittedAt != null)
             .Select(f => new
             {
                 f.StudentId, f.BirthProvinceCode, f.FamilyProvinceCode, f.BloodType, f.IsMartyrOrVeteranRelative,
@@ -355,7 +432,7 @@ public class StudentQueryService(
             return new StudentExportRow(
                 r.StudentNumber, $"{r.FirstName} {r.LastName}", r.ClassYear, r.Status, r.CanGraduate, r.Gpa, r.TotalEcts,
                 r.AdvisorName, attentionIds.Contains(r.Id), r.LastMeetingDate,
-                form is not null,
+                progress[r.Id].Status, progress[r.Id].Percent,
                 Provinces.NameOf(form?.BirthProvinceCode), Provinces.NameOf(form?.FamilyProvinceCode), form?.BloodType,
                 form?.IsMartyrOrVeteranRelative, form?.HasReportedDisability,
                 form is { HasReportedDisability: true } ? form.DisabilityPercentage : null,
@@ -370,8 +447,23 @@ public class StudentQueryService(
         return ServiceResult<IReadOnlyList<StudentExportRow>>.Ok(rows);
     }
 
+    public async Task<ServiceResult<IReadOnlyList<int>>> SelectStudentIdsAsync(
+        StudentListQuery query, CancellationToken cancellationToken = default)
+    {
+        if (!currentUser.IsInRole(Roles.Advisor) && !currentUser.IsInRole(Roles.DepartmentAdmin))
+        {
+            return Fail<IReadOnlyList<int>>(ServiceError.Forbidden, "Excel'e aktarma yalnızca danışmanlar ve bölüm yetkilisi içindir.");
+        }
+        var filtered = await FilterAsync(query, includeAlerts: true, cancellationToken);
+        if (filtered.Error is { } error)
+        {
+            return Fail<IReadOnlyList<int>>(error, filtered.Message!);
+        }
+        return ServiceResult<IReadOnlyList<int>>.Ok(await filtered.Ordered!.Select(s => s.Id).ToListAsync(cancellationToken));
+    }
+
     /// <summary>Audit için seçili filtrelerin kısa özeti (değerler kişisel veri değildir: il kodu, kan grubu, eşik).</summary>
-    private static string DescribeFilters(StudentListQuery q)
+    internal static string DescribeFilters(StudentListQuery q)
     {
         var parts = new List<string>();
         void Add(string name, object? value)
@@ -386,7 +478,7 @@ public class StudentQueryService(
         Add("ganoMax", q.GpaMax);
         Add("takip", q.Status);
         Add("danisman", q.AdvisorId);
-        Add("form", q.FormFilled);
+        Add("form", q.FormStatus);
         Add("sehitGazi", q.MartyrOrVeteranRelative);
         Add("dogumIli", q.BirthProvinceCode);
         Add("aileIli", q.FamilyProvinceCode);
@@ -396,6 +488,8 @@ public class StudentQueryService(
         Add("burs", q.Scholarship);
         Add("puanMin", q.ScoreMin);
         Add("yemekBursu", q.NeedsMealScholarship);
+        // Özel koşullar sorgudaki haliyle (alan:işlem:değer); aranan ölçüttür, öğrencinin form değeri değildir
+        Add("kosullar", q.Conditions.Count == 0 ? null : string.Join("; ", q.Conditions));
         return parts.Count == 0 ? "yok" : string.Join(", ", parts);
     }
 
@@ -460,7 +554,8 @@ public class StudentQueryService(
             currentTerm is null ? null : TermLabels.Format(currentTerm.AcademicYear, currentTerm.Season),
             termResults,
             advisor,
-            lastSync));
+            lastSync,
+            await KvkkConsentRules.StatusForStudentAsync(db, studentId, kvkkNotice.GetNotice().Version, cancellationToken)));
     }
 
     private async Task<ServiceResult<T>?> CheckAccessAsync<T>(int studentId, CancellationToken cancellationToken) =>

@@ -49,6 +49,17 @@ describe('görüşme notu kuralları', () => {
     ).toBe('Sonraki görüşme tarihi, görüşme tarihinden sonra olmalıdır.')
   })
 
+  it('requires a reason when the follow-up is marked (8.1)', () => {
+    expect(validateMeetingNote({ ...base, summary: 'x', requiresFollowUp: true, followUpReason: '  ' }, today)).toEqual({
+      followUpReason: 'Takip nedenini yazın.',
+    })
+    expect(validateMeetingNote({ ...base, summary: 'x', requiresFollowUp: true, followUpReason: 'GANO düştü' }, today)).toEqual({})
+    // Takip yoksa neden aranmaz ve gönderilmez
+    expect(validateMeetingNote({ ...base, summary: 'x', followUpReason: '' }, today)).toEqual({})
+    expect(toNoteRequest({ ...base, summary: 'x', followUpReason: 'Eski neden' }).followUpReason).toBeNull()
+    expect(toNoteRequest({ ...base, summary: 'x', requiresFollowUp: true, followUpReason: '  GANO düştü ' }).followUpReason).toBe('GANO düştü')
+  })
+
   it('builds the request: trims, drops empty optionals, keeps the follow-up date only with follow-up', () => {
     expect(
       toNoteRequest({
@@ -69,6 +80,7 @@ describe('görüşme notu kuralları', () => {
       nextStep: null,
       isSharedWithStudent: true,
       requiresFollowUp: false,
+      followUpReason: null,
       nextMeetingDate: null,
       discussedAlertIds: [21],
     })

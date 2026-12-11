@@ -4,7 +4,9 @@ import { useState } from 'react'
 import { Pressable, StyleSheet, TextInput, View } from 'react-native'
 import { studentsApi, type StudentListParams } from '../../../api/students'
 import type { StudentListItem } from '../../../api/types'
+import { CustomFilter } from '../../../components/advisor/CustomFilter'
 import { activeFilterCount, emptyStudentFilters, StudentFilters, studentFilterParams, type StudentFilterState } from '../../../components/advisor/StudentFilters'
+import { FormStatusBadge } from '../../../components/infoForm'
 import { Badge, Card, ChipGroup, EmptyText, LinkButton, LoadMore } from '../../../components/kit'
 import { Alert, AppText, Loading, Screen } from '../../../components/ui'
 import { errorText } from '../../../hooks/mutations'
@@ -30,7 +32,7 @@ const classOptions = [{ value: '', label: 'Tümü' }, ...[1, 2, 3, 4].map((y) =>
 /**
  * Öğrencilerim (tasarım 5, rapor Senaryo 1 adım 4; web'deki StudentListPage). Sunucu yalnızca danışmanın aktif
  * öğrencilerini döner. Arama ad veya numaraya göre, 300 ms bekledikten sonra gider. "Daha fazla filtre" (5.8): OBİS,
- * bilgi formu, burs ve puan filtreleri; Excel'e aktarma yalnızca web'de.
+ * bilgi formu, burs ve puan filtreleri; özel filtre (8.3): alan / işlem / değer koşulları. Excel'e aktarma yalnızca web'de.
  */
 export default function AdvisorStudents() {
   const params = useLocalSearchParams<{ durum?: string }>()
@@ -38,7 +40,8 @@ export default function AdvisorStudents() {
   const [classYear, setClassYear] = useState('')
   const [showFilters, setShowFilters] = useState(false)
   const [more, setMore] = useState<StudentFilterState>(emptyStudentFilters)
-  const moreCount = activeFilterCount(more)
+  const [conditions, setConditions] = useState<string[]>([])
+  const moreCount = activeFilterCount(more) + conditions.length
   const [searchText, setSearchText] = useState('')
   const search = useDebouncedValue(searchText.trim())
 
@@ -47,6 +50,7 @@ export default function AdvisorStudents() {
     search: search || undefined,
     status: statusValue[status],
     classYear: classYear ? Number(classYear) : undefined,
+    conditions: conditions.length > 0 ? conditions : undefined,
   }
   const query = useInfiniteQuery({
     queryKey: ['students', filters],
@@ -78,9 +82,18 @@ export default function AdvisorStudents() {
           title={`${showFilters ? 'Filtreleri gizle' : 'Daha fazla filtre'}${moreCount > 0 ? ` (${moreCount})` : ''}`}
           onPress={() => setShowFilters(!showFilters)}
         />
-        {moreCount > 0 ? <LinkButton title="Filtreleri temizle" onPress={() => setMore(emptyStudentFilters)} /> : null}
+        {moreCount > 0 ? (
+          <LinkButton
+            title="Filtreleri temizle"
+            onPress={() => {
+              setMore(emptyStudentFilters)
+              setConditions([])
+            }}
+          />
+        ) : null}
       </View>
       {showFilters ? <StudentFilters value={more} onChange={setMore} /> : null}
+      <CustomFilter conditions={conditions} onChange={setConditions} expanded={showFilters} />
 
       {query.isError ? <Alert>{errorText(query.error, 'Öğrenciler yüklenemedi.')}</Alert> : null}
       {query.isPending ? (
@@ -144,7 +157,12 @@ function StudentRow({ student, last }: { student: StudentListItem; last: boolean
           </AppText>
         ) : null}
       </View>
-      {student.formFilled === false ? <AppText style={styles.muted}>Bilgi formu yok</AppText> : null}
+      {student.formStatus ? (
+        <View style={styles.rowTop}>
+          <AppText style={styles.muted}>Bilgi formu</AppText>
+          <FormStatusBadge status={student.formStatus} percent={student.formPercent} />
+        </View>
+      ) : null}
       {typeof student.scholarshipScore === 'number' ? (
         <View style={styles.rowTop}>
           <AppText style={styles.secondary}>{`Burs puanı ${student.scholarshipScore}`}</AppText>

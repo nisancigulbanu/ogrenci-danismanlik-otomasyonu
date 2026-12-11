@@ -24,6 +24,9 @@ public static class AuditActions
     public const string PasswordChanged = "PasswordChanged";
     public const string PasswordReset = "PasswordReset";
     public const string KvkkConsentGiven = "KvkkConsentGiven";
+
+    /// <summary>Öğrenci açık rızasını geri aldı (9.3); bilgi formu, burs bilgileri ve fotoğraf silindi.</summary>
+    public const string KvkkConsentWithdrawn = "KvkkConsentWithdrawn";
     public const string RoleSwitched = "RoleSwitched";
     public const string StudentViewed = "StudentViewed";
     public const string StudentAccessDenied = "StudentAccessDenied";
@@ -33,6 +36,18 @@ public static class AuditActions
 
     /// <summary>Filtrelenmiş öğrenci listesinin Excel'e aktarılması (5.8); detayda satır sayısı ve filtreler.</summary>
     public const string StudentListExported = "StudentListExported";
+
+    /// <summary>
+    /// Görüşme notlarının Excel'e aktarılması (8.4); detayda görüşme ve öğrenci sayısı, tarih aralığı ve filtreler.
+    /// Not metinleri kayda yazılmaz.
+    /// </summary>
+    public const string MeetingNotesExported = "MeetingNotesExported";
+
+    /// <summary>
+    /// Bölümün döneme göre görüşme saatlerinin bölüm başkanınca Excel / PDF olarak alınması (8.5, EntityId = bölüm Id);
+    /// detayda biçim, dönem ve danışman sayıları.
+    /// </summary>
+    public const string DepartmentAvailabilityExported = "DepartmentAvailabilityExported";
 
     /// <summary>Öğrencinin yüklediği belgenin indirilmesi / görüntülenmesi (EntityId = belge Id).</summary>
     public const string DocumentDownloaded = "DocumentDownloaded";
@@ -44,4 +59,10 @@ public static class AuditActions
     public const string Created = "Created";
     public const string Updated = "Updated";
     public const string Deleted = "Deleted";
+
+    /// <summary>
+    /// Danışmanın öğrencilere mail göndermesi (8.7, EntityId = gönderim); detayda öğrenci ve mail sayısı, adres seçimi,
+    /// şablon ve alıcı seçimi (filtreler). Konu ve metin kayda yazılmaz.
+    /// </summary>
+    public const string EmailSent = "EmailSent";
 }

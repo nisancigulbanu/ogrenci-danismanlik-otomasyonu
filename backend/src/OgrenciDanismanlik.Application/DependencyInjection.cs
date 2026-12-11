@@ -5,6 +5,7 @@ using OgrenciDanismanlik.Application.Appointments;
 using OgrenciDanismanlik.Application.Common;
 using OgrenciDanismanlik.Application.Dashboard;
 using OgrenciDanismanlik.Application.Documents;
+using OgrenciDanismanlik.Application.Emails;
 using OgrenciDanismanlik.Application.InfoForms;
 using OgrenciDanismanlik.Application.MeetingNotes;
 using OgrenciDanismanlik.Application.Notifications;
@@ -29,15 +30,19 @@ public static class DependencyInjection
         services.AddScoped<IStudentQueryService, StudentQueryService>();
         services.AddScoped<ITermCalendar, TermCalendar>();
         services.AddScoped<IMeetingNoteService, MeetingNoteService>();
+        services.AddScoped<IMeetingNoteExportService, MeetingNoteExportService>();
         services.AddScoped<IAdvisorAssignmentService, AdvisorAssignmentService>();
         services.AddScoped<IAlertEvaluator, AlertEvaluator>();
         services.AddScoped<IAlertService, AlertService>();
         services.AddScoped<IDepartmentSettingsService, DepartmentSettingsService>();
+        services.AddScoped<IObisConnectionService, ObisConnectionService>();
         services.AddScoped<IAdvisorDashboardService, AdvisorDashboardService>();
         services.AddScoped<IStudentDashboardService, StudentDashboardService>();
         services.AddScoped<IAvailabilityService, AvailabilityService>();
+        services.AddScoped<IDepartmentAvailabilityService, DepartmentAvailabilityService>();
         services.AddScoped<IAppointmentService, AppointmentService>();
         services.AddScoped<IDocumentService, DocumentService>();
+        services.AddScoped<IDocumentCategoryService, DocumentCategoryService>();
         services.AddScoped<INotifier, Notifier>();
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<ISyncAdminService, SyncAdminService>();
@@ -45,6 +50,10 @@ public static class DependencyInjection
         services.AddScoped<IPhotoService, PhotoService>();
         services.AddScoped<IScholarshipScoreService, ScholarshipScoreService>();
         services.AddScoped<IScholarshipScoreCalculator, ScholarshipScoreCalculator>();
+        services.AddScoped<IEmailTemplateService, EmailTemplateService>();
+        services.AddScoped<IEmailService, EmailService>();
+        services.AddScoped<IStudentEmailService, StudentEmailService>();
+        services.AddScoped<IEmailDispatcher, EmailDispatcher>();
         return services;
     }
 }

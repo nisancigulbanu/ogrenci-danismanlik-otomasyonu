@@ -19,6 +19,7 @@ import { appointmentSubtitle, formatDayLong, formatTime } from '../../lib/appoin
 import { formatGpa, formatLongDateWithWeekday } from '../../lib/format'
 import { homeSummary } from '../../lib/studentHome'
 import { errorText, useAppointmentMutation } from '../appointments/useAppointmentMutation'
+import { AdvisorEmailsCard } from '../emails/AdvisorEmailsCard'
 import { SharedNoteEntry, SharedNotesDialog } from './SharedNotes'
 import styles from './StudentHomePage.module.css'
 
@@ -59,10 +60,13 @@ function Home({ data }: { data: StudentDashboard }) {
         </div>
       )}
 
-      {infoForm.data && !infoForm.data.fields ? (
+      {infoForm.data && infoForm.data.status !== 'Submitted' ? (
         <div className={styles.notice}>
           <Alert variant="info">
-            Danışmanlık bilgi formunuzu henüz doldurmadınız. <Link to="/bilgi-formum">Formu doldur</Link>
+            {infoForm.data.status === 'Draft'
+              ? `Bilgi formunuz taslakta (%${infoForm.data.completion.percent} dolu); henüz göndermediniz. `
+              : 'Danışmanlık bilgi formunuzu henüz doldurmadınız. '}
+            <Link to="/bilgi-formum">{infoForm.data.status === 'Draft' ? 'Forma devam et' : 'Formu doldur'}</Link>
           </Alert>
         </div>
       ) : null}
@@ -75,6 +79,7 @@ function Home({ data }: { data: StudentDashboard }) {
         <div className={`${styles.column} ${styles.actionColumn}`}>
           <AppointmentsCard data={data} />
           <DocumentsCard corrections={data.documentCorrectionCount} pending={data.documentPendingCount} />
+          <AdvisorEmailsCard />
         </div>
       </div>
     </>

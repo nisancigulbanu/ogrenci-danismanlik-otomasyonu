@@ -1159,13 +1159,316 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 
 ---
 
+## Aşama 8.1: Randevuda "Diğer" başlığı ve takip nedeni
+
+### K-151 · "Diğer" konusunun başlığı ayrı sütunda, zorunluluk uygulamada
+
+- **Karar:** Öğrenci randevu talebinde "Diğer"i seçerse kısa bir konu başlığı (en fazla 100 karakter) yazmak zorundadır. Başlık açıklamadan ayrı bir sütunda (`Appointments.TopicTitle`) tutulur.
+  - Veritabanı kuralı yalnızca "başlık varsa konu Diğer olmalı" der; zorunluluk uygulamada denetlenir, çünkü 8.1'den önceki "Diğer" randevularında başlık yoktur.
+  - Konu her yerde "Diğer: <başlık>" biçiminde gösterilir.
+- **Neden:** Hoca, açıklamadan ayrı, kısa ve zorunlu bir başlık istedi. Mevcut "Açıklama" alanı ise uzun ve isteğe bağlı. Ayrı sütun, başlığın listelerde ve panelde kısa bir etiket olarak gösterilmesini de kolaylaştırır.
+
+### K-152 · Takip nedeni notta tutulur, öğrenciye gösterilmez
+
+- **Karar:** Görüşme notunda "takip gerekiyor" işaretlenirken neden yazmak zorunludur (`MeetingNotes.FollowUpReason`, en fazla 300 karakter). İşaret kalkınca neden silinir.
+  - Neden; öğrenci detayının "Takipte" satırında, zaman çizelgesinde ve panelin dikkat listesi ile planlanan görüşmeler listesinde görünür.
+  - Danışman ve bölüm başkanı görür, öğrenci görmez (öğrencinin not tipinde alan yok, K-20 / K-75).
+  - Değeri audit log'a yazılmaz. Eski takip notlarında "Belirtilmemiş" yazar.
+- **Neden:** Takip, öğrencinin en son notundaki işaretten geliyor (K-31). Bu yüzden nedenin aynı notta tutulması ayrı bir tablo gerektirmez ve işaretle birlikte yaşar. Takip nedeni danışmanın iç değerlendirmesidir; diğer takip bilgileri gibi öğrenciye gitmez.
+
+## Aşama 8.2: Adım adım bilgi formu, taslak ve doluluk yüzdesi
+
+### K-153 · Taslak ve gönderilmiş form aynı tabloda; gönderilmiş form taslağa düşmez
+
+- **Karar:** Taslak ayrı bir tabloda tutulmaz. `StudentInfoForms.SubmittedAt` boşsa form taslaktır.
+  - Zorunlu alanların sütunları boş olabilir. Böylece "cevaplanmadı" ile "hayır" birbirinden ayrılır.
+  - Taslak `PUT` ile boş alanlarla kaydedilir (yalnızca biçim denetlenir). Gönderme ayrı bir uçtadır (`POST …/submit`) ve %100 doluluk ile beyan ister.
+  - Gönderilmiş formun `PUT` ile kaydı da tüm zorunlu alanları ister; form taslağa dönmez.
+- **Neden:** Tek tablo, danışmanın taslağı da aynı görünümle görmesini sağlar ve formu iki yere kopyalamaz (normalize şema). Gönderilmiş formun taslağa düşmesi, gönderilmiş formdan hesaplanan burs puanının ve PDF'in sessizce kaybolması demek olurdu.
+
+### K-154 · Zorunlu alanlar ve doluluk tek noktada, yüzde saklanmaz
+
+- **Karar:** Zorunlu alan listesi, adımları ve koşulları Application'daki `InfoFormCompletion`'dadır.
+  - Gönderim hataları ("… zorunludur."), öğrencinin adım durumları ve listedeki yüzde buradan üretilir.
+  - Web ve mobil yüzdeyi hesaplamaz.
+  - Koşullu alanlar yalnızca koşul sağlanınca sayılır. Beyan sayılmaz.
+  - Yüzde aşağı yuvarlanır (%100 = hepsi dolu). Saklanmaz, her istekte hesaplanır.
+  - Liste kullanıcıyla belirlendi: burs puanlamasının kullandığı alanlar, iletişim ve filtrelerin kullandığı alanlar. Anne ve baba adı zorunlu değil.
+- **Neden:** Listenin üç yerde (sunucu, web, mobil) tekrarlanması, birinin unutulup yüzdelerin farklı çıkmasına yol açardı. Yüzde formdan türetilen bir değerdir; saklanırsa liste değiştiğinde eskir.
+
+### K-155 · Burs puanı, PDF ve form filtreleri yalnızca gönderilmiş formdan
+
+- **Karar:** Burs puanı, fakülte formu PDF'i, forma dayanan liste filtreleri ve Excel'deki form alanları yalnızca gönderilmiş formu kullanır.
+  - Taslakta puan yerine "Form gönderilmedi" yazar; PDF istenirse 404 döner.
+  - Danışman ve bölüm başkanı taslağın değerlerini "Taslak — öğrenci henüz göndermedi" uyarısıyla salt okunur görür.
+- **Neden:** Taslak, öğrencinin henüz doğruluğunu beyan etmediği bilgidir. Puan ve resmi form çıktısı beyan edilmiş bilgiye dayanmalıdır. Taslağı göstermek ise danışmanın eksik formu takip etmesine yarar (kullanıcı kararı).
+
+### K-156 · "Form doldurmuş" filtresi "Form durumu" oldu
+
+- **Karar:** Öğrenci listesindeki "Form" sütunu ve "Form durumu" filtresi (`formStatus`: Gönderildi / Taslak / Açılmadı) eski "Form doldurmuş" filtresinin (`formFilled`, 5.8) yerini aldı.
+  - Rozet durumu metinle söyler: "Gönderildi", "Taslak · %70", "Açılmadı". Renkler sırasıyla yeşil, turuncu ve gri.
+  - Excel'e "Form durumu" ve "Form doluluğu (%)" sütunları eklendi.
+- **Neden:** Taslağın gelmesiyle "doldurmuş" belirsizleşti (taslak doldurulmuş mu sayılır?). Üç durum hocanın görmek istediği bilgiyi, yani kimin ne kadar doldurduğunu doğrudan verir.
+
+## Aşama 8.3: Dinamik (özel) filtre
+
+### K-157 · Özel filtre izinli alan listesiyle; sütun adı istekten gelmez
+
+- **Karar:** Hocanın "veritabanındaki bütün alanlara göre" filtre isteği, anlamlı her alanı içeren sunucu tarafı bir katalogla karşılanır (`StudentFilterCatalog`, 57 alan, 6 grup). Her alanın sorgulanma biçimi (öğrenci sütunu, gönderilmiş form, sayım, hesap) sunucuda tanımlıdır. Değer, alanın kendi türünde (sayı, tarih, evet/hayır, enum, il) sorguya girer.
+  - T.C. no, telefon, e-posta, adres, ad-soyad ve serbest açıklama metinleri katalogda yoktur.
+  - Sağlık alanları yalnızca evet/hayır ve oran olarak vardır (kullanıcı kararı).
+  - Web ve mobil alan listesini, işlem adlarını, seçenekleri ve sınırları sunucudan alır (`GET /api/students/filter-fields`).
+- **Neden:** Sütun adını istekten alıp sorgu kurmak, yetkisiz veriye ve sorgu hilelerine kapı açar. Ayrıca kişisel verinin (KVKK) hangi alanlarla aranabileceğini denetlenemez hale getirir. Katalog yeni alanı tek satırla eklemeye izin verir; listenin web ve mobilde tekrarlanmasını da önler (K-154 ile aynı gerekçe).
+
+### K-158 · Koşul biçimi "alan:işlem:değer", VE ile, en fazla 10
+
+- **Karar:** Koşullar API'de `c=alan:işlem:değer` olarak tekrarlanır (ör. `gpa:gt:3.30`, `birthProvince:in:42,6`, `age:between:20..25`, `housing:empty`).
+  - Hepsi sağlanmalıdır (VE); hazır filtrelerle birlikte çalışır.
+  - En fazla 10 koşul verilebilir. Tek bir hatalı koşul tüm isteği Türkçe mesajla reddeder (400).
+  - Web adres çubuğunda aynı metni `k` anahtarıyla tutar. Bağlantı paylaşılabilir ve yer imine eklenebilir; kayıtlı filtre tablosu yok (kullanıcı kararı).
+- **Neden:** Metin biçimi adres çubuğunda okunur, işlem kaydına olduğu gibi yazılır ve Excel isteğine aynen gider. VE, hazır filtrelerin mantığıyla aynıdır; VEYA desteği listenin neden o öğrencileri gösterdiğini anlamayı zorlaştırırdı (kullanıcı kararı). 10 sınırı, sorgunun büyümesini engeller ve pratikte yeterlidir.
+
+### K-159 · Form koşulları yalnızca gönderilmiş formda; "cevaplanmamış" taslağı da görür
+
+- **Karar:** Bilgi formu alanlarındaki koşullar yalnızca gönderilmiş formda aranır (K-155). Formu olmayan ya da taslaktaki öğrenci, "≠" ve "şunlardan biri değil" dahil hiçbir form koşuluna girmez. İstisnalar:
+  - "cevaplanmamış" işlemi taslağı da görür: taslakta doldurulmuş alan cevaplanmış sayılır, formu olmayan öğrenci cevaplanmamıştır;
+  - form durumu ve doluluk alanları taslağı da görür;
+  - KYK "hayır" yalnızca formunu göndermiş öğrencide geçerlidir.
+- **Neden:** Beyan edilmemiş bilgiyle süzmek, danışmanı yanlış sonuca götürür; "≠ Konya" listesine formu hiç olmayan öğrencinin girmesi buna örnektir. "Cevaplanmamış" ise eksik bilgiyi bulmak içindir; taslakta yazılmış bir alan eksik değildir.
+
+### K-160 · Hesaplanan alanlar: yaş, kişi başı gelir SQL'de; puan ve doluluk bellekte
+
+- **Karar:** Yaş saklanmaz.
+  - SQL'de doğum tarihi karşılaştırmasına çevrilir. Bugünün tarihi İstanbul'a göre alınır (`IAppClock`). Yaş ≥ n ⇔ doğum ≤ bugün − n yıl.
+  - Kişi başı gelir (gelir ÷ hane) ve okuyan kardeş sayısı da SQL'de hesaplanır.
+  - Burs puanı, yemek bursu ihtiyacı ve form doluluğu saklanmadığı için, diğer koşullardan sonra kalan adaylarda tek hesap noktasında bellekte hesaplanıp süzülür (5.8'deki puan filtresiyle aynı yol).
+- **Neden:** Saklanan yaş her gün eskirdi. Doğum tarihine çevirmek, sorgunun veritabanında kalmasını ve sayfalamanın doğru çalışmasını sağlar. Puan ve doluluk tek noktada hesaplanır (K-134, K-154); kopyası saklanırsa ayar ya da form değişince tutarsız olurdu.
+
+## Aşama 8.4: Görüşmeleri Excel'e aktarma
+
+### K-161 · Görüşmeler Excel'ine not metinleri her zaman girer
+
+- **Karar:** Özet, karar, sonraki adım ve takip nedeni dosyaya her zaman yazılır (kullanıcı kararı). Paylaşılmamış notlar da girer; "Öğrenciyle paylaşıldı" sütunu ayırır. Önlemler:
+  - penceredeki uyarı ("metinleri de bulunur; kişisel bilgi içerebilir, paylaşırken dikkat edin") ve dosyadaki "Bilgi" sayfasındaki KVKK notu;
+  - işlem kaydı (`MeetingNotesExported`: kim, kaç görüşme ve öğrenci, aralık, filtreler; metinler kayda girmez);
+  - metinler düz metin yazılır ("=" ile başlayan not formül olarak çalışmaz).
+- **Neden:** Hocanın görmek istediği içerik görüşmenin kendisidir; metinsiz dosya yalnızca tarih listesi olurdu. Dosyayı alabilenler (aktif danışman, bölüm başkanı) bu metinleri ekranda zaten görüyor; yeni bir erişim açılmıyor. 5.8'deki öğrenci Excel'inde açıklama metinlerinin olmaması ayrı bir karardır: orada metinler başka amaçla (burs, sağlık) toplanmıştır.
+
+### K-162 · Öğrenci seçimi öğrenci listesinin filtresinden; yetki zaman çizelgesiyle aynı
+
+- **Karar:** Listeden alınan dosyadaki öğrenciler, listenin filtresiyle (hazır filtreler ve 8.3 koşulları) aynı sorgudan gelir (`IStudentQueryService.SelectStudentIdsAsync`). Ayrı bir "Görüşmeler" sayfası yapılmadı. Tek öğrenci için öğrenci detayındaki görüşme notları kartında düğme var.
+  - Danışman aktif öğrencilerinin notlarını alır; önceki danışmanların yazdıkları dahil.
+  - Bölüm başkanı bölümünün tüm notlarını alır.
+  - Öğrenci ve sistem yöneticisi alamaz.
+- **Neden:** "GANO'su 2'nin altındaki öğrencilerle bu dönem yapılan görüşmeler" gibi sorular, mevcut filtrelerle sorulmuş olur. Filtre tek yerde kalır (K-158'deki gibi). Yetki ekranla aynıdır; dosya ekranda görülmeyen hiçbir şeyi açmaz.
+
+### K-163 · İki sayfa, varsayılan aralık "bu dönem", 10.000 satır sınırı
+
+- **Karar:**
+  - "Görüşmeler" sayfasında her satır bir nottur (öğrenciler listedeki sırayla, notlar eskiden yeniye).
+  - "Öğrenci özeti" sayfasında her filtreli öğrenci yer alır, aralıkta görüşülmemişler 0 ile.
+  - Tarih aralığı varsayılan olarak bu dönemdir; dönem tanımlı değilse son 12 ay. "Tümü" ve serbest aralık da seçilebilir.
+  - Tek dosyada en fazla 10.000 görüşme; fazlası Türkçe mesajla reddedilir.
+- **Neden:** Özet sayfası "kiminle hiç görüşülmemiş" sorusunu doğrudan cevaplar. Danışmanlık dönemlik yürüdüğü için dönem doğal varsayılandır. Sınır yalnızca sunucuyu korur; bölüm başına birkaç bin not beklenir.
+
+### K-164 · Müsaitlik dönem başına; dönem akademik yıl + güz / bahar, Terms'e bağlanmaz
+
+- **Karar:** Her dönemin (güz / bahar) ayrı haftalık programı vardır (kullanıcı kararı; "güz / bahar şablonu" önerisi seçilmedi). `AdvisorAvailabilities` satırı `AcademicYear` + `Season` taşır; `Terms` tablosuna yabancı anahtar yoktur. Yaz okulunun ayrı programı yoktur.
+  - Migration `AddAvailabilityTerm`: mevcut satırlar güncel döneme atanır (veri kaybı yok).
+  - Yeni dönemde danışman "Başka dönemden kopyala" ile başlar; kopya forma doldurulur, kaydedilince seçili döneme yazılır (yeni uç yok).
+- **Neden:** Gelecek dönem OBİS'ten ancak başladığında gelir (`Terms` yalnızca başlamış dönemleri tutar), ama danışman bahar programını güzde girebilmelidir. Dönem başına program geçmiş dönemleri de olduğu gibi saklar (arşiv); şablon yaklaşımında geçen yılın programı üzerine yazılırdı.
+
+### K-165 · Tarih → dönem: OBİS dönemi, yoksa ay kuralı; her gün kendi döneminin saatlerini alır
+
+- **Karar:** Bir tarih OBİS'teki bir güz / bahar döneminin aralığındaysa o döneme, değilse ay kuralına göre (Eylül–Ocak güz, Şubat–Ağustos bahar) düşer (`AvailabilityTermRules.ForDate`).
+  - Dilimler gün gün o günün döneminin programından üretilir; 28 günlük ufuk iki döneme yayılırsa ikisi birlikte görünür. Talep, öneri ve "müsaitlik dışı" denetimi de günün dönemine göredir.
+  - "Güncel dönem" aynı kuralla bugünün dönemidir (üst bardaki `TermCalendar`'ın "son başlamış dönem"inden farklı olarak dönem arasında da doğru dönemi verir).
+  - Program değişikliğinin etkisi (K-150) yalnızca o döneme düşen randevuları listeler.
+- **Neden:** OBİS dönemi biliniyorsa en doğrusu odur; bilinmeyen gelecek dönem ve dönem araları için basit ve öngörülebilir bir kural gerekir. Dönem arasında (ör. ocak sonu) randevu almak mümkün kalır.
+
+### K-166 · Danışman yalnızca bu ve sonraki dönemi düzenler
+
+- **Karar:** Geçmiş dönemler salt okunur, sonraki dönemden sonrası düzenlenemez (400, Türkçe mesaj). Dönem verilmeyen istek güncel döneme yazar (8.5 öncesi istemciler ve kabul betiği bozulmaz). Dönem seçici: sonraki, güncel ve programı olan geçmiş dönemler.
+- **Neden:** Geçmiş dönemin programı o dönemde verilen randevuların dayanağıdır; değişmesi kayıtları anlamsızlaştırır. İki dönemden fazlası için program girmenin pratik bir karşılığı yok.
+
+### K-167 · Bölüm başkanına "Görüşme saatleri" ekranı, Excel ve PDF
+
+- **Karar:** Bölüm başkanı (yalnızca bölüm yetkilisi görünümü) yeni "Görüşme saatleri" sayfasında dönemi seçer. Kendi bölümünün aktif danışmanlarının haftalık saatlerini, haftalık toplamı ve programı girilmemiş danışmanları (turuncu "Girilmedi") görür. Aynı veri Excel ("Görüşme saatleri", "Danışman özeti", "Bilgi") ya da A4 yatay PDF (ilan panosuna asılabilecek tablo) olarak iner.
+  - Çıktıda yalnızca saatler var; randevu sayıları yok (kullanıcı kararı).
+  - İndirme işlem kaydına yazılır (`DepartmentAvailabilityExported`: biçim, dönem, sayılar).
+  - Danışman, öğrenci ve sistem yöneticisi bu uçlara erişemez (403).
+- **Neden:** Hoca bölüm başkanının dönemin görüşme saatlerini görmesini ve çıktısını alabilmesini istedi. Ekran, çıktıdan önce eksik programı fark etmeyi sağlar. Öğrenci verisi içermez, yine de dışa aktarma diğer çıktılar gibi kayda geçer.
+
+### K-168 · Belge kategorisini danışman açar; tarih aralığı ve seçilen öğrenciler
+
+- **Karar:** Danışman istediği belge için kategori açar (`DocumentCategories`). Kategorinin açılış ve son günü olur (dahil, en fazla bir yıl) ve kategori seçilen öğrencilere açılır (`DocumentCategoryStudents`). Kategori danışmana aittir ve yalnızca sahibi yönetir.
+  - Öğrenci olarak yalnızca danışmanın aktif öğrencileri eklenir.
+  - Belgesi olan kategori silinmez, yalnızca kapatılır; kapatılmış kategori düzenlenmez.
+  - Öğrenci yalnızca şu anki aktif danışmanının ona açtığı kategorileri görür. Danışman değişince eski kategoriler görünmez; yüklenmiş belgeler kategori adıyla kalır.
+  - Öğrenciye açık olmayan kategoriye yükleme 404 döner (varlığı sızmaz).
+  - Kapanmış kategoriye yeni belge yüklenmez, ama istenen düzeltme gönderilebilir.
+- **Neden:** Hoca belgelerin kategorilere ayrılmasını ve belli tarihlerde açık olmasını istedi. Hangi belgenin kimden isteneceğini danışman bilir (kullanıcı kararı). Seçilen öğrenciler sayesinde "staj defteri yalnızca 4. sınıflardan" gibi istekler yapılabilir. Silme yerine kapatma, yüklenmiş belgelerin bağını korur.
+
+### K-169 · Hazır türlerden yalnızca "Diğer" kalır; eski türler yalnızca görünür
+
+- **Karar:** Yeni yükleme ya bir kategoriye (`DocumentType.Category` + `DocumentCategoryId`) ya da "Diğer"e (açıklama zorunlu) yapılır. Staj / Dilekçe / Ders muafiyeti türleri enum'da kalır, eski belgeler bu adlarla görünür, ama yeni yüklemede 400 döner. Kategori ile tür tutarlılığını kontrol kuralı korur (`CK_Documents_Category`). Listelerde ve bildirimlerde "Belge" sütunu kategori adını gösterir.
+- **Neden:** Sabit türler bölümün gerçek ihtiyacına uymuyordu; kategoriler bunların yerini alır (kullanıcı kararı). Eski kayıtları taşımak gerekmez, eski türler kayıtlarda olduğu gibi kalır.
+
+### K-170 · Kategori açılınca seçilen öğrencilere sistem içi bildirim
+
+- **Karar:** Kategori açılınca seçilen öğrencilere `DocumentRequested` bildirimi gider. Metin: "Danışmanınız "X" belgesini istiyor · Son gün: …"; açılış ileri bir gündeyse açılış tarihi de yazar. Düzenlemede yalnızca yeni eklenen öğrencilere gider. Bildirim kategoriyle aynı `SaveChanges` içinde yazılır.
+- **Neden:** Öğrencinin belge istendiğini fark etmesi gerekir (kullanıcı kararı). Var olan öğrencilere her düzenlemede yeniden bildirim gitmesi gürültü olurdu. E-posta 8.7'de ele alınacak.
+
+### K-171 · Dönem sonu arşivi otomatik: işi bitmiş geçmiş dönem belgeleri
+
+- **Karar:** Ayrı bir arşivleme işlemi yoktur. Belgenin dönemi yüklendiği günün dönemidir (K-165 kuralı). Bu dönemden önce yüklenmiş ve işi bitmiş belge (incelendi ya da düzeltmesi gönderildi) arşivdedir.
+  - Bekleyen ve düzeltme beklenen belgeler iş bitene kadar "Bu dönem"de kalır.
+  - Web'de "Bu dönem" / "Arşiv" sekmeleri var; arşivde dönem seçilir ve belgeler salt okunurdur.
+  - Mobil yalnızca bu dönemi gösterir.
+  - `GET /api/documents` için varsayılan kapsam `All`; öğrenci detayı ve eski istemciler değişmez.
+  - Migration'ın geri alınması kategori belgelerini "Diğer"e çevirir ve kategori adını açıklamaya yazar.
+- **Neden:** Dönem sonunda listenin kendiliğinden temizlenmesi istendi (kullanıcı kararı). Hesaplanan arşiv, zamanlanmış bir iş ve ek bir sütun gerektirmez. Bitmemiş işin arşive düşmesi ise danışmanın onu kaçırmasına yol açardı.
+
+### K-172 · Mail önce kuyruğa yazılır, arka planda SMTP ile gönderilir
+
+- **Durum:** 8.7, hoca isteği ("öğrenciye mail atılabilsin").
+- **Karar:** Gönderim isteği maili göndermez, veritabanına yazar: bir `EmailBatch` ve öğrenci başına bir `EmailMessage` (doldurulmuş konu ve metinle).
+  - `EmailBackgroundService` her 10 saniyede kuyruğu işler. Dakikada en fazla 60 mail gönderir; hata olursa 5 ve 30 dakika sonra yeniden dener, 3. denemeden sonra `Failed` olur.
+  - SMTP `IEmailSender` arkasındadır. Uygulamada MailKit kullanılır; testlerde `FakeEmailSender`.
+  - Geliştirmede Mailpit (docker-compose, arayüz http://localhost:8025) kullanılır. Zimbra bilgisi gelince yalnızca `Email:Smtp` ayarı değişir.
+  - Gönderen sistem adresidir, Reply-To danışmanın kurumsal adresidir. Mail düz metin olarak gider.
+  - `Email:Enabled=false` (varsayılan) iken gönderim 409 döner ve arka plan işi çalışmaz.
+- **Neden:** 500 öğrenciye gönderim isteği uzun sürer ve SMTP hatasıyla yarıda kalabilirdi. Kuyruk, hız sınırı ve yeniden deneme kurumsal sunucuyu zorlamaz ve hangi maillerin gidemediğini gösterir. Yanıtın danışmana gitmesi, öğrencinin sistem adresine yazmasını önler.
+
+### K-173 · Alıcılar: yalnızca aktif öğrenciler; okul, kişisel ya da ikisi
+
+- **Karar:** Danışman yalnızca aktif atanmış öğrencilerine yazar (`IStudentAccessPolicy` + `IsActive`). Görünmeyen bir id varsa istek 403 döner. Tek gönderim en fazla 500 öğrencidir.
+  - Alıcılar ya seçilen öğrencilerdir ya da öğrenci listesindeki hazır ve özel süzgeçlere uyanlardır (`SelectStudentIdsAsync`, Excel ile aynı).
+  - Kişisel adres yalnızca **gönderilmiş** bilgi formundan alınır; yoksa okul adresi kullanılır ve önizleme bunu sayar. "İkisi" seçilince aynı adres tekrar edilmez.
+  - Bölüm başkanı öğrenci detayında gönderilen mailleri salt okunur görür. Öğrenci ve sistem yöneticisi görmez.
+- **Neden:** Adresi danışman seçer (kullanıcı kararı). Taslaktaki adres öğrencinin onaylamadığı bir veri olabilir. Toplu gönderimde ekrandaki süzgeçlerin aynen kullanılması, danışmanın gördüğü listeyle gönderdiği listenin aynı olmasını sağlar.
+
+### K-174 · Hazır şablonlar ve danışmanın kendi şablonları; sabit alan listesi
+
+- **Karar:** Kodda 4 hazır şablon vardır (görüşmeye çağrı, belge hatırlatması, bilgi formu, duyuru); anahtarları `builtin:*`. Danışman en fazla 50 kendi şablonunu tutar, hazır şablonu kopyalayıp düzenleyebilir.
+  - Konu ve metinde yalnızca `{ad}`, `{soyad}`, `{ogrenciNo}`, `{danisman}`, `{bolum}` kullanılabilir. Bilinmeyen alan 400 döner.
+  - Elle yazılan maillere sistemden gönderildiğini ve yanıtın danışmana gideceğini söyleyen altbilgi eklenir.
+- **Neden:** Hazır ve kendi şablonları kullanıcı kararıdır. Alan listesinin sabit olması, T.C. no ya da sağlık bilgisi gibi alanların maile girmesini engeller (KVKK). Yanlış yazılan bir alanın öğrenciye `{isim}` olarak gitmesi de önlenir.
+
+### K-175 · Son gün hatırlatması: bir kez, iki gün kala, yalnızca yüklemeyenlere
+
+- **Karar:** Arka plan işi günde bir kez, `Email:ReminderTime`'dan (09:00) sonra çalışır. Son güne `ReminderDaysBefore` (2) gün kalan açık kategoriler için `DeadlineReminder` gönderimi yazar.
+  - Alıcılar: kategoride seçili, kategorinin danışmanına hâlâ aktif atanmış ve kategoriye belge yüklememiş öğrenciler. Mail okul adresine gider.
+  - Aynı gün açılmış kategoriye hatırlatma gitmez; açılış bildirimi zaten yeni gitmiştir.
+  - Kategori başına bir kez gönderilir.
+  - Hatırlatma danışmanın "Mailler" listesinde "Otomatik hatırlatma" olarak görünür.
+- **Neden:** Sistem içi bildirimler maile kopyalanmaz; mail yalnızca son günü kaçırmamak için kullanılır (kullanıcı kararı). Tek hatırlatma gürültü yapmaz. Danışmanı değişen öğrenciye eski danışmanın kategorisi için mail gitmez (K-168 ile tutarlı).
+
+### K-176 · KVKK: kayıtta içerik yok, mailler 365 gün saklanır
+
+- **Karar:** İşlem kaydına `EmailSent` yazılır: öğrenci ve mail sayısı, adres seçimi, şablon ve alıcıların nasıl seçildiği. Konu ve metin yazılmaz. Şablon değişiklikleri maskelenir (`[AuditMasked]`). Uygulama günlüğüne yalnızca mail kimliği yazılır.
+  - Doldurulmuş mail, öğrenci detayında gösterilmek için veritabanında tutulur. Gönderilmiş ve gönderilemeyen mailler 365 günden sonra silinir (`RetentionDays`); boşalan gönderim kayıtları da silinir.
+  - SMTP şifresi repoya girmez (user-secrets / ortam değişkeni).
+- **Neden:** Mail metni öğrenci hakkında kişisel bilgi içerebilir; işlem kaydı ve günlükler daha geniş kitleye açıktır (ilke 4). Danışmanın neyi ne zaman gönderdiğini görmesi gerekir, ama süresiz saklamaya gerek yoktur.
+
+### K-177 · Mail gönderiminde süzgeç elle bağlanır (OpenAPI şeması bozulmasın)
+
+- **Karar:** `POST /api/emails` ve `/preview` gövdede `EmailComposeRequest` alır. Süzgeç sorgu dizgesinden `TryUpdateModelAsync` ile `StudentListQuery`'ye bağlanır, eylem parametresi olarak bildirilmez.
+- **Neden:** .NET OpenAPI, bir POST eylemindeki boş olabilir enum sorgu parametresini (`InfoFormStatus?`) paylaşılan enum şemasına `null` ekleyerek yansıtıyordu. Bu, web ve mobil tiplerini bozuyordu. Genel bir şema dönüştürücü denendi; meşru olarak boş olabilen 6 enum'u (kan grubu vb.) da etkilediği için bırakıldı. Elle bağlamada üretilen tiplerde yalnızca ekleme var.
+
+---
+
+### K-178 · Öğrenci yalnızca aktif danışmanına mail yazar; aynı kuyruk ve tablolar
+
+- **Karar:** Öğrenci "Danışmanıma mail" ile aktif danışmanına yazar; alıcıyı sunucu bulur, öğrenci seçemez. Mail danışmanın OBİS'teki kurumsal adresine gider, "Yanıtla" öğrencinin okul adresidir. 8.7'nin kuyruk ve tabloları kullanılır: yeni tür `EmailKind.StudentToAdvisor` (gönderimin danışmanı alıcı, mesajın öğrencisi gönderen). Danışman ve bölüm başkanı bu mailleri öğrenci detayındaki "Mailler" kartında "Öğrenciden" rozetiyle görür; danışmanın "Gönderilenler" listesine girmez. Öğrenci son 24 saatte en fazla 5 mail gönderir. Alanlar (`{ad}` …) doldurulmaz.
+- **Neden:** Hocanın isteği; ayrı tablo açmak veriyi bölerdi. `Kind` metin olarak tutulduğu için yeni değer migration gerektirmedi. Sınır kötüye kullanıma karşıdır.
+
+### K-179 · Test yönlendirmesi: OBİS adresleri test kutusuna, kişisel adresler doğrudan
+
+- **Karar:** `Email:TestRedirectTo` doluysa OBİS kaynaklı adreslere (öğrencinin okul adresi, danışmanın kurumsal adresi) giden mailler bu adrese gider, konunun başına `[Test → asıl alıcı]` yazılır. Kişinin kendi yazdığı kişisel adres (bilgi formu) yönlendirilmez. Kayıtta asıl alıcı kalır. Canlıda boştur.
+- **Neden:** Sunumda gerçek SMTP (ör. Gmail) ile maillerin gerçek kutulara düştüğünü göstermek istendi. Sahte OBİS'teki adresler gerçek alan adında (`ogr.selcuk.edu.tr`, `selcuk.edu.tr`); yönlendirme olmadan gerçek kişilere mail gidebilirdi (ilke 5). Kişisel adres kişinin bilerek girdiği adres olduğu için doğrudan gider.
+
+### K-180 · Gidecek adresler pencerede görünür; elle adres yalnızca tek öğrenciye
+
+- **Karar:** Mail penceresi (web ve mobil) seçilen adres türüne göre her öğrencinin gidecek adres(ler)ini kaynağıyla (Okul / Kişisel) otomatik gösterir (`POST /api/emails/recipients`). Danışman tek öğrenciye yazarken "Adresi elle gir" ile adresi değiştirebilir: alan kayıtlı ilk adresle dolu gelir, mail yalnızca o adrese gider. Toplu ya da filtreli gönderimde elle adres 400 döner. Adres sunucuda denetlenir (tek, düz adres; alan adında nokta). Elle yazılan adres öğrencinin kayıtlı adreslerinden biriyse o kaynakla saklanır. `EmailMessages.IsPersonalAddress` yerine `AddressSource` (School / Personal / Manual) tutulur. Migration `AddEmailAddressSource` eski kayıtları dönüştürür. Elle adres test yönlendirmesine takılmaz. İşlem kaydına "elle girilen adres" yazılır, adresin kendisi yazılmaz.
+- **Neden:** Danışman mailin nereye gideceğini görmeden gönderiyordu. Formu dolmamış ya da başka adres veren öğrenciye, sunumda da kendi adresine yazabilmesi istendi. Yanlış kişiye toplu mail gitme riski (KVKK) nedeniyle elle adres tek öğrenciyle sınırlandı. Listede doğru etiket için kaynak ayrı tutuldu; aynı bilgi iki sütunda olmasın diye eski sütun kaldırıldı.
+
+---
+
+## Aşama 9.1: Okul öğrenci API'sinin yeni sözleşmesi (2.1)
+
+### K-181 · Danışman e-postasıyla tanınır; anahtarı "@" öncesi
+- **Karar:** Servis sicil vermediği için `Advisors.StaffCode` e-postanın küçük harfli "@" öncesidir (`ekaraca`). 30 karakteri aşarsa senkronizasyon durur. Atamalar ve bölüm başkanı bu anahtarla bağlanır.
+- **Neden:** Servis danışmanı e-postayla tanıyor (`danisman/{eposta}`). Personel e-postası tek alan adında olduğu için "@" öncesi tekildir; sütun ve migration değişmez.
+
+### K-182 · Bölüm başkanı servisten; ayar yalnızca elle düzeltme için
+- **Karar:** Başkan `ayarlar` ucundaki e-postadan bulunur. `Obis:DepartmentHeads` (birim kodu → e-posta) verilirse önceliklidir ve o bölümün danışmanlarından biri olmalıdır. Servisin başkanı danışman listesinde yoksa personel olarak eklenir.
+- **Neden:** 7.1'deki 1 numaralı kırılma (başkan yok) servis tarafında çözüldü; ayar yalnızca okulun verisi gecikirse kullanılır.
+
+### K-183 · OBS durum değerleri eşlenir; bilinmeyende senkronizasyon durur
+- **Karar:** `OKUYOR` ve `AKTİF-BEKLEMELİ` → okuyor, `KAYIT DONDURMA` → kayıt dondurmuş, `…(GİDEN)` değişim programları, `ÖĞRENCİLİK HAKKI YOK` → kaydı silinmiş, `MEZUN`, `YATAY GEÇİŞ(GİDEN)`, `UZAKLAŞTIRMA`. Harf ve boşluk farkı önemsenmez. Bilinmeyen değerde senkronizasyon durur, hata mesajında değer yazılır (kişisel veri değildir). "Mezun olabilir" servis vermediği için her zaman hayır; AKTS ilerlemesi gösterilmeye devam eder. Cinsiyet ve okul türü saklanmaz.
+- **Neden:** Belge listeyi "…" ile bitiriyor. Yanlış eşleme öğrenciyi sessizce pasife alabilirdi; durmak, eksik eşlemeyi görünür kılar. Tahmini "mezun olabilir" yanıltıcı olurdu. Kullanılmayan kişisel veri tutulmaz (KVKK, en az veri).
+
+### K-184 · Test fabrikası geliştiricinin mail yönlendirmesinden etkilenmez
+- **Karar:** Entegrasyon testlerinde `Email:TestRedirectTo` boşaltılır.
+- **Neden:** user-secrets'taki sunum yönlendirmesi test ortamına da yükleniyor ve 5 mail testini düşürüyordu (8.8'den beri, kod hatası değil).
+
+---
+
+## Aşama 9.2: OBİS bağlantı ayarları panelden
+
+### K-185 · Bağlantı ayarı veritabanında tek satır; yoksa ayar dosyası
+- **Karar:** Adres, API anahtarı, birim kodları, bekleme ve zaman aşımı `ObisConnectionSettings` tablosunda (Id = 1) tutulur. Öncelik: panel kaydı → geliştirmede seçili kaynak → ayar dosyası. İstemci her istekte geçerli bağlantıyı sorar; kayıt hemen geçerli olur.
+- **Neden:** Hoca adresin kodda ya da yalnızca ayar dosyasında kalmamasını, panelden değişmesini istedi. Kayıt yokken eski davranışın sürmesi mevcut kurulumları ve testleri bozmaz.
+
+### K-186 · Bölüm başkanı ve sistem yöneticisi düzenler
+- **Karar:** Sayfayı ve uçları yalnızca bölüm başkanı ve sistem yöneticisi kullanır. Bölüm başkanının yazabildiği yerlere (bölüm ayarları) OBİS bağlantısı eklendi.
+- **Neden:** Hoca bölüm başkanını istedi. İlk kurulumda henüz bölüm başkanı olmaz (başkan senkronizasyonla gelir), bu yüzden sistem yöneticisi de düzenler. Sistem yöneticisi bu sayfada öğrenci verisi görmez.
+
+### K-187 · Adres yalnızca izinli sunuculara (ayar dosyası), https
+- **Karar:** `Obis:AllowedHosts` (üretim `tf.selcuk.edu.tr`) dışındaki sunucular reddedilir; https zorunlu (yalnızca localhost'ta http). "Bağlantıyı sına" da yalnızca izinli sunuculara gider.
+- **Neden:** Kullanıcıların giriş şifreleri bu adrese gönderilir. Panelden rastgele adres girilebilseydi şifreler başka bir sunucuya yönlendirilebilirdi. Yol ve adres kod değişmeden panelden değişir, yeni sunucu yalnızca ayar dosyasıyla eklenir (kullanıcı seçimi).
+
+### K-188 · API anahtarı şifreli, geri verilmez, işlem kaydına yazılmaz
+- **Karar:** Anahtar Data Protection ile şifrelenir (`DataProtection:KeysDirectory` üretimde kalıcı klasör); panelde yalnızca "kayıtlı anahtar var" görünür, boş bırakılırsa korunur. Değişiklik `IAuditedEntity` ile kaydedilir, anahtar maskelenir. Yeni paket yok (Data Protection çerçevede).
+- **Neden:** Anahtar gizli bilgidir; veritabanı yedeğinde ya da ekranda açık görünmemeli.
+
+---
+
+## Aşama 9.3: KVKK
+
+### K-189 · Rıza vermeden sisteme girilmez; "özgür irade" çekincesi
+- **Karar:** Öğrenci açık rıza maddelerinin, personel gizlilik taahhüdünün tümünü onaylamadan sisteme giremez (sunucu zorlar). Onay vermek istemeyen çıkış yapar.
+- **Neden:** Kullanıcı seçimi; hoca danışmanların veriyi görebilmesi için iznin şart olmasını istedi.
+- **Çekince:** KVKK'da açık rıza "özgür iradeyle" verilmelidir; hizmet rızaya bağlanırsa rızanın geçerliliği tartışılabilir (Kurul kararları). Önerimiz OBİS verisi ve danışmanlık kayıtlarını kanuni yükümlülüğe (m. 5/2-a, ç), yalnızca bilgi formu, sağlık, aile/gelir ve fotoğrafı rızaya dayandırmak ve rıza vermeyenin formu doldurmadan sistemi kullanabilmesiydi. Metinler bu ayrımı yine de yazar; hukuk birimi bu kararı gözden geçirmeli. Değiştirmek kolaydır: hesap kapısındaki zorunluluk kaldırılıp bilgi formu rızaya bağlanır.
+
+### K-190 · Dört ayrı metin, madde madde onay
+- **Karar:** Aydınlatma metni, öğrenci açık rıza metni, personel gizlilik taahhüdü ve çerez bilgilendirmesi ayrı dosyalardır; onay madde madde alınır (öğrenci 4, personel 2). Tek sürüm numarası (`Kvkk:NoticeVersion`, 4.0); herhangi bir metin değişince artırılır ve herkes yeniden onaylar.
+- **Neden:** Aydınlatma bir bilgilendirmedir, rıza değildir; KVKK aydınlatma ile açık rızanın aynı metinde birleştirilmemesini ve rızanın konu bazında alınmasını ister. Tek sürüm, kullanıcıya tek ekran gösterir.
+
+### K-191 · Rıza geçmişi ayrı tabloda, değiştirilmez
+- **Karar:** `ConsentRecords` her onay ve geri almayı madde, sürüm ve zamanla tutar; satırlar güncellenmez. `AspNetUsers.KvkkConsentVersion` hızlı kapı kontrolü için kalır. Öğrenci OBİS'ten silinirse bağlantı boşalır, satır kalır.
+- **Neden:** Rızanın ispatı veri sorumlusundadır; "ne zaman, hangi metne, hangi maddeye" sorusunun cevabı gerekir. Onam formu PDF'i bu kayıtların dökümüdür (ıslak imza yok).
+
+### K-192 · Geri alma: rızaya dayanan veri hemen silinir, oturumlar kapanır
+- **Karar:** Öğrenci rızasını geri alınca bilgi formu, burs satırları ve fotoğraf (dosya dahil) silinir, hesap yeniden onay bekler, tüm oturumlar kapanır. OBİS verisi ve görüşme notu, randevu, belge gibi danışmanlık kayıtları kalır. Personelin taahhüdü geri alınmaz (görev şartı; görevden ayrılma yönetim işidir).
+- **Neden:** Rıza geri alınınca o rızaya dayanan işleme durmalıdır; danışmanlık kayıtları kanuni yükümlülüğe dayanır. Yanlışlıkla tıklanmasın diye onay penceresi ve `confirm: true` istenir.
+
+### K-193 · Rıza durumu danışmana rozetle, ayrıntısız
+- **Karar:** Öğrenci detayında yalnızca "verildi / bekleniyor / geri alındı" gösterilir (web ve mobil); madde ayrıntısı ve geçmiş yalnızca öğrencinin kendisinde.
+- **Neden:** Danışman formun neden boş olduğunu anlamalı; daha fazlası gereksiz (en az yetki).
+
+---
+
 ## Sonraki adımlara bırakılanlar
 
 | Konu | Adım |
 | --- | --- |
 | Müsaitlikte belirli bir günü kapatma (izin, toplantı) | ileride |
-| E-posta ile bildirim | ileride |
-| Belgelerde virüs taraması, saklama süresi ve arşivleme | ileride |
+| Demo randevu verisi sahte OBİS servisinde oluşmuyor: `DemoAppointmentSeeder` danışmanı `ayse.kaya@` önekiyle arıyor, servis `akaya@` üretiyor; `tools/kabul-testi/api.py` de eski demo şifresini kullanıyor (8.5 duman testinde görüldü) | ileride |
+| Mail: HTML ve ek dosya; öğrencinin mail geçmişini görmesi; Zimbra SMTP bilgisinin Bilgi İşlem'den alınması (8.7) | ileride |
+| Belgelerde virüs taraması ve saklama süresi (arşiv 8.6'da) | ileride |
+| Mobilde belge arşivi (son gün hatırlatması 8.7'de yapıldı, K-175) | ileride |
 | Gerçek OBİS bağlantısı: Bilgi İşlem erişimi gelince `HttpObisDataSource`'un adresi/sözleşmesi uyarlanır ya da yeni bir `IObisDataSource` yazılır (`Obis:Source`) | ileride |
 | Web'de fotoğraf kırpma; mobil kamera akışının emülatörde denenmesi (5.6) | ileride |
 | Burs satırında düzenleme (şimdilik sil + yeniden ekle) | ileride |

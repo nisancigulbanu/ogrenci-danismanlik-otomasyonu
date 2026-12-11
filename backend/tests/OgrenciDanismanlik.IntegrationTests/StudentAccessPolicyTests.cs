@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using OgrenciDanismanlik.Application.Appointments;
 using OgrenciDanismanlik.Application.Auditing;
 using OgrenciDanismanlik.Application.Common;
 using OgrenciDanismanlik.Application.Students;
@@ -158,6 +159,32 @@ public sealed record FakeCurrentUser(
 /// <summary>Testler için kısa sahte kayıt oluşturucular.</summary>
 public static class TestData
 {
+    /// <summary>
+    /// Döneme göre müsaitlik (8.5): verilen haftalık aralıklar, bugünün 2 hafta öncesinden 2 ay sonrasına kadar her
+    /// günün düştüğü döneme yazılır (verilen OBİS dönemleri, yoksa ay kuralı). Böylece randevu ufku dönem sınırına
+    /// denk gelse de testler aynı programı görür.
+    /// </summary>
+    public static IEnumerable<AdvisorAvailability> Availability(
+        Advisor advisor, IEnumerable<AvailabilityWindow> windows, params Term[] knownTerms)
+    {
+        var known = knownTerms.Select(t => new TermPeriod(t.AcademicYear, t.Season, t.StartDate, t.EndDate)).ToList();
+        var terms = Enumerable.Range(-14, 75)
+            .Select(d => AvailabilityTermRules.ForDate(TestClock.Today.AddDays(d), known))
+            .Distinct()
+            .ToList();
+        var list = windows.ToList();
+        return terms.SelectMany(term => list.Select(w => new AdvisorAvailability
+        {
+            AdvisorId = advisor.Id,
+            Advisor = advisor.Id == 0 ? advisor : null!,
+            AcademicYear = term.AcademicYear,
+            Season = term.Season,
+            DayOfWeek = w.DayOfWeek,
+            StartTime = w.StartTime,
+            EndTime = w.EndTime
+        })).ToList();
+    }
+
     public static Advisor Advisor(string code, Department department) => new()
     {
         StaffCode = code, Title = "Dr. Öğr. Üyesi", FirstName = "Test", LastName = code, Department = department,

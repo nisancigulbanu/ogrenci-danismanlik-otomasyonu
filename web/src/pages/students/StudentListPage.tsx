@@ -1,8 +1,9 @@
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
-import { Download, Lock, X } from 'lucide-react'
+import { Download, Lock, Mail, MessagesSquare, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { ApiError } from '../../api/client'
+import { meetingNotesApi } from '../../api/meetingNotes'
 import { studentsApi, type StudentListParams } from '../../api/students'
 import type { StudentListItem, StudentStatus } from '../../api/types'
 import { Alert } from '../../components/Alert'
@@ -12,6 +13,7 @@ import { Badge } from '../../components/Badge'
 import { Button } from '../../components/Button'
 import { Checkbox } from '../../components/Checkbox'
 import { TextField } from '../../components/TextField'
+import { conditionParam } from '../../lib/customFilter'
 import { saveBlob } from '../../lib/documents'
 import {
   activeFilterChips,
@@ -19,10 +21,15 @@ import {
   advancedParams,
   bloodTypeFilters,
   flagValue,
+  formStatusFilters,
   scholarshipFilters,
   yesNoOptions,
 } from '../../lib/studentFilters'
 import { errorText } from '../appointments/useAppointmentMutation'
+import { FormStatusBadge } from '../infoForm/FormProgress'
+import { CustomFilter } from './CustomFilter'
+import { MeetingNotesExportDialog } from './MeetingNotesExportDialog'
+import { ComposeEmailDialog } from '../emails/ComposeEmailDialog'
 import { PageHeader } from '../../components/PageHeader'
 import { Pagination } from '../../components/Pagination'
 import { SearchInput } from '../../components/SearchInput'
@@ -125,6 +132,21 @@ export function StudentListPage({ mode }: { mode: 'advisor' | 'department' }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- yalnızca gecikmeli arama metni değişince
   }, [debouncedSearch])
 
+  // Özel filtre koşulları (8.3): adres çubuğunda "k" anahtarıyla tekrarlanır
+  const conditions = searchParams.getAll(conditionParam)
+  const setConditions = (next: string[]) => {
+    setSearchParams(
+      (current) => {
+        const params = new URLSearchParams(current)
+        params.delete(conditionParam)
+        for (const c of next) params.append(conditionParam, c)
+        params.delete('sayfa')
+        return params
+      },
+      { replace: true },
+    )
+  }
+
   const range = gpaRanges[gpaRange]
   const advanced = advancedParams(searchParams)
   // Danışman filtresi yalnızca bölüm başkanında (danışman zaten yalnızca kendi öğrencilerini görür)
@@ -140,6 +162,7 @@ export function StudentListPage({ mode }: { mode: 'advisor' | 'department' }) {
     status: followUpFilters[followUpKey].value,
     obisStatus: obisStatusFilters[obisStatusKey].value,
     canGraduate: canGraduateFilters[canGraduateKey].value,
+    conditions: conditions.length > 0 ? conditions : undefined,
     page,
     pageSize: PAGE_SIZE,
   }
@@ -153,7 +176,7 @@ export function StudentListPage({ mode }: { mode: 'advisor' | 'department' }) {
   const description =
     total === undefined ? undefined : isAdvisor ? `Danışmanlığınızdaki ${total} öğrenci` : `Bölümünüzdeki ${total} öğrenci`
   const hasAdvanced = advancedKeys.some((key) => searchParams.get(key)) || (!isAdvisor && Boolean(searchParams.get('danisman')))
-  const filtered = Boolean(params.search || params.classYear || gpaRange || followUpKey || obisStatusKey || canGraduateKey || hasAdvanced)
+  const filtered = Boolean(params.search || params.classYear || gpaRange || followUpKey || obisStatusKey || canGraduateKey || hasAdvanced || conditions.length > 0)
   const [showMore, setShowMore] = useState(hasAdvanced)
 
   // İl ve danışman adları (filtre seçenekleri ve etiketler için); danışman listesi yalnızca bölüm başkanında
@@ -174,6 +197,8 @@ export function StudentListPage({ mode }: { mode: 'advisor' | 'department' }) {
     mutationFn: () => studentsApi.exportExcel(params),
     onSuccess: (blob) => saveBlob(blob, `ogrenciler-${new Date().toISOString().slice(0, 10)}.xlsx`),
   })
+  const [meetingExportOpen, setMeetingExportOpen] = useState(false)
+  const [emailOpen, setEmailOpen] = useState(false)
   const [gpaMinText, setGpaMinText] = useState(searchParams.get('ganoMin') ?? '')
   const [scoreText, setScoreText] = useState(searchParams.get('puan') ?? '')
 
@@ -183,11 +208,38 @@ export function StudentListPage({ mode }: { mode: 'advisor' | 'department' }) {
         title={isAdvisor ? 'Öğrencilerim' : 'Öğrenciler'}
         description={description}
         actions={
-          <Button variant="secondary" onClick={() => exportExcel.mutate()} loading={exportExcel.isPending} disabled={!total}>
-            <Download size={16} aria-hidden="true" /> Excel'e aktar
-          </Button>
+          <div className={styles.headerActions}>
+            {isAdvisor ? (
+              // Mail (8.7): ekrandaki filtrelere uyan tüm öğrencilere (yalnızca danışman)
+              <Button variant="secondary" onClick={() => setEmailOpen(true)} disabled={!total}>
+                <Mail size={16} aria-hidden="true" /> Mail gönder
+              </Button>
+            ) : null}
+            <Button variant="secondary" onClick={() => setMeetingExportOpen(true)} disabled={!total}>
+              <MessagesSquare size={16} aria-hidden="true" /> Görüşmeleri Excel'e aktar
+            </Button>
+            <Button variant="secondary" onClick={() => exportExcel.mutate()} loading={exportExcel.isPending} disabled={!total}>
+              <Download size={16} aria-hidden="true" /> Excel'e aktar
+            </Button>
+          </div>
         }
       />
+      {meetingExportOpen ? (
+        // Görüşmeler (8.4): ekrandaki filtrelerle (hazır ve özel) aynı öğrenciler
+        <MeetingNotesExportDialog
+          scope={`Ekrandaki filtrelere uyan ${total ?? 0} öğrencinin görüşmeleri aktarılır.`}
+          fileName="gorusmeler"
+          download={(dates) => meetingNotesApi.exportForList(params, dates)}
+          onClose={() => setMeetingExportOpen(false)}
+        />
+      ) : null}
+      {emailOpen ? (
+        <ComposeEmailDialog
+          recipients={{ filters: params }}
+          scope={filtered ? `Ekrandaki filtrelere uyan ${total ?? 0} öğrenci` : `Danışmanlığınızdaki ${total ?? 0} öğrencinin tümü`}
+          onClose={() => setEmailOpen(false)}
+        />
+      ) : null}
       {exportExcel.isError ? (
         <div className={styles.notice}>
           <Alert>{errorText(exportExcel.error, 'Excel dosyası oluşturulamadı.')}</Alert>
@@ -240,8 +292,8 @@ export function StudentListPage({ mode }: { mode: 'advisor' | 'department' }) {
         {showMore ? (
           <div id="daha-fazla-filtre" className={styles.more} role="group" aria-label="Bilgi formu ve burs filtreleri">
             <Select
-              label="Bilgi formu"
-              options={[{ value: '', label: 'Tümü' }, { value: 'evet', label: 'Doldurmuş' }, { value: 'hayir', label: 'Doldurmamış' }]}
+              label="Form durumu"
+              options={Object.entries(formStatusFilters).map(([value, f]) => ({ value, label: f.label }))}
               value={searchParams.get('form') ?? ''}
               onChange={(e) => updateParams({ form: e.target.value })}
             />
@@ -302,6 +354,8 @@ export function StudentListPage({ mode }: { mode: 'advisor' | 'department' }) {
             </div>
           </div>
         ) : null}
+
+        <CustomFilter conditions={conditions} onChange={setConditions} />
       </section>
 
       {chips.length > 0 ? (
@@ -354,9 +408,12 @@ export function StudentListPage({ mode }: { mode: 'advisor' | 'department' }) {
   )
 }
 
-/** Burs puanı: formu yoksa "Form yok", puan hesaplanamıyorsa "—", ihtiyaç varsa rozet (renk tek başına anlam taşımaz). */
+/**
+ * Burs puanı: puan yalnızca gönderilmiş formdan hesaplanır (8.2); form gönderilmediyse "Form gönderilmedi", puan
+ * hesaplanamıyorsa "—", ihtiyaç varsa rozet (renk tek başına anlam taşımaz).
+ */
 function ScoreCell({ student }: { student: StudentListItem }) {
-  if (student.formFilled === false) return <span className={styles.muted}>Form yok</span>
+  if (student.formStatus && student.formStatus !== 'Submitted') return <span className={styles.muted}>Form gönderilmedi</span>
   if (student.scholarshipScore === null || student.scholarshipScore === undefined) return <span className={styles.muted}>—</span>
   return (
     <span className={styles.badges}>
@@ -383,7 +440,7 @@ function StudentTable({ rows, mode }: { rows: StudentListItem[]; mode: 'advisor'
               <Lock size={13} aria-hidden="true" /> OBS'den gelen bilgiler
             </span>
           </th>
-          <th colSpan={showAdvisor ? 5 : 4} className={`${tableStyles.groupAdvising} ${tableStyles.divider}`} scope="colgroup">
+          <th colSpan={showAdvisor ? 6 : 5} className={`${tableStyles.groupAdvising} ${tableStyles.divider}`} scope="colgroup">
             Danışmanlık kayıtları
           </th>
         </tr>
@@ -403,6 +460,7 @@ function StudentTable({ rows, mode }: { rows: StudentListItem[]; mode: 'advisor'
             Takip
           </th>
           <th scope="col">Son görüşme</th>
+          <th scope="col">Form</th>
           <th scope="col">Burs puanı</th>
           <th scope="col">
             <span className="visually-hidden">İşlem</span>
@@ -442,6 +500,7 @@ function StudentTable({ rows, mode }: { rows: StudentListItem[]; mode: 'advisor'
               <td>
                 {student.lastMeetingDate ? formatDate(student.lastMeetingDate) : <span className={styles.muted}>Görüşme yok</span>}
               </td>
+              <td>{student.formStatus ? <FormStatusBadge status={student.formStatus} percent={student.formPercent} /> : null}</td>
               <td>
                 <ScoreCell student={student} />
               </td>

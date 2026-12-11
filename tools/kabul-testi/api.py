@@ -33,7 +33,10 @@ class Client:
         self._take(body)
         # KVKK onayı yeni token döndürür; eski token'la devam edilirse istekler 403 alır
         if self.me.get("kvkkConsentRequired"):
-            status, body = self.call("POST", "/api/kvkk/consent", {})
+            # 9.3: rolün tüm maddeleri işaretlenmeli (öğrenci: açık rıza maddeleri, personel: gizlilik taahhüdü)
+            _, docs = self.call("GET", "/api/kvkk/documents")
+            items = docs["studentItems"] if "Student" in self.me["roles"] else docs["staffItems"]
+            status, body = self.call("POST", "/api/kvkk/consent", {"acceptedItems": [i["key"] for i in items]})
             if status != 200:
                 raise SystemExit(f"'{self.user}' için KVKK onayı verilemedi (HTTP {status}).")
             self._take(body)

@@ -289,6 +289,11 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("AcademicYear")
+                        .IsRequired()
+                        .HasMaxLength(9)
+                        .HasColumnType("nvarchar(9)");
+
                     b.Property<int>("AdvisorId")
                         .HasColumnType("int");
 
@@ -300,12 +305,17 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                     b.Property<TimeOnly>("EndTime")
                         .HasColumnType("time");
 
+                    b.Property<string>("Season")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
                     b.Property<TimeOnly>("StartTime")
                         .HasColumnType("time");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("AdvisorId", "DayOfWeek");
+                    b.HasIndex("AdvisorId", "AcademicYear", "Season", "DayOfWeek");
 
                     b.ToTable("AdvisorAvailabilities", t =>
                         {
@@ -427,6 +437,10 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
 
+                    b.Property<string>("TopicTitle")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("datetime2");
 
@@ -444,6 +458,8 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                     b.ToTable("Appointments", t =>
                         {
                             t.HasCheckConstraint("CK_Appointments_Times", "[EndTime] > [StartTime]");
+
+                            t.HasCheckConstraint("CK_Appointments_TopicTitle", "[TopicTitle] IS NULL OR [Topic] = 'Other'");
                         });
                 });
 
@@ -490,6 +506,47 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                     b.HasIndex("EntityType", "EntityId");
 
                     b.ToTable("AuditLogs");
+                });
+
+            modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.ConsentRecord", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<bool>("Granted")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<DateTime>("OccurredAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("StudentId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("Version")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StudentId");
+
+                    b.HasIndex("UserId", "OccurredAt");
+
+                    b.ToTable("ConsentRecords");
                 });
 
             modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.Department", b =>
@@ -570,6 +627,9 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");
 
+                    b.Property<int?>("DocumentCategoryId")
+                        .HasColumnType("int");
+
                     b.Property<string>("OriginalFileName")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -620,6 +680,8 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("DocumentCategoryId");
+
                     b.HasIndex("ReplacesDocumentId")
                         .IsUnique()
                         .HasDatabaseName("UX_Documents_Replaces")
@@ -636,10 +698,224 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
 
                     b.ToTable("Documents", t =>
                         {
+                            t.HasCheckConstraint("CK_Documents_Category", "([Type] = 'Category' AND [DocumentCategoryId] IS NOT NULL) OR ([Type] <> 'Category' AND [DocumentCategoryId] IS NULL)");
+
                             t.HasCheckConstraint("CK_Documents_Review", "([Status] = 'Pending' AND [ReviewedAt] IS NULL) OR ([Status] <> 'Pending' AND [ReviewedAt] IS NOT NULL)");
 
                             t.HasCheckConstraint("CK_Documents_Size", "[SizeBytes] > 0");
                         });
+                });
+
+            modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.DocumentCategory", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AdvisorId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("ClosedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateOnly>("ClosesOn")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateOnly>("OpensOn")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AdvisorId", "ClosesOn");
+
+                    b.ToTable("DocumentCategories", t =>
+                        {
+                            t.HasCheckConstraint("CK_DocumentCategories_Dates", "[ClosesOn] >= [OpensOn]");
+                        });
+                });
+
+            modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.DocumentCategoryStudent", b =>
+                {
+                    b.Property<int>("DocumentCategoryId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("AddedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("DocumentCategoryId", "StudentId");
+
+                    b.HasIndex("StudentId");
+
+                    b.ToTable("DocumentCategoryStudents");
+                });
+
+            modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.EmailBatch", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AddressChoice")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int>("AdvisorId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(5500)
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("DocumentCategoryId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("TemplateKey")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DocumentCategoryId");
+
+                    b.HasIndex("AdvisorId", "CreatedAt");
+
+                    b.ToTable("EmailBatches");
+                });
+
+            modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.EmailMessage", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AddressSource")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(6500)
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("EmailBatchId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateTime>("NextAttemptAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("SentAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("ToAddress")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmailBatchId");
+
+                    b.HasIndex("StudentId");
+
+                    b.HasIndex("Status", "NextAttemptAt");
+
+                    b.ToTable("EmailMessages");
+                });
+
+            modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.EmailTemplate", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AdvisorId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(5000)
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AdvisorId");
+
+                    b.ToTable("EmailTemplates");
                 });
 
             modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.MeetingNote", b =>
@@ -669,6 +945,10 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                     b.Property<string>("Decision")
                         .HasMaxLength(2000)
                         .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("FollowUpReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
 
                     b.Property<bool>("IsSharedWithStudent")
                         .HasColumnType("bit");
@@ -716,6 +996,8 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
 
                     b.ToTable("MeetingNotes", t =>
                         {
+                            t.HasCheckConstraint("CK_MeetingNotes_FollowUpReason", "[FollowUpReason] IS NULL OR [RequiresFollowUp] = 1");
+
                             t.HasCheckConstraint("CK_MeetingNotes_NextMeetingDate", "[NextMeetingDate] IS NULL OR ([RequiresFollowUp] = 1 AND [NextMeetingDate] > [MeetingDate])");
                         });
                 });
@@ -801,6 +1083,47 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                     b.ToTable("Notifications", t =>
                         {
                             t.HasCheckConstraint("CK_Notifications_OneRecipient", "(CASE WHEN [RecipientStudentId] IS NULL THEN 0 ELSE 1 END + CASE WHEN [RecipientAdvisorId] IS NULL THEN 0 ELSE 1 END + CASE WHEN [RecipientRole] IS NULL THEN 0 ELSE 1 END) = 1");
+                        });
+                });
+
+            modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.ObisConnectionSettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ApiKeyProtected")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("BaseUrl")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("DepartmentCodes")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("RequestDelayMilliseconds")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TimeoutSeconds")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedByName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("ObisConnectionSettings", t =>
+                        {
+                            t.HasCheckConstraint("CK_ObisConnectionSettings_Single", "[Id] = 1");
                         });
                 });
 
@@ -1091,7 +1414,6 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                         .HasColumnType("nvarchar(500)");
 
                     b.Property<string>("Employment")
-                        .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
@@ -1100,7 +1422,6 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                         .HasColumnType("nvarchar(500)");
 
                     b.Property<string>("FamilyHome")
-                        .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
@@ -1125,7 +1446,7 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                     b.Property<bool?>("FatherHasSocialSecurity")
                         .HasColumnType("bit");
 
-                    b.Property<bool>("FatherIsAlive")
+                    b.Property<bool?>("FatherIsAlive")
                         .HasColumnType("bit");
 
                     b.Property<decimal?>("FatherMonthlyIncome")
@@ -1144,34 +1465,33 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
-                    b.Property<bool>("GrewUpInStateCare")
+                    b.Property<bool?>("GrewUpInStateCare")
                         .HasColumnType("bit");
 
-                    b.Property<bool>("HasChronicCondition")
+                    b.Property<bool?>("HasChronicCondition")
                         .HasColumnType("bit");
 
-                    b.Property<bool>("HasDisabledFamilyMember")
+                    b.Property<bool?>("HasDisabledFamilyMember")
                         .HasColumnType("bit");
 
-                    b.Property<bool>("HasReportedDisability")
+                    b.Property<bool?>("HasReportedDisability")
                         .HasColumnType("bit");
 
-                    b.Property<bool>("HasUnreportedHealthIssue")
+                    b.Property<bool?>("HasUnreportedHealthIssue")
                         .HasColumnType("bit");
 
                     b.Property<string>("HighSchool")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
-                    b.Property<decimal>("HouseholdMonthlyIncome")
+                    b.Property<decimal?>("HouseholdMonthlyIncome")
                         .HasPrecision(12, 2)
                         .HasColumnType("decimal(12,2)");
 
-                    b.Property<int>("HouseholdSize")
+                    b.Property<int?>("HouseholdSize")
                         .HasColumnType("int");
 
                     b.Property<string>("Housing")
-                        .IsRequired()
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
 
@@ -1179,13 +1499,13 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
-                    b.Property<bool>("IsDisasterVictim")
+                    b.Property<bool?>("IsDisasterVictim")
                         .HasColumnType("bit");
 
-                    b.Property<bool>("IsMartyrOrVeteranRelative")
+                    b.Property<bool?>("IsMartyrOrVeteranRelative")
                         .HasColumnType("bit");
 
-                    b.Property<bool>("IsNationalAthlete")
+                    b.Property<bool?>("IsNationalAthlete")
                         .HasColumnType("bit");
 
                     b.Property<string>("MobilePhone")
@@ -1206,7 +1526,7 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                     b.Property<bool?>("MotherHasSocialSecurity")
                         .HasColumnType("bit");
 
-                    b.Property<bool>("MotherIsAlive")
+                    b.Property<bool?>("MotherIsAlive")
                         .HasColumnType("bit");
 
                     b.Property<decimal?>("MotherMonthlyIncome")
@@ -1254,32 +1574,32 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
 
-                    b.Property<int>("RealEstateCount")
+                    b.Property<int?>("RealEstateCount")
                         .HasColumnType("int");
 
-                    b.Property<bool>("ReceivesScholarship")
+                    b.Property<bool?>("ReceivesScholarship")
                         .HasColumnType("bit");
 
-                    b.Property<int>("SiblingCount")
+                    b.Property<int?>("SiblingCount")
                         .HasColumnType("int");
 
-                    b.Property<int>("SiblingsInHighSchool")
+                    b.Property<int?>("SiblingsInHighSchool")
                         .HasColumnType("int");
 
-                    b.Property<int>("SiblingsInPrimarySchool")
+                    b.Property<int?>("SiblingsInPrimarySchool")
                         .HasColumnType("int");
 
-                    b.Property<int>("SiblingsInUniversityInCity")
+                    b.Property<int?>("SiblingsInUniversityInCity")
                         .HasColumnType("int");
 
-                    b.Property<int>("SiblingsInUniversityOutOfCity")
+                    b.Property<int?>("SiblingsInUniversityOutOfCity")
                         .HasColumnType("int");
 
                     b.Property<decimal?>("StudentMonthlyIncome")
                         .HasPrecision(12, 2)
                         .HasColumnType("decimal(12,2)");
 
-                    b.Property<DateTime>("SubmittedAt")
+                    b.Property<DateTime?>("SubmittedAt")
                         .HasColumnType("datetime2");
 
                     b.Property<string>("UnreportedHealthIssueDescription")
@@ -1289,7 +1609,7 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("datetime2");
 
-                    b.Property<int>("VehicleCount")
+                    b.Property<int?>("VehicleCount")
                         .HasColumnType("int");
 
                     b.HasKey("StudentId");
@@ -1775,6 +2095,22 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                     b.Navigation("Student");
                 });
 
+            modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.ConsentRecord", b =>
+                {
+                    b.HasOne("OgrenciDanismanlik.Domain.Entities.Student", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("OgrenciDanismanlik.Infrastructure.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Student");
+                });
+
             modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.Department", b =>
                 {
                     b.HasOne("OgrenciDanismanlik.Domain.Entities.Advisor", "HeadAdvisor")
@@ -1798,6 +2134,11 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.Document", b =>
                 {
+                    b.HasOne("OgrenciDanismanlik.Domain.Entities.DocumentCategory", "DocumentCategory")
+                        .WithMany()
+                        .HasForeignKey("DocumentCategoryId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("OgrenciDanismanlik.Domain.Entities.Document", "ReplacesDocument")
                         .WithMany()
                         .HasForeignKey("ReplacesDocumentId")
@@ -1814,11 +2155,91 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.Navigation("DocumentCategory");
+
                     b.Navigation("ReplacesDocument");
 
                     b.Navigation("ReviewedByAdvisor");
 
                     b.Navigation("Student");
+                });
+
+            modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.DocumentCategory", b =>
+                {
+                    b.HasOne("OgrenciDanismanlik.Domain.Entities.Advisor", "Advisor")
+                        .WithMany()
+                        .HasForeignKey("AdvisorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Advisor");
+                });
+
+            modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.DocumentCategoryStudent", b =>
+                {
+                    b.HasOne("OgrenciDanismanlik.Domain.Entities.DocumentCategory", "DocumentCategory")
+                        .WithMany("Students")
+                        .HasForeignKey("DocumentCategoryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("OgrenciDanismanlik.Domain.Entities.Student", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("DocumentCategory");
+
+                    b.Navigation("Student");
+                });
+
+            modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.EmailBatch", b =>
+                {
+                    b.HasOne("OgrenciDanismanlik.Domain.Entities.Advisor", "Advisor")
+                        .WithMany()
+                        .HasForeignKey("AdvisorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("OgrenciDanismanlik.Domain.Entities.DocumentCategory", "DocumentCategory")
+                        .WithMany()
+                        .HasForeignKey("DocumentCategoryId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Advisor");
+
+                    b.Navigation("DocumentCategory");
+                });
+
+            modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.EmailMessage", b =>
+                {
+                    b.HasOne("OgrenciDanismanlik.Domain.Entities.EmailBatch", "Batch")
+                        .WithMany("Messages")
+                        .HasForeignKey("EmailBatchId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("OgrenciDanismanlik.Domain.Entities.Student", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Batch");
+
+                    b.Navigation("Student");
+                });
+
+            modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.EmailTemplate", b =>
+                {
+                    b.HasOne("OgrenciDanismanlik.Domain.Entities.Advisor", "Advisor")
+                        .WithMany()
+                        .HasForeignKey("AdvisorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Advisor");
                 });
 
             modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.MeetingNote", b =>
@@ -1990,6 +2411,16 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                     b.Navigation("Advisors");
 
                     b.Navigation("Students");
+                });
+
+            modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.DocumentCategory", b =>
+                {
+                    b.Navigation("Students");
+                });
+
+            modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.EmailBatch", b =>
+                {
+                    b.Navigation("Messages");
                 });
 
             modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.Student", b =>

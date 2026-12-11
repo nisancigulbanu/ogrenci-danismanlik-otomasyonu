@@ -57,7 +57,12 @@ function Home({ data }: { data: StudentDashboard }) {
       {data.advisor ? (
         <AdvisorCard
           advisor={data.advisor}
-          actions={<Button title="Randevu talep et" small onPress={() => go(paths.studentNewAppointment)} />}
+          actions={
+            <View style={styles.row}>
+              <Button title="Randevu talep et" small onPress={() => go(paths.studentNewAppointment)} />
+              <Button title="Mail yaz" small variant="secondary" onPress={() => go(paths.studentAdvisorMail)} />
+            </View>
+          }
         />
       ) : (
         <Alert variant="info">Henüz atanmış bir danışmanınız yok. Danışmanınız atandığında bilgileri burada görünür.</Alert>
@@ -131,19 +136,22 @@ function AppointmentRow({ appointment }: { appointment: StudentDashboardAppointm
   )
 }
 
-/** Bilgi formu (5.4): doldurulmadıysa hatırlatma, doldurulduysa düzenleme bağlantısı. Sekme yerine buradan açılır. */
+/**
+ * Bilgi formu (5.4, 8.2): açılmadıysa ya da taslaktaysa hatırlatma (taslakta doluluk yüzdesiyle), gönderildiyse
+ * düzenleme bağlantısı. Sekme yerine buradan açılır.
+ */
 function InfoFormCard() {
   const query = useQuery({ queryKey: ['info-form', 'mine'], queryFn: infoFormsApi.getMine })
   // İstek başarısız olursa ana sayfa etkilenmesin diye kart gösterilmez
   if (!query.data) return null
-  const filled = query.data.fields !== null
+  const { status, completion } = query.data
+  const action = status === 'Submitted' ? 'Görüntüle / düzenle' : status === 'Draft' ? 'Forma devam et' : 'Formu doldur'
   return (
-    <Card
-      title="Bilgi formum"
-      actions={<LinkButton title={filled ? 'Görüntüle / düzenle' : 'Formu doldur'} onPress={() => go(paths.studentInfoForm)} />}
-    >
-      {filled ? (
+    <Card title="Bilgi formum" actions={<LinkButton title={action} onPress={() => go(paths.studentInfoForm)} />}>
+      {status === 'Submitted' ? (
         <EmptyText>Formunuz gönderildi. Bilgileriniz değişirse formu güncelleyin.</EmptyText>
+      ) : status === 'Draft' ? (
+        <Alert variant="info">{`Bilgi formunuz taslakta (%${completion.percent} dolu); henüz göndermediniz.`}</Alert>
       ) : (
         <Alert variant="info">Danışmanlık bilgi formunuzu henüz doldurmadınız.</Alert>
       )}

@@ -1,7 +1,7 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Plus, Trash2 } from 'lucide-react'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Copy, Plus, Trash2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
-import { availabilityApi } from '../../api/appointments'
+import { availabilityApi, type AvailabilityTerm } from '../../api/appointments'
 import type { Appointment, AvailabilityResponse, AvailabilityWindow, DayOfWeek } from '../../api/types'
 import { Alert } from '../../components/Alert'
 import { Button } from '../../components/Button'
@@ -9,6 +9,7 @@ import { Dialog } from '../../components/Dialog'
 import { Select } from '../../components/Select'
 import { Spinner } from '../../components/Spinner'
 import { appointmentBadge, dayOfWeekLabels, formatAppointmentDateTime, formatTime, workDays } from '../../lib/appointments'
+import { termFromValue, termOptionLabel, termValue } from '../../lib/availabilityTerms'
 import styles from './Appointments.module.css'
 import { errorText } from './useAppointmentMutation'
 
@@ -24,9 +25,19 @@ function timeOptions(slotMinutes: number) {
   return options
 }
 
-/** Haftalık müsaitlik düzenleyici. Kurallar (hafta içi, 08–20, dilim ızgarası, çakışmama) sunucuda denetlenir. */
+/**
+ * Döneme göre haftalık müsaitlik düzenleyici (8.5). Her dönemin (güz / bahar) kendi programı vardır; bu ve sonraki
+ * dönem değiştirilebilir, geçmiş dönemler salt okunurdur. Kurallar (hafta içi, 08–20, dilim ızgarası, çakışmama,
+ * düzenlenebilir dönem) sunucuda denetlenir.
+ */
 export function AvailabilityDialog({ onClose }: { onClose: () => void }) {
-  const query = useQuery({ queryKey: ['availability'], queryFn: availabilityApi.mine })
+  // Boş: güncel dönem (sunucu belirler); seçilince o dönem
+  const [term, setTerm] = useState<AvailabilityTerm | undefined>(undefined)
+  const query = useQuery({
+    queryKey: ['availability', term ? termValue(term) : 'current'],
+    queryFn: () => availabilityApi.mine(term),
+    placeholderData: keepPreviousData,
+  })
   return (
     <Dialog title="Müsait saatlerim" onClose={onClose} closeOnBackdrop={false}>
       {query.isError ? (
@@ -34,23 +45,50 @@ export function AvailabilityDialog({ onClose }: { onClose: () => void }) {
       ) : query.isPending ? (
         <Spinner label="Müsait saatler yükleniyor" />
       ) : (
-        <AvailabilityForm initial={query.data} onClose={onClose} />
+        <AvailabilityForm
+          // Dönem değişince form o dönemin kayıtlı saatleriyle yeniden kurulur
+          key={termValue(query.data)}
+          initial={query.data}
+          loading={query.isFetching}
+          onTermChange={setTerm}
+          onClose={onClose}
+        />
       )}
     </Dialog>
   )
 }
 
-function AvailabilityForm({ initial, onClose }: { initial: AvailabilityResponse; onClose: () => void }) {
+function AvailabilityForm({
+  initial,
+  loading,
+  onTermChange,
+  onClose,
+}: {
+  initial: AvailabilityResponse
+  loading: boolean
+  onTermChange: (term: AvailabilityTerm) => void
+  onClose: () => void
+}) {
   const queryClient = useQueryClient()
+  const term: AvailabilityTerm = { academicYear: initial.academicYear, season: initial.season }
   const [windows, setWindows] = useState<AvailabilityWindow[]>(initial.windows)
   // Kaydetmeden önce bulunan, yeni aralıkların dışında kalacak randevular (varsa onay adımı gösterilir)
   const [outside, setOutside] = useState<Appointment[] | null>(null)
   const times = timeOptions(initial.slotMinutes)
+  const termOptions = initial.terms.map((t) => ({ value: termValue(t), label: termOptionLabel(t, initial.terms) }))
+  // Kopyalanabilecek dönemler: programı olan diğer dönemler
+  const copySources = initial.terms.filter((t) => t.hasWindows && termValue(t) !== termValue(term))
+  const [copyFrom, setCopyFrom] = useState(copySources[0] ? termValue(copySources[0]) : '')
+  const copy = useMutation({
+    mutationFn: (source: AvailabilityTerm) =>
+      queryClient.fetchQuery({ queryKey: ['availability', termValue(source)], queryFn: () => availabilityApi.mine(source) }),
+    onSuccess: (source) => setWindows(source.windows),
+  })
   const mutation = useMutation({
-    mutationFn: availabilityApi.replace,
-    onSuccess: async (saved) => {
-      queryClient.setQueryData(['availability'], saved)
+    mutationFn: (changed: AvailabilityWindow[]) => availabilityApi.replace(changed, term),
+    onSuccess: async () => {
       await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['availability'] }),
         queryClient.invalidateQueries({ queryKey: ['appointment-slots'] }),
         // "Müsait saatlerinizin dışında kalan randevular" bölümü
         queryClient.invalidateQueries({ queryKey: ['appointments'] }),
@@ -59,7 +97,7 @@ function AvailabilityForm({ initial, onClose }: { initial: AvailabilityResponse;
     },
   })
   const impact = useMutation({
-    mutationFn: availabilityApi.impact,
+    mutationFn: (checked: AvailabilityWindow[]) => availabilityApi.impact(checked, term),
     onSuccess: (result, checked) => {
       if (result.outsideAppointments.length === 0) {
         mutation.mutate(checked)
@@ -69,6 +107,44 @@ function AvailabilityForm({ initial, onClose }: { initial: AvailabilityResponse;
     },
   })
 
+  const termSelect = (
+    <Select
+      label="Dönem"
+      options={termOptions}
+      value={termValue(term)}
+      disabled={loading}
+      onChange={(e) => {
+        const selected = termFromValue(e.target.value, initial.terms)
+        if (selected) onTermChange(selected)
+      }}
+    />
+  )
+
+  if (!initial.isEditable) {
+    return (
+      <div className={styles.dialogForm}>
+        {termSelect}
+        <Alert variant="info">Geçmiş dönemlerin saatleri değiştirilemez; yalnızca bu dönem ve sonraki dönem düzenlenir.</Alert>
+        {initial.windows.length === 0 ? (
+          <p className={styles.empty}>Bu dönem için müsait saat girilmemiş.</p>
+        ) : (
+          <ul className={styles.readOnlyWindows} aria-label={`${initial.termLabel} müsait saatleri`}>
+            {initial.windows.map((w) => (
+              <li key={`${w.dayOfWeek}-${w.startTime}`}>
+                {dayOfWeekLabels[w.dayOfWeek]} · {formatTime(w.startTime)}–{formatTime(w.endTime)}
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className={styles.dialogActions}>
+          <Button type="button" variant="secondary" onClick={onClose}>
+            Kapat
+          </Button>
+        </div>
+      </div>
+    )
+  }
+
   const update = (index: number, change: Partial<AvailabilityWindow>) =>
     setWindows((current) => current.map((w, i) => (i === index ? { ...w, ...change } : w)))
 
@@ -77,11 +153,13 @@ function AvailabilityForm({ initial, onClose }: { initial: AvailabilityResponse;
     impact.mutate(windows)
   }
 
+  const copySource = termFromValue(copyFrom, initial.terms)
+
   if (outside) {
     return (
       <div className={styles.dialogForm}>
         <Alert>
-          Bu değişiklik {outside.length} randevuyu müsait saatlerinizin dışında bırakıyor. Randevular silinmez; kaydettikten sonra
+          Bu değişiklik {initial.termLabel} dönemindeki {outside.length} randevuyu müsait saatlerinizin dışında bırakıyor. Randevular silinmez; kaydettikten sonra
           Randevular sayfasındaki "Müsait saatlerinizin dışında kalan randevular" bölümünden öğrenciye yeni saat önerebilir ya da
           randevuyu iptal edebilirsiniz.
         </Alert>
@@ -110,15 +188,43 @@ function AvailabilityForm({ initial, onClose }: { initial: AvailabilityResponse;
 
   return (
     <form className={styles.dialogForm} onSubmit={submit} noValidate>
+      {termSelect}
       <p>
-        Her hafta tekrarlanan müsait aralıklarınızı girin. Aralıklar {initial.slotMinutes} dakikalık randevu dilimlerine bölünür. Mevcut
+        {initial.termLabel} döneminde her hafta tekrarlanan müsait aralıklarınızı girin; öğrenciler bu dönemin tarihlerinde
+        yalnızca bu saatlerden randevu alır. Aralıklar {initial.slotMinutes} dakikalık randevu dilimlerine bölünür. Mevcut
         randevular silinmez; yeni aralıkların dışında kalan randevu olursa kaydetmeden önce gösterilir.
       </p>
       {mutation.isError || impact.isError ? (
         <Alert>{errorText(mutation.error ?? impact.error, 'Müsait saatler kaydedilemedi.')}</Alert>
       ) : null}
 
-      {windows.length === 0 ? <p className={styles.empty}>Tanımlı müsait saatiniz yok; öğrenciler randevu talep edemez.</p> : null}
+      {copySources.length > 0 ? (
+        <div className={styles.copyRow}>
+          <Select
+            label="Başka dönemden kopyala"
+            options={copySources.map((t) => ({ value: termValue(t), label: t.label }))}
+            value={copyFrom}
+            onChange={(e) => setCopyFrom(e.target.value)}
+          />
+          <Button
+            type="button"
+            variant="secondary"
+            loading={copy.isPending}
+            disabled={!copySource}
+            onClick={() => copySource && copy.mutate(copySource)}
+          >
+            <Copy size={16} aria-hidden="true" /> Kopyala
+          </Button>
+        </div>
+      ) : null}
+      {copy.isError ? <Alert>{errorText(copy.error, 'Dönemin saatleri yüklenemedi.')}</Alert> : null}
+      {copy.isSuccess ? (
+        <Alert variant="info">Saatler forma kopyalandı; bu döneme kaydetmek için "Kaydet"e basın.</Alert>
+      ) : null}
+
+      {windows.length === 0 ? (
+        <p className={styles.empty}>Bu dönem için müsait saatiniz yok; öğrenciler bu dönemin tarihlerine randevu talep edemez.</p>
+      ) : null}
       <ul className={styles.windowList}>
         {windows.map((window, index) => (
           <li key={index} className={styles.windowRow}>

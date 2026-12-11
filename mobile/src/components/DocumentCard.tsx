@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native'
 import { documentsApi } from '../api/documents'
 import type { DocumentItem } from '../api/types'
 import { useDocumentMutation } from '../hooks/mutations'
-import { documentBadge, documentTypeLabels, fileKindLabel, formatFileSize } from '../lib/documents'
+import { documentBadge, documentLabel, fileKindLabel, formatFileSize } from '../lib/documents'
 import { formatLocalDate } from '../lib/format'
 import { colors, fontSizes, radii, spacing } from '../theme'
 import { Badge, Card } from './kit'
@@ -43,7 +43,7 @@ export function DocumentCard({
             {item.fileName}
           </AppText>
           <AppText style={styles.muted}>
-            {documentTypeLabels[item.type]} · {formatFileSize(item.sizeBytes)} · {formatLocalDate(item.uploadedAt)}
+            {documentLabel(item)} · {formatFileSize(item.sizeBytes)} · {formatLocalDate(item.uploadedAt)}
           </AppText>
         </View>
       </View>

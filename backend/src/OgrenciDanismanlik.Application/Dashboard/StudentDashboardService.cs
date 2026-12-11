@@ -66,12 +66,12 @@ public class StudentDashboardService(
         var proposed = appointments.Where(a => a.Status == AppointmentStatus.Proposed);
         var nextAppointment = await upcoming
             .OrderBy(a => a.Date).ThenBy(a => a.StartTime)
-            .Select(a => new StudentDashboardAppointment(a.Id, a.Date, a.StartTime, a.MeetingType, a.Topic))
+            .Select(a => new StudentDashboardAppointment(a.Id, a.Date, a.StartTime, a.MeetingType, a.Topic, a.TopicTitle))
             .FirstOrDefaultAsync(cancellationToken);
         var proposals = await proposed
             .OrderBy(a => a.Date).ThenBy(a => a.StartTime)
             .Take(ListLimit)
-            .Select(a => new StudentDashboardAppointment(a.Id, a.Date, a.StartTime, a.MeetingType, a.Topic))
+            .Select(a => new StudentDashboardAppointment(a.Id, a.Date, a.StartTime, a.MeetingType, a.Topic, a.TopicTitle))
             .ToListAsync(cancellationToken);
         var upcomingCount = await upcoming.CountAsync(cancellationToken);
         var proposedCount = await proposed.CountAsync(cancellationToken);

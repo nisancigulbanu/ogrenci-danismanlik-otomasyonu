@@ -23,6 +23,7 @@ export default function StudentLayout() {
       hidden={[
         { name: 'notlar', title: 'Görüşme notları' },
         { name: 'bilgi-formu', title: 'Bilgi formum' },
+        { name: 'danismana-mail', title: 'Danışmanıma mail' },
       ]}
     />
   )

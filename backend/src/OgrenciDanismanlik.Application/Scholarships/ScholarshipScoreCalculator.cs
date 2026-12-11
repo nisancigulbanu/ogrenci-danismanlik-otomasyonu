@@ -28,8 +28,9 @@ public class ScholarshipScoreCalculator(IApplicationDbContext db) : IScholarship
             .Where(s => ids.Contains(s.Id))
             .Select(s => new { s.Id, s.DepartmentId, s.ClassYear, s.Gpa, s.HasDisciplinaryPenalty, s.ExceedsNormalDuration })
             .ToListAsync(cancellationToken);
+        // Yalnızca gönderilmiş form puanlanır (8.2); taslağın bilgisi henüz beyan edilmedi
         var forms = await db.StudentInfoForms.AsNoTracking()
-            .Where(f => ids.Contains(f.StudentId))
+            .Where(f => ids.Contains(f.StudentId) && f.SubmittedAt != null)
             .ToDictionaryAsync(f => f.StudentId, cancellationToken);
         var scholarships = (await db.StudentScholarships.AsNoTracking()
                 .Where(s => ids.Contains(s.StudentId))

@@ -229,12 +229,13 @@ public class AlertsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
 
         // Elle takip: en son notta takip işareti olan öğrenci "Dikkat" sayılır
         var followUp = await client.PostAsJsonAsync(NotesUrl(_seed.Elif),
-            NoteRequest([]) with { RequiresFollowUp = true, NextMeetingDate = Today.AddDays(7) }, TestUsers.Json);
+            NoteRequest([]) with { RequiresFollowUp = true, NextMeetingDate = Today.AddDays(7), FollowUpReason = "Ailevi sorun" }, TestUsers.Json);
         Assert.Equal(HttpStatusCode.Created, followUp.StatusCode);
         Assert.Equal(new[] { _seed.Elif.Id, _seed.Mehmet.Id }.Order(), (await ListIdsAsync(client, "?status=attention")).Order());
         var elifAlerts = (await client.GetFromJsonAsync<StudentAlerts>(AlertsUrl(_seed.Elif), TestUsers.Json))!;
         Assert.Empty(elifAlerts.Items);
         Assert.Equal(Today.AddDays(7), elifAlerts.FollowUp!.NextMeetingDate);
+        Assert.Equal("Ailevi sorun", elifAlerts.FollowUp.FollowUpReason);
     }
 
     [Fact]

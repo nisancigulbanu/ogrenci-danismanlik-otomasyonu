@@ -46,7 +46,7 @@ Uygulamanın üniversite sunucusuna kurulurken dikkat edilmesi gerekenler. Proje
 
 Bilgi İşlem erişimi verildiğinde (web servis, veritabanı görünümü veya dosya):
 
-1. Servis bir web servisiyse mevcut `HttpObisDataSource` kullanılır: `Obis:Source = Http`, `Obis:Http:BaseUrl` gerçek adrese, `Obis:Http:ApiKey` gizli ayara (ortam değişkeni) yazılır, `Obis:DepartmentCodes` bölüm kodlarıyla doldurulur. Gerçek servisin uç ve alan adları sahte servisten (`OgrenciDanismanlik.ObisMock`) farklıysa yalnızca `HttpObisDataSource` içindeki yollar ve sözleşme kayıtları uyarlanır. Kaynak yalnızca **okur** (GET); OBİS'e hiçbir şey yazmaz.
+1. Okulun öğrenci API'si (sürüm 2.1, test: `https://tf.selcuk.edu.tr/testapi`, canlı: `https://tf.selcuk.edu.tr/api`) mevcut `HttpObisDataSource` ile okunur: `Obis:Source = Http`. **Adres, API anahtarı, birim kodları, bekleme ve zaman aşımı panelden değişir** (bölüm başkanı veya sistem yöneticisi, "OBİS bağlantısı" sayfası, 9.2); ayar dosyasındaki `Obis:Http:BaseUrl`, `Obis:Http:ApiKey` ve `Obis:DepartmentCodes` yalnızca panelde kayıt yokken geçerlidir. Panelden yalnızca `Obis:AllowedHosts` listesindeki sunuculara geçilebilir (varsayılan `tf.selcuk.edu.tr`); yeni bir sunucu bu listeye eklenir. API anahtarı Data Protection ile şifreli saklandığı için üretimde `DataProtection:KeysDirectory` kalıcı (yedeklenen) bir klasöre ayarlanmalıdır; anahtar halkası kaybolursa anahtar panelden yeniden girilir. Kaynak yalnızca **okur** (GET); OBİS'e hiçbir şey yazmaz.
 2. Erişim web servisi değil de veritabanı görünümü veya dosya ise `IObisDataSource`'u uygulayan yeni bir sınıf yazılır ve `DependencyInjection.cs` içindeki kaynak seçimine yeni ad eklenir.
 3. Önce test ortamında anonimleştirilmiş veriyle çalıştırılır. Doğrulayıcı (zorunlu alan, tekrar, aralık, referans) hatalı veriyi yazmadan reddeder; sonuç senkronizasyon ekranında görülür.
 4. Danışman eşleşmesi OBİS'te varsa senkronizasyonla gelir; bölüm yetkilisinin elle yaptığı atamalar korunur ve uyuşmazlık ekranda gösterilir (K-22).
@@ -55,7 +55,7 @@ Uygulamanın geri kalanı (servisler, ekranlar, testler) değişmez; bu, projeni
 
 ## 7. Kullanıcı hesapları ve giriş
 
-Hesap açmak gerekmez (5.2, K-116): OBİS'te kaydı olan öğrenci ve danışman ilk girişte kurumsal e-posta ve OBİS şifresiyle tanınır, hesabı otomatik açılır. Uygulama şifre saklamaz; şifreyi OBİS'in kimlik doğrulama ucu doğrular (`Obis:Http:BaseUrl` + `api/auth/verify`). Bölüm başkanı OBİS'teki bölüm kaydından, sistem yöneticileri `Auth:SystemAdminEmails` ayarından gelir.
+Hesap açmak gerekmez (5.2, K-116): OBİS'te kaydı olan öğrenci ve danışman ilk girişte kurumsal e-posta ve OBİS şifresiyle tanınır, hesabı otomatik açılır. Uygulama şifre saklamaz; şifreyi OBİS'in kimlik doğrulama ucu doğrular (OBİS adresi + `hesap/dogrula`; okulun belgesine göre bu uç yalnızca test servisinde var, canlıda giriş yöntemi okulla netleştirilmeli). Bölüm başkanı OBİS'teki bölüm kaydından, sistem yöneticileri `Auth:SystemAdminEmails` ayarından gelir.
 
 Canlıdan önce Bilgi İşlem'den alınması gerekenler: kimlik doğrulama ucunun adresi ve sözleşmesi (yalnızca doğru/yanlış dönmeli), servis anahtarı, sistem yöneticisi e-postaları.
 
@@ -68,5 +68,5 @@ Canlıdan önce Bilgi İşlem'den alınması gerekenler: kimlik doğrulama ucunu
 - [ ] Belge klasörü, izinleri ve yedeği
 - [ ] Veritabanı yedekleme planı
 - [ ] `Auth:SystemAdminEmails` ve OBİS kimlik doğrulama ucu (aşağıdaki 7. bölüm)
-- [ ] KVKK aydınlatma metninin hukuk birimince onaylanmış sürümü (`Kvkk:NoticeVersion` artırılır; kullanıcılar yeniden onaylar)
+- [ ] KVKK metinlerinin (aydınlatma, öğrenci açık rıza, personel gizlilik taahhüdü, çerez; `Api/Content/kvkk-*.md`) hukuk birimince onaylanmış sürümü (`Kvkk:NoticeVersion` artırılır; kullanıcılar yeniden onaylar). Rızanın giriş şartı olması (K-189) hukuk birimine ayrıca sorulmalı
 - [ ] OBİS erişimi geldiyse yeni veri kaynağı ve `Obis:Source`

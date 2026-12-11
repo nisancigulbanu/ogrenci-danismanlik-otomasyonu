@@ -73,9 +73,29 @@ export const filledFields: InfoFormFields = {
   isDisasterVictim: false,
 }
 
-/** Henüz doldurulmamış form yanıtı. */
+/** Henüz açılmamış form yanıtı (8.2: durum "NotStarted", %0). */
 export function emptyForm(studentId: number, canEdit: boolean): InfoFormResponse {
-  return { studentId, fields: null, birthProvinceName: null, familyProvinceName: null, submittedAt: null, updatedAt: null, canEdit, scholarships: [], photoUploadedAt: null }
+  return {
+    studentId,
+    fields: null,
+    birthProvinceName: null,
+    familyProvinceName: null,
+    submittedAt: null,
+    updatedAt: null,
+    canEdit,
+    scholarships: [],
+    photoUploadedAt: null,
+    status: 'NotStarted',
+    completion: {
+      percent: 0,
+      filled: 0,
+      required: 29,
+      missing: [
+        { key: 'mobilePhone', label: 'Cep telefonu', step: 1 },
+        { key: 'housing', label: 'Kaldığınız yer', step: 2 },
+      ],
+    },
+  }
 }
 
 export function filledForm(studentId: number, canEdit: boolean): InfoFormResponse {
@@ -88,10 +108,32 @@ export function filledForm(studentId: number, canEdit: boolean): InfoFormRespons
     updatedAt: null,
     canEdit,
     photoUploadedAt: null,
+    status: 'Submitted',
+    completion: { percent: 100, filled: 30, required: 30, missing: [] },
     scholarships: [
       { id: 1, type: 'KykLoan', name: 'KYK Öğrenim Kredisi', monthlyAmount: 3000, isRepayable: true },
       { id: 2, type: 'Other', name: 'Türkiye Diyanet Vakfı', monthlyAmount: 1500, isRepayable: false },
     ],
+  }
+}
+
+/** Taslak form (8.2): iki zorunlu alan eksik, gönderilmedi. */
+export function draftForm(studentId: number, canEdit: boolean): InfoFormResponse {
+  return {
+    ...filledForm(studentId, canEdit),
+    fields: { ...filledFields, vehicleCount: null, hasReportedDisability: null },
+    submittedAt: null,
+    updatedAt: '2026-11-21T10:00:00Z',
+    status: 'Draft',
+    completion: {
+      percent: 93,
+      filled: 28,
+      required: 30,
+      missing: [
+        { key: 'hasReportedDisability', label: 'Engel durumu', step: 2 },
+        { key: 'vehicleCount', label: 'Araç sayısı', step: 5 },
+      ],
+    },
   }
 }
 

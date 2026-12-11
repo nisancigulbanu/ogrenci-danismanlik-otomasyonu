@@ -64,11 +64,11 @@ internal static class DemoNotificationSeeder
             .Where(d => d.Status == DocumentStatus.Pending
                 && d.Student.AdvisorAssignments.Any(x => x.AdvisorId == advisor.Id && x.EndDate == null))
             .OrderByDescending(d => d.UploadedAt)
-            .Select(d => new { d.StudentId, d.Type, IsCorrected = d.ReplacesDocumentId != null, d.UploadedAt, Name = d.Student.FirstName + " " + d.Student.LastName })
+            .Select(d => new { d.StudentId, d.Type, CategoryName = d.DocumentCategory == null ? null : d.DocumentCategory.Name, IsCorrected = d.ReplacesDocumentId != null, d.UploadedAt, Name = d.Student.FirstName + " " + d.Student.LastName })
             .FirstOrDefaultAsync();
         if (upload is not null)
         {
-            notifications.Add(New(NotificationTexts.DocumentUploaded(upload.Name, upload.Type, upload.IsCorrected),
+            notifications.Add(New(NotificationTexts.DocumentUploaded(upload.Name, NotificationTexts.DocumentLabel(upload.Type, upload.CategoryName), upload.IsCorrected),
                 upload.StudentId, null, advisor.Id, upload.UploadedAt, read: false));
         }
 
@@ -98,10 +98,11 @@ internal static class DemoNotificationSeeder
         var correction = await db.Documents.AsNoTracking()
             .Where(d => d.StudentId == student.Id && d.Status == DocumentStatus.CorrectionRequested)
             .OrderByDescending(d => d.ReviewedAt)
+            .Select(d => new { d.Type, CategoryName = d.DocumentCategory == null ? null : d.DocumentCategory.Name, d.ReviewedAt, d.UploadedAt })
             .FirstOrDefaultAsync();
         if (correction is not null)
         {
-            notifications.Add(New(NotificationTexts.DocumentCorrectionRequested(correction.Type),
+            notifications.Add(New(NotificationTexts.DocumentCorrectionRequested(NotificationTexts.DocumentLabel(correction.Type, correction.CategoryName)),
                 student.Id, student.Id, null, correction.ReviewedAt ?? correction.UploadedAt, read: true));
         }
 

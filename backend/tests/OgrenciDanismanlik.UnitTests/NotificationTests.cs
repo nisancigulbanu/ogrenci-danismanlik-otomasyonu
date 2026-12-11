@@ -33,14 +33,34 @@ public class NotificationTextsTests
     }
 
     [Fact]
-    public void Document_texts_use_type_not_file_name()
+    public void Document_texts_use_label_not_file_name()
     {
         Assert.Equal(new NotificationText(NotificationType.DocumentUploaded, "Yeni belge", "Mehmet Yılmaz · Staj belgesi", "/belgeler"),
-            DocumentUploaded("Mehmet Yılmaz", DocumentType.Internship, isCorrectedVersion: false));
-        Assert.Equal("Düzeltilmiş belge gönderildi", DocumentUploaded("Mehmet Yılmaz", DocumentType.Petition, true).Title);
+            DocumentUploaded("Mehmet Yılmaz", DocumentLabel(DocumentType.Internship, null), isCorrectedVersion: false));
+        Assert.Equal("Düzeltilmiş belge gönderildi", DocumentUploaded("Mehmet Yılmaz", "Dilekçe", true).Title);
         Assert.Equal(new NotificationText(NotificationType.DocumentCorrectionRequested, "Belgeniz için düzeltme istendi",
-            "Ders muafiyet talebi", "/belgelerim"), DocumentCorrectionRequested(DocumentType.CourseExemption));
-        Assert.Equal("Belgeniz incelendi", DocumentReviewed(DocumentType.Other).Title);
+            "Ders muafiyet talebi", "/belgelerim"), DocumentCorrectionRequested(DocumentLabel(DocumentType.CourseExemption, null)));
+        Assert.Equal("Belgeniz incelendi", DocumentReviewed("Diğer").Title);
+    }
+
+    [Fact]
+    public void Document_label_is_category_name_for_category_documents()
+    {
+        Assert.Equal("Staj defteri", DocumentLabel(DocumentType.Category, "Staj defteri"));
+        Assert.Equal("Diğer", DocumentLabel(DocumentType.Other, "yok sayılır"));
+        Assert.Equal("Belge", DocumentLabel(DocumentType.Category, null));
+    }
+
+    [Fact]
+    public void Document_requested_text_shows_deadline_and_future_opening()
+    {
+        var today = new DateOnly(2027, 5, 10);
+        var open = DocumentRequested("Staj defteri", today, new DateOnly(2027, 9, 30), today);
+        Assert.Equal(new NotificationText(NotificationType.DocumentRequested,
+            "Danışmanınız \"Staj defteri\" belgesini istiyor", "Son gün: 30 Eyl 2027", "/belgelerim"), open);
+
+        var later = DocumentRequested("Staj defteri", new DateOnly(2027, 6, 1), new DateOnly(2027, 9, 30), today);
+        Assert.Equal("Yükleme 1 Haz 2027 tarihinde açılacak · Son gün: 30 Eyl 2027", later.Body);
     }
 
     [Fact]

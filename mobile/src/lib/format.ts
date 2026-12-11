@@ -70,6 +70,11 @@ export const meetingTopicLabels: Record<MeetingTopic, string> = {
   Other: 'Diğer',
 }
 
+/** Randevu konusu; "Diğer" seçilip başlık yazıldıysa başlıkla birlikte: "Diğer: Çift anadal başvurusu" (8.1). */
+export function appointmentTopicLabel(item: { topic: MeetingTopic; topicTitle?: string | null }): string {
+  return item.topic === 'Other' && item.topicTitle ? `${meetingTopicLabels.Other}: ${item.topicTitle}` : meetingTopicLabels[item.topic]
+}
+
 /** Atamanın kaynağı: OBİS senkronizasyonu veya bölüm yetkilisinin elle ataması. */
 export const assignmentSourceLabels: Record<AssignmentSource, string> = {
   Obis: 'OBS',

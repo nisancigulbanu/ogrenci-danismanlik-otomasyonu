@@ -88,6 +88,18 @@ public static class DocumentRules
             : "Dosyanın içeriği uzantısıyla uyuşmuyor. Lütfen gerçek bir PDF, JPG veya PNG dosyası seçin.";
     }
 
+    /// <summary>
+    /// Yeni (düzeltme olmayan, kategorisiz) yüklemede seçilebilecek tür: yalnızca "Diğer" (8.6). Staj / Dilekçe / Ders
+    /// muafiyeti eski belgelerde görünür ama yeni yüklemede kullanılmaz; yerine danışman kategori açar.
+    /// </summary>
+    public static string? ValidateNewUploadType(DocumentType type) => type switch
+    {
+        DocumentType.Other => null,
+        DocumentType.Category => "Belgeyi yükleyeceğiniz kategoriyi seçin.",
+        _ when !Enum.IsDefined(type) => "Geçerli bir belge türü seçin.",
+        _ => "Bu belge türü artık kullanılmıyor. Danışmanınızın açtığı bir kategoriyi ya da \"Diğer\"i seçin."
+    };
+
     /// <summary>Tür ve açıklama: "Diğer" seçilince danışman belgenin ne olduğunu anlayabilsin diye açıklama zorunludur.</summary>
     public static string? ValidateDetails(DocumentType type, string? description)
     {

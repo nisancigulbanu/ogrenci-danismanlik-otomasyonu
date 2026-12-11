@@ -10,8 +10,7 @@ import { NoteActionDialog } from '../../../components/NoteActionDialog'
 import { Alert, AppText, Button, Loading, Screen } from '../../../components/ui'
 import { errorText, useAppointmentMutation } from '../../../hooks/mutations'
 import { useRefreshOnFocus } from '../../../hooks/useRefreshOnFocus'
-import { appointmentBadge, formatAppointmentDateTime, formatDayMonth, formatTime, responseNoteLabel } from '../../../lib/appointments'
-import { meetingTopicLabels, meetingTypeLabels } from '../../../lib/format'
+import { appointmentBadge, appointmentSubtitle, formatAppointmentDateTime, formatDayMonth, formatTime, responseNoteLabel } from '../../../lib/appointments'
 import { nextPageParam } from '../../../lib/paging'
 import { colors, fontSizes, spacing } from '../../../theme'
 import { go } from '../../../lib/nav'
@@ -88,7 +87,7 @@ function AppointmentCard({
         <Badge tone={badge.tone}>{badge.label}</Badge>
       </View>
       <AppText style={styles.secondary}>
-        {meetingTopicLabels[item.topic]} · {meetingTypeLabels[item.meetingType]}
+        {appointmentSubtitle(item)}
       </AppText>
       {item.timeChanged && item.status === 'Proposed' ? (
         <AppText style={styles.note}>

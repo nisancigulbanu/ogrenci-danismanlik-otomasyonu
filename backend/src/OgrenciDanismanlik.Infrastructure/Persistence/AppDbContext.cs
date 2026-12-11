@@ -24,9 +24,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
     public DbSet<MeetingNote> MeetingNotes => Set<MeetingNote>();
     public DbSet<Alert> Alerts => Set<Alert>();
     public DbSet<DepartmentSettings> DepartmentSettings => Set<DepartmentSettings>();
+    public DbSet<ObisConnectionSettings> ObisConnectionSettings => Set<ObisConnectionSettings>();
+    public DbSet<ConsentRecord> ConsentRecords => Set<ConsentRecord>();
     public DbSet<AdvisorAvailability> AdvisorAvailabilities => Set<AdvisorAvailability>();
     public DbSet<Appointment> Appointments => Set<Appointment>();
     public DbSet<Document> Documents => Set<Document>();
+    public DbSet<DocumentCategory> DocumentCategories => Set<DocumentCategory>();
+    public DbSet<DocumentCategoryStudent> DocumentCategoryStudents => Set<DocumentCategoryStudent>();
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<SyncRun> SyncRuns => Set<SyncRun>();
@@ -34,6 +38,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
     public DbSet<StudentScholarship> StudentScholarships => Set<StudentScholarship>();
     public DbSet<StudentPhoto> StudentPhotos => Set<StudentPhoto>();
     public DbSet<ScholarshipScoringSettings> ScholarshipScoringSettings => Set<ScholarshipScoringSettings>();
+    public DbSet<EmailTemplate> EmailTemplates => Set<EmailTemplate>();
+    public DbSet<EmailBatch> EmailBatches => Set<EmailBatch>();
+    public DbSet<EmailMessage> EmailMessages => Set<EmailMessage>();
 
     // Kimlik doğrulama (Identity tabloları base sınıftan gelir)
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { infoFormsApi } from '../../api/infoForms'
 import type { InfoFormResponse } from '../../api/types'
 import { Alert } from '../../components/Alert'
+import { KvkkNote } from '../../components/KvkkNote'
 import { Avatar } from '../../components/Avatar'
 import { Button } from '../../components/Button'
 import { Card } from '../../components/Card'
@@ -73,6 +74,7 @@ export function StudentPhotoCard({ uploadedAt }: { uploadedAt: string | null | u
             {upload.isSuccess && !localError ? <Alert variant="info">Fotoğrafınız kaydedildi.</Alert> : null}
           </div>
           <FileDropZone accept="image/jpeg,image/png" hint="JPG veya PNG, en fazla 2 MB" disabled={upload.isPending} onFile={send} />
+          <KvkkNote>Fotoğrafınızı yalnızca siz, danışmanınız ve bölüm başkanı görür; herkese açık bir adresten sunulmaz.</KvkkNote>
           <div className={styles.buttons}>
             {cameraSupported ? (
               <Button type="button" variant="secondary" onClick={() => setCamera(true)} disabled={upload.isPending}>

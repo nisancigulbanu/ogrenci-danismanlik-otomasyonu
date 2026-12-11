@@ -1,6 +1,6 @@
 import type { AdvancedFilterParams } from '../lib/studentFilters'
 import { apiDownload, apiFetch } from './client'
-import type { CurrentTerm, StudentDetail, StudentPage, StudentStatus } from './types'
+import type { CurrentTerm, StudentDetail, StudentFilterCatalog, StudentPage, StudentStatus } from './types'
 
 /** Liste filtreleri; bilgi formu, burs ve puan filtreleri (5.8) AdvancedFilterParams'ta. */
 export interface StudentListParams extends AdvancedFilterParams {
@@ -17,22 +17,33 @@ export interface StudentListParams extends AdvancedFilterParams {
   obisStatus?: StudentStatus
   /** OBİS "mezun olabilir" işareti; öğrenim durumundan bağımsızdır */
   canGraduate?: boolean
+  /** Özel filtre koşulları (8.3): "alan:işlem:değer"; sorguda "c" olarak tekrarlanır, hepsi sağlanmalı */
+  conditions?: string[]
 }
 
-function toQuery(params: StudentListParams): string {
+/** Liste filtrelerini sorgu metnine çevirir (Excel'ler de aynı filtreleri kullanır). */
+export function toQueryParams(params: StudentListParams): URLSearchParams {
   const query = new URLSearchParams()
   for (const [key, value] of Object.entries(params)) {
-    if (value !== undefined && value !== '') {
+    if (key === 'conditions') {
+      for (const condition of (value as string[] | undefined) ?? []) query.append('c', condition)
+    } else if (value !== undefined && value !== '') {
       query.set(key, String(value))
     }
   }
-  const text = query.toString()
+  return query
+}
+
+function toQuery(params: StudentListParams): string {
+  const text = toQueryParams(params).toString()
   return text ? `?${text}` : ''
 }
 
 export const studentsApi = {
   list: (params: StudentListParams) => apiFetch<StudentPage>(`/api/students${toQuery(params)}`),
   detail: (id: number) => apiFetch<StudentDetail>(`/api/students/${id}`),
+  /** Özel filtrenin alan kataloğu (8.3): alanlar, işlemler, seçenekler ve sınırlar sunucudan. */
+  filterFields: () => apiFetch<StudentFilterCatalog>('/api/students/filter-fields'),
   /** Filtrelenmiş listenin Excel dosyası (5.8): listeyle aynı filtreler, sayfalama yok. */
   exportExcel: (params: StudentListParams) => {
     const { page: _page, pageSize: _pageSize, ...filters } = params

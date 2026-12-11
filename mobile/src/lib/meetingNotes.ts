@@ -9,6 +9,7 @@ import type { MeetingNote, MeetingNoteRequest, MeetingTopic, MeetingType } from 
 export const SUMMARY_MAX = 4000
 export const DECISION_MAX = 2000
 export const NEXT_STEP_MAX = 1000
+export const FOLLOW_UP_REASON_MAX = 300
 
 export interface NoteFormState {
   meetingDate: string
@@ -19,12 +20,14 @@ export interface NoteFormState {
   nextStep: string
   isSharedWithStudent: boolean
   requiresFollowUp: boolean
+  /** Takip nedeni (8.1): takip işaretlenince zorunlu */
+  followUpReason: string
   nextMeetingDate: string
   /** Bu görüşmede ele alınan uyarılar ("görüşüldü" olarak bu nota bağlanır) */
   discussedAlertIds: number[]
 }
 
-export type NoteFieldErrors = Partial<Record<'meetingDate' | 'summary' | 'nextMeetingDate', string>>
+export type NoteFieldErrors = Partial<Record<'meetingDate' | 'summary' | 'followUpReason' | 'nextMeetingDate', string>>
 
 /** Yeni not için ön doldurulan alanlar (ör. tamamlanan randevudan: tarih, tür, konu). */
 export type NoteInitialValues = Partial<Pick<NoteFormState, 'meetingDate' | 'meetingType' | 'topic'>>
@@ -39,6 +42,7 @@ export function initialNoteState(today: string, note?: MeetingNote, initialValue
     nextStep: note?.nextStep ?? '',
     isSharedWithStudent: note?.isSharedWithStudent ?? false,
     requiresFollowUp: note?.requiresFollowUp ?? false,
+    followUpReason: note?.followUpReason ?? '',
     nextMeetingDate: note?.nextMeetingDate ?? '',
     discussedAlertIds: note?.discussedAlertIds ?? [],
   }
@@ -58,6 +62,9 @@ export function validateMeetingNote(form: NoteFormState, today: string, original
   if (!form.summary.trim()) {
     errors.summary = 'Görüşme özetini yazın.'
   }
+  if (form.requiresFollowUp && !form.followUpReason.trim()) {
+    errors.followUpReason = 'Takip nedenini yazın.'
+  }
   if (form.requiresFollowUp && form.nextMeetingDate && form.meetingDate && form.nextMeetingDate <= form.meetingDate) {
     errors.nextMeetingDate = 'Sonraki görüşme tarihi, görüşme tarihinden sonra olmalıdır.'
   }
@@ -74,6 +81,7 @@ export function toNoteRequest(form: NoteFormState): MeetingNoteRequest {
     nextStep: form.nextStep.trim() || null,
     isSharedWithStudent: form.isSharedWithStudent,
     requiresFollowUp: form.requiresFollowUp,
+    followUpReason: form.requiresFollowUp ? form.followUpReason.trim() : null,
     nextMeetingDate: form.requiresFollowUp && form.nextMeetingDate ? form.nextMeetingDate : null,
     discussedAlertIds: form.discussedAlertIds,
   }
