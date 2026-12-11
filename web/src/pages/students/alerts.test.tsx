@@ -38,6 +38,7 @@ const detail: StudentDetail = {
   termResults: [],
   advisor: null,
   obisLastSyncedAt: null,
+  consentStatus: 'Given',
 }
 
 function alert(overrides: Partial<StudentAlert>): StudentAlert {

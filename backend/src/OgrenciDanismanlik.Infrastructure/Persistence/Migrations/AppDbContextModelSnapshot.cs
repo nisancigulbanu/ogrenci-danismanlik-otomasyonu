@@ -508,6 +508,47 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                     b.ToTable("AuditLogs");
                 });
 
+            modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.ConsentRecord", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<bool>("Granted")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<DateTime>("OccurredAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("StudentId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("Version")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StudentId");
+
+                    b.HasIndex("UserId", "OccurredAt");
+
+                    b.ToTable("ConsentRecords");
+                });
+
             modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.Department", b =>
                 {
                     b.Property<int>("Id")
@@ -1042,6 +1083,47 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                     b.ToTable("Notifications", t =>
                         {
                             t.HasCheckConstraint("CK_Notifications_OneRecipient", "(CASE WHEN [RecipientStudentId] IS NULL THEN 0 ELSE 1 END + CASE WHEN [RecipientAdvisorId] IS NULL THEN 0 ELSE 1 END + CASE WHEN [RecipientRole] IS NULL THEN 0 ELSE 1 END) = 1");
+                        });
+                });
+
+            modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.ObisConnectionSettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ApiKeyProtected")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("BaseUrl")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("DepartmentCodes")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("RequestDelayMilliseconds")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TimeoutSeconds")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedByName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("ObisConnectionSettings", t =>
+                        {
+                            t.HasCheckConstraint("CK_ObisConnectionSettings_Single", "[Id] = 1");
                         });
                 });
 
@@ -2009,6 +2091,22 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Advisor");
+
+                    b.Navigation("Student");
+                });
+
+            modelBuilder.Entity("OgrenciDanismanlik.Domain.Entities.ConsentRecord", b =>
+                {
+                    b.HasOne("OgrenciDanismanlik.Domain.Entities.Student", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("OgrenciDanismanlik.Infrastructure.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
                     b.Navigation("Student");
                 });

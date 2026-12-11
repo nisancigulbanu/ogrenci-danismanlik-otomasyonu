@@ -24,6 +24,9 @@ public static class AuditActions
     public const string PasswordChanged = "PasswordChanged";
     public const string PasswordReset = "PasswordReset";
     public const string KvkkConsentGiven = "KvkkConsentGiven";
+
+    /// <summary>Öğrenci açık rızasını geri aldı (9.3); bilgi formu, burs bilgileri ve fotoğraf silindi.</summary>
+    public const string KvkkConsentWithdrawn = "KvkkConsentWithdrawn";
     public const string RoleSwitched = "RoleSwitched";
     public const string StudentViewed = "StudentViewed";
     public const string StudentAccessDenied = "StudentAccessDenied";

@@ -28,6 +28,10 @@ public static class TestUsers
     public const string SystemAdminEmail = "sistem.yonetici@selcuk.edu.tr";
 
     /// <summary>API ile aynı JSON ayarları (enum'lar metin).</summary>
+    /// <summary>KVKK onay istekleri (9.3): rolün tüm maddeleri.</summary>
+    public static readonly KvkkConsentRequest StudentConsent = new(KvkkConsentRules.StudentItems.Select(i => i.Key).ToList());
+    public static readonly KvkkConsentRequest StaffConsent = new(KvkkConsentRules.StaffItems.Select(i => i.Key).ToList());
+
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
 
     /// <summary>Giriş testleri için OBİS'ten gelmiş gibi kayıtlar: bölüm (başkanı H1), danışman A1, başkan H1, öğrenci.</summary>

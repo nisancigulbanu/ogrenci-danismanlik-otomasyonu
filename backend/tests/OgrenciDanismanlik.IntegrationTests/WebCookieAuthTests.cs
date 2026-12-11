@@ -106,7 +106,7 @@ public class WebCookieAuthTests(TestDatabaseFixture fixture) : IAsyncLifetime
         var login = await SendAsync(HttpMethod.Post, "/api/auth/login", new LoginRequest(TestUsers.HeadEmail, TestUsers.Password));
         var cookies = CookiesFrom(login);
         var accessToken = (await login.Content.ReadFromJsonAsync<AuthResponse>(TestUsers.Json))!.AccessToken;
-        var consent = await SendAsync(HttpMethod.Post, "/api/kvkk/consent", cookies: cookies, bearer: accessToken);
+        var consent = await SendAsync(HttpMethod.Post, "/api/kvkk/consent", TestUsers.StaffConsent, cookies: cookies, bearer: accessToken);
         accessToken = (await consent.Content.ReadFromJsonAsync<AuthResponse>(TestUsers.Json))!.AccessToken;
 
         var switched = await SendAsync(HttpMethod.Post, "/api/auth/switch-role", new SwitchRoleRequest(Roles.DepartmentAdmin),

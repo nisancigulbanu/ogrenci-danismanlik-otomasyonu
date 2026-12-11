@@ -6,6 +6,7 @@ import {
   FileText,
   House,
   Mail,
+  PlugZap,
   RefreshCw,
   ScrollText,
   Settings,
@@ -46,10 +47,12 @@ export const navigationByRole: Record<Role, NavItem[]> = {
     { path: '/danisman-atama', label: 'Danışman atamaları', icon: UserCog },
     { path: '/gorusme-saatleri', label: 'Görüşme saatleri', icon: Clock },
     { path: '/ayarlar', label: 'Bölüm ayarları', icon: Settings },
+    { path: '/obis-baglantisi', label: 'OBİS bağlantısı', icon: PlugZap },
   ],
   SystemAdmin: [
     { path: '/kullanicilar', label: 'Kullanıcılar', icon: Users, plannedStep: 'sonraki sürüm' },
     { path: '/senkronizasyon', label: 'OBİS senkronizasyonu', icon: RefreshCw },
+    { path: '/obis-baglantisi', label: 'OBİS bağlantısı', icon: PlugZap },
     { path: '/islem-kayitlari', label: 'İşlem kayıtları', icon: ScrollText, plannedStep: 'sonraki sürüm' },
   ],
 }

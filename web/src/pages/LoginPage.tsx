@@ -1,7 +1,7 @@
 import { Check } from 'lucide-react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
-import { Navigate, useLocation, useNavigate } from 'react-router'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { ApiError } from '../api/client'
 import { devObisSourceApi, type ObisSourceInfo } from '../api/devObisSource'
 import { landingPathFor } from '../auth/paths'
@@ -23,6 +23,8 @@ export function LoginPage() {
   const { status, user, login } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
+  // Rıza geri alındıktan sonra gelen bilgi mesajı (9.3)
+  const redirectNotice = (location.state as { notice?: string } | null)?.notice
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -146,6 +148,7 @@ export function LoginPage() {
             Okul e-posta adresiniz ve OBİS şifrenizle giriş yapın. Rolünüz OBİS'teki kaydınıza göre belirlenir.
           </p>
 
+          {redirectNotice && !error ? <Alert variant="info">{redirectNotice}</Alert> : null}
           {error ? <Alert>{error}</Alert> : null}
 
           <TextField
@@ -183,6 +186,10 @@ export function LoginPage() {
           <Button type="submit" fullWidth loading={submitting}>
             Giriş yap
           </Button>
+          <p className={styles.kvkkLink}>
+            Giriş yaparak kişisel verilerinizin <Link to="/kvkk-ve-gizlilik">KVKK aydınlatma metni</Link> kapsamında
+            işlendiğini bilirsiniz; ilk girişte onayınız ayrıca istenir.
+          </p>
 
           {showDemoLogin ? (
             <section className={styles.demo} aria-labelledby="demo-login-title">

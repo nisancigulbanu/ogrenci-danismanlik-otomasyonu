@@ -32,7 +32,7 @@ describe('token saklama', () => {
       'POST /api/kvkk/consent': () => ok(session(undefined, { access: 'A-kvkk', refresh: 'R-kvkk' })),
     })
 
-    await authApi.acceptKvkk()
+    await authApi.acceptKvkk(['notice'])
     expect(storedRefreshToken()).toBe('R-kvkk')
     expect(currentAccessTokenForTests()).toBe('A-kvkk')
   })

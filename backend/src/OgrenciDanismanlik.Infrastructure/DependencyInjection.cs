@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -87,6 +88,8 @@ public static class DependencyInjection
         services.Configure<KvkkOptions>(configuration.GetSection(KvkkOptions.SectionName));
         services.AddSingleton<IKvkkNoticeProvider, KvkkNoticeProvider>();
         services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IKvkkConsentService, KvkkConsentService>();
+        services.AddSingleton<IKvkkConsentPdfWriter, KvkkConsentPdfWriter>();
     }
 
     private static void AddObis(IServiceCollection services, IConfiguration configuration)
@@ -107,19 +110,21 @@ public static class DependencyInjection
                 break;
             case "Http":
                 var http = section.GetSection(nameof(ObisOptions.Http)).Get<HttpSourceOptions>() ?? new HttpSourceOptions();
-                if (!Uri.TryCreate(http.BaseUrl, UriKind.Absolute, out var baseUrl))
+                // Adres ayar dosyasında boş olabilir: panelden (OBİS bağlantısı) girilir. Doluysa geçerli olmalı.
+                Uri? baseUrl = null;
+                if (!string.IsNullOrWhiteSpace(http.BaseUrl) && !Uri.TryCreate(http.BaseUrl, UriKind.Absolute, out baseUrl))
                 {
-                    throw new InvalidOperationException("Obis:Http:BaseUrl ayarı eksik veya geçersiz (ör. http://localhost:5250/testapi).");
+                    throw new InvalidOperationException("Obis:Http:BaseUrl ayarı geçersiz (ör. http://localhost:5250/testapi).");
                 }
                 void Configure(HttpClient client)
                 {
-                    // Göreli yollar ("api/...") kök adrese eklensin diye sonda "/" olmalı
-                    client.BaseAddress = new Uri(baseUrl.ToString().TrimEnd('/') + "/");
-                    client.Timeout = TimeSpan.FromSeconds(Math.Max(1, http.TimeoutSeconds));
-                    if (!string.IsNullOrEmpty(http.ApiKey))
+                    // Göreli yollar kök adrese eklensin diye sonda "/" olmalı. Asıl adres, anahtar ve zaman aşımı her istekte
+                    // bağlantı sağlayıcısından (panel / seçili kaynak / ayar dosyası) gelir; buradaki süre yalnızca üst sınırdır.
+                    if (baseUrl is not null)
                     {
-                        client.DefaultRequestHeaders.Add("X-Api-Key", http.ApiKey);
+                        client.BaseAddress = new Uri(baseUrl.ToString().TrimEnd('/') + "/");
                     }
+                    client.Timeout = TimeSpan.FromSeconds(ObisConnectionRules.MaxTimeoutSeconds + 10);
                 }
                 services.AddHttpClient<IObisDataSource, HttpObisDataSource>(Configure);
                 services.AddHttpClient<IObisAuthenticator, HttpObisAuthenticator>(Configure);
@@ -127,6 +132,19 @@ public static class DependencyInjection
             default:
                 throw new InvalidOperationException($"Bilinmeyen OBİS veri kaynağı: '{source}'.");
         }
+
+        // OBİS bağlantı ayarları panelden (9.2): geçerli bağlantı, ortam bilgisi, anahtar şifreleme, bağlantı sınaması
+        services.AddScoped<IObisConnectionProvider, ObisConnectionProvider>();
+        services.AddSingleton<IObisConnectionEnvironment, ObisConnectionEnvironment>();
+        var dataProtection = services.AddDataProtection().SetApplicationName("OgrenciDanismanlik");
+        if (configuration["DataProtection:KeysDirectory"] is { Length: > 0 } keysDirectory)
+        {
+            // Üretimde anahtarlar kalıcı bir klasörde tutulmalı; yoksa sunucu taşınınca kayıtlı API anahtarı çözülemez
+            dataProtection.PersistKeysToFileSystem(new DirectoryInfo(keysDirectory));
+        }
+        services.AddSingleton<ISecretProtector, DataProtectionSecretProtector>();
+        services.AddHttpClient(ObisConnectionTester.HttpClientName);
+        services.AddScoped<IObisConnectionTester, ObisConnectionTester>();
 
         services.AddScoped<IObisSyncService, ObisSyncService>();
         services.AddSingleton<ObisSyncRunner>();

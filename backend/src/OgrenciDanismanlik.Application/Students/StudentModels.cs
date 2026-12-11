@@ -1,3 +1,4 @@
+using OgrenciDanismanlik.Application.Auth;
 using OgrenciDanismanlik.Application.InfoForms;
 using OgrenciDanismanlik.Domain.Enums;
 
@@ -183,4 +184,6 @@ public sealed record StudentDetail(
     string? CurrentTermLabel,
     IReadOnlyList<TermResultItem> TermResults,
     AdvisorSummary? Advisor,
-    DateTime? ObisLastSyncedAt);
+    DateTime? ObisLastSyncedAt,
+    // KVKK rıza durumu (9.3): danışman ve bölüm başkanı ekranındaki rozet
+    ConsentStatus ConsentStatus);

@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import { emailsApi, emailTemplatesApi, type EmailContent, type EmailRecipients } from '../../api/emails'
 import type { EmailAddressChoice, EmailBatchItem, EmailPreview } from '../../api/types'
 import { Alert } from '../../components/Alert'
+import { KvkkNote } from '../../components/KvkkNote'
 import { Badge } from '../../components/Badge'
 import { Button } from '../../components/Button'
 import { Dialog } from '../../components/Dialog'
@@ -201,6 +202,7 @@ export function ComposeEmailDialog({
             Kişisel adres öğrencinin gönderdiği bilgi formundan alınır; yoksa okul mailine gider. Her öğrenciye ayrı mail gider, öğrenciler
             birbirinin adresini görmez. Yanıtlar sizin kurumsal adresinize gelir.
           </p>
+          <KvkkNote>Maile sağlık bilgisi gibi özel nitelikli kişisel veri yazmayın; gönderilen mailler 365 gün saklanır.</KvkkNote>
           {previewMutation.isError ? <Alert>{errorText(previewMutation.error, 'Önizleme hazırlanamadı.')}</Alert> : null}
           <div className={styles.buttons}>
             <Button variant="secondary" type="button" onClick={onClose}>

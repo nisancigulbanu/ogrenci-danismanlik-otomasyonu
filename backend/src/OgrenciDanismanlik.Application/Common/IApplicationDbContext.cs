@@ -33,6 +33,8 @@ public interface IApplicationDbContext
     DbSet<EmailTemplate> EmailTemplates { get; }
     DbSet<EmailBatch> EmailBatches { get; }
     DbSet<EmailMessage> EmailMessages { get; }
+    DbSet<ObisConnectionSettings> ObisConnectionSettings { get; }
+    DbSet<ConsentRecord> ConsentRecords { get; }
 
     /// <summary>Birden fazla SaveChanges'ı tek transaction'da toplamak için (ör. eski atamayı kapat + yenisini aç).</summary>
     DatabaseFacade Database { get; }

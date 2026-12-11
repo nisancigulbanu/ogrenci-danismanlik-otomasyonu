@@ -313,7 +313,7 @@ public class AuthTests(TestDatabaseFixture fixture) : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Forbidden, blocked.StatusCode);
         Assert.Equal("kvkk_consent_required", await ReadProblemCodeAsync(blocked));
 
-        var consent = await AuthorizedClient(auth.AccessToken).PostAsync("/api/kvkk/consent", null);
+        var consent = await AuthorizedClient(auth.AccessToken).PostAsJsonAsync("/api/kvkk/consent", TestUsers.StaffConsent);
         var afterConsent = (await consent.Content.ReadFromJsonAsync<AuthResponse>(TestUsers.Json))!;
         Assert.False(afterConsent.User.KvkkConsentRequired);
 
@@ -337,9 +337,10 @@ public class AuthTests(TestDatabaseFixture fixture) : IAsyncLifetime
     {
         var notice = await fixture.Factory.CreateClient().GetFromJsonAsync<KvkkNotice>("/api/kvkk/notice");
 
-        Assert.Equal("3.0", notice!.Version);
+        Assert.Equal("4.0", notice!.Version);
         Assert.Contains("Aydınlatma Metni", notice.Content);
-        Assert.Contains("Öğrenci bilgi formu", notice.Content);   // 5.4: bilgi formu ve açık rıza hesap onayına eklendi
+        Assert.Contains("Öğrenci bilgi formu", notice.Content);   // 5.4: bilgi formu
+        Assert.DoesNotContain("devamsızlık", notice.Content);        // 9.3: kapsam dışı veriler metinden çıktı
     }
 
     private Task<HttpResponseMessage> PostLoginAsync(string email, string password) =>
@@ -351,7 +352,7 @@ public class AuthTests(TestDatabaseFixture fixture) : IAsyncLifetime
     private async Task<AuthResponse> AcceptedLoginAsync(string email)
     {
         var login = await LoginAsync(email);
-        var consent = await AuthorizedClient(login.AccessToken).PostAsync("/api/kvkk/consent", null);
+        var consent = await AuthorizedClient(login.AccessToken).PostAsJsonAsync("/api/kvkk/consent", TestUsers.StaffConsent);
         return (await consent.Content.ReadFromJsonAsync<AuthResponse>(TestUsers.Json))!;
     }
 

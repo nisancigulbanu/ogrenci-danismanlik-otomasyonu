@@ -24,6 +24,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
     public DbSet<MeetingNote> MeetingNotes => Set<MeetingNote>();
     public DbSet<Alert> Alerts => Set<Alert>();
     public DbSet<DepartmentSettings> DepartmentSettings => Set<DepartmentSettings>();
+    public DbSet<ObisConnectionSettings> ObisConnectionSettings => Set<ObisConnectionSettings>();
+    public DbSet<ConsentRecord> ConsentRecords => Set<ConsentRecord>();
     public DbSet<AdvisorAvailability> AdvisorAvailabilities => Set<AdvisorAvailability>();
     public DbSet<Appointment> Appointments => Set<Appointment>();
     public DbSet<Document> Documents => Set<Document>();

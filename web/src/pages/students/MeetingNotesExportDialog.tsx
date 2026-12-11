@@ -2,6 +2,7 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { termsApi } from '../../api/students'
 import { Alert } from '../../components/Alert'
+import { KvkkNote } from '../../components/KvkkNote'
 import { Button } from '../../components/Button'
 import { Dialog } from '../../components/Dialog'
 import { Select } from '../../components/Select'
@@ -104,6 +105,10 @@ export function MeetingNotesExportDialog({
           Dosyada görüşme notlarının metinleri de bulunur; kişisel bilgi içerebilir, paylaşırken dikkat edin.
         </p>
         {error ? <Alert>{error}</Alert> : null}
+        <KvkkNote>
+          Dosya öğrencilerin kişisel verilerini içerir: yalnızca kurumsal ortamda saklayın, işiniz bitince silin. Aktarma işlem
+          kaydına yazılır.
+        </KvkkNote>
         {exportFile.isError ? <Alert>{errorText(exportFile.error, 'Excel dosyası oluşturulamadı.')}</Alert> : null}
         <div className={styles.buttons}>
           <Button variant="secondary" type="button" onClick={onClose}>

@@ -78,6 +78,7 @@ const detail: StudentDetail = {
   termResults: [],
   advisor: null,
   obisLastSyncedAt: null,
+  consentStatus: 'Given',
 }
 
 function notes(count: number, canCreate = true): MeetingNoteList {

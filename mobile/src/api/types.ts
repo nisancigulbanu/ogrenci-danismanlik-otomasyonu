@@ -8,6 +8,8 @@ export type AuthResponse = Schemas['AuthResponse']
 export type UserInfo = Schemas['UserInfo']
 export type LoginRequest = Schemas['LoginRequest']
 export type KvkkNotice = Schemas['KvkkNotice']
+export type KvkkDocuments = Schemas['KvkkDocuments']
+export type KvkkDocument = Schemas['KvkkDocument']
 
 export type Role = 'Student' | 'Advisor' | 'DepartmentAdmin' | 'SystemAdmin'
 

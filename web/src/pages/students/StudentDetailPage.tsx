@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { ApiError } from '../../api/client'
 import { studentsApi } from '../../api/students'
-import type { StudentDetail } from '../../api/types'
+import type { ConsentStatus, StudentDetail } from '../../api/types'
 import { Alert } from '../../components/Alert'
 import { Badge } from '../../components/Badge'
 import { Card } from '../../components/Card'
@@ -32,6 +32,19 @@ type DetailMode = 'advisor' | 'department'
  * mode="department": bölüm başkanı danışmanın gördüğü her şeyi salt okunur görür. Hangi butonların görüneceğine
  * sunucu karar verir (canCreate / canEdit / canReview ...); bu ekran yalnızca sunucunun izin verdiğini gösterir.
  */
+/** KVKK rıza durumu rozeti (9.3). */
+const consentLabels: Record<ConsentStatus, string> = {
+  Given: 'KVKK rızası verildi',
+  Pending: 'KVKK rızası bekleniyor',
+  Withdrawn: 'KVKK rızası geri alındı',
+}
+
+const consentHints: Record<ConsentStatus, string> = {
+  Given: 'Öğrenci bilgilerinin danışmanlıkta kullanılmasına açık rıza verdi.',
+  Pending: 'Öğrenci henüz güncel metni onaylamadı; bir sonraki girişinde onaylayacak.',
+  Withdrawn: 'Öğrenci rızasını geri aldı; bilgi formu, burs bilgileri ve fotoğraf silindi.',
+}
+
 export function StudentDetailPage({ mode = 'advisor' }: { mode?: DetailMode }) {
   const id = Number(useParams().id)
   const location = useLocation()
@@ -118,6 +131,13 @@ function StudentDetailView({ student, mode }: { student: StudentDetail; mode: De
                   </li>
                 ) : null}
               </ul>
+              {/* KVKK rıza durumu (9.3): danışmanlık verisi, OBS rozetlerinden ayrı */}
+              <p className={styles.consent} title={consentHints[student.consentStatus]}>
+                <Badge tone={student.consentStatus === 'Given' ? 'success' : 'warning'}>
+                  {consentLabels[student.consentStatus]}
+                </Badge>{' '}
+                <span>{consentHints[student.consentStatus]}</span>
+              </p>
             </div>
           </div>
           <div className={styles.tiles}>

@@ -36,6 +36,12 @@ const PAGE_SIZE = 10
 /* Öğrenci detayının bölümleri (tasarım 6; web'deki StudentDetailPage ve kartları). Yetki kontrolü sunucudadır. */
 
 /** OBİS verisi: gri panel. Danışman GANO eşiğini görür; eşik altı turuncu ve metinli. */
+const consentLabels: Record<NonNullable<StudentDetail['consentStatus']>, string> = {
+  Given: 'KVKK rızası verildi',
+  Pending: 'KVKK rızası bekleniyor',
+  Withdrawn: 'KVKK rızası geri alındı',
+}
+
 export function ObsSection({ student }: { student: StudentDetail }) {
   const threshold = student.gpaRiskThreshold
   const thresholdText = `${threshold.toFixed(2)} altı`
@@ -59,6 +65,12 @@ export function ObsSection({ student }: { student: StudentDetail }) {
           {student.hasDisciplinaryPenalty ? <Badge tone="warning">Disiplin cezası var</Badge> : null}
           {student.exceedsNormalDuration ? <Badge tone="warning">Normal öğrenim süresini aştı</Badge> : null}
         </View>
+        {/* KVKK rıza durumu (9.3): danışmanlık verisi, OBS rozetlerinden ayrı; eski sunucu alanı göndermezse gösterilmez */}
+        {student.consentStatus ? (
+          <View style={[styles.row, styles.flags]}>
+            <Badge tone={student.consentStatus === 'Given' ? 'success' : 'warning'}>{consentLabels[student.consentStatus]}</Badge>
+          </View>
+        ) : null}
       </View>
       <View style={styles.tiles}>
         <StatTile label="GANO" value={formatGpa(student.gpa)} warning={isGpaBelow(student.gpa, threshold)} warningText={thresholdText} />

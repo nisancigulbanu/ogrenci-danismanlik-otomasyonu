@@ -6,6 +6,7 @@ import { RequireRole } from './auth/RequireRole'
 import { AppShell } from './layout/AppShell'
 import { navigationByRole } from './layout/navigation'
 import { KvkkConsentPage } from './pages/KvkkConsentPage'
+import { KvkkPrivacyPage } from './pages/KvkkPrivacyPage'
 import { AdvisorAppointmentsPage } from './pages/appointments/AdvisorAppointmentsPage'
 import { StudentAppointmentsPage } from './pages/appointments/StudentAppointmentsPage'
 import { AdvisorAssignmentPage } from './pages/assignments/AdvisorAssignmentPage'
@@ -19,13 +20,14 @@ import { NotificationsPage } from './pages/notifications/NotificationsPage'
 import { PlaceholderPage } from './pages/PlaceholderPage'
 import { StudentInfoFormPage } from './pages/infoForm/StudentInfoFormPage'
 import { AdvisorPanelPage } from './pages/panel/AdvisorPanelPage'
+import { ObisConnectionPage } from './pages/settings/ObisConnectionPage'
 import { SettingsPage } from './pages/settings/SettingsPage'
 import { StudentDetailPage } from './pages/students/StudentDetailPage'
 import { StudentListPage } from './pages/students/StudentListPage'
 import { SyncPage } from './pages/sync/SyncPage'
 
 /** Gerçek ekranı olan sayfalar; diğer menü sayfaları yol haritasına göre eklenene kadar yer tutucudur. */
-const implementedPaths = new Set(['/panel', '/ana-sayfa','/ogrencilerim', '/randevular', '/randevularim', '/belgeler', '/belgelerim', '/ogrenciler', '/danisman-atama', '/gorusme-saatleri', '/ayarlar', '/senkronizasyon'])
+const implementedPaths = new Set(['/panel', '/ana-sayfa','/ogrencilerim', '/randevular', '/randevularim', '/belgeler', '/belgelerim', '/ogrenciler', '/danisman-atama', '/gorusme-saatleri', '/ayarlar', '/senkronizasyon', '/obis-baglantisi'])
 const placeholderPaths = [...new Set(Object.values(navigationByRole).flatMap((items) => items.map((i) => i.path)))].filter(
   (path) => !implementedPaths.has(path),
 )
@@ -40,6 +42,8 @@ export function App() {
   return (
     <Routes>
       <Route path="/giris" element={<LoginPage />} />
+      {/* KVKK metinleri herkese açık; giriş yapmış kullanıcı rıza durumunu da görür (9.3) */}
+      <Route path="/kvkk-ve-gizlilik" element={<KvkkPrivacyPage />} />
 
       {/* Hesap kurulumu: KVKK onayı (RequireAuth ve sunucudaki hesap kapısı zorlar) */}
       <Route
@@ -178,6 +182,14 @@ export function App() {
           element={
             <RequireRole roles={['DepartmentAdmin']}>
               <SettingsPage />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/obis-baglantisi"
+          element={
+            <RequireRole roles={['DepartmentAdmin', 'SystemAdmin']}>
+              <ObisConnectionPage />
             </RequireRole>
           }
         />

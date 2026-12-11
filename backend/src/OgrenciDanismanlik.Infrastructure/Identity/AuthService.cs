@@ -7,6 +7,7 @@ using Microsoft.Extensions.Options;
 using OgrenciDanismanlik.Application.Auditing;
 using OgrenciDanismanlik.Application.Auth;
 using OgrenciDanismanlik.Domain;
+using OgrenciDanismanlik.Domain.Entities;
 using OgrenciDanismanlik.Infrastructure.Obis;
 using OgrenciDanismanlik.Infrastructure.Persistence;
 
@@ -164,7 +165,8 @@ public class AuthService(
             : AuthResult<UserInfo>.Ok(BuildUserInfo(user, access, requestedRole: null));
     }
 
-    public async Task<AuthResult<AuthResponse>> AcceptKvkkNoticeAsync(string userId, CancellationToken cancellationToken = default)
+    public async Task<AuthResult<AuthResponse>> AcceptKvkkNoticeAsync(
+        string userId, KvkkConsentRequest request, CancellationToken cancellationToken = default)
     {
         var user = await userManager.FindByIdAsync(userId);
         var access = user is null ? null : await ResolveAccessAsync(user, cancellationToken);
@@ -173,12 +175,38 @@ public class AuthService(
             return AuthResult<AuthResponse>.Fail(AuthError.UserNotFound, "Kullanıcı bulunamadı.");
         }
 
+        // Rıza vermeden sisteme girilmez (9.3, kullanıcı kararı): rolün tüm maddeleri işaretli olmalı
+        var isStudent = access.Roles.Contains(Roles.Student);
+        var missing = KvkkConsentRules.Missing(isStudent, request.AcceptedItems);
+        if (missing.Count > 0)
+        {
+            return AuthResult<AuthResponse>.Fail(AuthError.ValidationFailed,
+                $"Sistemi kullanabilmek için tüm maddeleri onaylamanız gerekiyor ({missing.Count} madde eksik).");
+        }
+
         var version = kvkkNoticeProvider.GetNotice().Version;
+        var now = Now();
+        foreach (var item in KvkkConsentRules.ItemsFor(isStudent))
+        {
+            db.ConsentRecords.Add(new ConsentRecord
+            {
+                UserId = user.Id,
+                StudentId = isStudent ? user.StudentId : null,
+                Kind = item.Kind,
+                Version = version,
+                Granted = true,
+                OccurredAt = now
+            });
+        }
+        await db.SaveChangesAsync(cancellationToken);
+
         user.KvkkConsentVersion = version;
-        user.KvkkConsentAt = Now();
+        user.KvkkConsentAt = now;
         await userManager.UpdateAsync(user);
 
-        await audit.LogAsync(AuditActions.KvkkConsentGiven, user.Id, details: $"Sürüm {version}", cancellationToken: cancellationToken);
+        var kinds = string.Join(", ", KvkkConsentRules.ItemsFor(isStudent).Select(i => i.Kind));
+        await audit.LogAsync(AuditActions.KvkkConsentGiven, user.Id, details: $"Sürüm {version}; maddeler: {kinds}",
+            cancellationToken: cancellationToken);
         return AuthResult<AuthResponse>.Ok(await IssueTokensAsync(user, access, requestedRole: null, cancellationToken));
     }
 

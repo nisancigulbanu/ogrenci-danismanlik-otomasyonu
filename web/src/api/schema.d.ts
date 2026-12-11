@@ -2777,6 +2777,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/kvkk/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["KvkkDocuments"];
+                        "application/json": components["schemas"]["KvkkDocuments"];
+                        "text/json": components["schemas"]["KvkkDocuments"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/kvkk/consent": {
         parameters: {
             query?: never;
@@ -2793,7 +2830,13 @@ export interface paths {
                 path?: never;
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["KvkkConsentRequest"];
+                    "text/json": components["schemas"]["KvkkConsentRequest"];
+                    "application/*+json": components["schemas"]["KvkkConsentRequest"];
+                };
+            };
             responses: {
                 /** @description OK */
                 200: {
@@ -2805,6 +2848,117 @@ export interface paths {
                         "application/json": components["schemas"]["AuthResponse"];
                         "text/json": components["schemas"]["AuthResponse"];
                     };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/kvkk/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["MyConsent"];
+                        "application/json": components["schemas"]["MyConsent"];
+                        "text/json": components["schemas"]["MyConsent"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/kvkk/me/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/pdf": unknown;
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/kvkk/me/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["WithdrawConsentRequest"];
+                    "text/json": components["schemas"]["WithdrawConsentRequest"];
+                    "application/*+json": components["schemas"]["WithdrawConsentRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };
@@ -3229,6 +3383,113 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/obis-connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ObisConnectionDto"];
+                        "application/json": components["schemas"]["ObisConnectionDto"];
+                        "text/json": components["schemas"]["ObisConnectionDto"];
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ObisConnectionRequest"];
+                    "text/json": components["schemas"]["ObisConnectionRequest"];
+                    "application/*+json": components["schemas"]["ObisConnectionRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ObisConnectionDto"];
+                        "application/json": components["schemas"]["ObisConnectionDto"];
+                        "text/json": components["schemas"]["ObisConnectionDto"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/obis-connection/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ObisConnectionTestRequest"];
+                    "text/json": components["schemas"]["ObisConnectionTestRequest"];
+                    "application/*+json": components["schemas"]["ObisConnectionTestRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ObisConnectionTestResult"];
+                        "application/json": components["schemas"]["ObisConnectionTestResult"];
+                        "text/json": components["schemas"]["ObisConnectionTestResult"];
+                    };
                 };
             };
         };
@@ -3993,6 +4254,18 @@ export interface components {
         };
         /** @enum {unknown} */
         CategorySubmissionStatus: "NotSubmitted" | "Pending" | "Reviewed" | "CorrectionRequested";
+        ConsentHistoryItem: {
+            kind: components["schemas"]["ConsentKind"];
+            label: string;
+            version: string;
+            granted: boolean;
+            /** Format: date-time */
+            occurredAt: string;
+        };
+        /** @enum {unknown} */
+        ConsentKind: "NoticeRead" | "AdvisorAccess" | "SpecialCategoryData" | "Scholarship" | "StaffConfidentiality";
+        /** @enum {unknown} */
+        ConsentStatus: "Given" | "Pending" | "Withdrawn";
         CreateAppointmentRequest: {
             /** Format: date */
             date: string;
@@ -4520,6 +4793,27 @@ export interface components {
         };
         /** @enum {unknown} */
         InfoFormStatus: "NotStarted" | "Draft" | "Submitted";
+        KvkkConsentItem: {
+            key: string;
+            kind: components["schemas"]["ConsentKind"];
+            label: string;
+        };
+        KvkkConsentRequest: {
+            acceptedItems: null | string[];
+        };
+        KvkkDocument: {
+            title: string;
+            content: string;
+        };
+        KvkkDocuments: {
+            version: string;
+            notice: components["schemas"]["KvkkDocument"];
+            explicitConsent: components["schemas"]["KvkkDocument"];
+            staffConfidentiality: components["schemas"]["KvkkDocument"];
+            cookies: components["schemas"]["KvkkDocument"];
+            studentItems: components["schemas"]["KvkkConsentItem"][];
+            staffItems: components["schemas"]["KvkkConsentItem"][];
+        };
         KvkkNotice: {
             version: string;
             content: string;
@@ -4605,6 +4899,14 @@ export interface components {
             bodyMaxLength: number;
             items: components["schemas"]["SentToAdvisorItem"][];
         };
+        MyConsent: {
+            currentVersion: string;
+            isStudent: boolean;
+            /** Format: date-time */
+            consentedAt: null | string;
+            consentedVersion: null | string;
+            history: components["schemas"]["ConsentHistoryItem"][];
+        };
         NotificationItem: {
             /** Format: int32 */
             id: number;
@@ -4639,6 +4941,48 @@ export interface components {
         };
         /** @enum {unknown} */
         NotificationType: "AppointmentRequested" | "AppointmentApproved" | "AppointmentRejected" | "AppointmentProposed" | "AppointmentProposalAccepted" | "AppointmentCancelled" | "DocumentUploaded" | "DocumentReviewed" | "DocumentCorrectionRequested" | "DocumentRequested" | "AdvisorChanged" | "StudentsAssigned" | "AlertsSummary" | "SyncFailed";
+        ObisConnectionDto: {
+            baseUrl: string;
+            hasApiKey: boolean;
+            departmentCodes: string[];
+            /** Format: int32 */
+            requestDelayMilliseconds: number;
+            /** Format: int32 */
+            timeoutSeconds: number;
+            origin: string;
+            /** Format: date-time */
+            updatedAt: null | string;
+            updatedByName: null | string;
+            allowedHosts: string[];
+            dataSource: string;
+            devSourceLabel: null | string;
+        };
+        ObisConnectionRequest: {
+            baseUrl: string;
+            apiKey: null | string;
+            removeApiKey: boolean;
+            departmentCodes: string[];
+            /** Format: int32 */
+            requestDelayMilliseconds: number;
+            /** Format: int32 */
+            timeoutSeconds: number;
+        };
+        ObisConnectionTestRequest: {
+            baseUrl: string;
+            apiKey: null | string;
+            /** Format: int32 */
+            timeoutSeconds: number;
+        };
+        ObisConnectionTestResult: {
+            succeeded: boolean;
+            message: string;
+            serviceVersion: null | string;
+            counts: null | {
+                [key: string]: number;
+            };
+            /** Format: int64 */
+            elapsedMilliseconds: number;
+        };
         ObisSourceOptionResponse: {
             key: string;
             label: string;
@@ -5064,6 +5408,7 @@ export interface components {
             advisor: null | components["schemas"]["AdvisorSummary"];
             /** Format: date-time */
             obisLastSyncedAt: null | string;
+            consentStatus: components["schemas"]["ConsentStatus"];
         };
         StudentDocumentCategory: {
             /** Format: int32 */
@@ -5193,6 +5538,9 @@ export interface components {
             /** Format: int32 */
             departmentId: null | number;
             kvkkConsentRequired: boolean;
+        };
+        WithdrawConsentRequest: {
+            confirm: boolean;
         };
     };
     responses: never;

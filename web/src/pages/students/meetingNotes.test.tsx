@@ -34,6 +34,7 @@ const detail: StudentDetail = {
   termResults: [],
   advisor: null,
   obisLastSyncedAt: null,
+  consentStatus: 'Given',
 }
 
 function note(overrides: Partial<MeetingNote> = {}): MeetingNote {

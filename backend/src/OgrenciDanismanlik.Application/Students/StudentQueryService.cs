@@ -1,3 +1,4 @@
+using OgrenciDanismanlik.Application.Auth;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using OgrenciDanismanlik.Application.Alerts;
@@ -37,7 +38,8 @@ public class StudentQueryService(
     IAuditLogger audit,
     ITermCalendar termCalendar,
     IScholarshipScoreCalculator scoreCalculator,
-    IAppClock clock) : IStudentQueryService
+    IAppClock clock,
+    IKvkkNoticeProvider kvkkNotice) : IStudentQueryService
 {
     /// <summary>Türkçe harfler için (ı/I, i/İ eşleşmesi; Ç, Ş, Ü sıralaması) sorguda kullanılan karşılaştırma kuralı.</summary>
     internal const string TurkishCollation = "Turkish_CI_AS";
@@ -552,7 +554,8 @@ public class StudentQueryService(
             currentTerm is null ? null : TermLabels.Format(currentTerm.AcademicYear, currentTerm.Season),
             termResults,
             advisor,
-            lastSync));
+            lastSync,
+            await KvkkConsentRules.StatusForStudentAsync(db, studentId, kvkkNotice.GetNotice().Version, cancellationToken)));
     }
 
     private async Task<ServiceResult<T>?> CheckAccessAsync<T>(int studentId, CancellationToken cancellationToken) =>

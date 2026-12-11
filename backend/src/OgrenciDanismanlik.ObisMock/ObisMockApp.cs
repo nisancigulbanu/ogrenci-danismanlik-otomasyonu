@@ -4,15 +4,16 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using OgrenciDanismanlik.Application.Common;
+using OgrenciDanismanlik.Domain.Enums;
 using OgrenciDanismanlik.Infrastructure.Obis.Http;
 using Scalar.AspNetCore;
 
 namespace OgrenciDanismanlik.ObisMock;
 
 /// <summary>
-/// Sahte OBİS web servisi. Okulun verdiği test servisinin (https://tf.selcuk.edu.tr/testapi) sözleşmesini birebir taklit
-/// eder: aynı uçlar (/testapi altında), aynı alan adları, aynı sıralama, 404 ve 422 yanıtları. Uygulama verisini buradan
-/// HTTP ile çeker (HttpObisDataSource); okul servisine geçmek için yalnızca Obis:Http:BaseUrl değişir.
+/// Sahte OBİS web servisi. Okulun öğrenci API'sinin (sürüm 2.1, https://tf.selcuk.edu.tr/testapi) sözleşmesini birebir
+/// taklit eder: aynı uçlar (/testapi altında), aynı alan adları, aynı sıralama, 404 ve 422 yanıtları. Uygulama verisini
+/// buradan HTTP ile çeker (HttpObisDataSource); okul servisine geçmek için yalnızca adres değişir.
 /// Yalnızca okuma uçları ve hesap doğrulama vardır: OBİS'e hiçbir zaman yazılmaz.
 /// Giriş noktası açık bir sınıftır (üst düzey Program değil); testler API'nin Program sınıfıyla karışmasın diye.
 /// </summary>
@@ -20,7 +21,7 @@ public partial class ObisMockApp
 {
     public const string ApiKeyHeader = "X-Api-Key";
     public const string BasePath = "/testapi";
-    public const string Version = "1.0.0";
+    public const string Version = "2.1.0";
 
     public static void Main(string[] args) => Build(WebApplication.CreateBuilder(args)).Run();
 
@@ -73,36 +74,62 @@ public partial class ObisMockApp
             return new SaglikResponse("calisiyor", Version, d.LoadedAt,
                 new Dictionary<string, int>
                 {
-                    ["birim"] = d.Units.Count,
+                    ["bolum"] = d.Units.Count,
+                    ["danisman"] = d.Staff.Count,
                     ["hesap"] = Accounts(d, configuration).Count,
-                    ["ogrenci"] = d.Students.Count,
-                    ["personel"] = d.Staff.Count
+                    ["ogrenci"] = d.Students.Count
                 },
                 ApiAnahtariGerekli: !string.IsNullOrEmpty(configuration["ObisMock:ApiKey"]),
                 VeriHatasi: null);
         });
 
-        // 1 · Danışmanın öğrencileri, öğrenci numarasına göre sıralı. Sicil personelde varsa ama öğrencisi yoksa boş liste.
-        api.MapGet("/danisman/{sicil}/ogrenciler", (string sicil, MockData data) =>
+        // 1 · Danışmanın bilgileri ve öğrencileri, öğrenci numarasına göre sıralı. E-posta büyük/küçük harf duyarsız.
+        //     Danışman kayıtlıysa ama öğrencisi yoksa boş liste.
+        api.MapGet("/danisman/{eposta}", (string eposta, MockData data) =>
         {
-            if (!SicilPattern().IsMatch(sicil))
+            if (eposta.Length is < 3 or > 254)
             {
-                return PatternMismatch("sicil", sicil, SicilPatternText);
+                return LengthMismatch("eposta", eposta);
             }
             var d = data.Current;
-            var staff = d.Staff.FirstOrDefault(s => s.Sicil == sicil);
-            var students = d.Students.Values.Where(s => s.AdvisorSicil == sicil)
+            var staff = d.Staff.FirstOrDefault(s => string.Equals(s.Email, eposta.Trim(), StringComparison.OrdinalIgnoreCase));
+            if (staff is null)
+            {
+                return Results.NotFound(new HataResponse("Bu e-posta adresiyle eşleştirilmiş danışman bulunamadı."));
+            }
+            var students = d.Students.Values.Where(s => s.AdvisorEmail == staff.Email)
                 .OrderBy(s => s.Student.StudentNumber, StringComparer.Ordinal)
                 .Select(s => ToOgrenci(d, s))
                 .ToList();
-            if (staff is null && students.Count == 0)
-            {
-                return Results.NotFound(new HataResponse($"{sicil} sicil numaralı danışman bulunamadı."));
-            }
-            return Results.Ok(new DanismanOgrencileriResponse(sicil, staff?.UnvanAdSoyad, students.Count, students));
+            return Results.Ok(new DanismanOgrencileriResponse(staff.UnvanAdSoyad, staff.Email, students.Count, students));
         });
 
-        // Tek öğrencinin bilgileri ve danışmanı
+        // 2 · Bölümün danışmanları: danışmanlık öğrencisi olanlar, unvana sonra ada göre (Türkçe alfabe).
+        //     Baştaki sıfır unutulursa 6 haneye tamamlanır.
+        api.MapGet("/birim/{birimkod}/danismanlar", (string birimkod, MockData data) =>
+        {
+            if (!UnitCodePattern().IsMatch(birimkod))
+            {
+                return PatternMismatch("birimkod", birimkod, UnitCodePatternText);
+            }
+            var d = data.Current;
+            var code = SelcukTestApi.NormalizeUnitCode(birimkod);
+            if (d.Units.FirstOrDefault(u => u.Code == code) is not { } unit)
+            {
+                return Results.NotFound(new HataResponse($"{code} kodlu birim tanımlı değil."));
+            }
+            var advisors = d.Staff
+                .Select(s => (Staff: s, Count: d.Students.Values.Count(x => x.AdvisorEmail == s.Email && x.Student.DepartmentCode == unit.Code
+                                                                              && SelcukTestApi.IsActiveAccount(x.Student.Status))))
+                .Where(x => x.Staff.UnitCode == unit.Code && d.Students.Values.Any(s => s.AdvisorEmail == x.Staff.Email))
+                .OrderBy(x => x.Staff.Unvan, SelcukTestApi.TurkishComparer)
+                .ThenBy(x => $"{x.Staff.Ad} {x.Staff.Soyad}", SelcukTestApi.TurkishComparer)
+                .Select(x => new BirimDanismaniResponse(x.Staff.UnvanAdSoyad, x.Staff.Email, x.Count))
+                .ToList();
+            return Results.Ok(new BirimDanismanlariResponse(unit.Code, unit.Name, unit.Faculty, advisors.Count, advisors));
+        });
+
+        // 3 · Öğrencinin bilgileri ve danışmanı
         api.MapGet("/ogrenci/{ogrenci_no}", (string ogrenci_no, MockData data) =>
         {
             if (!StudentNumberPattern().IsMatch(ogrenci_no))
@@ -112,46 +139,34 @@ public partial class ObisMockApp
             var d = data.Current;
             if (!d.Students.TryGetValue(ogrenci_no, out var s))
             {
-                return Results.NotFound(new HataResponse($"{ogrenci_no} numaralı öğrenci bulunamadı."));
+                return Results.NotFound(new HataResponse("Öğrenci bulunamadı."));
             }
             var o = ToOgrenci(d, s);
-            var advisor = d.Staff.FirstOrDefault(x => x.Sicil == s.AdvisorSicil);
-            return Results.Ok(new OgrenciDetayResponse(o.OgrenciNo, o.AdSoyad, o.Fakulte, o.Bolum, o.Sinif, o.Gano,
-                o.MezunOlabilir, o.OgrenimDurumu, o.Uyruk, s.AdvisorSicil, advisor?.UnvanAdSoyad));
+            var advisor = d.Staff.FirstOrDefault(x => x.Email == s.AdvisorEmail);
+            return Results.Ok(new OgrenciDetayResponse(o.OgrenciNo, o.Ad, o.Soyad, o.Cinsiyet, o.Fakulte, o.Birimkod, o.Bolum,
+                o.OgretimTuru, o.OkulTuru, o.Sinif, o.Gano, o.Akts, o.OgrenimDurumu, o.Uyruk,
+                advisor?.UnvanAdSoyad, advisor?.Email));
         });
 
-        // 2 · Birimin personeli: unvana, sonra ada göre (Türkçe alfabe). Baştaki sıfır unutulursa 6 haneye tamamlanır.
-        api.MapGet("/birim/{birimkod}/personel", (string birimkod, MockData data) =>
+        // 4 · Bölüm ayarları (birim kodu, bölüm başkanı) ve son güncelleme zamanları
+        api.MapGet("/ayarlar", (MockData data) =>
         {
-            if (!SicilPattern().IsMatch(birimkod))
-            {
-                return PatternMismatch("birimkod", birimkod, SicilPatternText);
-            }
             var d = data.Current;
-            var code = SelcukTestApi.NormalizeUnitCode(birimkod);
-            if (d.Units.FirstOrDefault(u => u.Code == code) is not { } unit)
-            {
-                return Results.NotFound(new HataResponse($"{code} kodlu birim bulunamadı."));
-            }
-            var staff = d.Staff.Where(s => s.UnitCode == unit.Code)
-                .OrderBy(s => s.Unvan, SelcukTestApi.TurkishComparer).ThenBy(s => s.AdSoyad, SelcukTestApi.TurkishComparer)
-                .Select(s => new PersonelResponse(s.Sicil, s.Unvan, s.AdSoyad, s.UnvanAdSoyad))
+            var updated = d.LoadedAt.ToOffset(TimeSpan.FromHours(3)).ToString("yyyy-MM-dd'T'HH:mm:sszzz");
+            var units = d.Units.OrderBy(u => u.Code, StringComparer.Ordinal)
+                .Select(u =>
+                {
+                    var head = u.HeadEmail is null ? null : d.Staff.FirstOrDefault(s => s.Email == u.HeadEmail);
+                    return new BolumAyariResponse(u.Code, u.Name, u.Faculty, head?.UnvanAdSoyad, head?.Email, updated);
+                })
                 .ToList();
-            return Results.Ok(new BirimPersoneliResponse(unit.Code, unit.Name, unit.Faculty, staff.Count, staff));
+            return new AyarlarResponse(updated, units);
         });
 
-        // Tüm birimler ve personel sayıları
-        api.MapGet("/birimler", (MockData data) =>
-        {
-            var d = data.Current;
-            return d.Units.OrderBy(u => u.Code, StringComparer.Ordinal)
-                .Select(u => new BirimOzetiResponse(u.Code, u.Name, u.Faculty, d.Staff.Count(s => s.UnitCode == u.Code)));
-        });
-
-        // 3 · Hesap doğrulama: e-posta + şifre → yalnızca doğru/yanlış (HTTP her iki durumda 200). Hesabın var olup olmadığı
-        // ayrıca belirtilmez. Şifre hiçbir yere yazılmaz ve loglanmaz. Personel ve öğrenci şifreleri ayrı ayarlanır;
-        // pasif öğrencinin hesabı doğrulanmaz. Danışman ve öğrenci dışındaki personel (ör. sistem yöneticisi)
-        // "ObisMock:ExtraStaffEmails" ile tanıtılır.
+        // 5 · Hesap doğrulama (yalnızca test servisinde vardır): e-posta + şifre → yalnızca doğru/yanlış (HTTP her iki
+        // durumda 200). Hesabın var olup olmadığı ayrıca belirtilmez. Şifre hiçbir yere yazılmaz ve loglanmaz. Personel ve
+        // öğrenci şifreleri ayrı ayarlanır; öğrencilik hakkı olmayan öğrencinin hesabı doğrulanmaz. Danışman ve öğrenci
+        // dışındaki personel (ör. sistem yöneticisi) "ObisMock:ExtraStaffEmails" ile tanıtılır.
         api.MapPost("/hesap/dogrula", (HesapDogrulamaIstegi? request, MockData data, IConfiguration configuration) =>
         {
             if (request?.Eposta is null || request.Sifre is null)
@@ -178,12 +193,9 @@ public partial class ObisMockApp
         {
             accounts.TryAdd(email.Trim(), staffPassword);
         }
-        foreach (var s in d.Students.Values)
+        foreach (var s in d.Students.Values.Where(s => SelcukTestApi.IsActiveAccount(s.Student.Status)))
         {
-            if (SelcukTestApi.IsActiveAccount(SelcukTestApi.FormatStatus(s.Student.Status, s.Student.CanGraduate)))
-            {
-                accounts.TryAdd(SelcukTestApi.StudentEmail(s.Student.StudentNumber, TestApiData.StudentDomain), studentPassword);
-            }
+            accounts.TryAdd(SelcukTestApi.StudentEmail(s.Student.StudentNumber, TestApiData.StudentDomain), studentPassword);
         }
         return accounts;
     }
@@ -192,17 +204,20 @@ public partial class ObisMockApp
     {
         var x = s.Student;
         var unit = d.Units.FirstOrDefault(u => u.Code == x.DepartmentCode);
+        // Sahte kaynakta cinsiyet ve okul türü yok: numaradan sabit bir değer seçilir (uygulama bu alanları kullanmaz)
+        var lastDigit = x.StudentNumber[^1] - '0';
         return new OgrenciResponse(
-            x.StudentNumber, $"{x.FirstName} {x.LastName}", unit?.Faculty ?? "", unit?.Name ?? "", x.ClassYear,
+            x.StudentNumber, x.FirstName, x.LastName, lastDigit % 2 == 0 ? "K" : "E", unit?.Faculty ?? "", unit?.Code, unit?.Name ?? "",
+            SelcukTestApi.FormatEducationType(x.EducationType), lastDigit == 7 ? "MTOK" : "GOK", x.ClassYear,
             // Dönemi tamamlanmamış 1. sınıflarda servis 0.00 verir
-            x.Gpa ?? 0.00m, x.CanGraduate, SelcukTestApi.FormatStatus(x.Status, x.CanGraduate), "T.C.");
+            x.Gpa ?? 0.00m, x.TotalEcts, SelcukTestApi.FormatStatus(x.Status), "TÜRKİYE CUMHURİYETİ");
     }
 
-    private const string SicilPatternText = @"^\d{1,10}$";
-    private const string StudentNumberPatternText = @"^\d{5,12}$";
+    private const string UnitCodePatternText = @"^\d{1,10}$";
+    private const string StudentNumberPatternText = @"^\d{5,15}$";
 
-    [GeneratedRegex(SicilPatternText)]
-    private static partial Regex SicilPattern();
+    [GeneratedRegex(UnitCodePatternText)]
+    private static partial Regex UnitCodePattern();
 
     [GeneratedRegex(StudentNumberPatternText)]
     private static partial Regex StudentNumberPattern();
@@ -216,7 +231,21 @@ public partial class ObisMockApp
                 new
                 {
                     type = "string_pattern_mismatch", loc = new[] { "path", name },
-                    msg = $"String should match pattern '{pattern}'", input, ctx = new { pattern }
+                    msg = $"String should match pattern '{pattern}'", input, ctx = (object)new { pattern }
+                }
+            }
+        }, statusCode: StatusCodes.Status422UnprocessableEntity);
+
+    private static IResult LengthMismatch(string name, string input) =>
+        Results.Json(new
+        {
+            detail = new[]
+            {
+                new
+                {
+                    type = input.Length < 3 ? "string_too_short" : "string_too_long", loc = new[] { "path", name },
+                    msg = input.Length < 3 ? "String should have at least 3 characters" : "String should have at most 254 characters",
+                    input
                 }
             }
         }, statusCode: StatusCodes.Status422UnprocessableEntity);

@@ -22,9 +22,11 @@ export const demoAccountsBySource: Record<string, DemoAccount[]> = {
     { role: 'Bölüm başkanı', name: 'Furkan Sarı', email: 'fsari@selcuk.edu.tr', password: STAFF_PASSWORD },
     { role: 'Sistem yöneticisi', name: 'Sistem Yöneticisi', email: 'sistem.yonetici@selcuk.edu.tr', password: STAFF_PASSWORD },
   ],
+  // Okulun test servisinin test verileri sayfasından (/testapi/test-verileri, sürüm 2.1); bölüm 033001
   School: [
-    { role: 'Öğrenci', name: 'Test servisi öğrencisi', email: '202633001@ogr.selcuk.edu.tr', password: STUDENT_PASSWORD },
+    { role: 'Öğrenci', name: 'Elif Yıldırım', email: '233301905@ogr.selcuk.edu.tr', password: STUDENT_PASSWORD },
     { role: 'Danışman', name: 'Ecrin Karaca', email: 'ekaraca@selcuk.edu.tr', password: STAFF_PASSWORD },
+    { role: 'Bölüm başkanı', name: 'Onur Ekinci', email: 'oekinci@selcuk.edu.tr', password: 'Kestane73-' },
   ],
 }
 

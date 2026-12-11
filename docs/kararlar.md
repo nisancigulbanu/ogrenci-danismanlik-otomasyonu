@@ -1395,6 +1395,71 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 
 ---
 
+## Aşama 9.1: Okul öğrenci API'sinin yeni sözleşmesi (2.1)
+
+### K-181 · Danışman e-postasıyla tanınır; anahtarı "@" öncesi
+- **Karar:** Servis sicil vermediği için `Advisors.StaffCode` e-postanın küçük harfli "@" öncesidir (`ekaraca`). 30 karakteri aşarsa senkronizasyon durur. Atamalar ve bölüm başkanı bu anahtarla bağlanır.
+- **Neden:** Servis danışmanı e-postayla tanıyor (`danisman/{eposta}`). Personel e-postası tek alan adında olduğu için "@" öncesi tekildir; sütun ve migration değişmez.
+
+### K-182 · Bölüm başkanı servisten; ayar yalnızca elle düzeltme için
+- **Karar:** Başkan `ayarlar` ucundaki e-postadan bulunur. `Obis:DepartmentHeads` (birim kodu → e-posta) verilirse önceliklidir ve o bölümün danışmanlarından biri olmalıdır. Servisin başkanı danışman listesinde yoksa personel olarak eklenir.
+- **Neden:** 7.1'deki 1 numaralı kırılma (başkan yok) servis tarafında çözüldü; ayar yalnızca okulun verisi gecikirse kullanılır.
+
+### K-183 · OBS durum değerleri eşlenir; bilinmeyende senkronizasyon durur
+- **Karar:** `OKUYOR` ve `AKTİF-BEKLEMELİ` → okuyor, `KAYIT DONDURMA` → kayıt dondurmuş, `…(GİDEN)` değişim programları, `ÖĞRENCİLİK HAKKI YOK` → kaydı silinmiş, `MEZUN`, `YATAY GEÇİŞ(GİDEN)`, `UZAKLAŞTIRMA`. Harf ve boşluk farkı önemsenmez. Bilinmeyen değerde senkronizasyon durur, hata mesajında değer yazılır (kişisel veri değildir). "Mezun olabilir" servis vermediği için her zaman hayır; AKTS ilerlemesi gösterilmeye devam eder. Cinsiyet ve okul türü saklanmaz.
+- **Neden:** Belge listeyi "…" ile bitiriyor. Yanlış eşleme öğrenciyi sessizce pasife alabilirdi; durmak, eksik eşlemeyi görünür kılar. Tahmini "mezun olabilir" yanıltıcı olurdu. Kullanılmayan kişisel veri tutulmaz (KVKK, en az veri).
+
+### K-184 · Test fabrikası geliştiricinin mail yönlendirmesinden etkilenmez
+- **Karar:** Entegrasyon testlerinde `Email:TestRedirectTo` boşaltılır.
+- **Neden:** user-secrets'taki sunum yönlendirmesi test ortamına da yükleniyor ve 5 mail testini düşürüyordu (8.8'den beri, kod hatası değil).
+
+---
+
+## Aşama 9.2: OBİS bağlantı ayarları panelden
+
+### K-185 · Bağlantı ayarı veritabanında tek satır; yoksa ayar dosyası
+- **Karar:** Adres, API anahtarı, birim kodları, bekleme ve zaman aşımı `ObisConnectionSettings` tablosunda (Id = 1) tutulur. Öncelik: panel kaydı → geliştirmede seçili kaynak → ayar dosyası. İstemci her istekte geçerli bağlantıyı sorar; kayıt hemen geçerli olur.
+- **Neden:** Hoca adresin kodda ya da yalnızca ayar dosyasında kalmamasını, panelden değişmesini istedi. Kayıt yokken eski davranışın sürmesi mevcut kurulumları ve testleri bozmaz.
+
+### K-186 · Bölüm başkanı ve sistem yöneticisi düzenler
+- **Karar:** Sayfayı ve uçları yalnızca bölüm başkanı ve sistem yöneticisi kullanır. Bölüm başkanının yazabildiği yerlere (bölüm ayarları) OBİS bağlantısı eklendi.
+- **Neden:** Hoca bölüm başkanını istedi. İlk kurulumda henüz bölüm başkanı olmaz (başkan senkronizasyonla gelir), bu yüzden sistem yöneticisi de düzenler. Sistem yöneticisi bu sayfada öğrenci verisi görmez.
+
+### K-187 · Adres yalnızca izinli sunuculara (ayar dosyası), https
+- **Karar:** `Obis:AllowedHosts` (üretim `tf.selcuk.edu.tr`) dışındaki sunucular reddedilir; https zorunlu (yalnızca localhost'ta http). "Bağlantıyı sına" da yalnızca izinli sunuculara gider.
+- **Neden:** Kullanıcıların giriş şifreleri bu adrese gönderilir. Panelden rastgele adres girilebilseydi şifreler başka bir sunucuya yönlendirilebilirdi. Yol ve adres kod değişmeden panelden değişir, yeni sunucu yalnızca ayar dosyasıyla eklenir (kullanıcı seçimi).
+
+### K-188 · API anahtarı şifreli, geri verilmez, işlem kaydına yazılmaz
+- **Karar:** Anahtar Data Protection ile şifrelenir (`DataProtection:KeysDirectory` üretimde kalıcı klasör); panelde yalnızca "kayıtlı anahtar var" görünür, boş bırakılırsa korunur. Değişiklik `IAuditedEntity` ile kaydedilir, anahtar maskelenir. Yeni paket yok (Data Protection çerçevede).
+- **Neden:** Anahtar gizli bilgidir; veritabanı yedeğinde ya da ekranda açık görünmemeli.
+
+---
+
+## Aşama 9.3: KVKK
+
+### K-189 · Rıza vermeden sisteme girilmez; "özgür irade" çekincesi
+- **Karar:** Öğrenci açık rıza maddelerinin, personel gizlilik taahhüdünün tümünü onaylamadan sisteme giremez (sunucu zorlar). Onay vermek istemeyen çıkış yapar.
+- **Neden:** Kullanıcı seçimi; hoca danışmanların veriyi görebilmesi için iznin şart olmasını istedi.
+- **Çekince:** KVKK'da açık rıza "özgür iradeyle" verilmelidir; hizmet rızaya bağlanırsa rızanın geçerliliği tartışılabilir (Kurul kararları). Önerimiz OBİS verisi ve danışmanlık kayıtlarını kanuni yükümlülüğe (m. 5/2-a, ç), yalnızca bilgi formu, sağlık, aile/gelir ve fotoğrafı rızaya dayandırmak ve rıza vermeyenin formu doldurmadan sistemi kullanabilmesiydi. Metinler bu ayrımı yine de yazar; hukuk birimi bu kararı gözden geçirmeli. Değiştirmek kolaydır: hesap kapısındaki zorunluluk kaldırılıp bilgi formu rızaya bağlanır.
+
+### K-190 · Dört ayrı metin, madde madde onay
+- **Karar:** Aydınlatma metni, öğrenci açık rıza metni, personel gizlilik taahhüdü ve çerez bilgilendirmesi ayrı dosyalardır; onay madde madde alınır (öğrenci 4, personel 2). Tek sürüm numarası (`Kvkk:NoticeVersion`, 4.0); herhangi bir metin değişince artırılır ve herkes yeniden onaylar.
+- **Neden:** Aydınlatma bir bilgilendirmedir, rıza değildir; KVKK aydınlatma ile açık rızanın aynı metinde birleştirilmemesini ve rızanın konu bazında alınmasını ister. Tek sürüm, kullanıcıya tek ekran gösterir.
+
+### K-191 · Rıza geçmişi ayrı tabloda, değiştirilmez
+- **Karar:** `ConsentRecords` her onay ve geri almayı madde, sürüm ve zamanla tutar; satırlar güncellenmez. `AspNetUsers.KvkkConsentVersion` hızlı kapı kontrolü için kalır. Öğrenci OBİS'ten silinirse bağlantı boşalır, satır kalır.
+- **Neden:** Rızanın ispatı veri sorumlusundadır; "ne zaman, hangi metne, hangi maddeye" sorusunun cevabı gerekir. Onam formu PDF'i bu kayıtların dökümüdür (ıslak imza yok).
+
+### K-192 · Geri alma: rızaya dayanan veri hemen silinir, oturumlar kapanır
+- **Karar:** Öğrenci rızasını geri alınca bilgi formu, burs satırları ve fotoğraf (dosya dahil) silinir, hesap yeniden onay bekler, tüm oturumlar kapanır. OBİS verisi ve görüşme notu, randevu, belge gibi danışmanlık kayıtları kalır. Personelin taahhüdü geri alınmaz (görev şartı; görevden ayrılma yönetim işidir).
+- **Neden:** Rıza geri alınınca o rızaya dayanan işleme durmalıdır; danışmanlık kayıtları kanuni yükümlülüğe dayanır. Yanlışlıkla tıklanmasın diye onay penceresi ve `confirm: true` istenir.
+
+### K-193 · Rıza durumu danışmana rozetle, ayrıntısız
+- **Karar:** Öğrenci detayında yalnızca "verildi / bekleniyor / geri alındı" gösterilir (web ve mobil); madde ayrıntısı ve geçmiş yalnızca öğrencinin kendisinde.
+- **Neden:** Danışman formun neden boş olduğunu anlamalı; daha fazlası gereksiz (en az yetki).
+
+---
+
 ## Sonraki adımlara bırakılanlar
 
 | Konu | Adım |

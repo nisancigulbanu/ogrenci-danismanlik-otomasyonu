@@ -10,7 +10,8 @@ namespace OgrenciDanismanlik.Infrastructure.Obis.Http;
 /// doğru/yanlıştır ("dogrulandi"). Şifre adres satırında değil JSON gövdede gider; hiçbir yere yazılmaz ve loglanmaz.
 /// Servise ulaşılamazsa "şifre yanlış" denmez, ayrı bir hata fırlatılır.
 /// </summary>
-public sealed class HttpObisAuthenticator(HttpClient http, IObisSourceSelector? selector = null) : IObisAuthenticator
+public sealed class HttpObisAuthenticator(
+    HttpClient http, IObisSourceSelector? selector = null, IObisConnectionProvider? connection = null) : IObisAuthenticator
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -19,12 +20,31 @@ public sealed class HttpObisAuthenticator(HttpClient http, IObisSourceSelector? 
 
     public async Task<bool> VerifyAsync(string email, string password, CancellationToken cancellationToken = default)
     {
+        // Adres: panel ayarı / geliştirmede seçili kaynak / ayar dosyası (sağlayıcı); sağlayıcı yoksa HttpClient'ın adresi
+        var resolved = connection is null ? null : await connection.GetAsync(cancellationToken);
+        var baseUri = resolved?.BaseUri ?? selector?.BaseUri;
+        if (baseUri is null && http.BaseAddress is null)
+        {
+            throw new ObisAuthenticationUnavailableException("OBİS servis adresi tanımlı değil.");
+        }
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        if (resolved is { TimeoutSeconds: > 0 })
+        {
+            timeout.CancelAfter(TimeSpan.FromSeconds(resolved.TimeoutSeconds));
+        }
+        using var request = new HttpRequestMessage(HttpMethod.Post,
+            baseUri is null ? new Uri("hesap/dogrula", UriKind.Relative) : new Uri(baseUri, "hesap/dogrula"))
+        {
+            Content = JsonContent.Create(new VerifyRequest(email, password), options: Json)
+        };
+        if (!string.IsNullOrEmpty(resolved?.ApiKey))
+        {
+            request.Headers.Add(HttpObisDataSource.ApiKeyHeader, resolved.ApiKey);
+        }
         HttpResponseMessage response;
         try
         {
-            // Geliştirmede seçili kaynağa (Obis:SourceSwitch) gider; seçim kapalıysa HttpClient'ın adresine
-            var target = selector?.BaseUri is { } baseUri ? new Uri(baseUri, "hesap/dogrula") : new Uri("hesap/dogrula", UriKind.Relative);
-            response = await http.PostAsJsonAsync(target, new VerifyRequest(email, password), Json, cancellationToken);
+            response = await http.SendAsync(request, timeout.Token);
         }
         catch (HttpRequestException ex)
         {
@@ -39,7 +59,7 @@ public sealed class HttpObisAuthenticator(HttpClient http, IObisSourceSelector? 
         {
             if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
             {
-                throw new ObisAuthenticationUnavailableException("OBİS servisi isteği reddetti: servis anahtarı (Obis:Http:ApiKey) eksik veya hatalı.");
+                throw new ObisAuthenticationUnavailableException("OBİS servisi isteği reddetti: servis anahtarı (OBİS bağlantı ayarları) eksik veya hatalı.");
             }
             if (!response.IsSuccessStatusCode)
             {

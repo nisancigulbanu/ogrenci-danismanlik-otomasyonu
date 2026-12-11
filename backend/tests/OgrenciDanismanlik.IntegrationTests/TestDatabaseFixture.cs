@@ -39,6 +39,7 @@ public class TestDatabaseFixture : IAsyncLifetime
     {
         Factory.Emails.Reset();
         await using var db = CreateContext();
+        await db.ConsentRecords.ExecuteDeleteAsync();
         await db.RefreshTokens.ExecuteDeleteAsync();
         await db.UserRoles.ExecuteDeleteAsync();
         await db.Users.ExecuteDeleteAsync();
@@ -70,6 +71,7 @@ public class TestDatabaseFixture : IAsyncLifetime
         await db.Terms.ExecuteDeleteAsync();
         await db.AuditLogs.ExecuteDeleteAsync();
         await db.SyncRuns.ExecuteDeleteAsync();
+        await db.ObisConnectionSettings.ExecuteDeleteAsync();
     }
 
     private static string BuildConnectionString()

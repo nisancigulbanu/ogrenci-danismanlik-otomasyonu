@@ -35,6 +35,12 @@ public class ApiFactory(string connectionString) : WebApplicationFactory<Program
         builder.UseSetting("WebAuth:AllowedOrigins:0", "http://localhost:5173");
         builder.UseSetting("Email:Enabled", "true");
         builder.UseSetting("Email:FromAddress", "danismanlik@test.local");
+        // Geliştiricinin user-secrets'taki sunum yönlendirmesi (Email:TestRedirectTo) testlere sızmasın; yönlendirmeyi
+        // sınayan testler kendi ayarını verir
+        builder.UseSetting("Email:TestRedirectTo", "");
+        // OBİS bağlantı paneli: izinli sunucular testte sabit (geliştirme ayarından bağımsız)
+        builder.UseSetting("Obis:AllowedHosts:0", "obis.test");
+        builder.UseSetting("Obis:AllowedHosts:1", "localhost");
         builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<IEmailSender>();

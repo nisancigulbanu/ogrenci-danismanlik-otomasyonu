@@ -4,6 +4,7 @@ import { ApiError } from '../../api/client'
 import { infoFormsApi } from '../../api/infoForms'
 import type { InfoFormResponse, ProvinceItem } from '../../api/types'
 import { Alert } from '../../components/Alert'
+import { KvkkNote } from '../../components/KvkkNote'
 import { Button } from '../../components/Button'
 import { Card } from '../../components/Card'
 import { Checkbox } from '../../components/Checkbox'
@@ -337,6 +338,10 @@ function InfoFormEditor({
         <FormStatusBadge status={saved.status} percent={saved.completion.percent} />
         <FormProgressBar percent={saved.completion.percent} />
       </div>
+      <KvkkNote>
+        Formdaki bilgileriniz (sağlık, aile ve gelir dahil) açık rızanızla yalnızca danışmanlık ve burs değerlendirmesi için
+        işlenir; yalnızca siz, danışmanınız ve bölüm başkanı görür. T.C. kimlik numaranız Excel'e aktarılmaz.
+      </KvkkNote>
 
       <nav aria-label="Formun adımları">
         <ol className={styles.steps}>

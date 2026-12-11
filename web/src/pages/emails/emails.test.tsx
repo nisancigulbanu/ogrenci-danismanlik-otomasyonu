@@ -50,7 +50,7 @@ const detail: StudentDetail = {
   facultyName: 'Mühendislik Fakültesi', classYear: 3, status: 'Active', isActive: true, email: '220201034@ogr.ornek.edu.tr',
   enrolledOn: '2022-09-01', educationType: 'Day', canGraduate: false, hasDisciplinaryPenalty: false, exceedsNormalDuration: false,
   gpa: 3.1, lastTermGpa: 3, gpaRiskThreshold: 2, totalEcts: 128, graduationEcts: 240, currentTermEcts: 0, currentTermLabel: null,
-  termResults: [], advisor: null, obisLastSyncedAt: null,
+  termResults: [], advisor: null, obisLastSyncedAt: null, consentStatus: 'Given',
 }
 
 const detailHandlers = {

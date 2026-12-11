@@ -5,6 +5,7 @@ import { UploadAbortedError } from '../../api/client'
 import { documentCategoriesApi, documentsApi, type DocumentListFilter } from '../../api/documents'
 import type { DocumentItem, StudentDocumentCategory } from '../../api/types'
 import { Alert } from '../../components/Alert'
+import { KvkkNote } from '../../components/KvkkNote'
 import { Badge } from '../../components/Badge'
 import { Button } from '../../components/Button'
 import { Card } from '../../components/Card'
@@ -311,6 +312,10 @@ function UploadCard({
         </div>
 
         <FileDropZone accept={ACCEPT_ATTRIBUTE} hint="PDF, JPG veya PNG · en fazla 10 MB" disabled={!canUpload || upload.isPending} onFile={chooseFile} />
+        <KvkkNote>
+          Belgelerinizi yalnızca siz, danışmanınız ve bölüm başkanı açabilir. Belgede gerekmeyen kişisel bilgileri (ör. sağlık
+          raporu ayrıntısı) karartabilirsiniz.
+        </KvkkNote>
         {errors.file ? (
           <p className={styles.fieldError} role="alert">
             {errors.file}

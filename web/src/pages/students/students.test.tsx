@@ -67,6 +67,7 @@ const detail: StudentDetail = {
   ],
   advisor: { id: 1, title: 'Dr. Öğr. Üyesi', firstName: 'Ayşe', lastName: 'Kaya', email: 'ayse.kaya@ornek.edu.tr' },
   obisLastSyncedAt: '2026-11-17T00:00:00Z',
+  consentStatus: 'Given',
 }
 
 describe('Öğrencilerim listesi', () => {

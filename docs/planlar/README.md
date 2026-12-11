@@ -35,5 +35,8 @@ Her alt adımdan önce hazırlanıp onaylanan ayrıntılı planlar. Genel plan: 
 | 8.6 Belge kategorileri ve dönem sonu arşivi | [8.6-belge-kategorileri.md](8.6-belge-kategorileri.md) |
 | 8.7 Mail gönderme, şablonlar, okul ve kişisel mail | [8.7-mail.md](8.7-mail.md) |
 | 8.8 Öğrenciden danışmana mail, test yönlendirmesi, gidecek adresler ve elle adres | [8.8-ogrenci-maili.md](8.8-ogrenci-maili.md) |
+| 9.1 Okul öğrenci API'sinin yeni sözleşmesi (2.1) | [9.1-okul-api-v2.md](9.1-okul-api-v2.md) |
+| 9.2 OBİS bağlantı ayarları panelden | [9.2-obis-baglantisi-panel.md](9.2-obis-baglantisi-panel.md) |
+| 9.3 KVKK: metinler, maddeli onay, rıza geçmişi ve geri alma | [9.3-kvkk.md](9.3-kvkk.md) |
 
 Yeni adımın planı onaylanınca buraya `<adım>-<kısa-ad>.md` adıyla eklenir.
