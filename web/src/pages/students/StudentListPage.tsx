@@ -198,7 +198,7 @@ export function StudentListPage({ mode }: { mode: 'advisor' | 'department' }) {
     onSuccess: (blob) => saveBlob(blob, `ogrenciler-${new Date().toISOString().slice(0, 10)}.xlsx`),
   })
   const [meetingExportOpen, setMeetingExportOpen] = useState(false)
-  const [emailOpen, setEmailOpen] = useState(false)
+  const [emailMode, setEmailMode] = useState<'all' | 'incomplete-form' | null>(null)
   const [gpaMinText, setGpaMinText] = useState(searchParams.get('ganoMin') ?? '')
   const [scoreText, setScoreText] = useState(searchParams.get('puan') ?? '')
 
@@ -210,10 +210,15 @@ export function StudentListPage({ mode }: { mode: 'advisor' | 'department' }) {
         actions={
           <div className={styles.headerActions}>
             {isAdvisor ? (
-              // Mail (8.7): ekrandaki filtrelere uyan tüm öğrencilere (yalnızca danışman)
-              <Button variant="secondary" onClick={() => setEmailOpen(true)} disabled={!total}>
-                <Mail size={16} aria-hidden="true" /> Mail gönder
-              </Button>
+              <>
+                <Button variant="secondary" onClick={() => setEmailMode('incomplete-form')} disabled={!total}>
+                  <Mail size={16} aria-hidden="true" /> Formu eksik olanlara mail
+                </Button>
+                {/* Mail (8.7): ekrandaki filtrelere uyan tüm öğrencilere (yalnızca danışman) */}
+                <Button variant="secondary" onClick={() => setEmailMode('all')} disabled={!total}>
+                  <Mail size={16} aria-hidden="true" /> Mail gönder
+                </Button>
+              </>
             ) : null}
             <Button variant="secondary" onClick={() => setMeetingExportOpen(true)} disabled={!total}>
               <MessagesSquare size={16} aria-hidden="true" /> Görüşmeleri Excel'e aktar
@@ -233,11 +238,20 @@ export function StudentListPage({ mode }: { mode: 'advisor' | 'department' }) {
           onClose={() => setMeetingExportOpen(false)}
         />
       ) : null}
-      {emailOpen ? (
+      {emailMode ? (
         <ComposeEmailDialog
-          recipients={{ filters: params }}
-          scope={filtered ? `Ekrandaki filtrelere uyan ${total ?? 0} öğrenci` : `Danışmanlığınızdaki ${total ?? 0} öğrencinin tümü`}
-          onClose={() => setEmailOpen(false)}
+          recipients={{
+            filters: emailMode === 'incomplete-form' ? { ...params, formIncomplete: true } : params,
+          }}
+          initialTemplateKey={emailMode === 'incomplete-form' ? 'builtin:bilgi-formu' : undefined}
+          scope={
+            emailMode === 'incomplete-form'
+              ? 'Bilgi formunu henüz göndermeyen öğrenciler (mevcut filtrelere uyanlar)'
+              : filtered
+                ? `Ekrandaki filtrelere uyan ${total ?? 0} öğrenci`
+                : `Danışmanlığınızdaki ${total ?? 0} öğrencinin tümü`
+          }
+          onClose={() => setEmailMode(null)}
         />
       ) : null}
       {exportExcel.isError ? (

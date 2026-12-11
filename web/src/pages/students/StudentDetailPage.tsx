@@ -177,7 +177,7 @@ function StudentDetailView({ student, mode }: { student: StudentDetail; mode: De
       <ScholarshipScoreCard studentId={student.id} canEditSettings={!isAdvisor} />
 
       {/* Öğrencinin doldurduğu bilgi formu (5.4), salt okunur */}
-      <InfoFormCard studentId={student.id} studentNumber={student.studentNumber} />
+      <InfoFormCard studentId={student.id} studentNumber={student.studentNumber} studentName={name} canSendReminder={isAdvisor} />
 
       {/* Hangi danışman hangi tarihler arasında (danışman değişince notlar öğrencide kalır) */}
       <AdvisorHistoryCard studentId={student.id} />

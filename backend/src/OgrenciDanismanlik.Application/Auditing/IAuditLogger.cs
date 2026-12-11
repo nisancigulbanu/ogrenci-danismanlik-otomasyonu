@@ -65,4 +65,7 @@ public static class AuditActions
     /// şablon ve alıcı seçimi (filtreler). Konu ve metin kayda yazılmaz.
     /// </summary>
     public const string EmailSent = "EmailSent";
+
+    /// <summary>Dönem / yıl sonu arşiv paketinin (ZIP) dışa aktarılması; dosya ve öğrenci sayıları yazılır.</summary>
+    public const string ArchiveExported = "ArchiveExported";
 }

@@ -1,0 +1,45 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using OgrenciDanismanlik.Application.Archive;
+using OgrenciDanismanlik.Domain;
+using OgrenciDanismanlik.Domain.Enums;
+
+namespace OgrenciDanismanlik.Api.Controllers;
+
+/// <summary>
+/// İsteğe bağlı yıl/dönem sonu arşivleme (ZIP dışa aktarım ve kapanmış belge kategorilerinin arşive kaldırılması).
+/// Hiçbir veriyi otomatik silmez; yalnızca yetkili danışman veya bölüm başkanı istediğinde çalışır.
+/// </summary>
+public class ArchiveController(IArchiveService archive) : ApiControllerBase
+{
+    /// <summary>Seçilebilir dönemler, aktif kayıt sayıları ve eski öğrencilere ait kendi not sayısı özeti.</summary>
+    [HttpGet("api/archive/summary")]
+    [Authorize(Roles = $"{Roles.Advisor},{Roles.DepartmentAdmin}")]
+    public async Task<ActionResult<ArchiveSummary>> Summary(CancellationToken cancellationToken) =>
+        FromResult(await archive.GetSummaryAsync(cancellationToken));
+
+    /// <summary>Tüm öğrenci, görüşme notu, görüşme saati ve belge dosyalarını ZIP arşivi olarak indirir.</summary>
+    [HttpGet("api/archive/export")]
+    [Authorize(Roles = $"{Roles.Advisor},{Roles.DepartmentAdmin}")]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, "application/zip")]
+    public async Task<ActionResult> Export(
+        [FromQuery] string? academicYear,
+        [FromQuery] TermSeason? season,
+        [FromQuery] bool includeFormerStudents = true,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await archive.ExportZipAsync(academicYear, season, includeFormerStudents, cancellationToken);
+        if (!result.Succeeded)
+        {
+            return FromResult(result).Result!;
+        }
+        Response.Headers.CacheControl = "private, no-store";
+        return File(result.Value!.ZipBytes, "application/zip", result.Value.FileName);
+    }
+
+    /// <summary>Danışmanın kapanmış belge kategorilerini ana listeden arşive kaldırır (belgeler silinmez).</summary>
+    [HttpPost("api/archive/archive-closed-categories")]
+    [Authorize(Roles = Roles.Advisor)]
+    public async Task<ActionResult<ArchiveCategoryResetResult>> ArchiveClosedCategories(CancellationToken cancellationToken) =>
+        FromResult(await archive.ArchiveClosedCategoriesAsync(cancellationToken));
+}

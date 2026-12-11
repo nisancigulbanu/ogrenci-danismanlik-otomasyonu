@@ -9,6 +9,7 @@ public class MeetingNoteConfiguration : IEntityTypeConfiguration<MeetingNote>
 {
     public void Configure(EntityTypeBuilder<MeetingNote> builder)
     {
+        builder.Property(n => n.TopicTitle).HasMaxLength(MeetingNoteRules.TopicTitleMaxLength);
         builder.Property(n => n.Summary).HasMaxLength(MeetingNoteRules.SummaryMaxLength);
         builder.Property(n => n.Decision).HasMaxLength(MeetingNoteRules.DecisionMaxLength);
         builder.Property(n => n.NextStep).HasMaxLength(MeetingNoteRules.NextStepMaxLength);
@@ -42,6 +43,8 @@ public class MeetingNoteConfiguration : IEntityTypeConfiguration<MeetingNote>
             // Takip nedeni yalnızca takip işaretliyken tutulur (8.1). Eski takip notlarında boş olabildiği için
             // zorunluluk uygulamada denetlenir.
             t.HasCheckConstraint("CK_MeetingNotes_FollowUpReason", "[FollowUpReason] IS NULL OR [RequiresFollowUp] = 1");
+            // Konu başlığı yalnızca "Diğer" konusunda tutulur (9). Eski notlarda boş olabildiği için zorunluluk uygulamada denetlenir.
+            t.HasCheckConstraint("CK_MeetingNotes_TopicTitle", "[TopicTitle] IS NULL OR [Topic] = 'Other'");
         });
     }
 }

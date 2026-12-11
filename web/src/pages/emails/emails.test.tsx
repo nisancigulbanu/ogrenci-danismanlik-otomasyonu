@@ -185,6 +185,36 @@ describe('mail gönderme: öğrenci listesi (8.7)', () => {
     expect(await screen.findByRole('button', { name: "Excel'e aktar" })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Mail gönder' })).not.toBeInTheDocument()
   })
+
+  it('opens the incomplete-form reminder shortcut with formIncomplete filter and template preselected', async () => {
+    const bilgiFormu: EmailTemplateItem = {
+      key: 'builtin:bilgi-formu',
+      id: null,
+      name: 'Eksik bilgi formu hatırlatma',
+      subject: 'Bilgi formu tamamlama hatırlatması',
+      body: 'Merhaba {ad}, formunuzun %{formDoluluk} kadarı dolu, %{formBos} kadarı boş.',
+      builtIn: true,
+      updatedAt: null,
+    }
+    const calls = mockFetch({
+      ...advisorSession,
+      'GET /api/students': () => ({ status: 200, body: page }),
+      'GET /api/email-templates': () => ({ status: 200, body: [builtIn, bilgiFormu, own] }),
+      'POST /api/emails/preview': () => ({ status: 200, body: preview }),
+    })
+    const u = userEvent.setup()
+    renderApp('/ogrencilerim')
+
+    await u.click(await screen.findByRole('button', { name: 'Formu eksik olanlara mail' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Mail gönder' })
+    expect(within(dialog).getByText('Bilgi formunu henüz göndermeyen öğrenciler (mevcut filtrelere uyanlar)')).toBeInTheDocument()
+    await waitFor(() => expect(within(dialog).getByLabelText('Konu')).toHaveValue('Bilgi formu tamamlama hatırlatması'))
+    expect(within(dialog).getByLabelText('Metin')).toHaveValue('Merhaba {ad}, formunuzun %{formDoluluk} kadarı dolu, %{formBos} kadarı boş.')
+
+    await u.click(within(dialog).getByRole('button', { name: 'Önizle' }))
+    const previewCall = calls.find((c) => c.key === 'POST /api/emails/preview')!
+    expect(previewCall.query.get('formIncomplete')).toBe('true')
+  })
 })
 
 describe('mail gönderme: öğrenci detayı (8.7)', () => {

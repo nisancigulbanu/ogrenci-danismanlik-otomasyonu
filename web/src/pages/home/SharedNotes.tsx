@@ -7,7 +7,7 @@ import { Badge } from '../../components/Badge'
 import { Dialog } from '../../components/Dialog'
 import { Pagination } from '../../components/Pagination'
 import { Spinner } from '../../components/Spinner'
-import { formatDate, meetingTopicLabels, meetingTypeLabels } from '../../lib/format'
+import { appointmentTopicLabel, formatDate, meetingTypeLabels } from '../../lib/format'
 import { errorText } from '../appointments/useAppointmentMutation'
 import styles from './StudentHomePage.module.css'
 
@@ -23,7 +23,7 @@ export function SharedNoteEntry({ note }: { note: SharedNote }) {
         </time>
         <span aria-hidden="true">·</span>
         <span>{meetingTypeLabels[note.meetingType]}</span>
-        <Badge tone="info">{meetingTopicLabels[note.topic]}</Badge>
+        <Badge tone="info">{appointmentTopicLabel(note)}</Badge>
       </p>
       <p className={styles.noteSummary}>{note.summary}</p>
       {note.decision ? (

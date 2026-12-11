@@ -62,6 +62,24 @@ public class MeetingNotesApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Other_topic_requires_title_and_clears_it_for_other_topics()
+    {
+        var client = await TestUsers.ClientForAsync(fixture.Factory, AdvisorA1);
+
+        var missing = await client.PostAsJsonAsync(NotesUrl(_seed.Mehmet), Request() with { Topic = MeetingTopic.Other, TopicTitle = "   " }, TestUsers.Json);
+        Assert.Equal(HttpStatusCode.BadRequest, missing.StatusCode);
+
+        var created = await CreateAsync(client, Request() with { Topic = MeetingTopic.Other, TopicTitle = "  Çift anadal başvurusu  " });
+        Assert.Equal("Çift anadal başvurusu", created.TopicTitle);
+
+        var updated = await client.PutAsJsonAsync($"/api/meeting-notes/{created.Id}",
+            Request() with { Topic = MeetingTopic.Career, TopicTitle = "önemsiz" }, TestUsers.Json);
+        Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
+        var updatedNote = (await updated.Content.ReadFromJsonAsync<MeetingNoteItem>(TestUsers.Json))!;
+        Assert.Null(updatedNote.TopicTitle);
+    }
+
+    [Fact]
     public async Task Created_note_is_audited_without_its_text()
     {
         var client = await TestUsers.ClientForAsync(fixture.Factory, AdvisorA1);

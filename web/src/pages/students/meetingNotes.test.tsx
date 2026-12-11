@@ -274,6 +274,33 @@ describe('Görüşme notları zaman çizelgesi', () => {
     expect(await screen.findByText('Henüz görüşme notu yok.', { exact: false })).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
+
+  it('requires topicTitle when topic is Other and renders it on the timeline', async () => {
+    const posted: unknown[] = []
+    renderDetail(list([note({ topic: 'Other', topicTitle: 'Çift anadal başvurusu' })]), {
+      'POST /api/students/1/meeting-notes': ({ body }) => {
+        posted.push(body)
+        return { status: 201, body: note({ id: 9, topic: 'Other', topicTitle: 'Yatay geçiş durumu' }) }
+      },
+    })
+
+    const [entry] = await timeline()
+    expect(entry).toHaveTextContent('Diğer: Çift anadal başvurusu')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Not ekle' }))
+    const dialog = screen.getByRole('dialog', { name: 'Görüşme notu ekle' })
+    await userEvent.selectOptions(within(dialog).getByLabelText('Konu'), 'Other')
+    await userEvent.type(within(dialog).getByLabelText('Görüşme özeti'), 'Yatay geçiş konuşuldu.')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Notu kaydet' }))
+    expect(within(dialog).getByText('"Diğer" konusu için kısa bir konu başlığı yazın.')).toBeInTheDocument()
+    expect(posted).toHaveLength(0)
+
+    await userEvent.type(within(dialog).getByLabelText('Konu başlığı'), '  Yatay geçiş durumu  ')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Notu kaydet' }))
+
+    await waitFor(() => expect(posted).toHaveLength(1))
+    expect(posted[0]).toMatchObject({ topic: 'Other', topicTitle: 'Yatay geçiş durumu' })
+  })
 })
 
 describe('Öğrenci listesi son görüşme sütunu', () => {

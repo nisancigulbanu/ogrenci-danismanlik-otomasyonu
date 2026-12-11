@@ -36,6 +36,9 @@ public class StudentListQuery
     /// <summary>Bilgi formunun durumu (8.2): Submitted (gönderildi), Draft (taslak), NotStarted (açılmadı).</summary>
     public InfoFormStatus? FormStatus { get; set; }
 
+    /// <summary>Bilgi formu henüz gönderilmemiş (açılmadı veya taslak) öğrenciler (true) ya da gönderilmiş olanlar (false).</summary>
+    public bool? FormIncomplete { get; set; }
+
     /// <summary>Şehit/gazi yakını olanlar.</summary>
     public bool? MartyrOrVeteranRelative { get; set; }
 
@@ -76,7 +79,7 @@ public class StudentListQuery
     /// <summary>Bilgi formu ya da burs puanına dayanan bir filtre seçili mi? (Bu filtreler yalnızca danışman ve bölüm yetkilisi içindir.)</summary>
     public bool HasCounselingFilters =>
         Conditions.Count > 0 ||
-        AdvisorId is not null || FormStatus is not null || MartyrOrVeteranRelative is not null || BirthProvinceCode is not null
+        AdvisorId is not null || FormStatus is not null || FormIncomplete is not null || MartyrOrVeteranRelative is not null || BirthProvinceCode is not null
         || FamilyProvinceCode is not null || ReportedDisability is not null || UnreportedHealthIssue is not null || BloodType is not null
         || !string.IsNullOrWhiteSpace(Scholarship) || ScoreMin is not null || NeedsMealScholarship is not null;
 

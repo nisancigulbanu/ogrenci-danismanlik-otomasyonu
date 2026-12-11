@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using OgrenciDanismanlik.Application.Auditing;
 using OgrenciDanismanlik.Application.Common;
+using OgrenciDanismanlik.Application.InfoForms;
 using OgrenciDanismanlik.Application.Students;
 using OgrenciDanismanlik.Domain;
 using OgrenciDanismanlik.Domain.Entities;
@@ -231,7 +232,7 @@ public class EmailService(
     // --- Yardımcılar ---
 
     private sealed record Recipient(int Id, string StudentNumber, string FirstName, string LastName, string SchoolEmail,
-        string? PersonalEmail, string DepartmentName);
+        string? PersonalEmail, string DepartmentName, int FormFilledPercent);
 
     private sealed record Sender(int Id, string Name, string Email);
 
@@ -306,20 +307,39 @@ public class EmailService(
                 $"Bir gönderimde en fazla {EmailRules.MaxRecipients} öğrenciye mail gönderilebilir ({ids.Count} öğrenci seçildi); filtreyi daraltın.");
         }
 
-        var recipients = await accessPolicy.VisibleStudents().AsNoTracking()
+        var rawRecipients = await accessPolicy.VisibleStudents().AsNoTracking()
             .Where(s => ids.Contains(s.Id) && s.IsActive)
             .OrderBy(s => s.StudentNumber)
-            .Select(s => new Recipient(s.Id, s.StudentNumber, s.FirstName, s.LastName, s.Email,
-                db.StudentInfoForms.Where(f => f.StudentId == s.Id && f.SubmittedAt != null).Select(f => f.PersonalEmail).FirstOrDefault(),
-                s.Department.Name))
+            .Select(s => new
+            {
+                s.Id, s.StudentNumber, s.FirstName, s.LastName, s.Email,
+                PersonalEmail = db.StudentInfoForms.Where(f => f.StudentId == s.Id && f.SubmittedAt != null).Select(f => f.PersonalEmail).FirstOrDefault(),
+                DepartmentName = s.Department.Name
+            })
             .ToListAsync(cancellationToken);
-        if (recipients.Count != ids.Count)
+        if (rawRecipients.Count != ids.Count)
         {
             return Failed(ServiceError.Forbidden, "Mail yalnızca aktif danışmanı olduğunuz öğrencilere gönderilebilir.");
         }
+        var forms = await db.StudentInfoForms.AsNoTracking()
+            .Where(f => ids.Contains(f.StudentId))
+            .ToDictionaryAsync(f => f.StudentId, cancellationToken);
+        var scholarshipCounts = await db.StudentScholarships.AsNoTracking()
+            .Where(s => ids.Contains(s.StudentId))
+            .GroupBy(s => s.StudentId)
+            .Select(g => new { g.Key, Count = g.Count() })
+            .ToDictionaryAsync(g => g.Key, g => g.Count, cancellationToken);
         // Filtre sırası korunur (listede görülen sıra); önizlemedeki "ilk öğrenci" listedeki ilk öğrencidir
         var order = ids.Select((id, index) => (id, index)).ToDictionary(x => x.id, x => x.index);
-        recipients = recipients.OrderBy(r => order[r.Id]).ToList();
+        var recipients = rawRecipients
+            .OrderBy(r => order[r.Id])
+            .Select(r =>
+            {
+                var form = forms.GetValueOrDefault(r.Id);
+                var percent = InfoFormCompletion.Compute(form, scholarshipCounts.GetValueOrDefault(r.Id)).Percent;
+                return new Recipient(r.Id, r.StudentNumber, r.FirstName, r.LastName, r.Email, r.PersonalEmail, r.DepartmentName, percent);
+            })
+            .ToList();
 
         var advisor = await db.Advisors.AsNoTracking().Where(a => a.Id == advisorId)
             .Select(a => new Sender(a.Id, a.Title + " " + a.FirstName + " " + a.LastName, a.Email))
@@ -341,7 +361,7 @@ public class EmailService(
             : recipients.Count(r => string.IsNullOrWhiteSpace(r.PersonalEmail));
 
     private static EmailFields Fields(Recipient r, Sender advisor) =>
-        new(r.FirstName, r.LastName, r.StudentNumber, advisor.Name, r.DepartmentName);
+        new(r.FirstName, r.LastName, r.StudentNumber, advisor.Name, r.DepartmentName, r.FormFilledPercent, Math.Max(0, 100 - r.FormFilledPercent));
 
     /// <summary>Satır projeksiyonu; süzme ve sıralama projeksiyondan ÖNCE yapılmalı (kayıt kurucusu SQL'e çevrilemez).</summary>
     private static IQueryable<EmailBatchItem> ItemsQuery(IQueryable<EmailBatch> source) =>

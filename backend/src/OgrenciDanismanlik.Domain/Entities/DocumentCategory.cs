@@ -24,6 +24,9 @@ public class DocumentCategory : IAuditedEntity
     /// <summary>Danışman kategoriyi son günden önce kapattıysa (UTC).</summary>
     public DateTime? ClosedAt { get; set; }
 
+    /// <summary>Danışman isterse dönem sonunda eski kategoriyi arşivleyip aktif kategori listesinden kaldırabilir.</summary>
+    public bool IsArchived { get; set; }
+
     public DateTime CreatedAt { get; set; }
 
     public Advisor Advisor { get; set; } = null!;

@@ -309,6 +309,30 @@ describe('görüşme notu formu', () => {
     expect(screen.getByRole('radio', { name: 'Online' })).toBeSelected()
     expect(screen.getByRole('radio', { name: 'Kariyer' })).toBeSelected()
   })
+
+  it('requires topicTitle when topic is Other and sends it on submit', async () => {
+    const { calls } = await openAs('/danisman/ogrenciler/1', {
+      ...studentDetailHandlers(),
+      'POST /api/students/1/meeting-notes': () => ok(meetingNote({ id: 41, topic: 'Other', topicTitle: 'Yatay geçiş durumu' })),
+    })
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Not ekle' }))
+    await fireEvent.press(await screen.findByRole('radio', { name: 'Diğer' }))
+    await fireEvent.changeText(screen.getByLabelText('Görüşme özeti'), 'Yatay geçiş konuşuldu.')
+    await fireEvent.press(screen.getByRole('button', { name: 'Notu kaydet' }))
+
+    expect(screen.getByText('"Diğer" konusu için kısa bir konu başlığı yazın.')).toBeTruthy()
+    expect(count(calls, 'POST /api/students/1/meeting-notes')).toBe(0)
+
+    await fireEvent.changeText(screen.getByLabelText('Konu başlığı'), '  Yatay geçiş durumu  ')
+    await fireEvent.press(screen.getByRole('button', { name: 'Notu kaydet' }))
+
+    await waitFor(() => expect(count(calls, 'POST /api/students/1/meeting-notes')).toBe(1))
+    expect(last(calls, 'POST /api/students/1/meeting-notes')?.body).toMatchObject({
+      topic: 'Other',
+      topicTitle: 'Yatay geçiş durumu',
+    })
+  })
 })
 
 describe('randevular', () => {

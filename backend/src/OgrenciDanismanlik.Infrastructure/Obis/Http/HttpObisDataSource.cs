@@ -2,6 +2,8 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
+using OgrenciDanismanlik.Application.AdvisorAssignments;
+using OgrenciDanismanlik.Application.Appointments;
 using OgrenciDanismanlik.Application.Common;
 using OgrenciDanismanlik.Application.Obis;
 using OgrenciDanismanlik.Domain.Enums;
@@ -149,12 +151,20 @@ public sealed class HttpObisDataSource(
                     // AKTS kesirli gelebilir (112.5); uygulama tam sayı tutar, aşağı yuvarlanır
                     TotalEcts: (int)Math.Floor(Math.Max(0, s.Akts)),
                     EducationType: educationType));
-                // Danışmanlığın başlangıç tarihi servisten gelmez; senkronizasyon yalnızca yeni/değişen atamada kullanır
-                assignments.TryAdd(s.OgrenciNo, new ObisAdvisorAssignment(s.OgrenciNo, advisor.StaffCode, today));
+                // Danışmanlığın başlangıç tarihi servisten gelmez; yalnızca kaydı süren öğrencilere aktif atama açılır
+                if (AdvisorAssignmentRules.IsEnrolledStatus(status))
+                {
+                    assignments.TryAdd(s.OgrenciNo, new ObisAdvisorAssignment(s.OgrenciNo, advisor.StaffCode, today));
+                }
             }
         }
 
-        return new ObisSnapshot(departments, [.. advisors.Values], [.. students.Values], [], [], [.. assignments.Values]);
+        // Servis dönem tablosu vermediği için güncel dönem akademik takvim kuralından üretilir (GANO uyarıları çalışsın diye)
+        var currentTermKey = AvailabilityTermRules.ForDate(today, []);
+        var currentTermSpan = AvailabilityTermRules.Span(currentTermKey, []);
+        var terms = new List<ObisTerm> { new(currentTermKey.AcademicYear, currentTermKey.Season, currentTermSpan.Start, currentTermSpan.End) };
+
+        return new ObisSnapshot(departments, [.. advisors.Values], [.. students.Values], terms, [], [.. assignments.Values]);
     }
 
     /// <summary>Danışmanı (ya da başkanı) ekler; aynı kişi zaten varsa dokunmaz. Anahtarı döner.</summary>

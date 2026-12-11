@@ -15,7 +15,8 @@ namespace OgrenciDanismanlik.Infrastructure.Identity;
 /// </summary>
 internal static class DemoDocumentSeeder
 {
-    private const string DemoAdvisorEmailPrefix = "ayse.kaya@";
+    private const string DemoAdvisorEmailPrefix = "akaya@";
+    private const string LegacyDemoAdvisorEmailPrefix = "ayse.kaya@";
     private const string DemoStudentNumber = "220201034";
 
     /// <summary>1x1 piksel gri PNG.</summary>
@@ -28,7 +29,8 @@ internal static class DemoDocumentSeeder
         {
             return 0;
         }
-        var advisor = await db.Advisors.FirstOrDefaultAsync(a => a.Email.StartsWith(DemoAdvisorEmailPrefix));
+        var advisor = await db.Advisors.FirstOrDefaultAsync(a =>
+            a.Email.StartsWith(DemoAdvisorEmailPrefix) || a.Email.StartsWith(LegacyDemoAdvisorEmailPrefix));
         if (advisor is null)
         {
             return 0;
@@ -78,7 +80,7 @@ internal static class DemoDocumentSeeder
             await New(second, "staj_kabul_yazisi.pdf", DocumentType.Internship, "Yaz stajı kabul yazısı", 2)
         };
 
-        // Danışmanın açtığı kategori: bugünden 12 gün önce açıldı, 20 gün sonra kapanır
+        // Danışmanın açtığı kategoriler: "Staj defteri" ve "Ders kayıt formu"
         var today = clock.Today;
         var category = new DocumentCategory
         {
@@ -90,7 +92,17 @@ internal static class DemoDocumentSeeder
             CreatedAt = now.AddDays(-12),
             Students = studentIds.Select(id => new DocumentCategoryStudent { StudentId = id, AddedAt = now.AddDays(-12) }).ToList()
         };
-        db.DocumentCategories.Add(category);
+        var registrationCategory = new DocumentCategory
+        {
+            AdvisorId = advisor.Id,
+            Name = "Ders kayıt formu",
+            Description = "Dönem başı imzalı ders kayıt formunu PDF olarak yükleyin.",
+            OpensOn = today.AddDays(-5),
+            ClosesOn = today.AddDays(15),
+            CreatedAt = now.AddDays(-5),
+            Students = studentIds.Select(id => new DocumentCategoryStudent { StudentId = id, AddedAt = now.AddDays(-5) }).ToList()
+        };
+        db.DocumentCategories.AddRange(category, registrationCategory);
         await db.SaveChangesAsync();
 
         // Düzeltme istenen ve yerine yenisi gönderilen belge (kategoriye yüklendi)

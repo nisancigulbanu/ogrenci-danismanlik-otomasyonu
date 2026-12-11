@@ -295,6 +295,10 @@ public class ObisSyncService(
         foreach (var item in snapshot.AdvisorAssignments)
         {
             var student = Lookup(students, item.StudentNumber, "öğrenci");
+            if (!AdvisorAssignmentRules.IsEnrolledStatus(student.Status))
+            {
+                continue;
+            }
             var advisor = Lookup(advisors, item.StaffCode, "danışman");
 
             if (active.TryGetValue(student.Id, out var current))

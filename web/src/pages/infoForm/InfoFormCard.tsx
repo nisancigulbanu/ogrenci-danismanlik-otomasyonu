@@ -1,11 +1,14 @@
 import { useQuery } from '@tanstack/react-query'
-import type { ReactNode } from 'react'
+import { Mail } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
 import { infoFormsApi } from '../../api/infoForms'
 import type { InfoFormResponse, ParentInfo } from '../../api/types'
 import { Alert } from '../../components/Alert'
 import { Badge } from '../../components/Badge'
+import { Button } from '../../components/Button'
 import { Card } from '../../components/Card'
 import { Spinner } from '../../components/Spinner'
+import { ComposeEmailDialog } from '../emails/ComposeEmailDialog'
 import { formatDate, formatDateTimeWithYear } from '../../lib/format'
 import {
   bloodTypeLabels,
@@ -31,14 +34,30 @@ import { ScholarshipList } from './ScholarshipsEditor'
  * 8.2: kartın başında durum (gönderildi / taslak / açılmadı), doluluk ve eksik zorunlu alanlar; taslağın değerleri
  * "öğrenci henüz göndermedi" uyarısıyla salt okunur görünür (PDF ve burs puanı yalnızca gönderilmiş formdan).
  */
-export function InfoFormCard({ studentId, studentNumber }: { studentId: number; studentNumber: string }) {
+export function InfoFormCard({
+  studentId,
+  studentNumber,
+  studentName,
+  canSendReminder = false,
+}: {
+  studentId: number
+  studentNumber: string
+  studentName?: string
+  canSendReminder?: boolean
+}) {
+  const [reminderOpen, setReminderOpen] = useState(false)
   const query = useQuery({ queryKey: ['info-form', studentId], queryFn: () => infoFormsApi.getForStudent(studentId) })
+  const showReminder = Boolean(canSendReminder && query.data && query.data.status !== 'Submitted')
   return (
     <Card
       title="Bilgi formu"
       actions={
         query.data?.status === 'Submitted' ? (
           <InfoFormPdfButton load={() => infoFormsApi.pdfForStudent(studentId)} fileName={`ogrenci-bilgi-formu-${studentNumber}.pdf`} />
+        ) : showReminder ? (
+          <Button variant="secondary" onClick={() => setReminderOpen(true)}>
+            <Mail size={16} aria-hidden="true" /> Hatırlatma maili gönder
+          </Button>
         ) : null
       }
     >
@@ -49,6 +68,14 @@ export function InfoFormCard({ studentId, studentNumber }: { studentId: number; 
       ) : (
         <InfoFormView form={query.data} />
       )}
+      {reminderOpen ? (
+        <ComposeEmailDialog
+          recipients={{ studentIds: [studentId] }}
+          initialTemplateKey="builtin:bilgi-formu"
+          scope={studentName ? `${studentName} (${studentNumber})` : studentNumber}
+          onClose={() => setReminderOpen(false)}
+        />
+      ) : null}
     </Card>
   )
 }

@@ -17,8 +17,8 @@ public static class BuiltInEmailTemplates
             "Merhaba {ad},\n\nİstenen belgeyi henüz yüklemediğinizi görüyorum. Öğrenci Danışmanlık Sistemi'nde "
             + "\"Belgelerim\" sayfasından yükleyebilirsiniz.\n\nİyi çalışmalar,\n{danisman}"),
         new($"{KeyPrefix}bilgi-formu", "Bilgi formu hatırlatma", "Öğrenci bilgi formu",
-            "Merhaba {ad},\n\nÖğrenci bilgi formunuzu henüz göndermediniz. Formu Öğrenci Danışmanlık Sistemi'nde "
-            + "\"Bilgi formum\" sayfasından doldurup gönderebilirsiniz.\n\nİyi çalışmalar,\n{danisman}"),
+            "Merhaba {ad},\n\nÖğrenci bilgi formunuzun şu an {formDoluluk} kadarı dolu, {formBos} kadarı eksiktir. "
+            + "Eksik kalan alanları Öğrenci Danışmanlık Sistemi'nde \"Bilgi formum\" sayfasından tamamlayıp formu gönderebilirsiniz.\n\nİyi çalışmalar,\n{danisman}"),
         new($"{KeyPrefix}duyuru", "Genel duyuru", "{bolum} duyurusu",
             "Merhaba {ad},\n\n\n\nİyi çalışmalar,\n{danisman}")
     ];

@@ -1460,12 +1460,36 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 
 ---
 
+## Aşama 9.4: Toplantı eksikleri ve teknik düzeltmeler
+
+### K-194 · Görüşme notunda "Diğer" konu başlığı
+- **Karar:** `MeetingNotes` tablosuna isteğe bağlı, denetim kaydında maskelenen `TopicTitle` (en fazla 100 karakter) eklendi; `Topic == Other` iken zorunludur, başka konularda temizlenir. Tamamlanan "Diğer" randevusundan açılan nota başlık otomatik taşınır; web, mobil ve Excel çıktısında `"Diğer: <başlık>"` gösterilir (migration `AddMeetingNoteTopicTitleAndCategoryArchive`).
+- **Neden:** Randevularda (8.1) açılan "Diğer" konu başlığı görüşme notlarına da taşındı; böylece danışman görüşmenin ne hakkında olduğunu zaman çizelgesi ve Excel çıktısında doğrudan görür.
+
+### K-195 · Mail şablonlarında `{formDoluluk}` / `{formBos}` ve eksik form hatırlatma kısayolları
+- **Karar:** Şablon yer tutucularına `{formDoluluk}` ve `{formBos}` eklendi; `builtin:bilgi-formu` şablonu güncellendi. Danışman için öğrenci listesinde `FormIncomplete=true` filtresiyle doğrudan açılan "Formu eksik olanlara mail", öğrenci detayındaki bilgi formu kartında ise tek tıkla "Hatırlatma maili gönder" düğmesi eklendi. Hazır "mezuniyet" şablonu eklenmedi; bunun için kullanıcının kendi şablonu oluşturma akışı (8.7) korundu.
+- **Neden:** Hoca "formunun yüzde şu kadarı boş, şunu doldur" şeklinde doğrudan mail gönderilebilmesini istedi; mezuniyet ifadesi ise sabit şablon yerine kendi şablonuna örnekti.
+
+### K-196 · Belge kategorileri: hazır "Ders kayıt formu", `"Diğer: <açıklama>"` ve gruplu danışman görünümü
+- **Karar:** Danışman yeni kategori açarken hızlı seçim düğmeleri (`Ders kayıt formu`, `Staj defteri`, `Staj başvuru formu`, `Muafiyet dilekçesi`) sunar; demo verisinde de kapalı dönem örnek kategorisi olarak `"Ders kayıt formu"` oluşturulur. `"Diğer"` belgeleri listede `"Diğer: <açıklama>"` biçiminde gösterilir. Danışmanın "Tüm belgeler" görünümü belgeleri kategori ve türe göre gruplayarak ayırır ve tek tıkla kategori filtreleme sunar; `DocumentCategories.IsArchived` ile kapanmış kategoriler arşivlenebilir.
+- **Neden:** Danışman ekranında tüm kategorilerin tek bir karışık tabloda görünmemesi ve `Ders kayıt formu` akışının tek tıkla açılabilmesi gerekiyordu.
+
+### K-197 · İsteğe bağlı dönem/yıl sonu ZIP arşivi (otomatik sıfırlama yok)
+- **Karar:** `GET /api/archive/summary`, `GET /api/archive/export` ve `POST /api/archive/archive-closed-categories` eklendi. Danışman ve bölüm başkanı diledikleri dönem ya da tüm dönemler için ZIP arşivi indirir (`ogrenciler.xlsx`, `gorusmeler.xlsx`, danışman için isteğe bağlı `eski-ogrenciler-kendi-notlarim.xlsx`, bölüm başkanı için `gorusme-saatleri.xlsx`, `belgeler/...` ve KVKK uyarılı `arsiv-bilgi.txt`). Eski danışanlarda en az yetki ilkesi gereği yalnızca danışmanın kendi yazdığı notlar dışa aktarılır. Hiçbir kayıt dönem sonunda otomatik silinmez veya sıfırlanmaz.
+- **Neden:** Bazı danışmanlar yıl sonunda kayıtlarının sıfırlanmasını istemeyebilir; arşiv dışa aktarma ve kapanmış belge kategorilerini gizleme isteğe bağlı sunuldu.
+
+### K-198 · Teknik düzeltmeler (demo seeder ve HTTP OBİS kaynağı)
+- **Karar:** `DemoAppointmentSeeder`, `DemoDocumentSeeder`, `DemoMeetingNoteSeeder` ve `DemoNotificationSeeder` artık danışmanı hem `akaya@` hem `ayse.kaya@` önekiyle eşleştirir. `HttpObisDataSource` 2.1 ayarlarından güncel `ObisTerm` kaydını üretir ve yalnızca aktif/kayıtlı statüdeki (`AdvisorAssignmentRules.IsEnrolledStatus`) öğrenciler için açık danışman ataması ekler; `ObisSyncService.SyncAssignmentsAsync` içinde de savunma kontrolü bulunur.
+- **Neden:** Önceki `9.1` entegrasyonunda `HttpObisDataSource` dönem üretmediği için düşük GANO uyarıları tetiklenemiyor ve mezun/kayıtsız öğrencilere açık atama açılabiliyordu; ayrıca demo verisi sahte OBİS servisiyle kullanıldığında danışmanı bulamıyordu.
+
+---
+
 ## Sonraki adımlara bırakılanlar
 
 | Konu | Adım |
 | --- | --- |
 | Müsaitlikte belirli bir günü kapatma (izin, toplantı) | ileride |
-| Demo randevu verisi sahte OBİS servisinde oluşmuyor: `DemoAppointmentSeeder` danışmanı `ayse.kaya@` önekiyle arıyor, servis `akaya@` üretiyor; `tools/kabul-testi/api.py` de eski demo şifresini kullanıyor (8.5 duman testinde görüldü) | ileride |
+| `tools/kabul-testi/api.py` kabul betiğinin yeni demo şifresine güncellenmesi (8.5 duman testinde görüldü; `Demo*Seeder` 9.4'te düzeltildi) | ileride |
 | Mail: HTML ve ek dosya; öğrencinin mail geçmişini görmesi; Zimbra SMTP bilgisinin Bilgi İşlem'den alınması (8.7) | ileride |
 | Belgelerde virüs taraması ve saklama süresi (arşiv 8.6'da) | ileride |
 | Mobilde belge arşivi (son gün hatırlatması 8.7'de yapıldı, K-175) | ileride |

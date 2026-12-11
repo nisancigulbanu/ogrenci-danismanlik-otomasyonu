@@ -119,6 +119,16 @@ public class MeetingNoteExportTests
         Assert.Equal("Kişisel / motivasyon", MeetingNoteExcelWriter.TopicLabel(MeetingTopic.Personal));
     }
 
+    [Fact]
+    public void Other_topic_includes_topic_title_in_excel_column()
+    {
+        var row = Row("Özel görüşme") with { Topic = MeetingTopic.Other, TopicTitle = "Çift anadal başvurusu" };
+        var export = new MeetingNoteExport([row], [new MeetingNoteExportStudent("012345678", "Ali Test", null, 1, Day, false)], null, null);
+
+        using var workbook = new XLWorkbook(new MemoryStream(new MeetingNoteExcelWriter().Write(export, DateTime.Now)));
+        Assert.Equal("Diğer: Çift anadal başvurusu", workbook.Worksheet("Görüşmeler").Row(2).Cell(6).GetString());
+    }
+
     private static DateOnly? Parse(string? value) => value is null ? null : DateOnly.Parse(value);
 
     private static MeetingNoteExportRow Row(string summary, string? decision = null, string? followUpReason = null,

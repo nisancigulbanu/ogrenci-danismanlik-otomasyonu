@@ -6,6 +6,7 @@ namespace OgrenciDanismanlik.Application.MeetingNotes;
 /// </summary>
 public static class MeetingNoteRules
 {
+    public const int TopicTitleMaxLength = 100;
     public const int SummaryMaxLength = 4000;
     public const int DecisionMaxLength = 2000;
     public const int NextStepMaxLength = 1000;
@@ -30,6 +31,10 @@ public static class MeetingNoteRules
         if (!Enum.IsDefined(request.Topic))
         {
             return "Geçersiz görüşme konusu.";
+        }
+        if (ValidateTopicTitle(request.Topic, request.TopicTitle) is { } topicError)
+        {
+            return topicError;
         }
 
         var summary = request.Summary?.Trim() ?? "";
@@ -96,4 +101,25 @@ public static class MeetingNoteRules
     /// <summary>Boş veya yalnızca boşluk olan isteğe bağlı metinleri null'a çevirir.</summary>
     public static string? Normalize(string? text) =>
         string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+
+    /// <summary>"Diğer" konusu seçildiğinde başlık zorunludur ve en fazla 100 karakter olabilir; başka konularda denetlenmez.</summary>
+    public static string? ValidateTopicTitle(Domain.Enums.MeetingTopic topic, string? topicTitle)
+    {
+        if (topic != Domain.Enums.MeetingTopic.Other)
+        {
+            return null;
+        }
+        var trimmed = topicTitle?.Trim() ?? "";
+        if (trimmed.Length == 0)
+        {
+            return "\"Diğer\" konusu için kısa bir konu başlığı yazın.";
+        }
+        return trimmed.Length > TopicTitleMaxLength
+            ? $"Konu başlığı en fazla {TopicTitleMaxLength} karakter olabilir."
+            : null;
+    }
+
+    /// <summary>Yalnızca "Diğer" konusunda başlık saklanır; diğer konularda gönderilen başlık yok sayılır.</summary>
+    public static string? TopicTitleFor(Domain.Enums.MeetingTopic topic, string? topicTitle) =>
+        topic == Domain.Enums.MeetingTopic.Other ? Normalize(topicTitle) : null;
 }

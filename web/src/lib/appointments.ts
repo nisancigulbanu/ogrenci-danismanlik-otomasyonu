@@ -119,24 +119,28 @@ export function responseNoteLabel(item: Pick<Appointment, 'status' | 'cancelledB
   return byStudent ? 'Öğrencinin açıklaması' : 'Notunuz'
 }
 
-/** Tamamlanan randevudan görüşme notu formuna giden adres (tarih, tür ve konu dolu açılır). */
-export function newNotePath(item: Pick<Appointment, 'studentId' | 'date' | 'meetingType' | 'topic'>): string {
+/** Tamamlanan randevudan görüşme notu formuna giden adres (tarih, tür, konu ve varsa başlık dolu açılır). */
+export function newNotePath(item: Pick<Appointment, 'studentId' | 'date' | 'meetingType' | 'topic'> & { topicTitle?: string | null }): string {
   const params = new URLSearchParams({ not: 'yeni', tarih: item.date, tur: item.meetingType, konu: item.topic })
+  if (item.topic === 'Other' && item.topicTitle) params.set('baslik', item.topicTitle)
   return `/ogrencilerim/${item.studentId}?${params.toString()}`
 }
 
 /** newNotePath'in tersi: adresteki değerler yalnızca geçerliyse kullanılır. */
 export function newNoteValuesFrom(
   params: URLSearchParams,
-): { meetingDate?: string; meetingType?: MeetingType; topic?: MeetingTopic } | undefined {
+): { meetingDate?: string; meetingType?: MeetingType; topic?: MeetingTopic; topicTitle?: string } | undefined {
   if (params.get('not') !== 'yeni') return undefined
   const date = params.get('tarih') ?? ''
   const type = params.get('tur') ?? ''
   const topic = params.get('konu') ?? ''
+  const validTopic = topic in meetingTopicLabels ? (topic as MeetingTopic) : undefined
+  const title = validTopic === 'Other' ? params.get('baslik')?.trim() || undefined : undefined
   return {
     meetingDate: /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : undefined,
     meetingType: type in meetingTypeLabels ? (type as MeetingType) : undefined,
-    topic: topic in meetingTopicLabels ? (topic as MeetingTopic) : undefined,
+    topic: validTopic,
+    topicTitle: title,
   }
 }
 

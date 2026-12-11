@@ -90,6 +90,28 @@ public class EmailsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Form_fill_placeholders_render_and_incomplete_filter_selects_only_unsubmitted_students()
+    {
+        await AddFormAsync(_seed.Mehmet, "mehmet@example.com", submitted: true);
+        await AddFormAsync(_seed.Elif, "elif@example.com", submitted: false);
+        var advisor = await Client(AdvisorA1);
+
+        var preview = await PreviewAsync(advisor,
+            Compose(null, "Bilgi formu", "Durum: {formDoluluk} dolu, {formBos} boş."),
+            "?formIncomplete=true");
+        Assert.Equal(1, preview.StudentCount);
+        Assert.Equal($"Test {StudentElif}", preview.SampleStudentName);
+        Assert.Contains("Durum: %", preview.SampleBody);
+
+        var batch = await SendAsync(advisor,
+            Compose(null, "Bilgi formu", "Durum: {formDoluluk} dolu, {formBos} boş."),
+            "?formIncomplete=true");
+        Assert.Equal(1, batch.StudentCount);
+        Assert.Equal(1, await DispatchAsync());
+        Assert.Equal(_seed.Elif.Email, Assert.Single(Sent.Sent).To);
+    }
+
+    [Fact]
     public async Task Without_student_ids_the_list_filters_choose_the_recipients()
     {
         var advisor = await Client(AdvisorA1);

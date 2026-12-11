@@ -73,7 +73,8 @@ export const documentsApi = {
 
 /** Danışmanın açtığı belge kategorileri (8.6). */
 export const documentCategoriesApi = {
-  list: () => apiFetch<DocumentCategoryItem[]>('/api/document-categories'),
+  list: (includeArchived = false) =>
+    apiFetch<DocumentCategoryItem[]>(`/api/document-categories${includeArchived === true ? '?includeArchived=true' : ''}`),
   get: (id: number) => apiFetch<DocumentCategoryDetail>(`/api/document-categories/${id}`),
   studentOptions: () => apiFetch<CategoryStudentOption[]>('/api/document-categories/student-options'),
   create: (request: DocumentCategoryRequest) =>
@@ -81,6 +82,7 @@ export const documentCategoriesApi = {
   update: (id: number, request: DocumentCategoryRequest) =>
     apiFetch<DocumentCategoryDetail>(`/api/document-categories/${id}`, { method: 'PUT', body: JSON.stringify(request) }),
   close: (id: number) => apiFetch<DocumentCategoryDetail>(`/api/document-categories/${id}/close`, { method: 'POST' }),
+  archive: (id: number) => apiFetch<DocumentCategoryDetail>(`/api/document-categories/${id}/archive`, { method: 'POST' }),
   remove: (id: number) => apiFetch<void>(`/api/document-categories/${id}`, { method: 'DELETE' }),
   /** Öğrenci: danışmanının ona açtığı kategoriler */
   forStudent: () => apiFetch<StudentDocumentCategory[]>('/api/student/document-categories'),

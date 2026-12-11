@@ -13,12 +13,13 @@ public sealed record CategoryStudentOption(int Id, string StudentNumber, string 
 
 public interface IDocumentCategoryService
 {
-    Task<ServiceResult<IReadOnlyList<DocumentCategoryItem>>> ListMineAsync(CancellationToken cancellationToken = default);
+    Task<ServiceResult<IReadOnlyList<DocumentCategoryItem>>> ListMineAsync(bool includeArchived = false, CancellationToken cancellationToken = default);
     Task<ServiceResult<DocumentCategoryDetail>> GetAsync(int id, CancellationToken cancellationToken = default);
     Task<ServiceResult<IReadOnlyList<CategoryStudentOption>>> StudentOptionsAsync(CancellationToken cancellationToken = default);
     Task<ServiceResult<DocumentCategoryDetail>> CreateAsync(DocumentCategoryRequest request, CancellationToken cancellationToken = default);
     Task<ServiceResult<DocumentCategoryDetail>> UpdateAsync(int id, DocumentCategoryRequest request, CancellationToken cancellationToken = default);
     Task<ServiceResult<DocumentCategoryDetail>> CloseAsync(int id, CancellationToken cancellationToken = default);
+    Task<ServiceResult<DocumentCategoryDetail>> ArchiveAsync(int id, CancellationToken cancellationToken = default);
     Task<ServiceResult<bool>> DeleteAsync(int id, CancellationToken cancellationToken = default);
 
     /// <summary>Öğrencinin aktif danışmanının ona açtığı, açık ya da yakında açılacak kategoriler.</summary>
@@ -40,14 +41,15 @@ public class DocumentCategoryService(
     IAppClock clock,
     INotifier notifier) : IDocumentCategoryService
 {
-    public async Task<ServiceResult<IReadOnlyList<DocumentCategoryItem>>> ListMineAsync(CancellationToken cancellationToken = default)
+    public async Task<ServiceResult<IReadOnlyList<DocumentCategoryItem>>> ListMineAsync(
+        bool includeArchived = false, CancellationToken cancellationToken = default)
     {
         if (!IsAdvisor(out var advisorId))
         {
             return Forbidden<IReadOnlyList<DocumentCategoryItem>>();
         }
         var categories = await db.DocumentCategories.AsNoTracking()
-            .Where(c => c.AdvisorId == advisorId)
+            .Where(c => c.AdvisorId == advisorId && (includeArchived || !c.IsArchived))
             .Select(c => new CategoryRow(c, c.Students.Count,
                 db.Documents.Where(d => d.DocumentCategoryId == c.Id).Select(d => d.StudentId).Distinct().Count(),
                 db.Documents.Count(d => d.DocumentCategoryId == c.Id && d.Status == DocumentStatus.Pending),
@@ -196,6 +198,26 @@ public class DocumentCategoryService(
         return await DetailAsync(id, cancellationToken);
     }
 
+    public async Task<ServiceResult<DocumentCategoryDetail>> ArchiveAsync(int id, CancellationToken cancellationToken = default)
+    {
+        if (!IsAdvisor(out var advisorId))
+        {
+            return Forbidden<DocumentCategoryDetail>();
+        }
+        var (category, failure) = await OwnedAsync(id, advisorId, tracking: true, cancellationToken);
+        if (failure is not null)
+        {
+            return failure;
+        }
+        if (!category!.IsArchived || category.ClosedAt is null)
+        {
+            category.ClosedAt ??= clock.UtcNow;
+            category.IsArchived = true;
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        return await DetailAsync(id, cancellationToken);
+    }
+
     public async Task<ServiceResult<bool>> DeleteAsync(int id, CancellationToken cancellationToken = default)
     {
         if (!IsAdvisor(out var advisorId))
@@ -335,9 +357,11 @@ public class DocumentCategoryService(
         var state = DocumentCategoryRules.StateOf(c.OpensOn, c.ClosesOn, c.ClosedAt, today);
         return new DocumentCategoryItem(c.Id, c.Name, c.Description, c.OpensOn, c.ClosesOn, c.ClosedAt, state,
             r.StudentCount, r.SubmittedCount, r.PendingCount, r.DocumentCount,
-            CanEdit: c.ClosedAt is null,
+            CanEdit: c.ClosedAt is null && !c.IsArchived,
             CanClose: c.ClosedAt is null && state != DocumentCategoryState.Closed,
-            CanDelete: r.DocumentCount == 0);
+            CanDelete: r.DocumentCount == 0,
+            IsArchived: c.IsArchived,
+            CanArchive: !c.IsArchived && state == DocumentCategoryState.Closed);
     }
 
     private bool IsAdvisor(out int advisorId)

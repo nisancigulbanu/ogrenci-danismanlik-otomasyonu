@@ -136,7 +136,7 @@ public class MeetingNoteExportService(
                     s.StudentNumber, $"{s.FirstName} {s.LastName}", s.ClassYear,
                     n.MeetingDate, n.MeetingType, n.Topic, MeetingNote.FormatAuthor(n.AuthorTitle, n.AuthorFullName),
                     n.Summary, n.Decision, n.NextStep, n.IsSharedWithStudent, n.RequiresFollowUp, n.FollowUpReason,
-                    n.NextMeetingDate, alerts[n.Id].ToList());
+                    n.NextMeetingDate, alerts[n.Id].ToList(), n.TopicTitle);
             })
             .ToList();
 

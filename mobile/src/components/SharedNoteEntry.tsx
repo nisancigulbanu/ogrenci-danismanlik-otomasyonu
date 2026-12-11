@@ -1,6 +1,6 @@
 import { StyleSheet, View } from 'react-native'
 import type { SharedNote } from '../api/types'
-import { formatDate, meetingTopicLabels, meetingTypeLabels } from '../lib/format'
+import { appointmentTopicLabel, formatDate, meetingTypeLabels } from '../lib/format'
 import { colors, fontSizes, spacing } from '../theme'
 import { Badge } from './kit'
 import { AppText } from './ui'
@@ -14,7 +14,7 @@ export function SharedNoteEntry({ note, last = false }: { note: SharedNote; last
           {formatDate(note.meetingDate)}
         </AppText>
         <AppText style={styles.muted}>· {meetingTypeLabels[note.meetingType]}</AppText>
-        <Badge tone="info">{meetingTopicLabels[note.topic]}</Badge>
+        <Badge tone="info">{appointmentTopicLabel(note)}</Badge>
       </View>
       <AppText style={styles.summary}>{note.summary}</AppText>
       {note.decision ? (

@@ -93,6 +93,10 @@ const defaultHandlers: Record<string, Handler> = {
   'GET /api/document-categories': () => ({ status: 200, body: [] }),
   'GET /api/student/document-categories': () => ({ status: 200, body: [] }),
   'GET /api/documents/archive-terms': () => ({ status: 200, body: [] }),
+  'GET /api/archive/summary': () => ({
+    status: 200,
+    body: { terms: [], activeStudentCount: 0, meetingNoteCount: 0, documentCount: 0, closedUnarchivedCategoryCount: 0, formerStudents: [] },
+  }),
   // Mail (8.7): açık, hazır şablon yok (testler aksini vermedikçe)
   'GET /api/emails/status': () => ({ status: 200, body: emailStatus }),
   'GET /api/email-templates': () => ({ status: 200, body: [] }),

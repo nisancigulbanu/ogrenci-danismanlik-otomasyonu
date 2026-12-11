@@ -14,8 +14,9 @@ public class DocumentCategoriesController(IDocumentCategoryService categories) :
     /// <summary>Danışmanın kategorileri: açık olanlar önce; kaç öğrencinin yüklediği ve bekleyen belge sayısıyla.</summary>
     [HttpGet("api/document-categories")]
     [Authorize(Roles = Roles.Advisor)]
-    public async Task<ActionResult<IReadOnlyList<DocumentCategoryItem>>> List(CancellationToken cancellationToken) =>
-        FromResult(await categories.ListMineAsync(cancellationToken));
+    public async Task<ActionResult<IReadOnlyList<DocumentCategoryItem>>> List(
+        [FromQuery] bool includeArchived = false, CancellationToken cancellationToken = default) =>
+        FromResult(await categories.ListMineAsync(includeArchived, cancellationToken));
 
     /// <summary>Kategori formundaki öğrenci seçimi: danışmanın aktif öğrencileri.</summary>
     [HttpGet("api/document-categories/student-options")]
@@ -49,6 +50,12 @@ public class DocumentCategoriesController(IDocumentCategoryService categories) :
     [Authorize(Roles = Roles.Advisor)]
     public async Task<ActionResult<DocumentCategoryDetail>> Close(int id, CancellationToken cancellationToken) =>
         FromResult(await categories.CloseAsync(id, cancellationToken));
+
+    /// <summary>Kapanmış kategoriyi ana listeden arşive kaldırır; yüklenen belgeler korunur.</summary>
+    [HttpPost("api/document-categories/{id:int}/archive")]
+    [Authorize(Roles = Roles.Advisor)]
+    public async Task<ActionResult<DocumentCategoryDetail>> Archive(int id, CancellationToken cancellationToken) =>
+        FromResult(await categories.ArchiveAsync(id, cancellationToken));
 
     /// <summary>Belgesi olmayan kategoriyi siler; belgesi olan kategori yalnızca kapatılır (409).</summary>
     [HttpDelete("api/document-categories/{id:int}")]

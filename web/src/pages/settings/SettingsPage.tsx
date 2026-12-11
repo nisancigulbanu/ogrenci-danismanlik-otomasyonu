@@ -10,6 +10,7 @@ import { PageHeader } from '../../components/PageHeader'
 import { Spinner } from '../../components/Spinner'
 import { TextField } from '../../components/TextField'
 import { formatDateTime } from '../../lib/format'
+import { ArchiveCard } from '../documents/ArchiveCard'
 import { ScholarshipScoringSection } from './ScholarshipScoringSection'
 import styles from './SettingsPage.module.css'
 
@@ -71,6 +72,7 @@ export function SettingsPage() {
           )}
         </Card>
         <ScholarshipScoringSection />
+        <ArchiveCard mode="department" />
       </div>
     </>
   )

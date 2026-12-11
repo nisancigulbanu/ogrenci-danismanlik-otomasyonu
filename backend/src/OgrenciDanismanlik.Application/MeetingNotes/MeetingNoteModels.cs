@@ -17,7 +17,8 @@ public sealed record MeetingNoteRequest(
     bool RequiresFollowUp,
     DateOnly? NextMeetingDate,
     IReadOnlyList<int>? DiscussedAlertIds = null,
-    string? FollowUpReason = null);
+    string? FollowUpReason = null,
+    string? TopicTitle = null);
 
 /// <summary>
 /// Danışmanın zaman çizelgesindeki bir not (yalnızca danışmana döner; öğrenci SharedNoteSummary alır).
@@ -43,7 +44,8 @@ public sealed record MeetingNoteItem(
     DateTime? UpdatedAt,
     bool CanEdit,
     bool CanDelete,
-    IReadOnlyList<int> DiscussedAlertIds);
+    IReadOnlyList<int> DiscussedAlertIds,
+    string? TopicTitle = null);
 
 /// <summary>Sayfalı not listesi; CanCreate, "Not ekle" butonunun gösterilip gösterilmeyeceğini belirtir.</summary>
 public sealed record MeetingNoteList(
@@ -65,7 +67,8 @@ public sealed record SharedNoteSummary(
     string Summary,
     string? Decision,
     string? NextStep,
-    string AdvisorName);
+    string AdvisorName,
+    string? TopicTitle = null);
 
 /// <summary>Öğrencinin kendisiyle paylaşılan notları (sayfalı, en yeni önce).</summary>
 public sealed record SharedNoteList(

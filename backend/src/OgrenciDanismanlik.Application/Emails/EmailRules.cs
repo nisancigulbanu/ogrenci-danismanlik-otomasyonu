@@ -4,7 +4,14 @@ using OgrenciDanismanlik.Domain.Enums;
 namespace OgrenciDanismanlik.Application.Emails;
 
 /// <summary>Bir alıcının maile doldurulacak bilgileri.</summary>
-public sealed record EmailFields(string FirstName, string LastName, string StudentNumber, string AdvisorName, string DepartmentName);
+public sealed record EmailFields(
+    string FirstName,
+    string LastName,
+    string StudentNumber,
+    string AdvisorName,
+    string DepartmentName,
+    int FormFilledPercent = 0,
+    int FormEmptyPercent = 100);
 
 /// <summary>Mail kuralları (8.7): sınırlar, alan doldurma, adres seçimi, hatırlatma zamanı, yeniden deneme. Saf fonksiyonlar.</summary>
 public static partial class EmailRules
@@ -28,7 +35,9 @@ public static partial class EmailRules
         ("soyad", "Öğrencinin soyadı"),
         ("ogrenciNo", "Öğrenci numarası"),
         ("danisman", "Danışmanın unvanı ve adı"),
-        ("bolum", "Bölüm adı")
+        ("bolum", "Bölüm adı"),
+        ("formDoluluk", "Bilgi formu doluluk oranı (ör. %70)"),
+        ("formBos", "Bilgi formu eksik kalan oran (ör. %30)")
     ];
 
     [GeneratedRegex(@"\{([^{}\s]{1,40})\}")]
@@ -73,6 +82,8 @@ public static partial class EmailRules
             "ogrenciNo" => fields.StudentNumber,
             "danisman" => fields.AdvisorName,
             "bolum" => fields.DepartmentName,
+            "formDoluluk" => $"%{fields.FormFilledPercent}",
+            "formBos" => $"%{fields.FormEmptyPercent}",
             _ => m.Value
         });
 
