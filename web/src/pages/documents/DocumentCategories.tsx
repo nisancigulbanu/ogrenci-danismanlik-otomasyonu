@@ -35,6 +35,7 @@ function useCategoryMutation<TVariables, TResult>(mutationFn: (variables: TVaria
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['document-categories'] }),
         queryClient.invalidateQueries({ queryKey: ['documents'] }),
+        queryClient.invalidateQueries({ queryKey: ['archive'] }),
       ])
       onSuccess?.(result)
     },
@@ -46,11 +47,16 @@ function useCategoryMutation<TVariables, TResult>(mutationFn: (variables: TVaria
  * yükler. Satırda durum, kaç öğrencinin yüklediği ve bekleyen belge sayısı; düğmeleri sunucunun can* bayrakları belirler.
  */
 export function DocumentCategoriesCard({ onShowDocuments }: { onShowDocuments: (category: DocumentCategoryItem) => void }) {
+  const [showArchived, setShowArchived] = useState(false)
   const [editing, setEditing] = useState<DocumentCategoryItem | 'new' | null>(null)
   const [viewing, setViewing] = useState<DocumentCategoryItem | null>(null)
   const [closing, setClosing] = useState<DocumentCategoryItem | null>(null)
   const [deleting, setDeleting] = useState<DocumentCategoryItem | null>(null)
-  const query = useQuery({ queryKey: ['document-categories'], queryFn: documentCategoriesApi.list })
+  const query = useQuery({
+    queryKey: ['document-categories', showArchived],
+    queryFn: () => documentCategoriesApi.list(showArchived),
+  })
+  const archiveMutation = useCategoryMutation((id: number) => documentCategoriesApi.archive(id))
 
   return (
     <Card
@@ -64,12 +70,20 @@ export function DocumentCategoriesCard({ onShowDocuments }: { onShowDocuments: (
       <p className={styles.cardIntro}>
         İstediğiniz belge için kategori açın; seçtiğiniz öğrenciler belgeyi açık olduğu tarihler arasında bu kategoriye yükler.
       </p>
+      <div className={styles.categoryToolbar}>
+        <Checkbox
+          label="Arşivlenen kategorileri göster"
+          checked={showArchived}
+          onChange={(e) => setShowArchived(e.target.checked)}
+        />
+      </div>
+      {archiveMutation.isError ? <Alert>{errorText(archiveMutation.error, 'Kategori arşive kaldırılamadı.')}</Alert> : null}
       {query.isError ? (
         <Alert>{errorText(query.error, 'Kategoriler yüklenemedi.')}</Alert>
       ) : query.isPending ? (
         <Spinner label="Kategoriler yükleniyor" />
       ) : query.data.length === 0 ? (
-        <p className={styles.empty}>Henüz kategori açmadınız.</p>
+        <p className={styles.empty}>{showArchived ? 'Henüz kategori yok.' : 'Henüz kategori açmadınız.'}</p>
       ) : (
         <ul className={styles.categoryList}>
           {query.data.map((category) => {
@@ -80,6 +94,7 @@ export function DocumentCategoriesCard({ onShowDocuments }: { onShowDocuments: (
                   <div className={styles.categoryTitle}>
                     <span className={styles.fileName}>{category.name}</span>
                     <Badge tone={badge.tone}>{badge.label}</Badge>
+                    {category.isArchived ? <Badge tone="neutral">Arşivde</Badge> : null}
                   </div>
                   <div className={styles.cellNote}>
                     {categoryDateRange(category.opensOn, category.closesOn)} · {category.submittedCount}/{category.studentCount} öğrenci
@@ -104,6 +119,16 @@ export function DocumentCategoriesCard({ onShowDocuments }: { onShowDocuments: (
                   {category.canClose ? (
                     <Button variant="secondary" className={styles.smallButton} onClick={() => setClosing(category)}>
                       Kapat
+                    </Button>
+                  ) : null}
+                  {category.canArchive ? (
+                    <Button
+                      variant="secondary"
+                      className={styles.smallButton}
+                      onClick={() => archiveMutation.mutate(category.id)}
+                      loading={archiveMutation.isPending && archiveMutation.variables === category.id}
+                    >
+                      Arşive kaldır
                     </Button>
                   ) : null}
                   {category.canDelete ? (
@@ -226,6 +251,21 @@ function CategoryForm({
         }}
         error={errors.name}
       />
+      <div className={styles.presetChips} aria-label="Hazır kategori adları">
+        {['Ders kayıt formu', 'Staj defteri', 'Staj başvuru formu', 'Muafiyet dilekçesi'].map((preset) => (
+          <button
+            key={preset}
+            type="button"
+            className={styles.presetChip}
+            onClick={() => {
+              setName(preset)
+              setErrors((x) => ({ ...x, name: undefined }))
+            }}
+          >
+            {preset}
+          </button>
+        ))}
+      </div>
       <TextField
         label="Açıklama (isteğe bağlı)"
         placeholder="ör. Kurum onay sayfasıyla birlikte yükleyin"

@@ -6,7 +6,7 @@ import { alertsApi } from '../../../../api/alerts'
 import { meetingNotesApi } from '../../../../api/meetingNotes'
 import type { MeetingNote, MeetingNoteList, MeetingTopic, MeetingType } from '../../../../api/types'
 import { Card, Checkbox, ChipGroup, DateField, TextArea } from '../../../../components/kit'
-import { Alert, AppText, Button, Screen } from '../../../../components/ui'
+import { Alert, AppText, Button, Screen, TextField } from '../../../../components/ui'
 import { errorText, useNoteMutation } from '../../../../hooks/mutations'
 import { describeAlert } from '../../../../lib/alerts'
 import { futureQuickDates, pastQuickDates } from '../../../../lib/dateInput'
@@ -18,6 +18,7 @@ import {
   NEXT_STEP_MAX,
   noteInitialValuesFrom,
   SUMMARY_MAX,
+  TOPIC_TITLE_MAX,
   toNoteRequest,
   validateMeetingNote,
   type NoteFieldErrors,
@@ -34,7 +35,7 @@ const topicOptions = (Object.keys(meetingTopicLabels) as MeetingTopic[]).map((t)
  * sunucudadır. Kaydedince öğrenci detayına dönülür.
  */
 export default function MeetingNoteForm() {
-  const params = useLocalSearchParams<{ id: string; notId?: string; tarih?: string; tur?: string; konu?: string }>()
+  const params = useLocalSearchParams<{ id: string; notId?: string; tarih?: string; tur?: string; konu?: string; baslik?: string }>()
   const studentId = Number(params.id)
   const queryClient = useQueryClient()
 
@@ -62,7 +63,7 @@ function NoteForm({
 }: {
   studentId: number
   note?: MeetingNote
-  params: { tarih?: string; tur?: string; konu?: string }
+  params: { tarih?: string; tur?: string; konu?: string; baslik?: string }
 }) {
   const today = todayIsoDate()
   const [form, setForm] = useState<NoteFormState>(() => initialNoteState(today, note, note ? undefined : noteInitialValuesFrom(params)))
@@ -103,6 +104,16 @@ function NoteForm({
         />
         <ChipGroup label="Görüşme türü" options={typeOptions} value={form.meetingType} onChange={(value) => update('meetingType', value)} />
         <ChipGroup label="Konu" options={topicOptions} value={form.topic} onChange={(value) => update('topic', value)} />
+        {form.topic === 'Other' ? (
+          <TextField
+            label="Konu başlığı"
+            placeholder="ör. Çift anadal başvurusu"
+            maxLength={TOPIC_TITLE_MAX}
+            value={form.topicTitle}
+            onChangeText={(text) => update('topicTitle', text)}
+            error={errors.topicTitle}
+          />
+        ) : null}
         <TextArea
           label="Görüşme özeti"
           maxLength={SUMMARY_MAX}

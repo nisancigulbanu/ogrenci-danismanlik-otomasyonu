@@ -22,11 +22,13 @@ const SUMMARY_MAX = 4000
 const DECISION_MAX = 2000
 const NEXT_STEP_MAX = 1000
 const FOLLOW_UP_REASON_MAX = 300
+const TOPIC_TITLE_MAX = 100
 
 interface FormState {
   meetingDate: string
   meetingType: MeetingType
   topic: MeetingTopic
+  topicTitle: string
   summary: string
   decision: string
   nextStep: string
@@ -39,16 +41,17 @@ interface FormState {
   discussedAlertIds: number[]
 }
 
-type FieldErrors = Partial<Record<'meetingDate' | 'summary' | 'followUpReason' | 'nextMeetingDate', string>>
+type FieldErrors = Partial<Record<'meetingDate' | 'topicTitle' | 'summary' | 'followUpReason' | 'nextMeetingDate', string>>
 
 /** Yeni not için ön doldurulan alanlar (ör. tamamlanan randevudan: tarih, tür, konu). */
-export type MeetingNoteInitialValues = Partial<Pick<FormState, 'meetingDate' | 'meetingType' | 'topic'>>
+export type MeetingNoteInitialValues = Partial<Pick<FormState, 'meetingDate' | 'meetingType' | 'topic' | 'topicTitle'>>
 
 function initialState(note?: MeetingNote, initialValues?: MeetingNoteInitialValues): FormState {
   return {
     meetingDate: note?.meetingDate ?? initialValues?.meetingDate ?? todayIsoDate(),
     meetingType: note?.meetingType ?? initialValues?.meetingType ?? 'InPerson',
     topic: note?.topic ?? initialValues?.topic ?? 'AcademicStatus',
+    topicTitle: note?.topicTitle ?? initialValues?.topicTitle ?? '',
     summary: note?.summary ?? '',
     decision: note?.decision ?? '',
     nextStep: note?.nextStep ?? '',
@@ -68,6 +71,9 @@ function validateMeetingNote(form: FormState, today: string, originalDate?: stri
   } else if (form.meetingDate !== originalDate && form.meetingDate > today) {
     errors.meetingDate = 'Görüşme tarihi ileri bir tarih olamaz.'
   }
+  if (form.topic === 'Other' && !form.topicTitle.trim()) {
+    errors.topicTitle = '"Diğer" konusu için kısa bir konu başlığı yazın.'
+  }
   if (!form.summary.trim()) {
     errors.summary = 'Görüşme özetini yazın.'
   }
@@ -85,6 +91,7 @@ function toRequest(form: FormState): MeetingNoteRequest {
     meetingDate: form.meetingDate,
     meetingType: form.meetingType,
     topic: form.topic,
+    ...(form.topic === 'Other' ? { topicTitle: form.topicTitle.trim() } : {}),
     summary: form.summary.trim(),
     decision: form.decision.trim() || null,
     nextStep: form.nextStep.trim() || null,
@@ -158,7 +165,12 @@ export function MeetingNoteDialog({
       setForm(initialState(existing))
       return
     }
-    const meeting = { meetingDate: appointment.date, meetingType: appointment.meetingType, topic: appointment.topic }
+    const meeting = {
+      meetingDate: appointment.date,
+      meetingType: appointment.meetingType,
+      topic: appointment.topic,
+      topicTitle: appointment.topic === 'Other' ? (appointment.topicTitle ?? '') : '',
+    }
     if (editing) {
       // Başka bir görüşmenin notundan yeni nota geçiş: önceki notun metinleri taşınmaz
       setEditing(undefined)
@@ -248,8 +260,32 @@ export function MeetingNoteDialog({
             error={errors.meetingDate}
           />
           <Select label="Görüşme türü" options={typeOptions} value={form.meetingType} onChange={(e) => update('meetingType', e.target.value as MeetingType)} />
-          <Select label="Konu" options={topicOptions} value={form.topic} onChange={(e) => update('topic', e.target.value as MeetingTopic)} />
+          <Select
+            label="Konu"
+            options={topicOptions}
+            value={form.topic}
+            onChange={(e) => {
+              const nextTopic = e.target.value as MeetingTopic
+              update('topic', nextTopic)
+              if (nextTopic !== 'Other') setErrors((err) => ({ ...err, topicTitle: undefined }))
+            }}
+          />
         </div>
+
+        {form.topic === 'Other' ? (
+          <TextField
+            label="Konu başlığı"
+            hint="Görüşülen konuyu kısaca yazın."
+            required
+            maxLength={TOPIC_TITLE_MAX}
+            value={form.topicTitle}
+            onChange={(e) => {
+              update('topicTitle', e.target.value)
+              if (e.target.value.trim()) setErrors((err) => ({ ...err, topicTitle: undefined }))
+            }}
+            error={errors.topicTitle}
+          />
+        ) : null}
 
         <TextArea
           label="Görüşme özeti"

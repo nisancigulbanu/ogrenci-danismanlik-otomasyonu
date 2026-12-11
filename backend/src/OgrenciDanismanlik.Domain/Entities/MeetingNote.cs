@@ -30,6 +30,10 @@ public class MeetingNote : IAuditedEntity
     public MeetingType MeetingType { get; set; }
     public MeetingTopic Topic { get; set; }
 
+    /// <summary>Konu "Diğer" seçildiğinde zorunlu olan kısa konu başlığı. Diğer konularda boş olur; audit log'a yazılmaz.</summary>
+    [AuditMasked]
+    public string? TopicTitle { get; set; }
+
     // Serbest metinler kişisel bilgi içerebilir; audit log'a içerikleri yazılmaz
     [AuditMasked]
     public required string Summary { get; set; }

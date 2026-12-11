@@ -10,9 +10,11 @@ export const documentTypeLabels: Record<DocumentType, string> = {
   Category: 'Belge',
 }
 
-/** Listede görünen belge adı: kategoriye yüklendiyse kategorinin adı, değilse türü. */
-export function documentLabel(item: Pick<DocumentItem, 'type' | 'categoryName'>): string {
-  return item.type === 'Category' && item.categoryName ? item.categoryName : documentTypeLabels[item.type]
+/** Listede görünen belge adı: kategoriye yüklendiyse kategorinin adı, "Diğer" ise açıklamasıyla birlikte türü. */
+export function documentLabel(item: Pick<DocumentItem, 'type' | 'categoryName'> & { description?: string | null }): string {
+  if (item.type === 'Category' && item.categoryName) return item.categoryName
+  if (item.type === 'Other' && item.description?.trim()) return `Diğer: ${item.description.trim()}`
+  return documentTypeLabels[item.type]
 }
 
 export const CATEGORY_NAME_MAX = 100

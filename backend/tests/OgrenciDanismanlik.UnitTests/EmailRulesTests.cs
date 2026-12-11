@@ -136,4 +136,16 @@ public class EmailRulesTests
     [InlineData("Kisisel@example.com", "kisisel@example.com", EmailAddressSource.Personal)] // formdaki kişisel adres
     public void Manual_address_keeps_the_source_of_a_known_address(string manual, string expectedAddress, EmailAddressSource expectedSource) =>
         Assert.Equal((expectedAddress, expectedSource), EmailRules.ManualAddress(manual, "okul@ogr.edu.tr", "kisisel@example.com"));
+
+    [Fact]
+    public void Form_fill_placeholders_render_and_built_in_template_uses_them()
+    {
+        var fields = Fields with { FormFilledPercent = 70, FormEmptyPercent = 30 };
+        Assert.Equal("Doluluk %70, kalan %30", EmailRules.Render("Doluluk {formDoluluk}, kalan {formBos}", fields));
+
+        var infoFormTemplate = BuiltInEmailTemplates.Find("builtin:bilgi-formu")!;
+        Assert.Contains("{formDoluluk}", infoFormTemplate.Body);
+        Assert.Contains("{formBos}", infoFormTemplate.Body);
+        Assert.Null(BuiltInEmailTemplates.Find("builtin:mezuniyet"));
+    }
 }

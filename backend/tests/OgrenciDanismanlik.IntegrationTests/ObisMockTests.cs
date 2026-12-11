@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Options;
+using OgrenciDanismanlik.Application.AdvisorAssignments;
 using OgrenciDanismanlik.Application.Auth;
 using OgrenciDanismanlik.Application.Common;
 using OgrenciDanismanlik.Application.Obis;
@@ -236,10 +237,11 @@ public class ObisMockTests(ObisMockFactory factory) : IClassFixture<ObisMockFact
         Assert.Equal(StudentEmail, mehmet.Email);
         Assert.Equal(HttpObisDataSource.EstimateEnrolledOn(mehmet.ClassYear, Today), mehmet.EnrolledOn);
 
-        Assert.Empty(snapshot.Terms);
+        Assert.Single(snapshot.Terms);
         Assert.Empty(snapshot.TermResults);
         Assert.Contains(snapshot.AdvisorAssignments, a => a.StudentNumber == FakeObisDataSource.FixedStudentNumber && a.StaffCode == AdvisorKey);
-        Assert.Equal(snapshot.Students.Count, snapshot.AdvisorAssignments.Count);
+        var expectedAssignments = snapshot.Students.Count(s => AdvisorAssignmentRules.IsEnrolledStatus(s.Status));
+        Assert.Equal(expectedAssignments, snapshot.AdvisorAssignments.Count);
     }
 
     [Fact]

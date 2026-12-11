@@ -465,6 +465,8 @@ describe('danışmanın belge kategorileri', () => {
     canEdit: true,
     canClose: true,
     canDelete: false,
+    isArchived: false,
+    canArchive: false,
   }
   const options = [
     { id: 1, studentNumber: '220201034', firstName: 'Mehmet', lastName: 'Yılmaz', classYear: 3 },
@@ -629,6 +631,55 @@ describe('danışmanın belge kategorileri', () => {
     expect(screen.getByRole('tab', { name: 'Arşiv' })).toHaveAttribute('aria-selected', 'true')
     await vi.waitFor(() => expect(calls.some((c) => c.key === 'GET /api/documents' && c.query.get('scope') === 'Archive')).toBe(true))
   })
+
+  it('fills category name with the "Ders kayıt formu" preset chip', async () => {
+    mockFetch({
+      ...advisorSession,
+      'GET /api/documents': () => list([]),
+      'GET /api/document-categories/student-options': () => ({ status: 200, body: options }),
+    })
+
+    renderApp('/belgeler')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Yeni kategori' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Yeni belge kategorisi' })
+    fireEvent.click(await within(dialog).findByRole('button', { name: 'Ders kayıt formu' }))
+    expect(within(dialog).getByLabelText('Kategori adı')).toHaveValue('Ders kayıt formu')
+  })
+
+  it('downloads archive zip and archives closed categories optionally', async () => {
+    const calls = mockFetch({
+      ...advisorSession,
+      'GET /api/documents': () => list([]),
+      'GET /api/archive/summary': () => ({
+        status: 200,
+        body: {
+          terms: [{ academicYear: '2026-2027', season: 'Fall', label: '2026-2027 Güz', startDate: '2026-09-14', endDate: '2027-01-15' }],
+          activeStudentCount: 5,
+          meetingNoteCount: 8,
+          documentCount: 4,
+          closedUnarchivedCategoryCount: 1,
+          formerStudents: [],
+        },
+      }),
+      'GET /api/archive/export': () => ({ status: 200, body: 'zip' }),
+      'POST /api/archive/archive-closed-categories': () => ({ status: 200, body: { archivedCount: 1 } }),
+    })
+
+    renderApp('/belgeler')
+
+    fireEvent.click(await screen.findByRole('tab', { name: 'Arşiv' }))
+    const archiveCard = (await screen.findByRole('heading', { name: 'Dönem sonu arşivi (ZIP)' })).closest('section')!
+    expect(await within(archiveCard).findByText(/5 öğrenci · 8 görüşme notu · 4 belge/)).toBeInTheDocument()
+
+    fireEvent.click(within(archiveCard).getByRole('button', { name: 'Arşivi ZIP olarak indir' }))
+    await vi.waitFor(() => expect(calls.some((c) => c.key === 'GET /api/archive/export')).toBe(true))
+    expect(await within(archiveCard).findByText('Arşiv ZIP dosyası olarak indirildi.')).toBeInTheDocument()
+
+    fireEvent.click(within(archiveCard).getByRole('button', { name: 'Kapanmış kategorileri arşive kaldır (1)' }))
+    await vi.waitFor(() => expect(calls.some((c) => c.key === 'POST /api/archive/archive-closed-categories')).toBe(true))
+    expect(await within(archiveCard).findByText('1 kapanmış belge kategorisi arşive kaldırıldı.')).toBeInTheDocument()
+  })
 })
 
 describe('useDocumentMutation', () => {
@@ -659,6 +710,7 @@ describe('belge metinleri', () => {
 
   it('labels category documents by category name', () => {
     expect(documentLabel({ type: 'Category', categoryName: 'Staj defteri' })).toBe('Staj defteri')
+    expect(documentLabel({ type: 'Other', categoryName: null, description: 'Transkript' })).toBe('Diğer: Transkript')
     expect(documentLabel({ type: 'Petition', categoryName: null })).toBe('Dilekçe')
     expect(categoryDateRange('2026-12-01', '2026-12-01')).toBe('1 Ara 2026')
     expect(submissionBadge('NotSubmitted')).toEqual({ label: 'Yüklemedi', tone: 'warning' })

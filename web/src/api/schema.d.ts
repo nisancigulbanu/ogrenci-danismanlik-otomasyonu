@@ -820,6 +820,119 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/archive/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ArchiveSummary"];
+                        "application/json": components["schemas"]["ArchiveSummary"];
+                        "text/json": components["schemas"]["ArchiveSummary"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/archive/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    academicYear?: string;
+                    season?: components["schemas"]["TermSeason"];
+                    includeFormerStudents?: boolean;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/zip": components["schemas"]["FileContentResult"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/archive/archive-closed-categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ArchiveCategoryResetResult"];
+                        "application/json": components["schemas"]["ArchiveCategoryResetResult"];
+                        "text/json": components["schemas"]["ArchiveCategoryResetResult"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/login": {
         parameters: {
             query?: never;
@@ -1385,7 +1498,9 @@ export interface paths {
         };
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    includeArchived?: boolean;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -1576,6 +1691,45 @@ export interface paths {
         trace?: never;
     };
     "/api/document-categories/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["DocumentCategoryDetail"];
+                        "application/json": components["schemas"]["DocumentCategoryDetail"];
+                        "text/json": components["schemas"]["DocumentCategoryDetail"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/document-categories/{id}/archive": {
         parameters: {
             query?: never;
             header?: never;
@@ -2988,6 +3142,7 @@ export interface paths {
                     IncludeInactive?: boolean;
                     AdvisorId?: number;
                     FormStatus?: components["schemas"]["InfoFormStatus"];
+                    FormIncomplete?: boolean;
                     MartyrOrVeteranRelative?: boolean;
                     BirthProvinceCode?: number;
                     FamilyProvinceCode?: number;
@@ -3775,6 +3930,7 @@ export interface paths {
                     IncludeInactive?: boolean;
                     AdvisorId?: number;
                     FormStatus?: components["schemas"]["InfoFormStatus"];
+                    FormIncomplete?: boolean;
                     MartyrOrVeteranRelative?: boolean;
                     BirthProvinceCode?: number;
                     FamilyProvinceCode?: number;
@@ -3836,6 +3992,7 @@ export interface paths {
                     IncludeInactive?: boolean;
                     AdvisorId?: number;
                     FormStatus?: components["schemas"]["InfoFormStatus"];
+                    FormIncomplete?: boolean;
                     MartyrOrVeteranRelative?: boolean;
                     BirthProvinceCode?: number;
                     FamilyProvinceCode?: number;
@@ -4140,6 +4297,31 @@ export interface components {
         AppointmentStatus: "Pending" | "Proposed" | "Approved" | "Rejected" | "Cancelled" | "Completed" | "NoShow";
         /** @enum {unknown} */
         AppointmentView: "All" | "Pending" | "Proposed" | "Upcoming" | "Outcome" | "Past" | "OutsideAvailability";
+        ArchiveCategoryResetResult: {
+            /** Format: int32 */
+            archivedCount: number;
+        };
+        ArchiveSummary: {
+            terms: components["schemas"]["ArchiveTermOption"][];
+            /** Format: int32 */
+            activeStudentCount: number;
+            /** Format: int32 */
+            meetingNoteCount: number;
+            /** Format: int32 */
+            documentCount: number;
+            /** Format: int32 */
+            closedUnarchivedCategoryCount: number;
+            formerStudents: components["schemas"]["FormerAdviseeArchiveItem"][];
+        };
+        ArchiveTermOption: {
+            academicYear: string;
+            season: components["schemas"]["TermSeason"];
+            label: string;
+            /** Format: date */
+            startDate: string;
+            /** Format: date */
+            endDate: string;
+        };
         AssignmentHistory: {
             /** Format: int32 */
             studentId: number;
@@ -4416,6 +4598,10 @@ export interface components {
             canEdit: boolean;
             canClose: boolean;
             canDelete: boolean;
+            /** @default false */
+            isArchived: boolean;
+            /** @default false */
+            canArchive: boolean;
         };
         DocumentCategoryRequest: {
             name: null | string;
@@ -4690,6 +4876,18 @@ export interface components {
             nextMeetingDate: null | string;
             followUpReason: null | string;
         };
+        FormerAdviseeArchiveItem: {
+            /** Format: int32 */
+            studentId: number;
+            studentNumber: string;
+            fullName: string;
+            /** Format: date */
+            assignedFrom: string;
+            /** Format: date */
+            assignedUntil: string;
+            /** Format: int32 */
+            ownMeetingNoteCount: number;
+        };
         /** Format: binary */
         IFormFile: string;
         InfoFormCompletionResult: {
@@ -4850,6 +5048,7 @@ export interface components {
             canEdit: boolean;
             canDelete: boolean;
             discussedAlertIds: number[];
+            topicTitle?: null | string;
         };
         MeetingNoteList: {
             items: components["schemas"]["MeetingNoteItem"][];
@@ -4875,6 +5074,7 @@ export interface components {
             nextMeetingDate: null | string;
             discussedAlertIds?: null | number[];
             followUpReason?: null | string;
+            topicTitle?: null | string;
         };
         /** @enum {unknown} */
         MeetingTopic: "AcademicStatus" | "CourseSelection" | "Internship" | "Career" | "Personal" | "Other";
@@ -5280,6 +5480,7 @@ export interface components {
             decision: null | string;
             nextStep: null | string;
             advisorName: string;
+            topicTitle?: null | string;
         };
         SlotItem: {
             /** Format: date */

@@ -16,7 +16,8 @@ namespace OgrenciDanismanlik.Infrastructure.Identity;
 /// </summary>
 internal static class DemoNotificationSeeder
 {
-    private const string DemoAdvisorEmailPrefix = "ayse.kaya@";
+    private const string DemoAdvisorEmailPrefix = "akaya@";
+    private const string LegacyDemoAdvisorEmailPrefix = "ayse.kaya@";
     private const string DemoStudentNumber = "220201034";
 
     public static async Task<int> SeedAsync(AppDbContext db, IAppClock clock)
@@ -25,7 +26,8 @@ internal static class DemoNotificationSeeder
         {
             return 0;
         }
-        var advisor = await db.Advisors.FirstOrDefaultAsync(a => a.Email.StartsWith(DemoAdvisorEmailPrefix));
+        var advisor = await db.Advisors.FirstOrDefaultAsync(a =>
+            a.Email.StartsWith(DemoAdvisorEmailPrefix) || a.Email.StartsWith(LegacyDemoAdvisorEmailPrefix));
         var student = await db.Students.FirstOrDefaultAsync(s => s.StudentNumber == DemoStudentNumber);
         if (advisor is null || student is null)
         {

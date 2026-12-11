@@ -35,7 +35,7 @@ export function DocumentFileName({ item }: { item: DocumentItem }) {
       <div className={styles.fileText}>
         <span className={styles.fileName}>{item.fileName}</span>
         {item.replacesFileName ? <span className={styles.cellNote}>Düzeltilmiş sürüm · önceki: {item.replacesFileName}</span> : null}
-        {item.description ? <span className={styles.cellNote}>{item.description}</span> : null}
+        {item.description && item.type !== 'Other' ? <span className={styles.cellNote}>{item.description}</span> : null}
       </div>
     </div>
   )

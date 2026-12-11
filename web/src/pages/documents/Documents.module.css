@@ -378,3 +378,123 @@
     grid-template-columns: 1fr;
   }
 }
+
+.categoryToolbar {
+  margin-bottom: 12px;
+}
+
+.presetChips,
+.filterChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.presetChip,
+.filterChip {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  border: 1px solid var(--border-input);
+  border-radius: var(--radius-md);
+  background: var(--surface-muted);
+  color: var(--text);
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.presetChip:hover,
+.filterChip:hover {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.filterChipActive {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.filterChipActive:hover {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.categoryGroup {
+  margin-top: 16px;
+}
+
+.categoryGroup:first-child {
+  margin-top: 0;
+}
+
+.categoryGroupHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  margin-bottom: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.archiveBody {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.archiveControls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.archiveActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.archiveMeta {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--text-muted);
+}
+
+.archiveFormerSection {
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.archiveFormerTitle {
+  margin: 0 0 8px;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.archiveFormerList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.archiveFormerItem {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--font-size-sm);
+  color: var(--text);
+}

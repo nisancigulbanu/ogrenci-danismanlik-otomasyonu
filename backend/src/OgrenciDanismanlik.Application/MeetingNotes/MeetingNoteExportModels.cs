@@ -22,7 +22,8 @@ public sealed record MeetingNoteExportRow(
     bool RequiresFollowUp,
     string? FollowUpReason,
     DateOnly? NextMeetingDate,
-    IReadOnlyList<string> DiscussedAlerts);
+    IReadOnlyList<string> DiscussedAlerts,
+    string? TopicTitle = null);
 
 /// <summary>"Öğrenci özeti" sayfasının bir satırı: aralıkta hiç görüşülmemiş öğrenci de 0 ile yer alır.</summary>
 public sealed record MeetingNoteExportStudent(

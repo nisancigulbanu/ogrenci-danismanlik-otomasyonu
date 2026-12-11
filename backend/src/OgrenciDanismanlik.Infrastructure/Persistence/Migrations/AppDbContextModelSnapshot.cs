@@ -730,6 +730,9 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");
 
+                    b.Property<bool>("IsArchived")
+                        .HasColumnType("bit");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -984,6 +987,10 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
 
+                    b.Property<string>("TopicTitle")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("datetime2");
 
@@ -999,6 +1006,8 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_MeetingNotes_FollowUpReason", "[FollowUpReason] IS NULL OR [RequiresFollowUp] = 1");
 
                             t.HasCheckConstraint("CK_MeetingNotes_NextMeetingDate", "[NextMeetingDate] IS NULL OR ([RequiresFollowUp] = 1 AND [NextMeetingDate] > [MeetingDate])");
+
+                            t.HasCheckConstraint("CK_MeetingNotes_TopicTitle", "[TopicTitle] IS NULL OR [Topic] = 'Other'");
                         });
                 });
 

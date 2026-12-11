@@ -5,6 +5,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 using OgrenciDanismanlik.Application.Appointments;
+using OgrenciDanismanlik.Application.Archive;
 using OgrenciDanismanlik.Application.Auditing;
 using OgrenciDanismanlik.Application.Auth;
 using OgrenciDanismanlik.Application.Common;
@@ -58,6 +59,7 @@ public static class DependencyInjection
         services.AddSingleton<IInfoFormPdfWriter, InfoFormPdfWriter>();
         services.AddSingleton<IDepartmentAvailabilityExcelWriter, DepartmentAvailabilityExcelWriter>();
         services.AddSingleton<IDepartmentAvailabilityPdfWriter, DepartmentAvailabilityPdfWriter>();
+        services.AddSingleton<IZipArchiveWriter, ZipArchiveWriter>();
 
         // Mail (8.7): SMTP gönderici ve kuyruk/hatırlatma görevi; Email:Enabled false iken görev başlamaz
         services.Configure<EmailOptions>(configuration.GetSection(EmailOptions.SectionName));

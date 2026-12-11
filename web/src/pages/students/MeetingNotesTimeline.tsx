@@ -10,7 +10,7 @@ import { Button } from '../../components/Button'
 import { Card } from '../../components/Card'
 import { Dialog } from '../../components/Dialog'
 import { Spinner } from '../../components/Spinner'
-import { formatDate, meetingTopicLabels, meetingTypeLabels } from '../../lib/format'
+import { appointmentTopicLabel, formatDate, meetingTypeLabels } from '../../lib/format'
 import { MeetingNoteDialog, type MeetingNoteInitialValues } from './MeetingNoteDialog'
 import { MeetingNotesExportDialog } from './MeetingNotesExportDialog'
 import styles from './MeetingNotesTimeline.module.css'
@@ -152,7 +152,7 @@ function MeetingNoteEntry({
             </time>
             <span aria-hidden="true">·</span>
             <span>{meetingTypeLabels[note.meetingType]}</span>
-            <Badge tone="info">{meetingTopicLabels[note.topic]}</Badge>
+            <Badge tone="info">{appointmentTopicLabel(note)}</Badge>
             {note.isSharedWithStudent ? <Badge>Öğrenciyle paylaşıldı</Badge> : null}
             {note.requiresFollowUp ? (
               <Badge tone="warning">Takip{note.nextMeetingDate ? ` · ${formatDate(note.nextMeetingDate)}` : ' gerekiyor'}</Badge>

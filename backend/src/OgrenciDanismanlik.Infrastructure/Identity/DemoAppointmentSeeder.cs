@@ -13,7 +13,8 @@ namespace OgrenciDanismanlik.Infrastructure.Identity;
 /// </summary>
 internal static class DemoAppointmentSeeder
 {
-    private const string DemoAdvisorEmailPrefix = "ayse.kaya@";
+    private const string DemoAdvisorEmailPrefix = "akaya@";
+    private const string LegacyDemoAdvisorEmailPrefix = "ayse.kaya@";
     private const string DemoStudentNumber = "220201034";
 
     /// <summary>Tasarım 13'teki gibi her iş günü bir saatlik aralık.</summary>
@@ -33,7 +34,8 @@ internal static class DemoAppointmentSeeder
             return 0;
         }
 
-        var advisor = await db.Advisors.FirstOrDefaultAsync(a => a.Email.StartsWith(DemoAdvisorEmailPrefix));
+        var advisor = await db.Advisors.FirstOrDefaultAsync(a =>
+            a.Email.StartsWith(DemoAdvisorEmailPrefix) || a.Email.StartsWith(LegacyDemoAdvisorEmailPrefix));
         if (advisor is null)
         {
             return 0;

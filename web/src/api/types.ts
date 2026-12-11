@@ -162,3 +162,9 @@ export type EmailRecipientItem = Schemas['EmailRecipientItem']
 export type AdvisorEmailRequest = Schemas['AdvisorEmailRequest']
 export type SentToAdvisorItem = Schemas['SentToAdvisorItem']
 export type MyAdvisorEmails = Schemas['MyAdvisorEmails']
+
+// Dönem sonu isteğe bağlı ZIP arşivi (9.4)
+export type ArchiveTermOption = Schemas['ArchiveTermOption']
+export type FormerAdviseeArchiveItem = Schemas['FormerAdviseeArchiveItem']
+export type ArchiveSummary = Schemas['ArchiveSummary']
+export type ArchiveCategoryResetResult = Schemas['ArchiveCategoryResetResult']

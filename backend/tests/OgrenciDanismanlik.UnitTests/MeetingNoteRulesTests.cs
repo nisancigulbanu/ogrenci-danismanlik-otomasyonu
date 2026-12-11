@@ -120,4 +120,20 @@ public class MeetingNoteRulesTests
     [InlineData("  karar  ", "karar")]
     public void Optional_texts_are_normalized(string? input, string? expected) =>
         Assert.Equal(expected, MeetingNoteRules.Normalize(input));
+
+    [Fact]
+    public void Other_topic_requires_a_title_within_limit_and_other_topics_drop_it()
+    {
+        var other = Valid() with { Topic = MeetingTopic.Other };
+        Assert.Equal("\"Diğer\" konusu için kısa bir konu başlığı yazın.", MeetingNoteRules.Validate(other, Today));
+        Assert.Equal("\"Diğer\" konusu için kısa bir konu başlığı yazın.", MeetingNoteRules.Validate(other with { TopicTitle = "   " }, Today));
+
+        var max = new string('a', MeetingNoteRules.TopicTitleMaxLength);
+        Assert.Null(MeetingNoteRules.Validate(other with { TopicTitle = max }, Today));
+        Assert.Equal($"Konu başlığı en fazla {MeetingNoteRules.TopicTitleMaxLength} karakter olabilir.",
+            MeetingNoteRules.Validate(other with { TopicTitle = max + "a" }, Today));
+
+        Assert.Equal("Çift anadal", MeetingNoteRules.TopicTitleFor(MeetingTopic.Other, "  Çift anadal  "));
+        Assert.Null(MeetingNoteRules.TopicTitleFor(MeetingTopic.Career, "yok sayılır"));
+    }
 }

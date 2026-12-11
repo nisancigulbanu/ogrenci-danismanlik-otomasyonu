@@ -44,7 +44,7 @@ public class MeetingNoteExcelWriter : IMeetingNoteExcelWriter
             notes.Cell(row, c++).Value = n.ClassYear;
             Date(notes.Cell(row, c++), n.MeetingDate);
             Text(notes.Cell(row, c++), TypeLabel(n.MeetingType));
-            Text(notes.Cell(row, c++), TopicLabel(n.Topic));
+            Text(notes.Cell(row, c++), TopicLabel(n.Topic, n.TopicTitle));
             Text(notes.Cell(row, c++), n.AuthorName);
             LongText(notes.Cell(row, c++), n.Summary);
             LongText(notes.Cell(row, c++), n.Decision);
@@ -105,13 +105,14 @@ public class MeetingNoteExcelWriter : IMeetingNoteExcelWriter
         _ => "Telefon"
     };
 
-    public static string TopicLabel(MeetingTopic topic) => topic switch
+    public static string TopicLabel(MeetingTopic topic, string? topicTitle = null) => topic switch
     {
         MeetingTopic.AcademicStatus => "Akademik durum",
         MeetingTopic.CourseSelection => "Ders seçimi",
         MeetingTopic.Internship => "Staj",
         MeetingTopic.Career => "Kariyer",
         MeetingTopic.Personal => "Kişisel / motivasyon",
+        MeetingTopic.Other when !string.IsNullOrWhiteSpace(topicTitle) => $"Diğer: {topicTitle.Trim()}",
         _ => "Diğer"
     };
 

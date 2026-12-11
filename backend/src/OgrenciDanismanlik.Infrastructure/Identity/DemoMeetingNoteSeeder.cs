@@ -12,7 +12,8 @@ namespace OgrenciDanismanlik.Infrastructure.Identity;
 /// </summary>
 internal static class DemoMeetingNoteSeeder
 {
-    private const string DemoAdvisorEmailPrefix = "ayse.kaya@";
+    private const string DemoAdvisorEmailPrefix = "akaya@";
+    private const string LegacyDemoAdvisorEmailPrefix = "ayse.kaya@";
     private const string DemoStudentNumber = "220201034";
 
     public static async Task<int> SeedAsync(AppDbContext db, IAppClock clock)
@@ -22,7 +23,8 @@ internal static class DemoMeetingNoteSeeder
             return 0;
         }
 
-        var advisor = await db.Advisors.FirstOrDefaultAsync(a => a.Email.StartsWith(DemoAdvisorEmailPrefix));
+        var advisor = await db.Advisors.FirstOrDefaultAsync(a =>
+            a.Email.StartsWith(DemoAdvisorEmailPrefix) || a.Email.StartsWith(LegacyDemoAdvisorEmailPrefix));
         if (advisor is null)
         {
             return 0;
@@ -45,7 +47,7 @@ internal static class DemoMeetingNoteSeeder
 
         MeetingNote Note(int studentId, int daysAgo, MeetingType type, MeetingTopic topic, string summary,
             string? decision = null, string? nextStep = null, bool shared = false, int? followUpInDays = null,
-            string? followUpReason = null) => new()
+            string? followUpReason = null, string? topicTitle = null) => new()
         {
             StudentId = studentId,
             AdvisorId = advisor.Id,
@@ -54,6 +56,7 @@ internal static class DemoMeetingNoteSeeder
             MeetingDate = today.AddDays(-daysAgo),
             MeetingType = type,
             Topic = topic,
+            TopicTitle = topic == MeetingTopic.Other ? topicTitle : null,
             Summary = summary,
             Decision = decision,
             NextStep = nextStep,
@@ -77,7 +80,11 @@ internal static class DemoMeetingNoteSeeder
                 "Üst dönemden ders alma isteği konuşuldu. Önce tekrar edilen Veritabanı dersinin tamamlanması önerildi.",
                 decision: "Ders kaydı buna göre onaylandı.", shared: true),
             Note(first, 250, MeetingType.InPerson, MeetingTopic.Internship,
-                "Yaz stajı için kurum araştırması yapıyor. Staj başvuru evraklarının süreci anlatıldı.")
+                "Yaz stajı için kurum araştırması yapıyor. Staj başvuru evraklarının süreci anlatıldı."),
+            Note(first, 15, MeetingType.Online, MeetingTopic.Other,
+                "Çift anadal başvuru koşulları ve GANO şartı değerlendirildi.",
+                shared: true,
+                topicTitle: "Çift anadal başvuru süreci")
         };
         if (studentIds.Count > 1)
         {

@@ -260,6 +260,12 @@ public class StudentQueryService(
                 students = students.Where(s => allForms.Any(x => x.StudentId == s.Id && x.SubmittedAt != null));
                 break;
         }
+        if (query.FormIncomplete is { } formIncomplete)
+        {
+            students = formIncomplete
+                ? students.Where(s => !allForms.Any(x => x.StudentId == s.Id && x.SubmittedAt != null))
+                : students.Where(s => allForms.Any(x => x.StudentId == s.Id && x.SubmittedAt != null));
+        }
 
         // Bilgi formuna dayanan filtreler yalnızca gönderilmiş formu kullanır (8.2): formu olmayan ya da taslakta
         // bekleyen öğrenci bu filtrelerin hiçbirine girmez (bilgisi henüz beyan edilmedi)
@@ -479,6 +485,7 @@ public class StudentQueryService(
         Add("takip", q.Status);
         Add("danisman", q.AdvisorId);
         Add("form", q.FormStatus);
+        Add("formEksik", q.FormIncomplete);
         Add("sehitGazi", q.MartyrOrVeteranRelative);
         Add("dogumIli", q.BirthProvinceCode);
         Add("aileIli", q.FamilyProvinceCode);

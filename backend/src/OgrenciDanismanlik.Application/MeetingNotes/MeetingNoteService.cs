@@ -224,6 +224,7 @@ public class MeetingNoteService(
         note.MeetingDate = request.MeetingDate;
         note.MeetingType = request.MeetingType;
         note.Topic = request.Topic;
+        note.TopicTitle = MeetingNoteRules.TopicTitleFor(request.Topic, request.TopicTitle);
         note.Summary = request.Summary.Trim();
         note.Decision = MeetingNoteRules.Normalize(request.Decision);
         note.NextStep = MeetingNoteRules.Normalize(request.NextStep);
@@ -263,7 +264,8 @@ public class MeetingNoteService(
             n.UpdatedAt,
             canEdit,
             canEdit && MeetingNoteRules.IsWithinDeleteWindow(n.CreatedAt, clock.UtcNow),
-            discussedAlerts[n.Id].ToList());
+            discussedAlerts[n.Id].ToList(),
+            n.TopicTitle);
     }
 
     /// <summary>

@@ -37,7 +37,9 @@ public sealed record DocumentCategoryItem(
     int DocumentCount,
     bool CanEdit,
     bool CanClose,
-    bool CanDelete);
+    bool CanDelete,
+    bool IsArchived = false,
+    bool CanArchive = false);
 
 /// <summary>Kategorideki öğrenci ve kategoriye gönderdiği belgenin durumu.</summary>
 public sealed record DocumentCategoryStudentItem(

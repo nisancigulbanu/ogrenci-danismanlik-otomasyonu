@@ -25,19 +25,26 @@ import styles from './Emails.module.css'
 export function ComposeEmailDialog({
   recipients,
   scope,
+  initialTemplateKey,
   onClose,
 }: {
   recipients: EmailRecipients
   /** ör. "Ekrandaki filtrelere uyan 12 öğrenci" ya da öğrencinin adı */
   scope: string
+  /** Açılışta otomatik seçilecek hazır veya kayıtlı şablon anahtarı (ör. "builtin:bilgi-formu") */
+  initialTemplateKey?: string
   onClose: () => void
 }) {
   const queryClient = useQueryClient()
   const status = useQuery({ queryKey: ['emails', 'status'], queryFn: emailsApi.status, staleTime: 5 * 60 * 1000 })
   const templates = useQuery({ queryKey: ['email-templates'], queryFn: emailTemplatesApi.list })
-  const [templateKey, setTemplateKey] = useState('')
-  const [subject, setSubject] = useState('')
-  const [body, setBody] = useState('')
+  const [templateKey, setTemplateKey] = useState<string | null>(null)
+  const [subject, setSubject] = useState<string | null>(null)
+  const [body, setBody] = useState<string | null>(null)
+  const initialTemplate = initialTemplateKey ? templates.data?.find((t) => t.key === initialTemplateKey) : undefined
+  const activeTemplateKey = templateKey ?? initialTemplate?.key ?? ''
+  const activeSubject = subject ?? initialTemplate?.subject ?? ''
+  const activeBody = body ?? initialTemplate?.body ?? ''
   const [addressChoice, setAddressChoice] = useState<EmailAddressChoice>('School')
   const [errors, setErrors] = useState<{ subject?: string; body?: string; manual?: string }>({})
   // Elle girilen adres (yalnızca tek öğrenci); null ise kayıtlı adresler
@@ -46,10 +53,10 @@ export function ComposeEmailDialog({
   const [sent, setSent] = useState<EmailBatchItem>()
 
   const content = (): EmailContent => ({
-    subject,
-    body,
+    subject: activeSubject,
+    body: activeBody,
     addressChoice,
-    templateKey: templateKey || null,
+    templateKey: activeTemplateKey || null,
     manualAddress: manualAddress === null ? null : manualAddress.trim(),
   })
   const previewMutation = useMutation({ mutationFn: () => emailsApi.preview(recipients, content()), onSuccess: setPreview })
@@ -68,11 +75,17 @@ export function ComposeEmailDialog({
       setSubject(template.subject)
       setBody(template.body)
       setErrors({})
+    } else if (!key) {
+      setSubject('')
+      setBody('')
     }
   }
 
   const showPreview = () => {
-    const next = { ...validateContent(subject, body), manual: manualAddress === null ? undefined : validateManualAddress(manualAddress) }
+    const next = {
+      ...validateContent(activeSubject, activeBody),
+      manual: manualAddress === null ? undefined : validateManualAddress(manualAddress),
+    }
     setErrors(next)
     if (!next.subject && !next.body && !next.manual) previewMutation.mutate()
   }
@@ -151,7 +164,7 @@ export function ComposeEmailDialog({
           {templates.isError ? <Alert>{errorText(templates.error, 'Şablonlar yüklenemedi.')}</Alert> : null}
           <Select
             label="Şablon"
-            value={templateKey}
+            value={activeTemplateKey}
             onChange={(e) => chooseTemplate(e.target.value)}
             options={[
               { value: '', label: 'Şablonsuz yaz' },
@@ -160,8 +173,8 @@ export function ComposeEmailDialog({
             ]}
           />
           <EmailContentFields
-            subject={subject}
-            body={body}
+            subject={activeSubject}
+            body={activeBody}
             onSubject={(v) => {
               setSubject(v)
               setErrors((e) => ({ ...e, subject: undefined }))

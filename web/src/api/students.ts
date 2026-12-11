@@ -17,6 +17,8 @@ export interface StudentListParams extends AdvancedFilterParams {
   obisStatus?: StudentStatus
   /** OBİS "mezun olabilir" işareti; öğrenim durumundan bağımsızdır */
   canGraduate?: boolean
+  /** Bilgi formu henüz gönderilmemiş (açılmadı veya taslak) öğrenciler */
+  formIncomplete?: boolean
   /** Özel filtre koşulları (8.3): "alan:işlem:değer"; sorguda "c" olarak tekrarlanır, hepsi sağlanmalı */
   conditions?: string[]
 }

@@ -12,12 +12,12 @@ import { notePath } from '../../lib/advisorNav'
 import { describeAlert } from '../../lib/alerts'
 import { appointmentBadge, appointmentSubtitle, formatAppointmentDateTime } from '../../lib/appointments'
 import {
+  appointmentTopicLabel,
   formatDate,
   formatGpa,
   formatLocalDate,
   formatMonthYear,
   isGpaBelow,
-  meetingTopicLabels,
   meetingTypeLabels,
   educationTypeLabels,
   studentStatusLabels,
@@ -198,7 +198,7 @@ function NoteEntry({ note, onDelete }: { note: MeetingNote; onDelete: () => void
       <View style={styles.row}>
         <AppText weight="semibold">{date}</AppText>
         <AppText style={styles.muted}>· {meetingTypeLabels[note.meetingType]}</AppText>
-        <Badge tone="info">{meetingTopicLabels[note.topic]}</Badge>
+        <Badge tone="info">{appointmentTopicLabel(note)}</Badge>
         {note.isSharedWithStudent ? <Badge>Öğrenciyle paylaşıldı</Badge> : null}
         {note.requiresFollowUp ? (
           <Badge tone="warning">Takip{note.nextMeetingDate ? ` · ${formatDate(note.nextMeetingDate)}` : ' gerekiyor'}</Badge>
