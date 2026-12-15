@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using OgrenciDanismanlik.Application.Appointments;
 using OgrenciDanismanlik.Application.Common;
 using OgrenciDanismanlik.Domain.Entities;
@@ -124,6 +124,9 @@ internal static class DemoAppointmentSeeder
             "Ders kaydı öncesi kısa bir görüşme.", createdDaysAgo: 1);
         proposed.RequestedDate = future[1].Date;
         proposed.RequestedStartTime = future[1].StartTime;
+        // Öğrencinin zorunlu bilgilendirme kutusunda "eski saat" (Salı revizyonu, madde 3)
+        proposed.PreviousDate = future[1].Date;
+        proposed.PreviousStartTime = future[1].StartTime;
         proposed.ResponseNote = "O saatte bölüm toplantım var; bu saat uygun mu?";
         appointments.Add(proposed);
 

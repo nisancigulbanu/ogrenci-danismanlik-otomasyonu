@@ -614,6 +614,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/appointments/acknowledgements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["AppointmentAcknowledgementItem"][];
+                        "application/json": components["schemas"]["AppointmentAcknowledgementItem"][];
+                        "text/json": components["schemas"]["AppointmentAcknowledgementItem"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/appointments/{id}/acknowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/appointments/{id}/accept": {
         parameters: {
             query?: never;
@@ -4226,6 +4298,29 @@ export interface components {
         };
         /** @enum {unknown} */
         AlertType: "LowGpa";
+        AppointmentAcknowledgementItem: {
+            /** Format: int32 */
+            id: number;
+            kind: components["schemas"]["AppointmentAcknowledgementKind"];
+            status: components["schemas"]["AppointmentStatus"];
+            advisorName: string;
+            meetingType: components["schemas"]["MeetingType"];
+            topic: components["schemas"]["MeetingTopic"];
+            topicTitle: null | string;
+            /** Format: date */
+            date: string;
+            /** Format: time */
+            startTime: string;
+            /** Format: time */
+            endTime: string;
+            /** Format: date */
+            previousDate: null | string;
+            /** Format: time */
+            previousStartTime: null | string;
+            responseNote: null | string;
+        };
+        /** @enum {unknown} */
+        AppointmentAcknowledgementKind: "Approved" | "Rescheduled";
         AppointmentAdvisorInfo: {
             title: string;
             firstName: string;

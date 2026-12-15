@@ -8,6 +8,7 @@ import { homePathFor } from '../auth/paths'
 import { useAuth } from '../auth/useAuth'
 import { Avatar } from '../components/Avatar'
 import { Logo } from '../components/Logo'
+import { AppointmentAcknowledgementGate } from '../pages/appointments/AppointmentAcknowledgementGate'
 import { navigationFor, roleLabels, type NavItem } from './navigation'
 import { ThemeToggle } from '../components/ThemeToggle'
 import { NotificationMenu } from './NotificationMenu'
@@ -132,6 +133,8 @@ export function AppShell() {
         <main className={styles.content}>
           <Outlet />
         </main>
+        {/* Öğrenci: danışman randevuyu onaylayınca / saatini değiştirince kapatılamayan bilgilendirme (madde 3) */}
+        {navigation.role === 'Student' ? <AppointmentAcknowledgementGate /> : null}
       </div>
     </div>
   )

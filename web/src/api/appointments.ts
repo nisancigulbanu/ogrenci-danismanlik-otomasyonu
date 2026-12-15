@@ -1,6 +1,7 @@
 import { apiDownload, apiFetch } from './client'
 import type {
   Appointment,
+  AppointmentAcknowledgementItem,
   AppointmentPage,
   AppointmentSlots,
   AppointmentView,
@@ -18,6 +19,9 @@ const post = (id: number, action: string, body: object = {}) =>
   apiFetch<Appointment>(`/api/appointments/${id}/${action}`, { method: 'POST', body: JSON.stringify(body) })
 
 export const appointmentsApi = {
+  /** Öğrencinin "Okudum, anladım" demediği onay / saat değişikliği bildirimleri (Salı revizyonu, madde 3). */
+  acknowledgements: () => apiFetch<AppointmentAcknowledgementItem[]>('/api/appointments/acknowledgements'),
+  acknowledge: (id: number) => apiFetch<void>(`/api/appointments/${id}/acknowledge`, { method: 'POST' }),
   slots: (weekStart?: string) =>
     apiFetch<AppointmentSlots>(`/api/appointment-slots${weekStart ? `?weekStart=${weekStart}` : ''}`),
   /**

@@ -762,6 +762,57 @@ public class AppointmentsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
             .ToList();
     }
 
+    // ---- Salı revizyonu, madde 3: zorunlu onay / saat değişikliği kutusu ----
+
+    private const string AcknowledgementsUrl = "/api/appointments/acknowledgements";
+
+    [Fact]
+    public async Task Student_must_acknowledge_an_approved_appointment_once()
+    {
+        var student = await TestUsers.ClientForAsync(fixture.Factory, StudentMehmet);
+        var advisor = await TestUsers.ClientForAsync(fixture.Factory, AdvisorA1);
+        var created = await CreateAsync(student, Future[0]);
+        Assert.Empty((await student.GetFromJsonAsync<List<AppointmentAcknowledgementItem>>(AcknowledgementsUrl, TestUsers.Json))!);
+
+        Assert.Equal(HttpStatusCode.OK, (await PostAsync(advisor, created.Id, "approve")).StatusCode);
+
+        var pending = Assert.Single((await student.GetFromJsonAsync<List<AppointmentAcknowledgementItem>>(AcknowledgementsUrl, TestUsers.Json))!);
+        Assert.Equal((created.Id, AppointmentAcknowledgementKind.Approved), (pending.Id, pending.Kind));
+        Assert.Equal((Future[0].Date, Future[0].StartTime), (pending.Date, pending.StartTime));
+        Assert.Null(pending.PreviousDate);
+
+        // Başka öğrenci onaylayamaz (varlığı da söylenmez); danışman bu uçları kullanamaz
+        var elif = await TestUsers.ClientForAsync(fixture.Factory, StudentElif);
+        Assert.Equal(HttpStatusCode.NotFound, (await elif.PostAsync($"/api/appointments/{created.Id}/acknowledge", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await advisor.GetAsync(AcknowledgementsUrl)).StatusCode);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await student.PostAsync($"/api/appointments/{created.Id}/acknowledge", null)).StatusCode);
+        Assert.Empty((await student.GetFromJsonAsync<List<AppointmentAcknowledgementItem>>(AcknowledgementsUrl, TestUsers.Json))!);
+    }
+
+    [Fact]
+    public async Task Time_change_shows_old_and_new_time_until_acknowledged_or_accepted()
+    {
+        var student = await TestUsers.ClientForAsync(fixture.Factory, StudentMehmet);
+        var advisor = await TestUsers.ClientForAsync(fixture.Factory, AdvisorA1);
+        var created = await CreateAsync(student, Future[0]);
+
+        var proposed = await advisor.PostAsJsonAsync($"/api/appointments/{created.Id}/propose",
+            new ProposeAppointmentRequest(Future[2].Date, Future[2].StartTime, "Bu saatte dersim var"), TestUsers.Json);
+        Assert.Equal(HttpStatusCode.OK, proposed.StatusCode);
+
+        var pending = Assert.Single((await student.GetFromJsonAsync<List<AppointmentAcknowledgementItem>>(AcknowledgementsUrl, TestUsers.Json))!);
+        Assert.Equal(AppointmentAcknowledgementKind.Rescheduled, pending.Kind);
+        Assert.Equal(AppointmentStatus.Proposed, pending.Status);
+        Assert.Equal((Future[0].Date, Future[0].StartTime), (pending.PreviousDate, pending.PreviousStartTime));
+        Assert.Equal((Future[2].Date, Future[2].StartTime), (pending.Date, pending.StartTime));
+        Assert.Equal("Bu saatte dersim var", pending.ResponseNote);
+
+        // Öğrenci yeni saati kendisi kabul ederse ayrıca bilgilendirme gerekmez
+        Assert.Equal(HttpStatusCode.OK, (await PostAsync(student, created.Id, "accept")).StatusCode);
+        Assert.Empty((await student.GetFromJsonAsync<List<AppointmentAcknowledgementItem>>(AcknowledgementsUrl, TestUsers.Json))!);
+    }
+
     private static SlotTime PastSlot(int daysAgo) => new(Today.AddDays(-daysAgo), new TimeOnly(10, 0), new TimeOnly(10, 20));
 
     private static CreateAppointmentRequest Request(SlotTime slot, string? description = null) =>
