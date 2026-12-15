@@ -420,7 +420,7 @@ public class StudentQueryService(
             .Where(f => ids.Contains(f.StudentId) && f.SubmittedAt != null)
             .Select(f => new
             {
-                f.StudentId, f.BirthProvinceCode, f.FamilyProvinceCode, f.BloodType, f.IsMartyrOrVeteranRelative,
+                f.StudentId, f.BirthProvinceCode, f.FamilyCountryCode, f.FamilyProvinceCode, f.FamilyCity, f.BloodType, f.IsMartyrOrVeteranRelative,
                 f.HasReportedDisability, f.DisabilityPercentage, f.HasUnreportedHealthIssue
             })
             .ToDictionaryAsync(f => f.StudentId, cancellationToken);
@@ -439,7 +439,8 @@ public class StudentQueryService(
                 r.StudentNumber, $"{r.FirstName} {r.LastName}", r.ClassYear, r.Status, r.CanGraduate, r.Gpa, r.TotalEcts,
                 r.AdvisorName, attentionIds.Contains(r.Id), r.LastMeetingDate,
                 progress[r.Id].Status, progress[r.Id].Percent,
-                Provinces.NameOf(form?.BirthProvinceCode), Provinces.NameOf(form?.FamilyProvinceCode), form?.BloodType,
+                Provinces.NameOf(form?.BirthProvinceCode), form is null ? null : Countries.DescribeLocation(form.FamilyCountryCode, form.FamilyProvinceCode, form.FamilyCity),
+                form?.BloodType,
                 form?.IsMartyrOrVeteranRelative, form?.HasReportedDisability,
                 form is { HasReportedDisability: true } ? form.DisabilityPercentage : null,
                 form?.HasUnreportedHealthIssue,

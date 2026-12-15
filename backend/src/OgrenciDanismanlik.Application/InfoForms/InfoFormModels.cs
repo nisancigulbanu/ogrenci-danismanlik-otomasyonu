@@ -80,7 +80,11 @@ public sealed record InfoFormFields(
     bool? HasUnreportedHealthIssue,
     string? UnreportedHealthIssueDescription,
     bool? IsNationalAthlete,
-    bool? IsDisasterVictim);
+    bool? IsDisasterVictim,
+    // ---- Salı revizyonu (madde 1): ailenin yaşadığı ülke ve (yurt dışıysa) şehir ----
+    // Sonda ve varsayılanlı: bu alanları göndermeyen istemciler (mobil) için ülke Türkiye sayılır.
+    string? FamilyCountryCode = null,
+    string? FamilyCity = null);
 
 /// <summary>Formu gönderme isteği: alanlar + "bilgilerin doğru olduğunu beyan ederim" onayı (zorunlu).</summary>
 public sealed record InfoFormRequest(InfoFormFields Fields, bool DeclarationAccepted);
@@ -99,6 +103,7 @@ public sealed record InfoFormResponse(
     int StudentId,
     InfoFormFields? Fields,
     string? BirthProvinceName,
+    /// <summary>Ailenin yaşadığı yerin adı: Türkiye'de il ("Konya"), yurt dışında "Berlin, Almanya".</summary>
     string? FamilyProvinceName,
     DateTime? SubmittedAt,
     DateTime? UpdatedAt,

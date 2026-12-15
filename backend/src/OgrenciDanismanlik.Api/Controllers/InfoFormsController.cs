@@ -85,4 +85,8 @@ public class InfoFormsController(IInfoFormService forms, IInfoFormPdfWriter pdf)
     /// <summary>81 il (plaka kodu ve ad); formdaki il seçimleri ve filtreler için.</summary>
     [HttpGet("api/reference/provinces")]
     public ActionResult<IReadOnlyList<ProvinceItem>> Provinces() => Ok(Application.InfoForms.Provinces.All);
+
+    /// <summary>Ülkeler ve seçilebilir şehirleri (Türkiye başta; Türkiye için iller ayrı uçtan gelir); "ailenin yaşadığı yer" için.</summary>
+    [HttpGet("api/reference/countries")]
+    public ActionResult<IReadOnlyList<CountryItem>> Countries() => Ok(Application.InfoForms.Countries.All);
 }

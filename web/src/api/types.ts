@@ -44,6 +44,7 @@ export type ScholarshipScoringSettingsResponse = Schemas['ScholarshipScoringSett
 export type ScholarshipRequest = Schemas['ScholarshipRequest']
 export type ScholarshipType = Schemas['ScholarshipType']
 export type ProvinceItem = Schemas['ProvinceItem']
+export type CountryItem = Schemas['CountryItem']
 export type BloodType = NonNullable<Schemas['BloodType']>
 export type StudentHousing = NonNullable<Schemas['StudentHousing']>
 export type ParentsRelationship = NonNullable<Schemas['ParentsRelationship']>
