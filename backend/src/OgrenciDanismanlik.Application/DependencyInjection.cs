@@ -1,4 +1,4 @@
-using Microsoft.Extensions.DependencyInjection;
+﻿using Microsoft.Extensions.DependencyInjection;
 using OgrenciDanismanlik.Application.AdvisorAssignments;
 using OgrenciDanismanlik.Application.Alerts;
 using OgrenciDanismanlik.Application.Appointments;
@@ -56,6 +56,7 @@ public static class DependencyInjection
         services.AddScoped<IStudentEmailService, StudentEmailService>();
         services.AddScoped<IEmailDispatcher, EmailDispatcher>();
         services.AddScoped<IArchiveService, ArchiveService>();
+        services.AddScoped<IStudentArchiveService, StudentArchiveService>();
         return services;
     }
 }

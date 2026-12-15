@@ -1,6 +1,7 @@
-using Microsoft.AspNetCore.Authorization;
+﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using OgrenciDanismanlik.Application.Archive;
+using OgrenciDanismanlik.Application.Common;
 using OgrenciDanismanlik.Domain;
 using OgrenciDanismanlik.Domain.Enums;
 
@@ -10,8 +11,40 @@ namespace OgrenciDanismanlik.Api.Controllers;
 /// İsteğe bağlı yıl/dönem sonu arşivleme (ZIP dışa aktarım ve kapanmış belge kategorilerinin arşive kaldırılması).
 /// Hiçbir veriyi otomatik silmez; yalnızca yetkili danışman veya bölüm başkanı istediğinde çalışır.
 /// </summary>
-public class ArchiveController(IArchiveService archive) : ApiControllerBase
+public class ArchiveController(IArchiveService archive, IStudentArchiveService studentArchive) : ApiControllerBase
 {
+    /// <summary>
+    /// Arşivdeki öğrenciler (mezun, kaydı silinmiş, yatay geçiş, OBİS'ten kalkmış): danışman kendi eski öğrencilerini,
+    /// bölüm başkanı bölümün tümünü salt okunur görür (Salı revizyonu, madde 2).
+    /// </summary>
+    [HttpGet("api/archive/students")]
+    [Authorize(Roles = $"{Roles.Advisor},{Roles.DepartmentAdmin}")]
+    public async Task<ActionResult<PagedResult<ArchivedStudentItem>>> Students([FromQuery] ArchivedStudentQuery query,
+        CancellationToken cancellationToken) =>
+        FromResult(await studentArchive.ListAsync(query, cancellationToken));
+
+    /// <summary>Arşivdeki öğrencinin salt okunur kaydı: OBİS bilgileri, danışmanlık dönemleri, görüşme notları, belgeler.</summary>
+    [HttpGet("api/archive/students/{id:int}")]
+    [Authorize(Roles = $"{Roles.Advisor},{Roles.DepartmentAdmin}")]
+    public async Task<ActionResult<ArchivedStudentDetail>> Student(int id, CancellationToken cancellationToken) =>
+        FromResult(await studentArchive.GetAsync(id, cancellationToken));
+
+    /// <summary>Arşivdeki öğrencinin belgesini indirir.</summary>
+    [HttpGet("api/archive/students/{id:int}/documents/{documentId:int}/file")]
+    [Authorize(Roles = $"{Roles.Advisor},{Roles.DepartmentAdmin}")]
+    [ProducesResponseType<FileStreamResult>(StatusCodes.Status200OK, "application/octet-stream")]
+    public async Task<ActionResult> DownloadDocument(int id, int documentId, CancellationToken cancellationToken)
+    {
+        var result = await studentArchive.DownloadDocumentAsync(id, documentId, cancellationToken);
+        if (!result.Succeeded)
+        {
+            return FromResult(result).Result!;
+        }
+        Response.Headers.CacheControl = "private, no-store";
+        Response.Headers.XContentTypeOptions = "nosniff";
+        return File(result.Value!.Content, result.Value.ContentType, result.Value.FileName);
+    }
+
     /// <summary>Seçilebilir dönemler, aktif kayıt sayıları ve eski öğrencilere ait kendi not sayısı özeti.</summary>
     [HttpGet("api/archive/summary")]
     [Authorize(Roles = $"{Roles.Advisor},{Roles.DepartmentAdmin}")]

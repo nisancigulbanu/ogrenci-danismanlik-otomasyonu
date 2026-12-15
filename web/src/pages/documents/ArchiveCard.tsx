@@ -40,7 +40,7 @@ export function ArchiveCard({ mode }: { mode: 'advisor' | 'department' }) {
       const suffix = academicYear && season ? `${academicYear}-${season.toLowerCase()}` : 'tum-donemler'
       saveBlob(blob, `danismanlik-arsiv-${suffix}.zip`)
     },
-    onSuccess: () => setNotice('Arşiv ZIP dosyası olarak indirildi.'),
+    onSuccess: () => setNotice('Resmi yedek ZIP dosyası olarak indirildi.'),
   })
 
   const archiveCategoriesMutation = useMutation({
@@ -55,7 +55,7 @@ export function ArchiveCard({ mode }: { mode: 'advisor' | 'department' }) {
   })
 
   return (
-    <Card title="Dönem sonu arşivi (ZIP)">
+    <Card title="Resmi yedek (ZIP)">
       {summary.isError ? (
         <Alert>{errorText(summary.error, 'Arşiv özeti yüklenemedi.')}</Alert>
       ) : summary.isPending ? (
@@ -63,8 +63,8 @@ export function ArchiveCard({ mode }: { mode: 'advisor' | 'department' }) {
       ) : (
         <div className={styles.archiveBody}>
           <p className={styles.archiveMeta}>
-            İsteğe bağlı olarak öğrenci kayıtlarını, görüşme notlarını ve belgeleri tek bir ZIP dosyasında dışa aktarabilirsiniz.
-            Hiçbir öğrenci kaydı otomatik olarak sıfırlanmaz.
+            Kayıtları sistem içinde yukarıdaki listeden görebilirsiniz. Resmi saklama için öğrenci kayıtlarını, görüşme
+            notlarını ve belgeleri tek bir ZIP dosyası olarak indirebilirsiniz. Hiçbir kayıt otomatik olarak silinmez.
           </p>
           <p className={styles.archiveMeta}>
             Kapsam: {summary.data.activeStudentCount} öğrenci · {summary.data.meetingNoteCount} görüşme notu ·{' '}
@@ -105,7 +105,7 @@ export function ArchiveCard({ mode }: { mode: 'advisor' | 'department' }) {
               }}
               loading={exportMutation.isPending}
             >
-              <Download size={16} aria-hidden="true" /> Arşivi ZIP olarak indir
+              <Download size={16} aria-hidden="true" /> Resmi yedek indir
             </Button>
             {mode === 'advisor' && summary.data.closedUnarchivedCategoryCount > 0 ? (
               <Button

@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using OgrenciDanismanlik.Application.Auditing;
 using OgrenciDanismanlik.Application.Common;
 using OgrenciDanismanlik.Domain;
@@ -21,6 +21,15 @@ public interface IStudentAccessPolicy
 
     /// <summary>Öğrenci detayına (akademik bilgiler, danışmanlık kayıtları) erişim kontrolü. Ret durumu audit log'a yazılır.</summary>
     Task<StudentAccessResult> CheckDetailAccessAsync(int studentId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Arşivdeki (mezun, kaydı silinmiş, yatay geçiş yapmış ya da OBİS'ten kalkmış) öğrenciler, salt okunur görünüm için:
+    /// danışman yalnızca geçmişte danışmanı olduğu öğrencileri, bölüm başkanı kendi bölümünün tümünü görür.
+    /// </summary>
+    IQueryable<Student> ArchivedStudents();
+
+    /// <summary>Arşivdeki öğrencinin salt okunur kaydına erişim kontrolü. Ret durumu audit log'a yazılır.</summary>
+    Task<StudentAccessResult> CheckArchiveAccessAsync(int studentId, CancellationToken cancellationToken = default);
 }
 
 /// <summary>
@@ -85,5 +94,34 @@ public class StudentAccessPolicy(IApplicationDbContext db, ICurrentUser currentU
             return StudentAccessResult.Forbidden;
         }
         return StudentAccessResult.Allowed;
+    }
+
+    public IQueryable<Student> ArchivedStudents()
+    {
+        var archived = db.Students.Where(StudentArchiveRules.IsArchived);
+        if (currentUser.IsInRole(Roles.Advisor) && currentUser.AdvisorId is { } advisorId)
+        {
+            return archived.Where(s => s.AdvisorAssignments.Any(a => a.AdvisorId == advisorId));
+        }
+        if (currentUser.IsInRole(Roles.DepartmentAdmin) && currentUser.DepartmentId is { } departmentId)
+        {
+            return archived.Where(s => s.DepartmentId == departmentId);
+        }
+        return db.Students.Where(_ => false);
+    }
+
+    public async Task<StudentAccessResult> CheckArchiveAccessAsync(int studentId, CancellationToken cancellationToken = default)
+    {
+        if (!await db.Students.AnyAsync(s => s.Id == studentId, cancellationToken))
+        {
+            return StudentAccessResult.NotFound;
+        }
+        if (await ArchivedStudents().AnyAsync(s => s.Id == studentId, cancellationToken))
+        {
+            return StudentAccessResult.Allowed;
+        }
+        await audit.LogAsync(AuditActions.StudentAccessDenied, currentUser.UserId,
+            entityType: nameof(Student), entityId: studentId.ToString(), cancellationToken: cancellationToken);
+        return StudentAccessResult.Forbidden;
     }
 }

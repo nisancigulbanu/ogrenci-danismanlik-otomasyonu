@@ -820,6 +820,125 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/archive/students": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    Search?: string;
+                    Status?: components["schemas"]["StudentStatus"];
+                    Page?: number;
+                    PageSize?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["PagedResultOfArchivedStudentItem"];
+                        "application/json": components["schemas"]["PagedResultOfArchivedStudentItem"];
+                        "text/json": components["schemas"]["PagedResultOfArchivedStudentItem"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/archive/students/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ArchivedStudentDetail"];
+                        "application/json": components["schemas"]["ArchivedStudentDetail"];
+                        "text/json": components["schemas"]["ArchivedStudentDetail"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/archive/students/{id}/documents/{documentId}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                    documentId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/octet-stream": components["schemas"]["FileStreamResult"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/archive/summary": {
         parameters: {
             query?: never;
@@ -4301,6 +4420,66 @@ export interface components {
             /** Format: int32 */
             archivedCount: number;
         };
+        ArchivedAssignmentItem: {
+            advisorName: string;
+            /** Format: date */
+            startDate: string;
+            /** Format: date */
+            endDate: null | string;
+        };
+        ArchivedDocumentItem: {
+            /** Format: int32 */
+            id: number;
+            type: components["schemas"]["DocumentType"];
+            categoryName: null | string;
+            originalFileName: string;
+            /** Format: int64 */
+            sizeBytes: number;
+            status: components["schemas"]["DocumentStatus"];
+            /** Format: date-time */
+            uploadedAt: string;
+        };
+        ArchivedMeetingNoteItem: {
+            /** Format: int32 */
+            id: number;
+            /** Format: date */
+            meetingDate: string;
+            meetingType: components["schemas"]["MeetingType"];
+            topic: components["schemas"]["MeetingTopic"];
+            topicTitle: null | string;
+            summary: string;
+            decision: null | string;
+            nextStep: null | string;
+            author: string;
+        };
+        ArchivedStudentDetail: {
+            student: components["schemas"]["ArchivedStudentItem"];
+            departmentName: string;
+            email: string;
+            /** Format: date */
+            enrolledOn: string;
+            /** Format: int32 */
+            totalEcts: number;
+            ownNotesOnly: boolean;
+            assignments: components["schemas"]["ArchivedAssignmentItem"][];
+            meetingNotes: components["schemas"]["ArchivedMeetingNoteItem"][];
+            documents: components["schemas"]["ArchivedDocumentItem"][];
+        };
+        ArchivedStudentItem: {
+            /** Format: int32 */
+            id: number;
+            studentNumber: string;
+            fullName: string;
+            status: components["schemas"]["StudentStatus"];
+            removedFromObis: boolean;
+            /** Format: int32 */
+            classYear: number;
+            /** Format: double */
+            gpa: null | number;
+            lastAdvisorName: null | string;
+            /** Format: date */
+            leftOn: null | string;
+        };
         ArchiveSummary: {
             terms: components["schemas"]["ArchiveTermOption"][];
             /** Format: int32 */
@@ -5207,6 +5386,15 @@ export interface components {
         };
         PagedResultOfAppointmentItem: {
             items: components["schemas"]["AppointmentItem"][];
+            /** Format: int32 */
+            totalCount: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+        };
+        PagedResultOfArchivedStudentItem: {
+            items: components["schemas"]["ArchivedStudentItem"][];
             /** Format: int32 */
             totalCount: number;
             /** Format: int32 */

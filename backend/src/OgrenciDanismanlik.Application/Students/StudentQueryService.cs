@@ -1,4 +1,4 @@
-using OgrenciDanismanlik.Application.Auth;
+﻿using OgrenciDanismanlik.Application.Auth;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using OgrenciDanismanlik.Application.Alerts;
@@ -209,9 +209,11 @@ public class StudentQueryService(
 
         var students = accessPolicy.VisibleStudents().AsNoTracking();
 
+        // Ana liste yalnızca bölümde kaydı süren öğrencileri gösterir; mezun / kaydı silinmiş öğrenciler Arşiv'dedir
+        // (Salı revizyonu, madde 2). IncludeInactive ile hepsi (ör. Excel'e tüm kayıtlar) alınabilir.
         if (!query.IncludeInactive)
         {
-            students = students.Where(s => s.IsActive);
+            students = students.Where(StudentArchiveRules.IsNotArchived);
         }
         if (!string.IsNullOrWhiteSpace(query.Search))
         {

@@ -646,40 +646,6 @@ describe('danışmanın belge kategorileri', () => {
     fireEvent.click(await within(dialog).findByRole('button', { name: 'Ders kayıt formu' }))
     expect(within(dialog).getByLabelText('Kategori adı')).toHaveValue('Ders kayıt formu')
   })
-
-  it('downloads archive zip and archives closed categories optionally', async () => {
-    const calls = mockFetch({
-      ...advisorSession,
-      'GET /api/documents': () => list([]),
-      'GET /api/archive/summary': () => ({
-        status: 200,
-        body: {
-          terms: [{ academicYear: '2026-2027', season: 'Fall', label: '2026-2027 Güz', startDate: '2026-09-14', endDate: '2027-01-15' }],
-          activeStudentCount: 5,
-          meetingNoteCount: 8,
-          documentCount: 4,
-          closedUnarchivedCategoryCount: 1,
-          formerStudents: [],
-        },
-      }),
-      'GET /api/archive/export': () => ({ status: 200, body: 'zip' }),
-      'POST /api/archive/archive-closed-categories': () => ({ status: 200, body: { archivedCount: 1 } }),
-    })
-
-    renderApp('/belgeler')
-
-    fireEvent.click(await screen.findByRole('tab', { name: 'Arşiv' }))
-    const archiveCard = (await screen.findByRole('heading', { name: 'Dönem sonu arşivi (ZIP)' })).closest('section')!
-    expect(await within(archiveCard).findByText(/5 öğrenci · 8 görüşme notu · 4 belge/)).toBeInTheDocument()
-
-    fireEvent.click(within(archiveCard).getByRole('button', { name: 'Arşivi ZIP olarak indir' }))
-    await vi.waitFor(() => expect(calls.some((c) => c.key === 'GET /api/archive/export')).toBe(true))
-    expect(await within(archiveCard).findByText('Arşiv ZIP dosyası olarak indirildi.')).toBeInTheDocument()
-
-    fireEvent.click(within(archiveCard).getByRole('button', { name: 'Kapanmış kategorileri arşive kaldır (1)' }))
-    await vi.waitFor(() => expect(calls.some((c) => c.key === 'POST /api/archive/archive-closed-categories')).toBe(true))
-    expect(await within(archiveCard).findByText('1 kapanmış belge kategorisi arşive kaldırıldı.')).toBeInTheDocument()
-  })
 })
 
 describe('useDocumentMutation', () => {

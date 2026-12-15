@@ -14,7 +14,6 @@ import tableStyles from '../../components/Table.module.css'
 import { documentLabel } from '../../lib/documents'
 import { formatLocalDate } from '../../lib/format'
 import { errorText } from '../appointments/useAppointmentMutation'
-import { ArchiveCard } from './ArchiveCard'
 import { DocumentCategoriesCard } from './DocumentCategories'
 import { CorrectionDialog, DocumentFileButtons, DocumentFileName, DocumentStatusCell, ReviewButtons } from './DocumentParts'
 import { ArchiveTermSelect, DocumentTabs, type DocumentTab } from './DocumentTabs'
@@ -103,7 +102,6 @@ export function AdvisorDocumentsPage() {
           </>
         ) : (
           <>
-            <ArchiveCard mode="advisor" />
             <ArchiveTermSelect value={archiveTerm} onChange={setArchiveTerm} />
             <DocumentsTable
               key={`archive-${archiveTerm}`}
