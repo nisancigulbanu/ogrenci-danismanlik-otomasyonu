@@ -16,6 +16,7 @@ import {
   newNoteValuesFrom,
   responseNoteLabel,
   weekRangeLabel,
+  mondayOf,
 } from '../../lib/appointments'
 import { todayIsoDate } from '../../lib/format'
 import { mockFetch, renderApp, session, user } from '../../test/utils'
@@ -815,5 +816,80 @@ describe('randevu metinleri', () => {
     expect(appointmentDateRange('last30', custom, '2026-12-03')).toEqual({ from: '2026-11-03', to: '2026-12-03' })
     // Tarih aralığında boş uç sınırsızdır
     expect(appointmentDateRange('custom', { from: '2026-11-01', to: '' }, '2026-12-03')).toEqual({ from: '2026-11-01', to: undefined })
+  })
+})
+
+describe('Haftalık takvim (Salı revizyonu, madde 5)', () => {
+  const monday = mondayOf(todayIsoDate())
+  const wednesday = addDaysIso(monday, 2)
+  const nextMonday = addDaysIso(monday, 7)
+  const calendarHandlers = (approvedOn = monday) => ({
+    ...advisorSession,
+    'GET /api/availability/me': () => ({
+      status: 200,
+      body: availability([{ dayOfWeek: 'Monday', startTime: '09:00:00', endTime: '12:00:00' }]),
+    }),
+    'GET /api/appointments': ({ query }: { query: URLSearchParams }) =>
+      query.get('from') === monday
+        ? page([
+            appointment({ id: 1, date: approvedOn, startTime: '10:00:00', endTime: '10:20:00' }),
+            appointment({
+              id: 2,
+              date: wednesday,
+              startTime: '14:00:00',
+              endTime: '14:20:00',
+              studentFirstName: 'Elif',
+              studentLastName: 'Demir',
+              status: 'Pending',
+              effectiveStatus: 'Pending',
+              canApprove: true,
+              canPropose: true,
+              canReject: true,
+            }),
+            appointment({ id: 3, date: wednesday, status: 'Cancelled', effectiveStatus: 'Cancelled', studentFirstName: 'Gizli' }),
+          ])
+        : page([]),
+  })
+
+  it('switches between list and weekly calendar and shows availability and coloured boxes with text', async () => {
+    const calls = mockFetch(calendarHandlers())
+    renderApp('/randevular')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Haftalık takvim' }))
+    expect(screen.getByRole('button', { name: 'Haftalık takvim' })).toHaveAttribute('aria-pressed', 'true')
+
+    const mondayColumn = await screen.findByRole('group', { name: new RegExp(`^Pazartesi`) })
+    expect(within(mondayColumn).getByTitle('Müsait: 09:00–12:00')).toBeInTheDocument()
+    expect(within(mondayColumn).getByRole('button', { name: /10:00 Mehmet Yılmaz, Onaylandı/ })).toBeInTheDocument()
+    const wednesdayColumn = screen.getByRole('group', { name: /^Çarşamba/ })
+    expect(within(wednesdayColumn).getByRole('button', { name: /14:00 Elif Demir, Onay bekliyor/ })).toBeInTheDocument()
+    // İptal edilen randevu takvimde yer kaplamaz
+    expect(screen.queryByText('Gizli Yılmaz')).not.toBeInTheDocument()
+
+    // Hafta değiştirme
+    fireEvent.click(screen.getByRole('button', { name: 'Sonraki hafta' }))
+    await vi.waitFor(() => expect(calls.some((c) => c.key === 'GET /api/appointments' && c.query.get('from') === nextMonday)).toBe(true))
+    expect(await screen.findByText('Bu hafta randevu yok.')).toBeInTheDocument()
+  })
+
+  it('opens approve and time change from a box', async () => {
+    const calls = mockFetch({
+      ...calendarHandlers(),
+      'POST /api/appointments/2/approve': () => ({ status: 200, body: appointment({ id: 2, status: 'Approved', effectiveStatus: 'Approved' }) }),
+    })
+    renderApp('/randevular?gorunum=takvim')
+
+    fireEvent.click(await screen.findByRole('button', { name: /14:00 Elif Demir/ }))
+    const dialog = screen.getByRole('dialog', { name: 'Elif Demir' })
+    expect(within(dialog).getByRole('button', { name: 'Başka saat öner' })).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Reddet' })).toBeInTheDocument()
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Onayla' }))
+    await vi.waitFor(() => expect(calls.some((c) => c.key === 'POST /api/appointments/2/approve')).toBe(true))
+    expect(screen.queryByRole('dialog', { name: 'Elif Demir' })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /14:00 Elif Demir/ }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Elif Demir' })).getByRole('button', { name: 'Başka saat öner' }))
+    expect(await screen.findByRole('dialog', { name: /saat öner/i })).toBeInTheDocument()
   })
 })
