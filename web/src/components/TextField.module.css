@@ -89,3 +89,30 @@
   justify-content: space-between;
   gap: 12px;
 }
+
+/* Sağda sabit ek (giriş ekranındaki e-posta uzantısı, Salı revizyonu madde 6) */
+.suffixGroup {
+  display: flex;
+  align-items: stretch;
+}
+
+.inputWithSuffix {
+  flex: 1;
+  min-width: 0;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.suffix {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 12px;
+  border: 1px solid var(--border-input);
+  border-left: 0;
+  border-top-right-radius: var(--radius-md);
+  border-bottom-right-radius: var(--radius-md);
+  background: var(--surface-muted);
+  color: var(--text-secondary);
+  font-size: var(--font-size-md);
+  white-space: nowrap;
+}
