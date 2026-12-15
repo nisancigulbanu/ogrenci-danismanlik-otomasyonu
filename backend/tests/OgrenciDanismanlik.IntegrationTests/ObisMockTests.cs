@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Hosting;
@@ -240,8 +240,11 @@ public class ObisMockTests(ObisMockFactory factory) : IClassFixture<ObisMockFact
         Assert.Single(snapshot.Terms);
         Assert.Empty(snapshot.TermResults);
         Assert.Contains(snapshot.AdvisorAssignments, a => a.StudentNumber == FakeObisDataSource.FixedStudentNumber && a.StaffCode == AdvisorKey);
-        var expectedAssignments = snapshot.Students.Count(s => AdvisorAssignmentRules.IsEnrolledStatus(s.Status));
-        Assert.Equal(expectedAssignments, snapshot.AdvisorAssignments.Count);
+        // Kaydı sürenlerin aktif danışmanı; mezun / ayrılmışların son danışmanı kapalı dönem (Arşiv, Salı revizyonu madde 2)
+        Assert.Equal(snapshot.Students.Count, snapshot.AdvisorAssignments.Count);
+        var enrolled = snapshot.Students.Where(s => AdvisorAssignmentRules.IsEnrolledStatus(s.Status)).Select(s => s.StudentNumber).ToHashSet();
+        Assert.All(snapshot.AdvisorAssignments, a => Assert.Equal(enrolled.Contains(a.StudentNumber), a.EndDate is null));
+        Assert.Contains(snapshot.AdvisorAssignments, a => a.EndDate is not null);
     }
 
     [Fact]

@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using OgrenciDanismanlik.Domain.Enums;
 using OgrenciDanismanlik.Infrastructure.Obis.Fake;
 
@@ -58,9 +58,18 @@ public class FakeObisDataSourceTests
         });
         Assert.All(snapshot.Students, s =>
         {
-            // Mezunların ve okuldan ayrılanların aktif danışmanı olmaz; diğerlerinin en fazla bir danışmanı vardır
-            var assignmentCount = snapshot.AdvisorAssignments.Count(a => a.StudentNumber == s.StudentNumber);
-            Assert.InRange(assignmentCount, 0, FakeObisDataSource.HasAdvisor(s.Status) ? 1 : 0);
+            // En fazla bir danışman satırı. Mezunların ve okuldan ayrılanların aktif danışmanı olmaz: son danışmanları
+            // kapalı dönem (EndDate dolu) olarak gelir (Arşiv, Salı revizyonu madde 2)
+            var rows = snapshot.AdvisorAssignments.Where(a => a.StudentNumber == s.StudentNumber).ToList();
+            Assert.InRange(rows.Count, 0, 1);
+            if (FakeObisDataSource.HasAdvisor(s.Status))
+            {
+                Assert.All(rows, a => Assert.Null(a.EndDate));
+            }
+            else
+            {
+                Assert.NotNull(Assert.Single(rows).EndDate);
+            }
             Assert.InRange(s.Gpa ?? 0m, 0m, 4m);
             Assert.InRange(s.TotalEcts, 0, 240);                                   // iç ders planı toplamı 240 AKTS
             Assert.InRange(s.CurrentTermEcts, 0, 90);                              // tekrar alınan derslerle 30'u aşabilir

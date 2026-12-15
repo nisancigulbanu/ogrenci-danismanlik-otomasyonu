@@ -1,4 +1,4 @@
-using System.Text;
+﻿using System.Text;
 using Microsoft.Extensions.Options;
 using OgrenciDanismanlik.Application.Common;
 using OgrenciDanismanlik.Application.Obis;
@@ -57,6 +57,7 @@ public sealed class FakeObisDataSource(IAppClock clock, IOptionsMonitor<ObisOpti
         var students = new List<ObisStudent>();
         var termResults = new List<ObisTermResult>();
         var assignments = new List<ObisAdvisorAssignment>();
+        var archivedCount = 0;
 
         foreach (var profile in BuildStudentProfiles(random, currentStartYear))
         {
@@ -64,8 +65,20 @@ public sealed class FakeObisDataSource(IAppClock clock, IOptionsMonitor<ObisOpti
             students.Add(history.Student);
             termResults.AddRange(history.TermResults);
 
-            // Mezunların ve okuldan ayrılanların aktif danışmanı olmaz (danışman listelerinde görünmezler)
-            if (!HasAdvisor(history.Student.Status) || IsUnassignedNewStudent(profile, currentStartYear))
+            // Mezunların ve okuldan ayrılanların aktif danışmanı olmaz; son danışmanları kapalı dönem olarak gelir
+            // (Arşiv, Salı revizyonu madde 2). İlk ikisi demo danışmanın (advisors[0]) eski öğrencisidir.
+            if (!HasAdvisor(history.Student.Status))
+            {
+                var lastAdvisor = archivedCount++ < DemoAdvisorArchivedStudents
+                    ? advisors[0]
+                    : advisors[(profile.Sequence + profile.EntryYear) % advisors.Count];
+                var leftOn = history.Student.Status == StudentStatus.Graduated
+                    ? new DateOnly(currentStartYear, 7, 1)
+                    : Min(today, new DateOnly(currentStartYear, 9, 30));
+                assignments.Add(new ObisAdvisorAssignment(profile.Number, lastAdvisor.StaffCode, history.Student.EnrolledOn, leftOn));
+                continue;
+            }
+            if (IsUnassignedNewStudent(profile, currentStartYear))
             {
                 continue;
             }
@@ -80,7 +93,12 @@ public sealed class FakeObisDataSource(IAppClock clock, IOptionsMonitor<ObisOpti
             advisors, students, terms.Select(t => t.Term).ToList(), termResults, assignments);
     }
 
-    /// <summary>Mezun, kaydı silinmiş ve yatay geçişle ayrılmış öğrencinin danışmanı olmaz.</summary>
+    /// <summary>Arşiv ekranında demo danışmanın (Ayşe Kaya) kaç eski öğrencisi olsun.</summary>
+    private const int DemoAdvisorArchivedStudents = 2;
+
+    private static DateOnly Min(DateOnly a, DateOnly b) => a < b ? a : b;
+
+    /// <summary>Mezun, kaydı silinmiş ve yatay geçişle ayrılmış öğrencinin aktif danışmanı olmaz (son danışmanı kapalı dönemdir).</summary>
     public static bool HasAdvisor(StudentStatus status) =>
         status is not (StudentStatus.Graduated or StudentStatus.Withdrawn or StudentStatus.TransferredOut);
 

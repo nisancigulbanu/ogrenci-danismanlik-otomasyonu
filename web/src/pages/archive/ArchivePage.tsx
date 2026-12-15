@@ -136,7 +136,7 @@ export function ArchivePage({ mode }: { mode: ArchiveMode }) {
                       <th scope="col" className={tableStyles.divider}>
                         {mode === 'advisor' ? 'Danışmanlık' : 'Son danışman'}
                       </th>
-                      <th scope="col">Ayrılış</th>
+                      <th scope="col">Danışmanlık bitişi</th>
                       <th scope="col">
                         <span className="visually-hidden">İşlem</span>
                       </th>

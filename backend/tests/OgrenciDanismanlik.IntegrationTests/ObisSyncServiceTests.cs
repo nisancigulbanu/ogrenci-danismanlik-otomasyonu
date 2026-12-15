@@ -137,6 +137,28 @@ public class ObisSyncServiceTests(TestDatabaseFixture fixture) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Graduate_first_seen_with_last_advisor_gets_a_closed_period_for_the_archive()
+    {
+        var snapshot = BaseSnapshot();
+        snapshot = snapshot with
+        {
+            // Öğrenci ilk kez mezun olarak geliyor; son danışmanı kapalı dönem olarak bildiriliyor (Arşiv, madde 2)
+            Students = snapshot.Students.Select(s => s.StudentNumber == "S2" ? s with { Status = StudentStatus.Graduated } : s).ToList(),
+            AdvisorAssignments = snapshot.AdvisorAssignments
+                .Select(a => a.StudentNumber == "S2" ? a with { EndDate = new DateOnly(2026, 7, 1) } : a).ToList()
+        };
+
+        Assert.True((await RunSyncAsync(snapshot)).Succeeded);
+        Assert.True((await RunSyncAsync(snapshot)).Succeeded);                 // ikinci çalıştırma kopya eklemez
+
+        await using var check = fixture.CreateContext();
+        var period = await check.AdvisorAssignments.Include(a => a.Student).SingleAsync(a => a.Student.StudentNumber == "S2");
+        Assert.Equal(new DateOnly(2026, 7, 1), period.EndDate);
+        Assert.Null(period.Student.ObisAdvisorId);                            // aktif OBİS danışmanı yok
+        Assert.Equal(1, await check.AdvisorAssignments.CountAsync(a => a.Student.StudentNumber == "S1" && a.EndDate == null));
+    }
+
+    [Fact]
     public async Task Exchange_and_suspended_students_keep_their_advisor()
     {
         await RunSyncAsync(BaseSnapshot());
