@@ -20,6 +20,11 @@ export const meetingNotesApi = {
     const query = appendDates(toQueryParams(filters), dates).toString()
     return apiDownload(`/api/students/meeting-notes/export${query ? `?${query}` : ''}`)
   },
+  /** Tek görüşmenin tutanağı, okul logolu PDF (Salı revizyonu, madde 4). */
+  minutes: (noteId: number) => apiDownload(`/api/meeting-notes/${noteId}/minutes`),
+  /** Öğrencinin tüm görüşme tutanakları: tek PDF ya da her biri ayrı PDF olan ZIP. */
+  allMinutes: (studentId: number, format: 'pdf' | 'zip') =>
+    apiDownload(`/api/students/${studentId}/meeting-notes/minutes${format === 'zip' ? '?format=zip' : ''}`),
   /** Tek öğrencinin görüşmeleri, Excel (8.4). */
   exportForStudent: (studentId: number, dates: MeetingExportDates) => {
     const query = appendDates(new URLSearchParams(), dates).toString()

@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Authorization;
+﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using OgrenciDanismanlik.Application.Common;
 using OgrenciDanismanlik.Application.MeetingNotes;
@@ -13,8 +13,34 @@ namespace OgrenciDanismanlik.Api.Controllers;
 /// Not: sınıf ve metot üzerindeki [Authorize] nitelikleri VE ile birleştiği için roller her metotta ayrı yazılır.
 /// </summary>
 public class MeetingNotesController(
-    IMeetingNoteService notes, IMeetingNoteExportService exporter, IMeetingNoteExcelWriter excel, IAppClock clock) : ApiControllerBase
+    IMeetingNoteService notes, IMeetingNoteExportService exporter, IMeetingNoteExcelWriter excel, IAppClock clock,
+    IMeetingMinutesService minutes) : ApiControllerBase
 {
+    /// <summary>Tek görüşmenin tutanağı (PDF, okul logolu) — Salı revizyonu, madde 4.</summary>
+    [HttpGet("api/meeting-notes/{id:int}/minutes")]
+    [Authorize(Roles = $"{Roles.Advisor},{Roles.DepartmentAdmin}")]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, "application/pdf")]
+    public async Task<ActionResult> Minutes(int id, CancellationToken cancellationToken) =>
+        ToMinutesFile(await minutes.ForNoteAsync(id, cancellationToken));
+
+    /// <summary>Öğrencinin tüm görüşme tutanakları: tek PDF (her görüşme ayrı sayfada) ya da format=zip ile ayrı PDF'ler.</summary>
+    [HttpGet("api/students/{studentId:int}/meeting-notes/minutes")]
+    [Authorize(Roles = $"{Roles.Advisor},{Roles.DepartmentAdmin}")]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, "application/pdf")]
+    public async Task<ActionResult> AllMinutes(int studentId, [FromQuery] string? format, CancellationToken cancellationToken) =>
+        ToMinutesFile(await minutes.ForStudentAsync(studentId, string.Equals(format, "zip", StringComparison.OrdinalIgnoreCase), cancellationToken));
+
+    private ActionResult ToMinutesFile(ServiceResult<MeetingMinutesFile> result)
+    {
+        if (!result.Succeeded)
+        {
+            return FromResult(result).Result!;
+        }
+        // Kişisel veri: tarayıcı/ara sunucu önbelleğinde kalmasın
+        Response.Headers.CacheControl = "private, no-store";
+        return File(result.Value!.Content, result.Value.ContentType, result.Value.FileName);
+    }
+
     private const string XlsxContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
     /// <summary>
