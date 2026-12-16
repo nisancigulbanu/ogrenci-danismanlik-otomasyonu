@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { ApiError } from '../../api/client'
 import { infoFormsApi } from '../../api/infoForms'
-import type { InfoFormResponse, ProvinceItem } from '../../api/types'
+import type { CountryItem, InfoFormResponse, ProvinceItem } from '../../api/types'
 import { Alert } from '../../components/Alert'
 import { KvkkNote } from '../../components/KvkkNote'
 import { Button } from '../../components/Button'
@@ -29,6 +29,7 @@ import {
   summaryStep,
   toDraft,
   toRequest,
+  turkeyCode,
   validateFormat,
   validateSubmit,
   type InfoFormDraft,
@@ -55,19 +56,20 @@ type Message = 'draft' | 'submitted' | null
 export function StudentInfoFormPage() {
   const query = useQuery({ queryKey: ['info-form', 'mine'], queryFn: infoFormsApi.getMine })
   const provinces = useQuery({ queryKey: ['provinces'], queryFn: infoFormsApi.provinces, staleTime: Infinity })
+  const countries = useQuery({ queryKey: ['countries'], queryFn: infoFormsApi.countries, staleTime: Infinity })
   // Kayıttan sonra düzenleyici yeni değerlerle yeniden kurulur; adım ve mesaj kaybolmasın diye burada tutulur
   const [step, setStep] = useState(1)
   const [message, setMessage] = useState<Message>(null)
 
-  if (query.isError || provinces.isError) {
+  if (query.isError || provinces.isError || countries.isError) {
     return (
       <>
         <PageHeader title="Bilgi formum" />
-        <Alert>{errorText(query.error ?? provinces.error, 'Bilgi formu yüklenemedi.')}</Alert>
+        <Alert>{errorText(query.error ?? provinces.error ?? countries.error, 'Bilgi formu yüklenemedi.')}</Alert>
       </>
     )
   }
-  if (query.isPending || provinces.isPending) {
+  if (query.isPending || provinces.isPending || countries.isPending) {
     return <Spinner label="Bilgi formu yükleniyor" />
   }
   return (
@@ -75,6 +77,7 @@ export function StudentInfoFormPage() {
       key={query.data.updatedAt ?? query.data.submittedAt ?? 'new'}
       saved={query.data}
       provinces={provinces.data}
+      countries={countries.data}
       step={step}
       setStep={setStep}
       message={message}
@@ -86,6 +89,7 @@ export function StudentInfoFormPage() {
 function InfoFormEditor({
   saved,
   provinces,
+  countries,
   step,
   setStep,
   message,
@@ -93,6 +97,7 @@ function InfoFormEditor({
 }: {
   saved: InfoFormResponse
   provinces: ProvinceItem[]
+  countries: CountryItem[]
   step: number
   setStep: (step: number) => void
   message: Message
@@ -167,6 +172,13 @@ function InfoFormEditor({
   }
 
   const provinceOptions = [{ value: '', label: 'Seçiniz' }, ...provinces.map((p) => ({ value: String(p.code), label: p.name }))]
+  const countryOptions = [{ value: '', label: 'Seçiniz' }, ...countries.map((c) => ({ value: c.code, label: c.name }))]
+  const familyInTurkey = draft.familyCountryCode === turkeyCode
+  const familyCountry = countries.find((c) => c.code === draft.familyCountryCode)
+  const cityOptions = [{ value: '', label: 'Seçiniz' }, ...(familyCountry?.cities ?? []).map((city) => ({ value: city, label: city }))]
+  // Ülke değişince önceki ülkenin il/şehir seçimi temizlenir (serbest yazım yok; yalnızca listeden seçilir)
+  const setFamilyCountry = (code: string) =>
+    change((current) => ({ ...current, familyCountryCode: code, familyProvinceCode: '', familyCity: '' }))
   const errorKeys = Object.keys(errors)
   const missingByStep = (n: number) => saved.completion.missing.filter((m) => m.step === n)
   const errorSteps = [...new Set(errorKeys.map(stepOfKey))].sort((a, b) => a - b)
@@ -222,7 +234,18 @@ function InfoFormEditor({
         <div className={styles.stack}>
           {area('familyAddress', 'Ailenizin halen oturmakta olduğu ev adresi', 500)}
           <div className={styles.grid}>
-            {select('familyProvinceCode', 'Ailenizin yaşadığı il *', provinceOptions)}
+            <Select
+              label="Ailenizin yaşadığı ülke *"
+              options={countryOptions}
+              value={draft.familyCountryCode}
+              onChange={(e) => setFamilyCountry(e.target.value)}
+              error={errors.familyCountryCode}
+            />
+            {familyInTurkey
+              ? select('familyProvinceCode', 'Ailenizin yaşadığı il *', provinceOptions)
+              : draft.familyCountryCode
+                ? select('familyCity', 'Ailenizin yaşadığı şehir *', cityOptions)
+                : null}
             {text('familyPhone', 'Ailenizin telefon numarası *', { type: 'tel' })}
             {text('highSchool', 'Önceki mezun olduğunuz okul')}
           </div>

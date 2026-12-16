@@ -614,6 +614,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/appointments/acknowledgements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["AppointmentAcknowledgementItem"][];
+                        "application/json": components["schemas"]["AppointmentAcknowledgementItem"][];
+                        "text/json": components["schemas"]["AppointmentAcknowledgementItem"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/appointments/{id}/acknowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/appointments/{id}/accept": {
         parameters: {
             query?: never;
@@ -3013,6 +3085,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reference/countries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["CountryItem"][];
+                        "application/json": components["schemas"]["CountryItem"][];
+                        "text/json": components["schemas"]["CountryItem"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/kvkk/notice": {
         parameters: {
             query?: never;
@@ -3235,6 +3344,82 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/meeting-notes/{id}/minutes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/pdf": components["schemas"]["FileContentResult"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/students/{studentId}/meeting-notes/minutes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    format?: string;
+                };
+                header?: never;
+                path: {
+                    studentId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/pdf": components["schemas"]["FileContentResult"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4345,6 +4530,29 @@ export interface components {
         };
         /** @enum {unknown} */
         AlertType: "LowGpa";
+        AppointmentAcknowledgementItem: {
+            /** Format: int32 */
+            id: number;
+            kind: components["schemas"]["AppointmentAcknowledgementKind"];
+            status: components["schemas"]["AppointmentStatus"];
+            advisorName: string;
+            meetingType: components["schemas"]["MeetingType"];
+            topic: components["schemas"]["MeetingTopic"];
+            topicTitle: null | string;
+            /** Format: date */
+            date: string;
+            /** Format: time */
+            startTime: string;
+            /** Format: time */
+            endTime: string;
+            /** Format: date */
+            previousDate: null | string;
+            /** Format: time */
+            previousStartTime: null | string;
+            responseNote: null | string;
+        };
+        /** @enum {unknown} */
+        AppointmentAcknowledgementKind: "Approved" | "Rescheduled";
         AppointmentAdvisorInfo: {
             title: string;
             firstName: string;
@@ -4627,6 +4835,11 @@ export interface components {
         ConsentKind: "NoticeRead" | "AdvisorAccess" | "SpecialCategoryData" | "Scholarship" | "StaffConfidentiality";
         /** @enum {unknown} */
         ConsentStatus: "Given" | "Pending" | "Withdrawn";
+        CountryItem: {
+            code: string;
+            name: string;
+            cities: string[];
+        };
         CreateAppointmentRequest: {
             /** Format: date */
             date: string;
@@ -5146,6 +5359,8 @@ export interface components {
             unreportedHealthIssueDescription: null | string;
             isNationalAthlete: null | boolean;
             isDisasterVictim: null | boolean;
+            familyCountryCode?: null | string;
+            familyCity?: null | string;
         };
         InfoFormRequest: {
             fields: components["schemas"]["InfoFormFields"];

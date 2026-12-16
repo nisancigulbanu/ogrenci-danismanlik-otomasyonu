@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text.RegularExpressions;
 using OgrenciDanismanlik.Domain.Entities;
 using OgrenciDanismanlik.Domain.Enums;
@@ -110,7 +110,18 @@ public static partial class InfoFormRules
         MaxLength(f.Nationality, NationalityMaxLength, "nationality", "Uyruk");
         Enum(f.Housing, "housing", "Kaldığınız yer");
         MaxLength(f.HousingOtherDescription, ShortTextMaxLength, "housingOtherDescription", "Kaldığınız yer");
-        Province(f.FamilyProvinceCode, "familyProvinceCode", "Ailenin yaşadığı il");
+        if (f.FamilyCountryCode is { } countryCode && !Countries.IsValid(countryCode))
+        {
+            errors["familyCountryCode"] = "Ailenin yaşadığı ülke listeden seçilmelidir.";
+        }
+        else if (IsTurkey(f.FamilyCountryCode))
+        {
+            Province(f.FamilyProvinceCode, "familyProvinceCode", "Ailenin yaşadığı il");
+        }
+        else if (!string.IsNullOrWhiteSpace(f.FamilyCity) && !Countries.IsValidCity(f.FamilyCountryCode!, f.FamilyCity.Trim()))
+        {
+            errors["familyCity"] = "Ailenin yaşadığı şehir listeden seçilmelidir.";
+        }
         MaxLength(f.FamilyAddress, AddressMaxLength, "familyAddress", "Aile adresi");
         Phone(f.FamilyPhone, "familyPhone", "Ailenin telefonu");
         MaxLength(f.HighSchool, ShortTextMaxLength, "highSchool", "Önceki mezun olduğu okul");
@@ -249,7 +260,16 @@ public static partial class InfoFormRules
         form.Nationality = Clean(f.Nationality);
         form.Housing = f.Housing;
         form.HousingOtherDescription = form.Housing == StudentHousing.Other ? Clean(f.HousingOtherDescription) : null;
-        form.FamilyProvinceCode = f.FamilyProvinceCode;
+        // Türkiye: il kodu; başka ülke: şehir. Diğeri temizlenir (ülke değiştirilince eski değer kalmasın).
+        // Ülke alanını bilmeyen istemci (mobil) ne ülke ne il gönderirse kayıtlı yurt dışı bilgisi korunur.
+        var keepAbroad = f.FamilyCountryCode is null && f.FamilyProvinceCode is null && !IsTurkey(form.FamilyCountryCode);
+        if (!keepAbroad)
+        {
+            var isTurkey = IsTurkey(f.FamilyCountryCode);
+            form.FamilyCountryCode = f.FamilyCountryCode ?? (f.FamilyProvinceCode is not null ? Countries.TurkeyCode : null);
+            form.FamilyProvinceCode = isTurkey ? f.FamilyProvinceCode : null;
+            form.FamilyCity = isTurkey ? null : Clean(f.FamilyCity);
+        }
         form.FamilyAddress = Clean(f.FamilyAddress);
         form.FamilyPhone = Clean(f.FamilyPhone);
         form.HighSchool = Clean(f.HighSchool);
@@ -337,7 +357,12 @@ public static partial class InfoFormRules
         form.SiblingCount,
         form.ReceivesScholarship, form.Employment, form.StudentMonthlyIncome, form.HouseholdSize, form.RealEstateCount,
         form.VehicleCount, form.HasUnreportedHealthIssue, form.UnreportedHealthIssueDescription, form.IsNationalAthlete,
-        form.IsDisasterVictim);
+        form.IsDisasterVictim,
+        form.FamilyCountryCode,
+        form.FamilyCity);
+
+    /// <summary>Ülke kodu boşsa (eski kayıt ya da ülke sormayan istemci) Türkiye sayılır.</summary>
+    public static bool IsTurkey(string? countryCode) => countryCode is null or Countries.TurkeyCode;
 
     /// <summary>
     /// T.C. kimlik numarası denetimi: 11 rakam, ilki 0 değil; 10. hane = ((1,3,5,7,9. hanelerin toplamı × 7)

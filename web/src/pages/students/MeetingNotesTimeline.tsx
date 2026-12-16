@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Download, Pencil, Plus, Trash2 } from 'lucide-react'
+import { Download, FileArchive, FileText, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { ApiError } from '../../api/client'
 import { meetingNotesApi } from '../../api/meetingNotes'
@@ -10,6 +10,7 @@ import { Button } from '../../components/Button'
 import { Card } from '../../components/Card'
 import { Dialog } from '../../components/Dialog'
 import { Spinner } from '../../components/Spinner'
+import { saveBlob } from '../../lib/documents'
 import { appointmentTopicLabel, formatDate, meetingTypeLabels } from '../../lib/format'
 import { MeetingNoteDialog, type MeetingNoteInitialValues } from './MeetingNoteDialog'
 import { MeetingNotesExportDialog } from './MeetingNotesExportDialog'
@@ -51,6 +52,18 @@ export function MeetingNotesCard({
 
   const firstPage = query.data?.pages[0]
   const notes = query.data?.pages.flatMap((p) => p.items) ?? []
+  const fileStem = studentNumber ?? String(studentId)
+
+  // Görüşme tutanakları (Salı revizyonu, madde 4): tek not ya da tümü (PDF / ZIP), okul logolu
+  const minutes = useMutation({
+    mutationFn: async (target: { noteId: number; date: string } | { all: 'pdf' | 'zip' }) => {
+      if ('noteId' in target) {
+        saveBlob(await meetingNotesApi.minutes(target.noteId), `gorusme-tutanagi-${fileStem}-${target.date}.pdf`)
+      } else {
+        saveBlob(await meetingNotesApi.allMinutes(studentId, target.all), `gorusme-tutanaklari-${fileStem}.${target.all}`)
+      }
+    },
+  })
 
   return (
     <Card
@@ -59,9 +72,22 @@ export function MeetingNotesCard({
         <div className={styles.actions}>
           {/* Görüşmeler Excel'i (8.4): danışman ve bölüm başkanı (salt okunur) alabilir; not yoksa gizli */}
           {firstPage && firstPage.totalCount > 0 ? (
-            <Button variant="secondary" onClick={() => setExporting(true)}>
-              <Download size={16} aria-hidden="true" /> Excel'e aktar
-            </Button>
+            <>
+              <Button variant="secondary" onClick={() => minutes.mutate({ all: 'pdf' })} disabled={minutes.isPending}>
+                <FileText size={16} aria-hidden="true" /> Tüm tutanaklar (PDF)
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={() => minutes.mutate({ all: 'zip' })}
+                disabled={minutes.isPending}
+                aria-label="Tüm tutanakları ZIP olarak indir"
+              >
+                <FileArchive size={16} aria-hidden="true" /> ZIP
+              </Button>
+              <Button variant="secondary" onClick={() => setExporting(true)}>
+                <Download size={16} aria-hidden="true" /> Excel'e aktar
+              </Button>
+            </>
           ) : null}
           {firstPage?.canCreate ? (
             <Button onClick={() => setEditing('new')}>
@@ -79,6 +105,7 @@ export function MeetingNotesCard({
           onClose={() => setExporting(false)}
         />
       ) : null}
+      {minutes.isError ? <Alert>{minutes.error instanceof ApiError ? minutes.error.message : 'Tutanak indirilemedi.'}</Alert> : null}
       <div className={styles.tabs}>
         <span className={styles.activeTab}>Görüşme notları{firstPage ? ` (${firstPage.totalCount})` : ''}</span>
       </div>
@@ -101,6 +128,7 @@ export function MeetingNotesCard({
                 latest={index === 0}
                 onEdit={() => setEditing(note)}
                 onDelete={() => setDeleting(note)}
+                onMinutes={() => minutes.mutate({ noteId: note.id, date: note.meetingDate })}
               />
             ))}
           </ol>
@@ -134,11 +162,13 @@ function MeetingNoteEntry({
   latest,
   onEdit,
   onDelete,
+  onMinutes,
 }: {
   note: MeetingNote
   latest: boolean
   onEdit: () => void
   onDelete: () => void
+  onMinutes: () => void
 }) {
   const date = formatDate(note.meetingDate)
   return (
@@ -158,20 +188,21 @@ function MeetingNoteEntry({
               <Badge tone="warning">Takip{note.nextMeetingDate ? ` · ${formatDate(note.nextMeetingDate)}` : ' gerekiyor'}</Badge>
             ) : null}
           </p>
-          {note.canEdit || note.canDelete ? (
-            <span className={styles.actions}>
-              {note.canEdit ? (
-                <button type="button" className={styles.action} onClick={onEdit}>
-                  <Pencil size={15} aria-hidden="true" /> Düzenle<span className="visually-hidden"> ({date} tarihli not)</span>
-                </button>
-              ) : null}
-              {note.canDelete ? (
-                <button type="button" className={styles.action} onClick={onDelete}>
-                  <Trash2 size={15} aria-hidden="true" /> Sil<span className="visually-hidden"> ({date} tarihli not)</span>
-                </button>
-              ) : null}
-            </span>
-          ) : null}
+          <span className={styles.actions}>
+            <button type="button" className={styles.action} onClick={onMinutes}>
+              <FileText size={15} aria-hidden="true" /> Tutanak indir (PDF)<span className="visually-hidden"> ({date} tarihli not)</span>
+            </button>
+            {note.canEdit ? (
+              <button type="button" className={styles.action} onClick={onEdit}>
+                <Pencil size={15} aria-hidden="true" /> Düzenle<span className="visually-hidden"> ({date} tarihli not)</span>
+              </button>
+            ) : null}
+            {note.canDelete ? (
+              <button type="button" className={styles.action} onClick={onDelete}>
+                <Trash2 size={15} aria-hidden="true" /> Sil<span className="visually-hidden"> ({date} tarihli not)</span>
+              </button>
+            ) : null}
+          </span>
         </div>
 
         <p className={styles.summary}>{note.summary}</p>

@@ -11,7 +11,9 @@ export const filledFields: InfoFormFields = {
   nationality: 'T.C.',
   housing: 'KykDormitory',
   housingOtherDescription: null,
+  familyCountryCode: 'TR',
   familyProvinceCode: 6,
+  familyCity: null,
   familyAddress: null,
   familyPhone: '0312 000 00 00',
   highSchool: 'Konya Anadolu Lisesi',
@@ -111,6 +113,12 @@ export function draftForm(studentId: number, canEdit: boolean): InfoFormResponse
     },
   }
 }
+
+export const countries = [
+  { code: 'TR', name: 'Türkiye', cities: [] },
+  { code: 'DE', name: 'Almanya', cities: ['Berlin', 'Köln'] },
+  { code: 'AZ', name: 'Azerbaycan', cities: ['Bakü', 'Gence'] },
+]
 
 export const provinces = [
   { code: 6, name: 'Ankara' },

@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Authorization;
+﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using OgrenciDanismanlik.Application.Appointments;
 using OgrenciDanismanlik.Application.Common;
@@ -11,7 +11,8 @@ namespace OgrenciDanismanlik.Api.Controllers;
 /// (aktif danışman, randevunun tarafı olmak, durum geçişleri, çakışma) AppointmentService ve AppointmentRules'tadır.
 /// Not: sınıf ve metot üzerindeki [Authorize] nitelikleri VE ile birleştiği için roller her metotta ayrı yazılır.
 /// </summary>
-public class AppointmentsController(IAppointmentService appointments) : ApiControllerBase
+public class AppointmentsController(IAppointmentService appointments, IAppointmentAcknowledgementService acknowledgements)
+    : ApiControllerBase
 {
     private const string StudentOrAdvisor = $"{Roles.Student},{Roles.Advisor}";
 
@@ -70,6 +71,22 @@ public class AppointmentsController(IAppointmentService appointments) : ApiContr
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<AppointmentItem>> Propose(int id, ProposeAppointmentRequest request, CancellationToken cancellationToken) =>
         FromResult(await appointments.ProposeAsync(id, request, cancellationToken));
+
+    /// <summary>
+    /// Öğrencinin henüz "Okudum, anladım" demediği onay ve saat değişikliği bildirimleri; web bunları kapatılamayan
+    /// bir kutuda gösterir (Salı revizyonu, madde 3).
+    /// </summary>
+    [HttpGet("api/appointments/acknowledgements")]
+    [Authorize(Roles = Roles.Student)]
+    public async Task<ActionResult<IReadOnlyList<AppointmentAcknowledgementItem>>> PendingAcknowledgements(CancellationToken cancellationToken) =>
+        FromResult(await acknowledgements.ListPendingAsync(cancellationToken));
+
+    /// <summary>Öğrenci onay / saat değişikliği bildirimini okuduğunu onaylar.</summary>
+    [HttpPost("api/appointments/{id:int}/acknowledge")]
+    [Authorize(Roles = Roles.Student)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<ActionResult> Acknowledge(int id, CancellationToken cancellationToken) =>
+        FromNoContentResult(await acknowledgements.AcknowledgeAsync(id, cancellationToken));
 
     /// <summary>Öğrenci danışmanın önerdiği saati kabul eder.</summary>
     [HttpPost("api/appointments/{id:int}/accept")]

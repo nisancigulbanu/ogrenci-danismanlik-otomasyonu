@@ -28,6 +28,7 @@ public sealed record InfoFormPdfData(
     decimal? Gpa,
     InfoFormFields Fields,
     string? BirthProvinceName,
+    /// <summary>Ailenin yaşadığı yerin adı: Türkiye'de il ("Konya"), yurt dışında "Berlin, Almanya".</summary>
     string? FamilyProvinceName,
     /// <summary>Formun tarihi: son kayıt (güncelleme yoksa ilk gönderim), yerel saatle.</summary>
     DateOnly FormDate,

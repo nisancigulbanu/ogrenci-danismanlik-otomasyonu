@@ -88,6 +88,8 @@ const defaultHandlers: Record<string, Handler> = {
   // Giriş ekranındaki OBİS kaynağı seçicisi (7.2) yalnızca geliştirmede vardır; testlerde yok sayılır
   'GET /api/dev/obis-source': () => ({ status: 404 }),
   // Üst bardaki zil ve menü rozetleri her sayfada sorulur (3.3)
+  // Öğrencinin zorunlu randevu bilgilendirmesi (madde 3): testler aksini vermedikçe yok
+  'GET /api/appointments/acknowledgements': () => ({ status: 200, body: [] }),
   'GET /api/notifications/summary': () => ({ status: 200, body: { unreadCount: 0, pendingAppointmentCount: 0, pendingDocumentCount: 0 } }),
   // Belge kategorileri ve arşiv (8.6): testler aksini vermedikçe boş
   'GET /api/document-categories': () => ({ status: 200, body: [] }),

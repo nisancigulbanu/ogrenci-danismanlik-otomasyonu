@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { emptyDashboardHandler, emptyStudentDashboardHandler, mockFetch, renderApp, session, user } from './test/utils'
@@ -117,16 +117,46 @@ describe('giriş ve yönlendirme', () => {
     expect(loginBody).toEqual({ email: 'ekaraca@selcuk.edu.tr', password: 'Danisman2026!', rememberMe: false })
   })
 
-  it('asks for the full institutional email instead of an old user name', async () => {
-    const calls = mockFetch(anonymous)
+  it('completes the address with the domain of the chosen account tab (Salı revizyonu, madde 6)', async () => {
+    localStorage.removeItem('giris-hesap-turu')   // önceki testlerde seçilen sekme hatırlanmasın
+    const bodies: unknown[] = []
+    mockFetch({
+      ...anonymous,
+      'POST /api/auth/login': ({ body }) => {
+        bodies.push(body)
+        return { status: 401, body: { title: 'E-posta veya şifre hatalı.' } }
+      },
+    })
     renderApp('/giris')
 
-    await userEvent.type(await screen.findByLabelText('Kurumsal e-posta'), 'ayse.kaya')
+    // Öğrenci sekmesi: yalnızca numara yazılır, uzantı sabit
+    const email = await screen.findByLabelText('Kurumsal e-posta')
+    expect(screen.getByRole('tab', { name: 'Öğrenci' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByText('@ogr.selcuk.edu.tr')).toBeInTheDocument()
+    await userEvent.type(email, '220201034')
     await userEvent.type(screen.getByLabelText('Şifre'), 'Demo123!')
     await userEvent.click(screen.getByRole('button', { name: 'Giriş yap' }))
+    await screen.findByRole('alert')
 
-    expect(screen.getByText('E-posta adresinizin tamamını girin (… @selcuk.edu.tr).')).toBeInTheDocument()
-    expect(calls.some((c) => c.key === 'POST /api/auth/login')).toBe(false)
+    // Akademisyen sekmesi: uzantı değişir
+    await userEvent.click(screen.getByRole('tab', { name: 'Akademisyen' }))
+    expect(screen.getByText('@selcuk.edu.tr')).toBeInTheDocument()
+    await userEvent.clear(email)
+    await userEvent.type(email, 'akaya')
+    await userEvent.click(screen.getByRole('button', { name: 'Giriş yap' }))
+
+    await waitFor(() => expect(bodies).toHaveLength(2))
+    expect(bodies.map((b) => (b as { email: string }).email)).toEqual(['220201034@ogr.selcuk.edu.tr', 'akaya@selcuk.edu.tr'])
+  })
+
+  it('switches the tab when a full address is typed', async () => {
+    mockFetch(anonymous)
+    renderApp('/giris')
+
+    await userEvent.type(await screen.findByLabelText('Kurumsal e-posta'), 'akaya@selcuk.edu.tr')
+
+    expect(screen.getByRole('tab', { name: 'Akademisyen' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.queryByText('@selcuk.edu.tr')).not.toBeInTheDocument()   // tam adres yazıldı, ek gizli
   })
 
   it('switches to dark mode and remembers the choice', async () => {

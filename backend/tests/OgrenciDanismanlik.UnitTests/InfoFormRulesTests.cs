@@ -1,4 +1,4 @@
-using OgrenciDanismanlik.Application.InfoForms;
+﻿using OgrenciDanismanlik.Application.InfoForms;
 using OgrenciDanismanlik.Domain.Entities;
 using OgrenciDanismanlik.Domain.Enums;
 
@@ -187,6 +187,72 @@ public class InfoFormRulesTests
         Assert.Equal(fields, InfoFormRules.ToFields(form));
     }
 
+    // ---- Salı revizyonu, madde 1: ailenin yaşadığı ülke + şehir ----
+
+    [Fact]
+    public void Family_abroad_with_listed_city_is_valid_and_province_is_cleared()
+    {
+        var fields = Valid() with { FamilyCountryCode = "DE", FamilyCity = "Köln", FamilyProvinceCode = 6 };
+        var form = new StudentInfoForm();
+
+        Assert.Empty(Validate(fields));
+        InfoFormRules.Apply(form, fields);
+
+        Assert.Equal("DE", form.FamilyCountryCode);
+        Assert.Equal("Köln", form.FamilyCity);
+        Assert.Null(form.FamilyProvinceCode);
+        Assert.Equal("Köln, Almanya", Countries.DescribeLocation(form.FamilyCountryCode, form.FamilyProvinceCode, form.FamilyCity));
+    }
+
+    [Fact]
+    public void Family_city_must_be_from_the_country_list()
+    {
+        Assert.Equal(["familyCity"], Validate(Valid() with { FamilyCountryCode = "DE", FamilyCity = "Uydurma şehir" }).Keys);
+        // Başka ülkenin şehri de kabul edilmez
+        Assert.Equal(["familyCity"], Validate(Valid() with { FamilyCountryCode = "DE", FamilyCity = "Paris" }).Keys);
+    }
+
+    [Fact]
+    public void Unknown_family_country_is_rejected()
+    {
+        Assert.Contains("familyCountryCode", Validate(Valid() with { FamilyCountryCode = "ZZ" }).Keys);
+    }
+
+    [Fact]
+    public void Missing_country_is_treated_as_turkey_for_older_clients()
+    {
+        var form = new StudentInfoForm();
+
+        InfoFormRules.Apply(form, Valid() with { FamilyCountryCode = null, FamilyCity = "Köln" });
+
+        Assert.Equal("TR", form.FamilyCountryCode);
+        Assert.Equal(6, form.FamilyProvinceCode);
+        Assert.Null(form.FamilyCity);
+        Assert.Equal("Ankara", Countries.DescribeLocation(form.FamilyCountryCode, form.FamilyProvinceCode, form.FamilyCity));
+    }
+
+    [Fact]
+    public void Client_without_country_field_keeps_saved_abroad_location()
+    {
+        var form = new StudentInfoForm();
+        InfoFormRules.Apply(form, Valid() with { FamilyCountryCode = "AZ", FamilyCity = "Bakü" });
+
+        // Mobil istemci ülke alanını göndermez; ili de boş
+        InfoFormRules.Apply(form, Valid() with { FamilyCountryCode = null, FamilyProvinceCode = null });
+
+        Assert.Equal("AZ", form.FamilyCountryCode);
+        Assert.Equal("Bakü", form.FamilyCity);
+    }
+
+    [Fact]
+    public void Country_list_has_turkey_first_and_every_other_country_has_cities()
+    {
+        Assert.Equal("TR", Countries.All[0].Code);
+        Assert.All(Countries.All.Skip(1), c => Assert.NotEmpty(c.Cities));
+        Assert.Equal(Countries.All.Count, Countries.All.Select(c => c.Code).Distinct().Count());
+        Assert.True(Countries.All.Count > 190);
+    }
+
     private static Dictionary<string, string> Validate(InfoFormFields fields) =>
         InfoFormRules.ValidateSubmit(new InfoFormRequest(fields, DeclarationAccepted: true), 0, Today);
 
@@ -264,5 +330,6 @@ public class InfoFormRulesTests
         SiblingsInPrimarySchool: 0, SiblingsInHighSchool: 1, SiblingsInUniversityInCity: 0, SiblingsInUniversityOutOfCity: 0, SiblingCount: 1,
         ReceivesScholarship: false, Employment: StudentEmployment.PartTime, StudentMonthlyIncome: 8000m,
         HouseholdSize: 4, RealEstateCount: 0, VehicleCount: 1,
-        HasUnreportedHealthIssue: false, UnreportedHealthIssueDescription: null, IsNationalAthlete: false, IsDisasterVictim: false);
+        HasUnreportedHealthIssue: false, UnreportedHealthIssueDescription: null, IsNationalAthlete: false, IsDisasterVictim: false,
+        FamilyCountryCode: "TR", FamilyCity: null);
 }

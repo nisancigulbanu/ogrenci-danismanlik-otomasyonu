@@ -32,6 +32,7 @@ public static class DependencyInjection
         services.AddScoped<ITermCalendar, TermCalendar>();
         services.AddScoped<IMeetingNoteService, MeetingNoteService>();
         services.AddScoped<IMeetingNoteExportService, MeetingNoteExportService>();
+        services.AddScoped<IMeetingMinutesService, MeetingMinutesService>();
         services.AddScoped<IAdvisorAssignmentService, AdvisorAssignmentService>();
         services.AddScoped<IAlertEvaluator, AlertEvaluator>();
         services.AddScoped<IAlertService, AlertService>();
@@ -42,6 +43,7 @@ public static class DependencyInjection
         services.AddScoped<IAvailabilityService, AvailabilityService>();
         services.AddScoped<IDepartmentAvailabilityService, DepartmentAvailabilityService>();
         services.AddScoped<IAppointmentService, AppointmentService>();
+        services.AddScoped<IAppointmentAcknowledgementService, AppointmentAcknowledgementService>();
         services.AddScoped<IDocumentService, DocumentService>();
         services.AddScoped<IDocumentCategoryService, DocumentCategoryService>();
         services.AddScoped<INotifier, Notifier>();

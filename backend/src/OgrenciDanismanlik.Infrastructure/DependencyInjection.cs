@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.DataProtection;
+﻿using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -60,6 +60,7 @@ public static class DependencyInjection
         services.AddSingleton<IDepartmentAvailabilityExcelWriter, DepartmentAvailabilityExcelWriter>();
         services.AddSingleton<IDepartmentAvailabilityPdfWriter, DepartmentAvailabilityPdfWriter>();
         services.AddSingleton<IZipArchiveWriter, ZipArchiveWriter>();
+        services.AddSingleton<IMeetingMinutesPdfWriter, MeetingMinutesPdfWriter>();
 
         // Mail (8.7): SMTP gönderici ve kuyruk/hatırlatma görevi; Email:Enabled false iken görev başlamaz
         services.Configure<EmailOptions>(configuration.GetSection(EmailOptions.SectionName));

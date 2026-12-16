@@ -5,6 +5,8 @@ import styles from './Dialog.module.css'
 /**
  * Basit pencere (modal). Açılınca kapat düğmesine odaklanır, Esc ve arka plana tıklama kapatır,
  * kapanınca odağı açan öğeye geri verir (klavye kullanıcıları için).
+ * dismissible=false: zorunlu bilgilendirme (Salı revizyonu, madde 3) — kapat düğmesi yok, Esc ve arka plana
+ * tıklama kapatmaz; pencere yalnızca içindeki düğmeyle kapanır. Açılınca ilk düğmeye odaklanır.
  */
 export function Dialog({
   title,
@@ -12,6 +14,7 @@ export function Dialog({
   children,
   size = 'large',
   closeOnBackdrop = true,
+  dismissible = true,
 }: {
   title: string
   onClose: () => void
@@ -20,9 +23,13 @@ export function Dialog({
   size?: 'small' | 'large'
   /** Formlarda false: yanlışlıkla dışarı tıklayınca yazılanlar kaybolmasın */
   closeOnBackdrop?: boolean
+  /** false: kullanıcı yalnızca pencere içindeki düğmeyle ilerleyebilir */
+  dismissible?: boolean
 }) {
   const titleId = useId()
   const closeRef = useRef<HTMLButtonElement>(null)
+  const dialogRef = useRef<HTMLDivElement>(null)
+  const dismissibleRef = useRef(dismissible)
   // onClose ref'te tutulur: üst bileşen yeniden çizildiğinde (ör. form yazılırken) etki tekrar çalışıp
   // odağı kapat düğmesine taşımasın
   const onCloseRef = useRef(onClose)
@@ -32,9 +39,13 @@ export function Dialog({
 
   useEffect(() => {
     const previouslyFocused = document.activeElement as HTMLElement | null
-    closeRef.current?.focus()
+    if (dismissibleRef.current) {
+      closeRef.current?.focus()
+    } else {
+      dialogRef.current?.querySelector<HTMLElement>('button')?.focus()
+    }
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onCloseRef.current()
+      if (event.key === 'Escape' && dismissibleRef.current) onCloseRef.current()
     }
     document.addEventListener('keydown', onKeyDown)
     return () => {
@@ -44,8 +55,9 @@ export function Dialog({
   }, [])
 
   return (
-    <div className={styles.backdrop} onClick={closeOnBackdrop ? onClose : undefined}>
+    <div className={styles.backdrop} onClick={closeOnBackdrop && dismissible ? onClose : undefined}>
       <div
+        ref={dialogRef}
         className={`${styles.dialog} ${size === 'small' ? styles.small : ''}`}
         role="dialog"
         aria-modal="true"
@@ -56,9 +68,11 @@ export function Dialog({
           <h2 id={titleId} className={styles.title}>
             {title}
           </h2>
-          <button ref={closeRef} type="button" className={styles.close} onClick={onClose} aria-label="Kapat">
-            <X size={20} />
-          </button>
+          {dismissible ? (
+            <button ref={closeRef} type="button" className={styles.close} onClick={onClose} aria-label="Kapat">
+              <X size={20} />
+            </button>
+          ) : null}
         </header>
         <div className={styles.body}>{children}</div>
       </div>

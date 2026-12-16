@@ -2,7 +2,7 @@ import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { photoFileError } from '../../lib/photo'
-import { provinces } from '../../test/infoFormFixtures'
+import { countries, provinces } from '../../test/infoFormFixtures'
 import { emptyInfoForm, mockFetch, renderApp, session, user } from '../../test/utils'
 
 const studentSession = {
@@ -11,6 +11,7 @@ const studentSession = {
     body: session(user({ userName: '220201034', displayName: 'Mehmet Yılmaz', roles: ['Student'], studentId: 1, advisorId: null })),
   }),
   'GET /api/reference/provinces': () => ({ status: 200, body: provinces }),
+  'GET /api/reference/countries': () => ({ status: 200, body: countries }),
 }
 
 beforeEach(() => {
