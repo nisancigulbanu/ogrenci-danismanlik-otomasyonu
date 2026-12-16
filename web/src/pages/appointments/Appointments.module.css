@@ -338,3 +338,40 @@
     grid-column: 1 / -1;
   }
 }
+
+/* Randevular sayfası başlığı: Liste | Haftalık takvim seçimi (Salı revizyonu, madde 5) */
+.headerActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+
+.viewToggle {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-muted);
+}
+
+.viewOption {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  height: calc(var(--control-height) - 8px);
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.viewOption[aria-pressed='true'] {
+  background: var(--surface);
+  color: var(--primary);
+  box-shadow: 0 1px 2px rgba(19, 49, 77, 0.12);
+}

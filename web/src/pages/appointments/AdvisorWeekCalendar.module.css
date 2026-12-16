@@ -1,0 +1,226 @@
+/* Danışmanın haftalık takvimi (Salı revizyonu, madde 5) */
+.nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.range {
+  min-width: 170px;
+  text-align: center;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+}
+
+.legend li {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  border: 1px solid transparent;
+}
+
+.scroll {
+  overflow-x: auto;
+}
+
+/* Sol saat sütunu + 5 gün */
+.grid {
+  display: grid;
+  grid-template-columns: 56px repeat(5, minmax(120px, 1fr));
+  grid-template-rows: auto var(--day-height);
+  min-width: 680px;
+}
+
+.corner {
+  border-bottom: 1px solid var(--border);
+}
+
+.dayHeader {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 6px 0 8px;
+  border-bottom: 1px solid var(--border);
+  border-left: 1px solid var(--border);
+}
+
+.weekday {
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.dayNumber {
+  font-size: var(--font-size-lg);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.today .dayNumber {
+  color: var(--primary);
+}
+
+.today {
+  background: var(--primary-soft);
+}
+
+.hours {
+  position: relative;
+}
+
+.hour {
+  position: absolute;
+  right: 8px;
+  transform: translateY(-50%);
+  font-size: var(--font-size-xs);
+  color: var(--text-muted);
+}
+
+.hour:first-child {
+  transform: none;
+}
+
+.dayColumn {
+  position: relative;
+  border-left: 1px solid var(--border);
+}
+
+.hourLine {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px dashed var(--divider);
+}
+
+/* Müsait saat: açık yeşil zemin */
+.window {
+  position: absolute;
+  left: 0;
+  right: 0;
+  background: var(--success-soft);
+  border-left: 3px solid var(--success);
+  opacity: 0.85;
+}
+
+.available {
+  background: var(--success-soft);
+  border-color: var(--success);
+}
+
+/* Randevu kutuları */
+.event {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  align-content: flex-start;
+  padding: 3px 6px;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  font: inherit;
+  font-size: var(--font-size-xs);
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+  z-index: 1;
+}
+
+.event:hover,
+.event:focus-visible {
+  z-index: 2;
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.eventTime {
+  font-weight: 600;
+}
+
+.eventName {
+  font-weight: 500;
+}
+
+.eventStatus {
+  width: 100%;
+  opacity: 0.9;
+}
+
+/* Onaylı: kurumsal lacivert */
+.approved {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+
+/* Onay bekleyen: turuncu = dikkat */
+.pending {
+  background: var(--warning-soft);
+  border-color: var(--warning);
+  color: var(--text);
+}
+
+/* Öğrencinin yanıtını bekleyen öneri: kesikli turuncu */
+.proposed {
+  background: var(--surface);
+  border: 1px dashed var(--warning);
+  color: var(--text);
+}
+
+/* Geçmiş (tamamlandı / gelmedi / süresi doldu) */
+.done {
+  background: var(--surface-muted);
+  border-color: var(--border);
+  color: var(--text-muted);
+}
+
+.empty {
+  margin: 12px 0 0;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.detailTime {
+  margin: 0;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.detailMeta,
+.detailText {
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+.detailActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}

@@ -1439,6 +1439,15 @@ namespace OgrenciDanismanlik.Infrastructure.Persistence.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<string>("FamilyCity")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<string>("FamilyCountryCode")
+                        .HasMaxLength(2)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(2)");
+
                     b.Property<string>("FamilyHome")
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");

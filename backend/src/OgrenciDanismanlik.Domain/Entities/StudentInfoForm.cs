@@ -44,8 +44,17 @@ public class StudentInfoForm : IAuditedEntity
     /// <summary>"Diğer" seçildiyse açıklaması.</summary>
     public string? HousingOtherDescription { get; set; }
 
-    /// <summary>Ailenin yaşadığı il: plaka kodu (1–81); 5.8'deki "ailenin ili" filtresi kullanır.</summary>
+    /// <summary>
+    /// Ailenin yaşadığı ülke: ISO kodu (ör. TR, DE). Boşsa (eski kayıt) Türkiye sayılır. Türkiye ise il
+    /// <see cref="FamilyProvinceCode"/> alanında, başka ülkeyse şehir <see cref="FamilyCity"/> alanında tutulur.
+    /// </summary>
+    public string? FamilyCountryCode { get; set; }
+
+    /// <summary>Ailenin yaşadığı il: plaka kodu (1–81), yalnızca Türkiye için; 5.8'deki "ailenin ili" filtresi kullanır.</summary>
     public int? FamilyProvinceCode { get; set; }
+
+    /// <summary>Yurt dışındaki şehir: ülkenin şehir listesindeki ad (serbest yazım yok).</summary>
+    public string? FamilyCity { get; set; }
     public string? FamilyAddress { get; set; }
     public string? FamilyPhone { get; set; }
 
