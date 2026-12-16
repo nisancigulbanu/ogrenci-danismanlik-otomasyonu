@@ -60,6 +60,9 @@ export const studentEmploymentLabels: Record<StudentEmployment, string> = {
   FullTimeInsured: 'Sigortalı tam zamanlı çalışıyorum',
 }
 
+/** Ailenin yaşadığı ülke Türkiye ise il (81 il), değilse o ülkenin şehir listesi sorulur. */
+export const turkeyCode = 'TR'
+
 /** Seçenek listesi (açılır listeler için); ilk seçenek boş "Seçiniz". */
 export function optionsOf<T extends string>(labels: Record<T, string>, emptyLabel = 'Seçiniz'): { value: string; label: string }[] {
   return [{ value: '', label: emptyLabel }, ...(Object.entries(labels) as [T, string][]).map(([value, label]) => ({ value, label }))]
@@ -131,7 +134,9 @@ const scalarKeys: ScalarKey[] = [
   'nationality',
   'housing',
   'housingOtherDescription',
+  'familyCountryCode',
   'familyProvinceCode',
+  'familyCity',
   'familyAddress',
   'familyPhone',
   'highSchool',
@@ -184,6 +189,8 @@ function parentDraft(parent: ParentInfo | null | undefined): ParentDraft {
 /** Kayıtlı formdan (ya da boş formdan) düzenlenebilir taslak. */
 export function toDraft(fields: InfoFormFields | null | undefined): InfoFormDraft {
   const scalars = Object.fromEntries(scalarKeys.map((key) => [key, toText(key, fields?.[key])]))
+  // Ülke sorulmadan önce kaydedilen formlar ve yeni formlar Türkiye ile açılır (salı revizyonu, madde 1)
+  if (scalars.familyCountryCode === '') scalars.familyCountryCode = turkeyCode
   return {
     ...scalars,
     mother: parentDraft(fields?.mother),
@@ -295,7 +302,9 @@ const stepTwoKeys = new Set<string>([
   'housing',
   'housingOtherDescription',
   'familyAddress',
+  'familyCountryCode',
   'familyProvinceCode',
+  'familyCity',
   'familyPhone',
   'highSchool',
   'hasReportedDisability',

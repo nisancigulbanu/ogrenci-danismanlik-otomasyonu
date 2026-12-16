@@ -2894,6 +2894,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reference/countries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["CountryItem"][];
+                        "application/json": components["schemas"]["CountryItem"][];
+                        "text/json": components["schemas"]["CountryItem"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/kvkk/notice": {
         parameters: {
             query?: never;
@@ -4524,6 +4561,11 @@ export interface components {
         ConsentKind: "NoticeRead" | "AdvisorAccess" | "SpecialCategoryData" | "Scholarship" | "StaffConfidentiality";
         /** @enum {unknown} */
         ConsentStatus: "Given" | "Pending" | "Withdrawn";
+        CountryItem: {
+            code: string;
+            name: string;
+            cities: string[];
+        };
         CreateAppointmentRequest: {
             /** Format: date */
             date: string;
@@ -5043,6 +5085,8 @@ export interface components {
             unreportedHealthIssueDescription: null | string;
             isNationalAthlete: null | boolean;
             isDisasterVictim: null | boolean;
+            familyCountryCode?: null | string;
+            familyCity?: null | string;
         };
         InfoFormRequest: {
             fields: components["schemas"]["InfoFormFields"];

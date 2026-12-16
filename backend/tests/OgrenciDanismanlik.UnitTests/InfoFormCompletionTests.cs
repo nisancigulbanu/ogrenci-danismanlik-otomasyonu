@@ -1,4 +1,4 @@
-using OgrenciDanismanlik.Application.InfoForms;
+﻿using OgrenciDanismanlik.Application.InfoForms;
 using OgrenciDanismanlik.Domain.Entities;
 using OgrenciDanismanlik.Domain.Enums;
 
@@ -93,6 +93,15 @@ public class InfoFormCompletionTests
         var withoutOptional = Complete() with { NationalId = null, BloodType = null, Nationality = null, Mother = Complete().Mother! with { FullName = null } };
 
         Assert.True(InfoFormCompletion.Compute(withoutOptional, 0).IsComplete);
+    }
+
+    [Fact]
+    public void Family_abroad_needs_a_city_instead_of_a_province()
+    {
+        var abroad = Complete() with { FamilyCountryCode = "AZ", FamilyProvinceCode = null };
+
+        Assert.Contains(InfoFormCompletion.Compute(abroad, 0).Missing, m => m.Key == "familyProvinceCode");
+        Assert.True(InfoFormCompletion.Compute(abroad with { FamilyCity = "Bakü" }, 0).IsComplete);
     }
 
     private static InfoFormFields Complete() => Empty with

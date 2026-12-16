@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { InfoFormDraftRequest, InfoFormRequest } from '../../api/types'
 import { isValidNationalId, parseAmount, stepOfKey, toDraft, toRequest, validateFormat, validateSubmit } from '../../lib/infoForm'
-import { draftForm, filledFields, filledForm, provinces } from '../../test/infoFormFixtures'
+import { draftForm, filledFields, filledForm, countries, provinces } from '../../test/infoFormFixtures'
 import { emptyStudentDashboard, mockFetch, renderApp, session, user } from '../../test/utils'
 
 const studentSession = {
@@ -12,6 +12,7 @@ const studentSession = {
     body: session(user({ userName: '220201034', displayName: 'Mehmet Yılmaz', roles: ['Student'], studentId: 1, advisorId: null })),
   }),
   'GET /api/reference/provinces': () => ({ status: 200, body: provinces }),
+  'GET /api/reference/countries': () => ({ status: 200, body: countries }),
 }
 
 function group(name: string | RegExp, container: HTMLElement = document.body) {
@@ -196,6 +197,37 @@ describe('Bilgi formum (öğrenci, adım adım)', () => {
     // Beyan her gönderimde yeniden istenir
     await u.click(stepButton(/Özet ve gönder/))
     expect(screen.getByLabelText(declaration)).not.toBeChecked()
+  })
+
+  it('asks the family city from the country list when the family lives abroad', async () => {
+    let sent: InfoFormDraftRequest | undefined
+    mockFetch({
+      ...studentSession,
+      'GET /api/student/info-form': () => ({ status: 200, body: draftForm(1, true) }),
+      'PUT /api/student/info-form': ({ body }) => {
+        sent = body as InfoFormDraftRequest
+        return { status: 200, body: { ...draftForm(1, true), fields: sent.fields } }
+      },
+    })
+    const u = userEvent.setup()
+    renderApp('/bilgi-formum')
+
+    await u.click(await screen.findByRole('button', { name: 'Kaydet ve devam et' }))
+    // Varsayılan ülke Türkiye: il sorulur
+    expect(await screen.findByLabelText('Ailenizin yaşadığı ülke *')).toHaveValue('TR')
+    await u.selectOptions(screen.getByLabelText('Ailenizin yaşadığı il *'), '6')
+
+    // Yurt dışı: il yerine o ülkenin şehirleri listelenir, serbest yazım yok
+    await u.selectOptions(screen.getByLabelText('Ailenizin yaşadığı ülke *'), 'DE')
+    expect(screen.queryByLabelText('Ailenizin yaşadığı il *')).not.toBeInTheDocument()
+    const city = screen.getByLabelText('Ailenizin yaşadığı şehir *')
+    expect(within(city).getAllByRole('option').map((o) => o.textContent)).toEqual(['Seçiniz', 'Berlin', 'Köln'])
+    await u.selectOptions(city, 'Köln')
+    await u.click(screen.getByRole('button', { name: 'Kaydet ve devam et' }))
+
+    await waitFor(() =>
+      expect(sent?.fields).toEqual(expect.objectContaining({ familyCountryCode: 'DE', familyCity: 'Köln', familyProvinceCode: null })),
+    )
   })
 
   it('asks about the parents relationship only when both are alive, and who is disabled in the family', async () => {

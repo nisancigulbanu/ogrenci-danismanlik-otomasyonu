@@ -478,6 +478,51 @@ public class InfoFormsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
         Assert.Equal(new ProvinceItem(81, "Düzce"), provinces[80]);
     }
 
+    [Fact]
+    public async Task Country_list_starts_with_turkey_and_lists_cities()
+    {
+        var client = await TestUsers.ClientForAsync(fixture.Factory, "mehmet");
+
+        var countries = (await client.GetFromJsonAsync<List<CountryItem>>("/api/reference/countries", TestUsers.Json))!;
+
+        Assert.Equal("Türkiye", countries[0].Name);
+        Assert.Contains("Köln", countries.Single(c => c.Code == "DE").Cities);
+    }
+
+    [Fact]
+    public async Task Family_living_abroad_is_saved_with_country_and_city()
+    {
+        var client = await TestUsers.ClientForAsync(fixture.Factory, "mehmet");
+
+        var response = await client.PostAsJsonAsync(SubmitUrl, new InfoFormRequest(ValidFields() with
+        {
+            FamilyCountryCode = "DE",
+            FamilyCity = "Köln"
+        }, DeclarationAccepted: true), TestUsers.Json);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var saved = (await client.GetFromJsonAsync<InfoFormResponse>(MyFormUrl, TestUsers.Json))!;
+        Assert.Equal("DE", saved.Fields!.FamilyCountryCode);
+        Assert.Equal("Köln", saved.Fields.FamilyCity);
+        Assert.Null(saved.Fields.FamilyProvinceCode);              // il yalnızca Türkiye için tutulur
+        Assert.Equal("Köln, Almanya", saved.FamilyProvinceName);
+    }
+
+    [Fact]
+    public async Task Family_city_outside_the_list_is_rejected()
+    {
+        var client = await TestUsers.ClientForAsync(fixture.Factory, "mehmet");
+
+        var response = await client.PostAsJsonAsync(SubmitUrl, new InfoFormRequest(ValidFields() with
+        {
+            FamilyCountryCode = "DE",
+            FamilyCity = "Serbest yazılmış şehir"
+        }, DeclarationAccepted: true), TestUsers.Json);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("familyCity", await response.Content.ReadAsStringAsync());
+    }
+
     /// <summary>Tüm zorunlu alanları dolu, geçerli bir form (Konya doğumlu, ailesi Ankara'da).</summary>
     internal static InfoFormFields ValidFields() => EmptyFields() with
     {

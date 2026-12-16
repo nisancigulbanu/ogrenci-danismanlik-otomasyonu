@@ -21,6 +21,8 @@ public class StudentInfoFormConfiguration : IEntityTypeConfiguration<StudentInfo
         builder.Property(f => f.PersonalEmail).HasMaxLength(InfoFormRules.EmailMaxLength);
         builder.Property(f => f.Nationality).HasMaxLength(InfoFormRules.NationalityMaxLength);
         builder.Property(f => f.HousingOtherDescription).HasMaxLength(InfoFormRules.ShortTextMaxLength);
+        builder.Property(f => f.FamilyCountryCode).HasMaxLength(Countries.CodeMaxLength).IsUnicode(false);
+        builder.Property(f => f.FamilyCity).HasMaxLength(Countries.CityMaxLength);
         builder.Property(f => f.FamilyAddress).HasMaxLength(InfoFormRules.AddressMaxLength);
         builder.Property(f => f.FamilyPhone).HasMaxLength(InfoFormRules.PhoneMaxLength);
         builder.Property(f => f.HighSchool).HasMaxLength(InfoFormRules.ShortTextMaxLength);
