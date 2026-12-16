@@ -16,6 +16,31 @@ import { demoAccountsFor, showDemoLogin, type DemoAccount } from '../lib/demoAcc
 import styles from './LoginPage.module.css'
 
 /**
+ * Hesap türü sekmesi (Salı revizyonu, madde 6): seçime göre e-postanın uzantısı sabitlenir; kullanıcı yalnızca öğrenci
+ * numarasını ya da kullanıcı adını yazar. Tam adres yazılır/yapıştırılırsa olduğu gibi kullanılır ve sekme alan adına
+ * göre kendiliğinden seçilir. Rolü yine OBİS belirler; sekme yalnızca yazımı kolaylaştırır.
+ */
+type AccountType = 'student' | 'staff'
+const accountTypes: Record<AccountType, { label: string; domain: string; placeholder: string }> = {
+  student: { label: 'Öğrenci', domain: 'ogr.selcuk.edu.tr', placeholder: 'Öğrenci numaranız (ör. 220201034)' },
+  staff: { label: 'Akademisyen', domain: 'selcuk.edu.tr', placeholder: 'Kullanıcı adınız (ör. akaya)' },
+}
+const ACCOUNT_TYPE_KEY = 'giris-hesap-turu'
+
+function accountTypeOf(email: string): AccountType | null {
+  const domain = email.split('@')[1]?.trim().toLowerCase()
+  return domain === accountTypes.student.domain ? 'student' : domain === accountTypes.staff.domain ? 'staff' : null
+}
+
+function savedAccountType(): AccountType {
+  try {
+    return localStorage.getItem(ACCOUNT_TYPE_KEY) === 'staff' ? 'staff' : 'student'
+  } catch {
+    return 'student'
+  }
+}
+
+/**
  * Giriş ekranı (tasarım: "1 · Giriş.png"). Kurumsal e-posta ve okul (OBİS) şifresiyle girilir; şifreyi OBİS doğrular,
  * uygulama saklamaz. Rol, OBİS'ten gelen kayda göre otomatik belirlenir.
  */
@@ -26,6 +51,7 @@ export function LoginPage() {
   // Rıza geri alındıktan sonra gelen bilgi mesajı (9.3)
   const redirectNotice = (location.state as { notice?: string } | null)?.notice
 
+  const [accountType, setAccountType] = useState<AccountType>(savedAccountType)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [rememberMe, setRememberMe] = useState(false)
@@ -53,23 +79,47 @@ export function LoginPage() {
     return <Navigate to={landingPathFor(user)} replace />
   }
 
+  const chooseAccountType = (type: AccountType) => {
+    setAccountType(type)
+    setFieldErrors((current) => ({ ...current, email: undefined }))
+    try {
+      localStorage.setItem(ACCOUNT_TYPE_KEY, type)
+    } catch {
+      // Tarayıcı depolamayı kapatmışsa yalnızca hatırlanmaz
+    }
+  }
+
+  // Tam adres yazılırsa uzantı gizlenir; alan adı tanınıyorsa sekme kendiliğinden seçilir
+  const changeEmail = (value: string) => {
+    setEmail(value)
+    const detected = accountTypeOf(value)
+    if (detected && detected !== accountType) chooseAccountType(detected)
+  }
+  const typedFullAddress = email.includes('@')
+
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
     const trimmed = email.trim()
     const errors = {
-      email: !trimmed ? 'Kurumsal e-posta adresinizi girin.' : trimmed.includes('@') ? undefined : 'E-posta adresinizin tamamını girin (… @selcuk.edu.tr).',
+      email: !trimmed
+        ? 'Kurumsal e-posta adresinizi girin.'
+        : /\s/.test(trimmed)
+          ? 'E-posta adresinde boşluk olamaz.'
+          : trimmed.endsWith('@')
+            ? 'E-posta adresinizin tamamını girin.'
+            : undefined,
       password: password ? undefined : 'Şifrenizi girin.',
     }
     setFieldErrors(errors)
     if (errors.email || errors.password) {
       return
     }
-    await signIn(trimmed, password)
+    await signIn(typedFullAddress ? trimmed : `${trimmed}@${accountTypes[accountType].domain}`, password)
   }
 
   /** Hızlı giriş: seçili kaynaktaki demo hesabın bilgilerini alanlara yazar ve hemen giriş yapar. */
   const quickLogin = async (account: DemoAccount) => {
-    setEmail(account.email)
+    changeEmail(account.email)
     setPassword(account.password)
     setFieldErrors({})
     await signIn(account.email, account.password)
@@ -148,16 +198,35 @@ export function LoginPage() {
             Okul e-posta adresiniz ve OBİS şifrenizle giriş yapın. Rolünüz OBİS'teki kaydınıza göre belirlenir.
           </p>
 
+          <div className={styles.accountTabs} role="tablist" aria-label="Hesap türü">
+            {(Object.keys(accountTypes) as AccountType[]).map((type) => (
+              <button
+                key={type}
+                type="button"
+                role="tab"
+                aria-selected={accountType === type}
+                className={styles.accountTab}
+                onClick={() => chooseAccountType(type)}
+              >
+                {accountTypes[type].label}
+              </button>
+            ))}
+          </div>
+
           {redirectNotice && !error ? <Alert variant="info">{redirectNotice}</Alert> : null}
           {error ? <Alert>{error}</Alert> : null}
 
           <TextField
             label="Kurumsal e-posta"
-            type="email"
-            placeholder="ad.soyad@selcuk.edu.tr veya ogrencino@ogr.selcuk.edu.tr"
+            type="text"
+            inputMode="email"
+            autoCapitalize="none"
+            spellCheck={false}
+            placeholder={accountTypes[accountType].placeholder}
             autoComplete="username"
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            onChange={(e) => changeEmail(e.target.value)}
+            suffix={typedFullAddress ? '' : `@${accountTypes[accountType].domain}`}
             error={fieldErrors.email}
           />
           <TextField
