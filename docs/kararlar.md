@@ -1482,6 +1482,20 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 - **Karar:** `DemoAppointmentSeeder`, `DemoDocumentSeeder`, `DemoMeetingNoteSeeder` ve `DemoNotificationSeeder` artık danışmanı hem `akaya@` hem `ayse.kaya@` önekiyle eşleştirir. `HttpObisDataSource` 2.1 ayarlarından güncel `ObisTerm` kaydını üretir ve yalnızca aktif/kayıtlı statüdeki (`AdvisorAssignmentRules.IsEnrolledStatus`) öğrenciler için açık danışman ataması ekler; `ObisSyncService.SyncAssignmentsAsync` içinde de savunma kontrolü bulunur.
 - **Neden:** Önceki `9.1` entegrasyonunda `HttpObisDataSource` dönem üretmediği için düşük GANO uyarıları tetiklenemiyor ve mezun/kayıtsız öğrencilere açık atama açılabiliyordu; ayrıca demo verisi sahte OBİS servisiyle kullanıldığında danışmanı bulamıyordu.
 
+## Salı revizyonu (PR #4–#9) sonrası düzeltmeler
+
+### K-199 · Arşivde belge yetkisi: danışman kendi dönemi bitene kadar yüklenenleri görür
+- **Karar (17 Ara 2026, grup oylaması):** Arşivdeki öğrencinin belgelerini son danışman tümüyle, önceki danışmanlar yalnızca kendi danışmanlık dönemlerinin bittiği günün sonuna kadar yüklenenleri görür ve indirir. Sonradan yüklenen belgenin adresi bilinse de 404 döner. Bölüm başkanı tüm belgeleri görür. (`StudentArchiveService`)
+- **Neden:** PR #5 mezuniyetten sonra öğrencinin bütün belgelerini tüm eski danışmanlara açıyordu. Önceden eski danışman hiç belge göremiyordu, görüşme notlarında da yalnızca kendi yazdıklarını görüyordu. Seçenekler: yalnızca son danışman, kendi dönemine kadar olanlar (seçilen), herkes tümünü, hiç kimse. En az yetki ve KVKK.
+
+### K-200 · Zorunlu randevu kutusunda görülen saat sunucuda denetlenir
+- **Karar:** `POST /api/appointments/{id}/acknowledge` gövdesinde öğrencinin kutuda gördüğü tarih ve saat gelir. Danışman saati bu arada yeniden değiştirdiyse 409 döner, kutu yeni saatle yenilenir. Kapatılamayan pencerede Tab ve Shift+Tab odağı pencerenin içinde döndürür.
+- **Neden:** Kutu açıkken danışman yeniden saat önerirse "Okudum, anladım" görülmemiş saati de okunmuş sayıyordu; klavyeyle arkadaki sayfaya geçilebiliyordu.
+
+### K-201 · Bilgi formunda ülke boş bırakılamaz
+- **Karar:** "Ailenizin yaşadığı ülke" listesinde boş seçenek yoktur, varsayılan Türkiye'dir.
+- **Neden:** Ülke boş gönderilince sunucu (ülke sormayan mobil için) kayıtlı yurt dışı bilgisini koruyor, öğrenci ülkeyi boşalttığını sanırken eski ülke geri geliyordu.
+
 ---
 
 ## Sonraki adımlara bırakılanlar

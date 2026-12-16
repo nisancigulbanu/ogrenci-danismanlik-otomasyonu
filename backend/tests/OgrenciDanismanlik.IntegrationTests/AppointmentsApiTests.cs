@@ -783,12 +783,43 @@ public class AppointmentsApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
 
         // Başka öğrenci onaylayamaz (varlığı da söylenmez); danışman bu uçları kullanamaz
         var elif = await TestUsers.ClientForAsync(fixture.Factory, StudentElif);
-        Assert.Equal(HttpStatusCode.NotFound, (await elif.PostAsync($"/api/appointments/{created.Id}/acknowledge", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await AcknowledgeAsync(elif, created.Id, Future[0])).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await advisor.GetAsync(AcknowledgementsUrl)).StatusCode);
 
-        Assert.Equal(HttpStatusCode.NoContent, (await student.PostAsync($"/api/appointments/{created.Id}/acknowledge", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await AcknowledgeAsync(student, created.Id, Future[0])).StatusCode);
         Assert.Empty((await student.GetFromJsonAsync<List<AppointmentAcknowledgementItem>>(AcknowledgementsUrl, TestUsers.Json))!);
     }
+
+    [Fact]
+    public async Task Acknowledging_a_time_that_changed_again_meanwhile_is_rejected()
+    {
+        var student = await TestUsers.ClientForAsync(fixture.Factory, StudentMehmet);
+        var advisor = await TestUsers.ClientForAsync(fixture.Factory, AdvisorA1);
+        var created = await CreateAsync(student, Future[0]);
+
+        // Öğrencinin kutusunda ilk öneri (Future[1]) açıkken danışman yeniden saat önerir (Future[2])
+        await ProposeAsync(advisor, created.Id, Future[1]);
+        await ProposeAsync(advisor, created.Id, Future[2]);
+
+        var stale = await AcknowledgeAsync(student, created.Id, Future[1]);
+        Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+        var pending = Assert.Single((await student.GetFromJsonAsync<List<AppointmentAcknowledgementItem>>(AcknowledgementsUrl, TestUsers.Json))!);
+        Assert.Equal((Future[2].Date, Future[2].StartTime), (pending.Date, pending.StartTime));
+
+        Assert.Equal(HttpStatusCode.NoContent, (await AcknowledgeAsync(student, created.Id, Future[2])).StatusCode);
+        Assert.Empty((await student.GetFromJsonAsync<List<AppointmentAcknowledgementItem>>(AcknowledgementsUrl, TestUsers.Json))!);
+    }
+
+    private static async Task ProposeAsync(HttpClient advisor, int id, SlotTime slot)
+    {
+        var response = await advisor.PostAsJsonAsync($"/api/appointments/{id}/propose",
+            new ProposeAppointmentRequest(slot.Date, slot.StartTime, null), TestUsers.Json);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    private static Task<HttpResponseMessage> AcknowledgeAsync(HttpClient student, int id, SlotTime seen) =>
+        student.PostAsJsonAsync($"/api/appointments/{id}/acknowledge",
+            new AcknowledgeAppointmentRequest(seen.Date, seen.StartTime), TestUsers.Json);
 
     [Fact]
     public async Task Time_change_shows_old_and_new_time_until_acknowledged_or_accepted()

@@ -64,6 +64,12 @@ describe('Zorunlu randevu bilgilendirmesi (Salı revizyonu, madde 3)', () => {
     fireEvent.click(dialog.parentElement!)
     expect(screen.getByRole('dialog', { name: 'Randevunuz onaylandı' })).toBeInTheDocument()
 
+    // Tab ve Shift+Tab odağı pencerenin dışına (arkadaki sayfaya) taşımaz
+    await userEvent.tab()
+    expect(within(dialog).getByRole('button', { name: 'Okudum, anladım' })).toHaveFocus()
+    await userEvent.tab({ shift: true })
+    expect(within(dialog).getByRole('button', { name: 'Okudum, anladım' })).toHaveFocus()
+
     await userEvent.click(within(dialog).getByRole('button', { name: 'Okudum, anladım' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(calls.some((c) => c.key === 'POST /api/appointments/11/acknowledge')).toBe(true)
@@ -93,5 +99,38 @@ describe('Zorunlu randevu bilgilendirmesi (Salı revizyonu, madde 3)', () => {
 
     await userEvent.click(within(dialog).getByRole('button', { name: 'Okudum, anladım' }))
     expect(await screen.findByRole('dialog', { name: 'Randevunuz onaylandı' })).toBeInTheDocument()
+  })
+
+  it('sends the time it showed and shows the new time when the advisor changed it again meanwhile', async () => {
+    const changedAgain = { ...rescheduled, date: '2026-12-24', startTime: '11:00:00', endTime: '11:20:00' }
+    let pending = [rescheduled]
+    const sent: unknown[] = []
+    mockFetch({
+      ...studentSession,
+      ...emptyStudentDashboardHandler,
+      'GET /api/appointments/acknowledgements': () => ({ status: 200, body: pending }),
+      'POST /api/appointments/12/acknowledge': ({ body }) => {
+        sent.push(body)
+        if (sent.length === 1) {
+          // Kutu açıkken danışman saati yeniden değiştirdi
+          pending = [changedAgain]
+          return { status: 409, body: { title: 'Danışmanınız randevunun saatini az önce yeniden değiştirdi.' } }
+        }
+        pending = []
+        return { status: 204 }
+      },
+    })
+    renderApp('/ana-sayfa')
+
+    const dialog = await screen.findByRole('dialog', { name: 'Randevu saatiniz değişti' })
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Okudum, anladım' }))
+
+    expect(await screen.findByText(/az önce yeniden değiştirdi/)).toBeInTheDocument()
+    expect(await screen.findByText(/Perşembe 24 Aralık, 11:00–11:20/)).toBeInTheDocument()
+    expect(sent[0]).toEqual({ date: '2026-12-23', startTime: '14:00:00' })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Okudum, anladım' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(sent[1]).toEqual({ date: '2026-12-24', startTime: '11:00:00' })
   })
 })

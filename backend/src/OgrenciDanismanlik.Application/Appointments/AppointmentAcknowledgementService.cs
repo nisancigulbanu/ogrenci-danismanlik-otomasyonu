@@ -38,8 +38,15 @@ public interface IAppointmentAcknowledgementService
     Task<ServiceResult<IReadOnlyList<AppointmentAcknowledgementItem>>> ListPendingAsync(CancellationToken cancellationToken = default);
 
     /// <summary>"Okudum, anladım": yalnızca öğrencinin kendi randevusu için.</summary>
-    Task<ServiceResult<bool>> AcknowledgeAsync(int appointmentId, CancellationToken cancellationToken = default);
+    Task<ServiceResult<bool>> AcknowledgeAsync(int appointmentId, AcknowledgeAppointmentRequest request,
+        CancellationToken cancellationToken = default);
 }
+
+/// <summary>
+/// Öğrencinin kutuda gördüğü randevu saati. Kutu açıkken danışman saati yeniden değiştirdiyse onay reddedilir (409);
+/// böylece öğrenci görmediği bir saati "okudum" demiş olmaz.
+/// </summary>
+public sealed record AcknowledgeAppointmentRequest(DateOnly Date, TimeOnly StartTime);
 
 public class AppointmentAcknowledgementService(IApplicationDbContext db, ICurrentUser currentUser, IAppClock clock)
     : IAppointmentAcknowledgementService
@@ -79,7 +86,8 @@ public class AppointmentAcknowledgementService(IApplicationDbContext db, ICurren
         return ServiceResult<IReadOnlyList<AppointmentAcknowledgementItem>>.Ok(items);
     }
 
-    public async Task<ServiceResult<bool>> AcknowledgeAsync(int appointmentId, CancellationToken cancellationToken = default)
+    public async Task<ServiceResult<bool>> AcknowledgeAsync(int appointmentId, AcknowledgeAppointmentRequest request,
+        CancellationToken cancellationToken = default)
     {
         if (CurrentStudentId() is not { } studentId)
         {
@@ -90,6 +98,11 @@ public class AppointmentAcknowledgementService(IApplicationDbContext db, ICurren
         if (appointment is null)
         {
             return ServiceResult<bool>.Fail(ServiceError.NotFound, "Randevu bulunamadı.");
+        }
+        if (appointment.Date != request.Date || appointment.StartTime != request.StartTime)
+        {
+            return ServiceResult<bool>.Fail(ServiceError.Conflict,
+                "Danışmanınız randevunun saatini az önce yeniden değiştirdi. Lütfen yeni saati inceleyin.");
         }
         appointment.StudentAcknowledgedAt ??= clock.UtcNow;
         await db.SaveChangesAsync(cancellationToken);

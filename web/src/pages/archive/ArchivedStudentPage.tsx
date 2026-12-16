@@ -148,6 +148,10 @@ function ArchivedDocumentsCard({ detail }: { detail: ArchivedStudentDetail }) {
   })
   return (
     <Card title={`Belgeler (${detail.documents.length})`}>
+      {/* Danışman görünümü: yalnızca kendi danışmanlık dönemi bitene kadar yüklenen belgeler (grup kararı) */}
+      {detail.ownNotesOnly ? (
+        <p className={styles.hint}>Danışmanlık döneminizin sonuna kadar yüklenen belgeler gösterilir.</p>
+      ) : null}
       {download.isError ? <Alert>{errorText(download.error, 'Belge indirilemedi.')}</Alert> : null}
       {detail.documents.length === 0 ? (
         <p className={styles.muted}>Belge yok.</p>
