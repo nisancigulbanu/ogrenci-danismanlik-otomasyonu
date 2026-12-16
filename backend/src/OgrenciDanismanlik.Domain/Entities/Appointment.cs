@@ -1,4 +1,4 @@
-using OgrenciDanismanlik.Domain.Common;
+﻿using OgrenciDanismanlik.Domain.Common;
 using OgrenciDanismanlik.Domain.Enums;
 
 namespace OgrenciDanismanlik.Domain.Entities;
@@ -44,6 +44,19 @@ public class Appointment : IAuditedEntity
 
     /// <summary>İptal eden: rol adı (Student, Advisor) ya da "System" (ör. danışman değişti).</summary>
     public string? CancelledByRole { get; set; }
+
+    /// <summary>
+    /// Saat değişikliğinden (danışmanın yeni saat önerisi) önceki gün ve saat; öğrencinin zorunlu bilgilendirme
+    /// kutusunda "eski saat" olarak gösterilir (Salı revizyonu, madde 3). Değişiklik yoksa boş.
+    /// </summary>
+    public DateOnly? PreviousDate { get; set; }
+    public TimeOnly? PreviousStartTime { get; set; }
+
+    /// <summary>
+    /// Öğrencinin danışmanın son yanıtını (onay ya da saat değişikliği) "Okudum, anladım" ile onayladığı an.
+    /// Danışman onaylayınca veya yeni saat önerince boşaltılır; boşken öğrenci ekranında kapatılamayan kutu çıkar.
+    /// </summary>
+    public DateTime? StudentAcknowledgedAt { get; set; }
 
     public DateTime CreatedAt { get; set; }
     public DateTime? RespondedAt { get; set; }

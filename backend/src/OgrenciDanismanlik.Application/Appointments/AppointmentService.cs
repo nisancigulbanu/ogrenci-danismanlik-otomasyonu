@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using OgrenciDanismanlik.Application.Common;
 using OgrenciDanismanlik.Application.Notifications;
@@ -280,6 +280,9 @@ public class AppointmentService(
             return slotFailure;
         }
 
+        // Eski saat, öğrencinin zorunlu bilgilendirme kutusunda gösterilir (Salı revizyonu, madde 3)
+        appointment.PreviousDate = appointment.Date;
+        appointment.PreviousStartTime = appointment.StartTime;
         appointment.Date = request.Date;
         appointment.StartTime = request.StartTime;
         appointment.EndTime = request.StartTime.AddMinutes(SlotMinutes);
@@ -346,6 +349,16 @@ public class AppointmentService(
         if (action is AppointmentAction.Approve or AppointmentAction.Reject or AppointmentAction.Propose)
         {
             appointment.RespondedAt = nowUtc;
+        }
+        // Onay ve saat değişikliği öğrenciye kapatılamayan bir kutuyla bildirilir; öğrenci kendisi yanıtlayınca
+        // (öneriyi kabul) zaten bilgisi vardır (Salı revizyonu, madde 3)
+        if (action is AppointmentAction.Approve or AppointmentAction.Propose)
+        {
+            appointment.StudentAcknowledgedAt = null;
+        }
+        else if (action == AppointmentAction.Accept)
+        {
+            appointment.StudentAcknowledgedAt = nowUtc;
         }
         await notifier.AppointmentChangedAsync(appointment, action, actor, cancellationToken);
         if (await SaveAsync(cancellationToken) is { } saveFailure)
