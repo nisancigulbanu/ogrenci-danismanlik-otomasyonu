@@ -154,6 +154,18 @@ export const appointmentDatePresetLabels: Record<AppointmentDatePreset, string> 
   custom: 'Tarih aralığı',
 }
 
+/** Haftanın pazartesisi: "2026-12-17" (perşembe) → "2026-12-14" (haftalık takvim, Salı revizyonu madde 5). */
+export function mondayOf(isoDate: string): string {
+  const weekday = new Date(`${isoDate}T00:00:00Z`).getUTCDay() // 0 = pazar
+  return addDaysIso(isoDate, weekday === 0 ? -6 : 1 - weekday)
+}
+
+/** "14:20:00" → gün içindeki dakika (860). */
+export function minutesOfDay(time: string): number {
+  const [h, m] = time.split(':').map(Number)
+  return h * 60 + m
+}
+
 /** ISO tarihe (YYYY-MM-DD) gün ekler; saat dilimi kaymasın diye UTC üzerinden hesaplanır. */
 export function addDaysIso(isoDate: string, days: number): string {
   const date = new Date(`${isoDate}T00:00:00Z`)

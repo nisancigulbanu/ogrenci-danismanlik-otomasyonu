@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
-import { CalendarClock } from 'lucide-react'
+import { CalendarClock, CalendarDays, List } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { appointmentsApi } from '../../api/appointments'
 import type { Appointment, AppointmentView } from '../../api/types'
 import { Alert } from '../../components/Alert'
@@ -20,6 +20,7 @@ import {
   responseNoteLabel,
 } from '../../lib/appointments'
 import { calendarBoxParts, formatLocalDate } from '../../lib/format'
+import { AdvisorWeekCalendar } from './AdvisorWeekCalendar'
 import { NoteActionDialog, ProposeDialog } from './AppointmentDialogs'
 import { AppointmentDateFilter } from './AppointmentDateFilter'
 import { useAppointmentDateFilter } from './useAppointmentDateFilter'
@@ -42,6 +43,19 @@ type DialogState =
  */
 export function AdvisorAppointmentsPage() {
   const [dialog, setDialog] = useState<DialogState>(null)
+  // Liste | Haftalık takvim (Salı revizyonu, madde 5); seçim adreste kalır (?gorunum=takvim)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const calendar = searchParams.get('gorunum') === 'takvim'
+  const setView = (next: 'liste' | 'takvim') =>
+    setSearchParams(
+      (current) => {
+        const params = new URLSearchParams(current)
+        if (next === 'takvim') params.set('gorunum', 'takvim')
+        else params.delete('gorunum')
+        return params
+      },
+      { replace: true },
+    )
   const [completed, setCompleted] = useState<Appointment | null>(null)
   const approve = useAppointmentMutation((id: number) => appointmentsApi.approve(id))
   const complete = useAppointmentMutation((id: number) => appointmentsApi.complete(id), setCompleted)
@@ -56,9 +70,19 @@ export function AdvisorAppointmentsPage() {
         title="Randevular"
         description="Öğrencilerinizin randevu talepleri ve randevularınız."
         actions={
-          <Button variant="secondary" onClick={() => setDialog({ kind: 'availability' })}>
-            <CalendarClock size={18} aria-hidden="true" /> Müsait saatlerim
-          </Button>
+          <div className={styles.headerActions}>
+            <div className={styles.viewToggle} role="group" aria-label="Görünüm">
+              <button type="button" className={styles.viewOption} aria-pressed={!calendar} onClick={() => setView('liste')}>
+                <List size={16} aria-hidden="true" /> Liste
+              </button>
+              <button type="button" className={styles.viewOption} aria-pressed={calendar} onClick={() => setView('takvim')}>
+                <CalendarDays size={16} aria-hidden="true" /> Haftalık takvim
+              </button>
+            </div>
+            <Button variant="secondary" onClick={() => setDialog({ kind: 'availability' })}>
+              <CalendarClock size={18} aria-hidden="true" /> Müsait saatlerim
+            </Button>
+          </div>
         }
       />
       {actionError ? <Alert>{errorText(actionError, 'İşlem yapılamadı. Lütfen tekrar deneyin.')}</Alert> : null}
@@ -69,133 +93,146 @@ export function AdvisorAppointmentsPage() {
         </Alert>
       ) : null}
 
-      <div className={styles.advisorGrid}>
-        <AppointmentSection
-          title="Müsait saatlerinizin dışında kalan randevular"
-          view="OutsideAvailability"
-          empty="Müsait saatlerinizin dışında kalan randevu yok."
-          hideWhenEmpty
-          warning="Müsait saatlerinizi değiştirdiğiniz için bu randevular artık müsait saatlerinizin dışında. Öğrenciye yeni saat önerin ya da randevuyu iptal edin; işlem yapmazsanız randevu olduğu gibi kalır."
-          showBadge
-          actions={(item) => (
-            <>
-              {item.canPropose ? (
-                <Button className={styles.smallButton} onClick={() => setDialog({ kind: 'propose', item })}>
-                  Yeni saat öner
+      {calendar ? (
+        <AdvisorWeekCalendar
+          actions={{
+            approve: (item) => approve.mutate(item.id),
+            propose: (item) => setDialog({ kind: 'propose', item }),
+            reject: (item) => setDialog({ kind: 'reject', item }),
+            cancel: (item) => setDialog({ kind: 'cancel', item }),
+            complete: (item) => complete.mutate(item.id),
+            noShow: (item) => noShow.mutate(item.id),
+          }}
+        />
+      ) : (
+        <div className={styles.advisorGrid}>
+          <AppointmentSection
+            title="Müsait saatlerinizin dışında kalan randevular"
+            view="OutsideAvailability"
+            empty="Müsait saatlerinizin dışında kalan randevu yok."
+            hideWhenEmpty
+            warning="Müsait saatlerinizi değiştirdiğiniz için bu randevular artık müsait saatlerinizin dışında. Öğrenciye yeni saat önerin ya da randevuyu iptal edin; işlem yapmazsanız randevu olduğu gibi kalır."
+            showBadge
+            actions={(item) => (
+              <>
+                {item.canPropose ? (
+                  <Button className={styles.smallButton} onClick={() => setDialog({ kind: 'propose', item })}>
+                    Yeni saat öner
+                  </Button>
+                ) : null}
+                {item.canCancel ? (
+                  <Button variant="secondary" className={styles.smallButton} onClick={() => setDialog({ kind: 'cancel', item })}>
+                    İptal et
+                  </Button>
+                ) : item.canReject ? (
+                  <Button variant="secondary" className={styles.smallButton} onClick={() => setDialog({ kind: 'reject', item })}>
+                    {item.status === 'Proposed' ? 'Öneriyi geri çek' : 'Reddet'}
+                  </Button>
+                ) : null}
+              </>
+            )}
+          />
+
+          <AppointmentSection
+            title="Bekleyen talepler"
+            view="Pending"
+            empty="Bekleyen randevu talebi yok."
+            meta={(item) => `Talep: ${formatLocalDate(item.createdAt)}`}
+            actions={(item) => (
+              <>
+                {item.canApprove ? (
+                  <Button className={styles.smallButton} loading={busy(approve, item.id)} onClick={() => approve.mutate(item.id)}>
+                    Onayla
+                  </Button>
+                ) : null}
+                {item.canPropose ? (
+                  <Button variant="secondary" className={styles.smallButton} onClick={() => setDialog({ kind: 'propose', item })}>
+                    Başka saat öner
+                  </Button>
+                ) : null}
+                {item.canReject ? (
+                  <Button variant="secondary" className={styles.smallButton} onClick={() => setDialog({ kind: 'reject', item })}>
+                    Reddet
+                  </Button>
+                ) : null}
+              </>
+            )}
+          />
+
+          <AppointmentSection
+            title="Öğrencinin yanıtını bekleyen öneriler"
+            view="Proposed"
+            empty="Yanıt bekleyen saat öneriniz yok."
+            hideWhenEmpty
+            actions={(item) =>
+              item.canReject ? (
+                <Button variant="secondary" className={styles.smallButton} onClick={() => setDialog({ kind: 'reject', item })}>
+                  Öneriyi geri çek
                 </Button>
-              ) : null}
-              {item.canCancel ? (
+              ) : null
+            }
+          />
+
+          <AppointmentSection
+            title="Yaklaşan randevular"
+            view="Upcoming"
+            empty="Yaklaşan randevu yok."
+            actions={(item) =>
+              item.canCancel ? (
                 <Button variant="secondary" className={styles.smallButton} onClick={() => setDialog({ kind: 'cancel', item })}>
                   İptal et
                 </Button>
-              ) : item.canReject ? (
-                <Button variant="secondary" className={styles.smallButton} onClick={() => setDialog({ kind: 'reject', item })}>
-                  {item.status === 'Proposed' ? 'Öneriyi geri çek' : 'Reddet'}
-                </Button>
-              ) : null}
-            </>
-          )}
-        />
+              ) : null
+            }
+          />
 
-        <AppointmentSection
-          title="Bekleyen talepler"
-          view="Pending"
-          empty="Bekleyen randevu talebi yok."
-          meta={(item) => `Talep: ${formatLocalDate(item.createdAt)}`}
-          actions={(item) => (
-            <>
-              {item.canApprove ? (
-                <Button className={styles.smallButton} loading={busy(approve, item.id)} onClick={() => approve.mutate(item.id)}>
-                  Onayla
-                </Button>
-              ) : null}
-              {item.canPropose ? (
-                <Button variant="secondary" className={styles.smallButton} onClick={() => setDialog({ kind: 'propose', item })}>
-                  Başka saat öner
-                </Button>
-              ) : null}
-              {item.canReject ? (
-                <Button variant="secondary" className={styles.smallButton} onClick={() => setDialog({ kind: 'reject', item })}>
-                  Reddet
-                </Button>
-              ) : null}
-            </>
-          )}
-        />
+          <AppointmentSection
+            title="Sonuç bekleyenler"
+            view="Outcome"
+            empty="Sonucu işaretlenecek randevu yok."
+            note="Saati geçen randevuların görüşmenin yapılıp yapılmadığını işaretleyin."
+            actions={(item) =>
+              item.canMarkOutcome ? (
+                <>
+                  <Button className={styles.smallButton} loading={busy(complete, item.id)} onClick={() => complete.mutate(item.id)}>
+                    Tamamlandı
+                  </Button>
+                  <Button variant="secondary" className={styles.smallButton} loading={busy(noShow, item.id)} onClick={() => noShow.mutate(item.id)}>
+                    Gelmedi
+                  </Button>
+                </>
+              ) : null
+            }
+          />
 
-        <AppointmentSection
-          title="Öğrencinin yanıtını bekleyen öneriler"
-          view="Proposed"
-          empty="Yanıt bekleyen saat öneriniz yok."
-          hideWhenEmpty
-          actions={(item) =>
-            item.canReject ? (
-              <Button variant="secondary" className={styles.smallButton} onClick={() => setDialog({ kind: 'reject', item })}>
-                Öneriyi geri çek
-              </Button>
-            ) : null
-          }
-        />
-
-        <AppointmentSection
-          title="Yaklaşan randevular"
-          view="Upcoming"
-          empty="Yaklaşan randevu yok."
-          actions={(item) =>
-            item.canCancel ? (
-              <Button variant="secondary" className={styles.smallButton} onClick={() => setDialog({ kind: 'cancel', item })}>
-                İptal et
-              </Button>
-            ) : null
-          }
-        />
-
-        <AppointmentSection
-          title="Sonuç bekleyenler"
-          view="Outcome"
-          empty="Sonucu işaretlenecek randevu yok."
-          note="Saati geçen randevuların görüşmenin yapılıp yapılmadığını işaretleyin."
-          actions={(item) =>
-            item.canMarkOutcome ? (
+          <AppointmentSection
+            title="Geçmiş"
+            view="Past"
+            empty="Geçmiş randevu yok."
+            showBadge
+            dateFilter
+            actions={(item) => (
               <>
-                <Button className={styles.smallButton} loading={busy(complete, item.id)} onClick={() => complete.mutate(item.id)}>
-                  Tamamlandı
-                </Button>
-                <Button variant="secondary" className={styles.smallButton} loading={busy(noShow, item.id)} onClick={() => noShow.mutate(item.id)}>
-                  Gelmedi
-                </Button>
+                {item.status === 'Completed' ? (
+                  <Link to={newNotePath(item)} className={styles.textLink}>
+                    Görüşme notu yaz
+                  </Link>
+                ) : null}
+                {item.canMarkOutcome ? (
+                  <Button
+                    variant="secondary"
+                    className={styles.smallButton}
+                    loading={busy(item.status === 'Completed' ? noShow : complete, item.id)}
+                    onClick={() => (item.status === 'Completed' ? noShow.mutate(item.id) : complete.mutate(item.id))}
+                  >
+                    {item.status === 'Completed' ? 'Gelmedi olarak düzelt' : 'Tamamlandı olarak düzelt'}
+                  </Button>
+                ) : null}
               </>
-            ) : null
-          }
-        />
-
-        <AppointmentSection
-          title="Geçmiş"
-          view="Past"
-          empty="Geçmiş randevu yok."
-          showBadge
-          dateFilter
-          actions={(item) => (
-            <>
-              {item.status === 'Completed' ? (
-                <Link to={newNotePath(item)} className={styles.textLink}>
-                  Görüşme notu yaz
-                </Link>
-              ) : null}
-              {item.canMarkOutcome ? (
-                <Button
-                  variant="secondary"
-                  className={styles.smallButton}
-                  loading={busy(item.status === 'Completed' ? noShow : complete, item.id)}
-                  onClick={() => (item.status === 'Completed' ? noShow.mutate(item.id) : complete.mutate(item.id))}
-                >
-                  {item.status === 'Completed' ? 'Gelmedi olarak düzelt' : 'Tamamlandı olarak düzelt'}
-                </Button>
-              ) : null}
-            </>
-          )}
-        />
-      </div>
+            )}
+          />
+        </div>
+      )}
 
       {dialog?.kind === 'reject' ? (
         <NoteActionDialog
