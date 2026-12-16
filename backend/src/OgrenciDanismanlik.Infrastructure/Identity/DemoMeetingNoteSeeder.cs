@@ -1,4 +1,5 @@
-using OgrenciDanismanlik.Application.Common;
+﻿using OgrenciDanismanlik.Application.Common;
+using OgrenciDanismanlik.Application.Students;
 using Microsoft.EntityFrameworkCore;
 using OgrenciDanismanlik.Domain.Entities;
 using OgrenciDanismanlik.Domain.Enums;
@@ -97,6 +98,24 @@ internal static class DemoMeetingNoteSeeder
                 "Dönem başındaki uyum sorunları konuşuldu; üniversitenin psikolojik danışmanlık birimi hakkında bilgi verildi.",
                 followUpInDays: 14,
                 followUpReason: "Uyum sorunları; psikolojik danışmanlık birimine gidip gitmediği sorulacak."));
+        }
+
+        // Arşiv (Salı revizyonu, madde 2): danışmanın mezun olmuş eski öğrencisinde geçmiş görüşmeler
+        var formerId = await db.AdvisorAssignments
+            .Where(a => a.AdvisorId == advisor.Id && a.EndDate != null)
+            .Select(a => a.Student)
+            .Where(StudentArchiveRules.IsArchived)
+            .OrderBy(s => s.Status == StudentStatus.Graduated ? 0 : 1).ThenBy(s => s.StudentNumber)
+            .Select(s => (int?)s.Id)
+            .FirstOrDefaultAsync();
+        if (formerId is { } former)
+        {
+            notes.Add(Note(former, 200, MeetingType.InPerson, MeetingTopic.Career,
+                "Mezuniyet sonrası planlar konuşuldu: yazılım sektöründe iş başvurusu ve yüksek lisans seçenekleri karşılaştırıldı.",
+                decision: "Önce sektörde deneyim kazanmayı tercih etti.", shared: true));
+            notes.Add(Note(former, 260, MeetingType.Online, MeetingTopic.CourseSelection,
+                "Son dönem ders yükü ve bitirme projesi danışmanı seçimi değerlendirildi.",
+                nextStep: "Bitirme projesi konusunu belirleyip bildirecek."));
         }
 
         db.MeetingNotes.AddRange(notes);

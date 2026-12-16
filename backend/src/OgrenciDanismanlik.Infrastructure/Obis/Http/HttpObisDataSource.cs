@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
@@ -151,11 +151,12 @@ public sealed class HttpObisDataSource(
                     // AKTS kesirli gelebilir (112.5); uygulama tam sayı tutar, aşağı yuvarlanır
                     TotalEcts: (int)Math.Floor(Math.Max(0, s.Akts)),
                     EducationType: educationType));
-                // Danışmanlığın başlangıç tarihi servisten gelmez; yalnızca kaydı süren öğrencilere aktif atama açılır
-                if (AdvisorAssignmentRules.IsEnrolledStatus(status))
-                {
-                    assignments.TryAdd(s.OgrenciNo, new ObisAdvisorAssignment(s.OgrenciNo, advisor.StaffCode, today));
-                }
+                // Danışmanlığın başlangıç tarihi servisten gelmez; yalnızca kaydı süren öğrencilere aktif atama açılır.
+                // Kaydı bitmiş öğrenci (mezun vb.) danışmanın listesinde geliyorsa bu, son danışmanıdır: kapalı dönem
+                // olarak bildirilir (Arşiv, Salı revizyonu madde 2).
+                assignments.TryAdd(s.OgrenciNo, AdvisorAssignmentRules.IsEnrolledStatus(status)
+                    ? new ObisAdvisorAssignment(s.OgrenciNo, advisor.StaffCode, today)
+                    : new ObisAdvisorAssignment(s.OgrenciNo, advisor.StaffCode, EstimateEnrolledOn(s.Sinif, today), EndDate: today));
             }
         }
 

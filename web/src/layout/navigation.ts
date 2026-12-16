@@ -1,4 +1,5 @@
 import {
+  Archive,
   Calendar,
   ChartColumn,
   ClipboardList,
@@ -34,6 +35,7 @@ export const navigationByRole: Record<Role, NavItem[]> = {
     { path: '/randevular', label: 'Randevular', icon: Calendar, badge: 'appointments' },
     { path: '/belgeler', label: 'Belgeler', icon: FileText, badge: 'documents' },
     { path: '/mailler', label: 'Mailler', icon: Mail },
+    { path: '/arsiv', label: 'Arşiv', icon: Archive },
     { path: '/raporlar', label: 'Raporlar', icon: ChartColumn, plannedStep: 'sonraki sürüm' },
   ],
   Student: [
@@ -44,6 +46,7 @@ export const navigationByRole: Record<Role, NavItem[]> = {
   ],
   DepartmentAdmin: [
     { path: '/ogrenciler', label: 'Öğrenciler', icon: Users },
+    { path: '/bolum-arsivi', label: 'Arşiv', icon: Archive },
     { path: '/danisman-atama', label: 'Danışman atamaları', icon: UserCog },
     { path: '/gorusme-saatleri', label: 'Görüşme saatleri', icon: Clock },
     { path: '/ayarlar', label: 'Bölüm ayarları', icon: Settings },

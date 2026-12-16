@@ -58,7 +58,10 @@ const followUpFilters: Record<string, { label: string; value?: 'attention' | 'no
   normal: { label: 'Normal', value: 'normal' },
 }
 
-/** "Öğrenim durumu" filtresi (OBİS): adres çubuğundaki Türkçe değer → API değeri. Sıra: en sık kullanılandan. */
+/**
+ * "Öğrenim durumu" filtresi (OBİS): adres çubuğundaki Türkçe değer → API değeri. Sıra: en sık kullanılandan.
+ * Mezun / kaydı silinmiş / yatay geçiş yapmış öğrenciler ana listede değil, Arşiv'dedir (Salı revizyonu, madde 2).
+ */
 const obisStatusFilters: Record<string, { label: string; value?: StudentStatus }> = {
   '': { label: 'Tümü' },
   aktif: { label: studentStatusLabels.Active, value: 'Active' },
@@ -66,9 +69,6 @@ const obisStatusFilters: Record<string, { label: string; value?: StudentStatus }
   erasmus: { label: studentStatusLabels.Erasmus, value: 'Erasmus' },
   farabi: { label: studentStatusLabels.Farabi, value: 'Farabi' },
   mevlana: { label: studentStatusLabels.Mevlana, value: 'Mevlana' },
-  mezun: { label: studentStatusLabels.Graduated, value: 'Graduated' },
-  'kaydi-silinmis': { label: studentStatusLabels.Withdrawn, value: 'Withdrawn' },
-  'yatay-gecis': { label: studentStatusLabels.TransferredOut, value: 'TransferredOut' },
   disiplin: { label: studentStatusLabels.DisciplinarySuspension, value: 'DisciplinarySuspension' },
 }
 

@@ -189,8 +189,10 @@ describe('Bölüm başkanı listesi', () => {
     expect(within(table).getAllByText('Dikkat').length).toBeGreaterThan(0)
     expect(screen.getByRole('link', { name: 'Detay: Can Öztürk' })).toHaveAttribute('href', '/ogrenciler/2')
 
-    await userEvent.selectOptions(screen.getByLabelText('Öğrenim durumu (OBS)'), 'mezun')
-    await waitFor(() => expect(calls.filter((c) => c.key === 'GET /api/students').at(-1)!.query.get('obisStatus')).toBe('Graduated'))
+    // Mezun / kaydı silinmiş seçenekleri ana listede yok; onlar Arşiv'de (Salı revizyonu, madde 2)
+    expect(within(screen.getByLabelText('Öğrenim durumu (OBS)')).queryByRole('option', { name: 'Mezun' })).not.toBeInTheDocument()
+    await userEvent.selectOptions(screen.getByLabelText('Öğrenim durumu (OBS)'), 'dondurmus')
+    await waitFor(() => expect(calls.filter((c) => c.key === 'GET /api/students').at(-1)!.query.get('obisStatus')).toBe('Frozen'))
   })
 })
 

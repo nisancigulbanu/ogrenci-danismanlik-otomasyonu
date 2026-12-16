@@ -1,0 +1,169 @@
+/* Arşiv (Salı revizyonu, madde 2): liste ve salt okunur kayıt */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.tableCard {
+  overflow: hidden;
+}
+
+/* Arama + durum filtresi */
+.filters {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+@media (max-width: 720px) {
+  .filters {
+    grid-template-columns: 1fr;
+  }
+}
+
+.message {
+  padding: 32px 24px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+.badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.link {
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* ---- Salı revizyonu, madde 2: salt okunur kayıt ---- */
+.breadcrumb {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 24px;
+  font-size: var(--font-size-lg);
+  color: var(--text);
+}
+
+.breadcrumb a {
+  text-decoration: none;
+}
+
+.readOnly {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-muted);
+  color: var(--text-secondary);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 16px;
+  margin: 0;
+}
+
+.facts dt {
+  font-size: var(--font-size-sm);
+  color: var(--text-muted);
+}
+
+.facts dd {
+  margin: 2px 0 0;
+  color: var(--text);
+  font-weight: 500;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+@media (max-width: 960px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.note {
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.note:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.noteHeader {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 6px;
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.noteTitle {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.noteBody {
+  margin: 0;
+  white-space: pre-wrap;
+  color: var(--text);
+}
+
+.noteExtra {
+  margin: 6px 0 0;
+  color: var(--text-secondary);
+}
+
+.hint {
+  margin: 0 0 12px;
+  color: var(--text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+}
+
+.rowText {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.rowMeta {
+  color: var(--text-muted);
+  font-size: var(--font-size-sm);
+}

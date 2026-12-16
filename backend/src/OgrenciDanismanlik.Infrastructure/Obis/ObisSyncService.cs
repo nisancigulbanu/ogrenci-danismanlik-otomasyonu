@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using OgrenciDanismanlik.Application.AdvisorAssignments;
@@ -185,7 +185,7 @@ public class ObisSyncService(
     {
         // OBİS'teki danışman öğrenci kaydına yazılır (OBİS'te danışmanı yoksa boş). Danışmanlar bu adımdan önce
         // kaydedildiği için Id'leri hazırdır. Elle atama OBİS'ten farklıysa "uyuşmayan atamalar" bu alandan hesaplanır.
-        var obisAdvisorIds = snapshot.AdvisorAssignments.ToDictionary(
+        var obisAdvisorIds = snapshot.AdvisorAssignments.Where(a => a.EndDate is null).ToDictionary(
             a => a.StudentNumber, a => Lookup(advisors, a.StaffCode, "danışman").Id);
 
         var existing = await db.Students.ToDictionaryAsync(s => s.StudentNumber, ct);
@@ -289,14 +289,27 @@ public class ObisSyncService(
         DateOnly today, SyncCounter counter, bool notify, CancellationToken ct)
     {
         var active = await db.AdvisorAssignments.Where(a => a.EndDate == null).ToDictionaryAsync(a => a.StudentId, ct);
+        var knownPairs = (await db.AdvisorAssignments.Select(a => new { a.StudentId, a.AdvisorId }).ToListAsync(ct))
+            .Select(a => (a.StudentId, a.AdvisorId)).ToHashSet();
         var toCreate = new List<AdvisorAssignment>();
         var changes = new List<AdvisorChange>();
 
         foreach (var item in snapshot.AdvisorAssignments)
         {
             var student = Lookup(students, item.StudentNumber, "öğrenci");
-            if (!AdvisorAssignmentRules.IsEnrolledStatus(student.Status))
+            if (!AdvisorAssignmentRules.IsEnrolledStatus(student.Status) || item.EndDate is not null)
             {
+                // Kaydı bitmiş öğrencinin son danışmanı: bu danışmanla hiç dönemi yoksa kapalı dönem olarak eklenir
+                // (Arşiv'de danışmanın eski öğrencisi olarak görünsün). Açık dönemi varsa aşağıda kapatılır.
+                var lastAdvisor = Lookup(advisors, item.StaffCode, "danışman");
+                if (knownPairs.Add((student.Id, lastAdvisor.Id)))
+                {
+                    toCreate.Add(new AdvisorAssignment
+                    {
+                        StudentId = student.Id, AdvisorId = lastAdvisor.Id, StartDate = item.StartDate,
+                        EndDate = Max(item.StartDate, item.EndDate ?? today), Source = AssignmentSource.Obis
+                    });
+                }
                 continue;
             }
             var advisor = Lookup(advisors, item.StaffCode, "danışman");

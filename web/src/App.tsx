@@ -1,4 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router'
+import { ArchivePage } from './pages/archive/ArchivePage'
+import { ArchivedStudentPage } from './pages/archive/ArchivedStudentPage'
 import { homePathFor } from './auth/paths'
 import { useAuth } from './auth/useAuth'
 import { RequireAuth } from './auth/RequireAuth'
@@ -158,6 +160,38 @@ export function App() {
           element={
             <RequireRole roles={['DepartmentAdmin']}>
               <StudentDetailPage mode="department" />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/arsiv"
+          element={
+            <RequireRole roles={['Advisor']}>
+              <ArchivePage mode="advisor" />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/arsiv/:id"
+          element={
+            <RequireRole roles={['Advisor']}>
+              <ArchivedStudentPage mode="advisor" />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/bolum-arsivi"
+          element={
+            <RequireRole roles={['DepartmentAdmin']}>
+              <ArchivePage mode="department" />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/bolum-arsivi/:id"
+          element={
+            <RequireRole roles={['DepartmentAdmin']}>
+              <ArchivedStudentPage mode="department" />
             </RequireRole>
           }
         />

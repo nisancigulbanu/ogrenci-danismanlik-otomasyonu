@@ -1,4 +1,4 @@
-using OgrenciDanismanlik.Domain.Enums;
+﻿using OgrenciDanismanlik.Domain.Enums;
 
 namespace OgrenciDanismanlik.Application.Obis;
 
@@ -37,5 +37,9 @@ public sealed record ObisTerm(string AcademicYear, TermSeason Season, DateOnly S
 public sealed record ObisTermResult(
     string StudentNumber, string AcademicYear, TermSeason Season, decimal TermGpa, int EctsEarned);
 
-/// <summary>Öğrencinin OBİS'teki güncel danışmanı.</summary>
-public sealed record ObisAdvisorAssignment(string StudentNumber, string StaffCode, DateOnly StartDate);
+/// <summary>
+/// Öğrencinin OBİS'teki güncel danışmanı. EndDate doluysa öğrencinin kaydı bitmiştir (mezun, kaydı silinmiş, yatay
+/// geçiş) ve bu, son danışmanıdır: senkronizasyon bu danışmanla kapalı bir dönem kaydeder ki öğrenci danışmanın
+/// Arşiv'inde görünsün (Salı revizyonu, madde 2). Aktif atama açılmaz.
+/// </summary>
+public sealed record ObisAdvisorAssignment(string StudentNumber, string StaffCode, DateOnly StartDate, DateOnly? EndDate = null);
