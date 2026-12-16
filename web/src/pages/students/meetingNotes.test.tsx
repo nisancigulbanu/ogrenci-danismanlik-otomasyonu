@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { Appointment, MeetingNote, MeetingNoteList, StudentDetail } from '../../api/types'
 import { addDaysIso } from '../../lib/appointments'
 import { todayIsoDate } from '../../lib/format'
@@ -126,9 +126,30 @@ describe('Görüşme notları zaman çizelgesi', () => {
     expect(within(second).getByRole('button', { name: /Düzenle/ })).toBeInTheDocument()
     expect(within(second).queryByRole('button', { name: /Sil/ })).not.toBeInTheDocument()
     expect(within(third).getByText('Önceki danışman: Dr. Ali Veli')).toBeInTheDocument()
-    expect(within(third).queryByRole('button')).not.toBeInTheDocument()
+    // Önceki danışmanın notu düzenlenemez; yalnızca tutanak indirilebilir (Salı revizyonu, madde 4)
+    expect(within(third).getAllByRole('button').map((b) => b.textContent)).toEqual([expect.stringContaining('Tutanak indir (PDF)')])
 
     expect(screen.getByRole('button', { name: 'Not ekle' })).toBeInTheDocument()
+  })
+
+  it('downloads the minutes of one meeting and all minutes as pdf or zip', async () => {
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:sahte'), revokeObjectURL: vi.fn() }))
+    const calls = renderDetail(list([note({ id: 7, meetingDate: '2026-10-14' })]), {
+      'GET /api/meeting-notes/7/minutes': () => ({ status: 200, body: 'pdf' }),
+      'GET /api/students/1/meeting-notes/minutes': () => ({ status: 200, body: 'pdf' }),
+    })
+    const [entry] = await timeline()
+
+    await userEvent.click(within(entry).getByRole('button', { name: /Tutanak indir \(PDF\)/ }))
+    await waitFor(() => expect(calls.some((c) => c.key === 'GET /api/meeting-notes/7/minutes')).toBe(true))
+
+    await userEvent.click(screen.getByRole('button', { name: 'Tüm tutanaklar (PDF)' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Tüm tutanakları ZIP olarak indir' }))
+    await waitFor(() => {
+      const all = calls.filter((c) => c.key === 'GET /api/students/1/meeting-notes/minutes')
+      expect(all.map((c) => c.query.get('format'))).toEqual([null, 'zip'])
+    })
+    vi.unstubAllGlobals()
   })
 
   it('hides "Not ekle" when the server does not allow creating and shows empty state', async () => {
