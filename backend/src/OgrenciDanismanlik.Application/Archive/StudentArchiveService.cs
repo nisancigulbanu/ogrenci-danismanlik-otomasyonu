@@ -27,7 +27,8 @@ public class StudentArchiveService(
     IStudentAccessPolicy accessPolicy,
     IDocumentStorage documentStorage,
     ICurrentUser currentUser,
-    IAuditLogger audit) : IStudentArchiveService
+    IAuditLogger audit,
+    IAppClock clock) : IStudentArchiveService
 {
     private const int MaxPageSize = 100;
 
@@ -114,8 +115,7 @@ public class StudentArchiveService(
                 n.Decision, n.NextStep, n.AuthorTitle + " " + n.AuthorFullName))
             .ToListAsync(cancellationToken);
 
-        var documents = await db.Documents.AsNoTracking()
-            .Where(d => d.StudentId == studentId)
+        var documents = await VisibleDocuments(studentId, await DocumentCutoffUtcAsync(studentId, advisorId, cancellationToken))
             .OrderByDescending(d => d.UploadedAt).ThenByDescending(d => d.Id)
             .Select(d => new ArchivedDocumentItem(d.Id, d.Type, d.DocumentCategory != null ? d.DocumentCategory.Name : null,
                 d.OriginalFileName, d.SizeBytes, d.Status, d.UploadedAt))
@@ -144,8 +144,10 @@ public class StudentArchiveService(
         {
             return denied;
         }
-        var document = await db.Documents.AsNoTracking()
-            .SingleOrDefaultAsync(d => d.Id == documentId && d.StudentId == studentId, cancellationToken);
+        // Danışmanın dönemi bittikten sonra yüklenen belge, adresi bilinse de "bulunamadı" sayılır
+        var cutoff = await DocumentCutoffUtcAsync(studentId, CurrentAdvisorId(), cancellationToken);
+        var document = await VisibleDocuments(studentId, cutoff)
+            .SingleOrDefaultAsync(d => d.Id == documentId, cancellationToken);
         var stream = document is null ? null : documentStorage.OpenRead(document.StoredFileName);
         if (document is null || stream is null)
         {
@@ -157,6 +159,35 @@ public class StudentArchiveService(
             details: $"StudentId={studentId}; arşiv", cancellationToken: cancellationToken);
         return ServiceResult<ArchivedDocumentFile>.Ok(new ArchivedDocumentFile(stream, document.ContentType, document.OriginalFileName));
     }
+
+    /// <summary>
+    /// Arşivdeki belge yetkisi (grup kararı, 17 Ara 2026): danışman yalnızca bu öğrenciyle son danışmanlık döneminin
+    /// bittiği günün sonuna kadar yüklenen belgeleri görür. Son danışmanın dönemi kaydın bitişiyle kapandığı için o
+    /// tüm belgeleri görür; önceki danışmanlar kendilerinden sonra yüklenenleri göremez (en az yetki, KVKK).
+    /// Bölüm başkanında (advisorId null) ve açık dönemde sınır yoktur.
+    /// </summary>
+    private async Task<DateTime?> DocumentCutoffUtcAsync(int studentId, int? advisorId, CancellationToken cancellationToken)
+    {
+        if (advisorId is null)
+        {
+            return null;
+        }
+        var endDates = await db.AdvisorAssignments.AsNoTracking()
+            .Where(a => a.StudentId == studentId && a.AdvisorId == advisorId)
+            .Select(a => a.EndDate)
+            .ToListAsync(cancellationToken);
+        if (endDates.Count == 0 || endDates.Any(e => e is null))
+        {
+            return null;
+        }
+        // Bitiş günü dahil: ertesi günün başı (uygulamanın saat dilimi), belgelerin yüklenme zamanı UTC'dir
+        var dayAfter = endDates.Max()!.Value.AddDays(1).ToDateTime(TimeOnly.MinValue);
+        return TimeZoneInfo.ConvertTimeToUtc(dayAfter, clock.TimeZone);
+    }
+
+    private IQueryable<Document> VisibleDocuments(int studentId, DateTime? cutoffUtc) =>
+        db.Documents.AsNoTracking()
+            .Where(d => d.StudentId == studentId && (cutoffUtc == null || d.UploadedAt < cutoffUtc));
 
     /// <summary>Danışman görünümünde danışman kimliği; bölüm başkanında null (tüm notlar ve atamalar).</summary>
     private int? CurrentAdvisorId() => currentUser.IsInRole(Roles.Advisor) ? currentUser.AdvisorId : null;

@@ -214,7 +214,10 @@ describe('Bilgi formum (öğrenci, adım adım)', () => {
 
     await u.click(await screen.findByRole('button', { name: 'Kaydet ve devam et' }))
     // Varsayılan ülke Türkiye: il sorulur
-    expect(await screen.findByLabelText('Ailenizin yaşadığı ülke *')).toHaveValue('TR')
+    const country = await screen.findByLabelText('Ailenizin yaşadığı ülke *')
+    expect(country).toHaveValue('TR')
+    // Ülke boş bırakılamaz (boş gönderilince kayıtlı yurt dışı bilgisi sessizce geri gelirdi)
+    expect(within(country).getAllByRole('option').map((o) => o.textContent)).toEqual(['Türkiye', 'Almanya', 'Azerbaycan'])
     await u.selectOptions(screen.getByLabelText('Ailenizin yaşadığı il *'), '6')
 
     // Yurt dışı: il yerine o ülkenin şehirleri listelenir, serbest yazım yok

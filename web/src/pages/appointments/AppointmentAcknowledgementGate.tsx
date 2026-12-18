@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowRight, CalendarCheck, CalendarClock } from 'lucide-react'
 import { appointmentsApi } from '../../api/appointments'
+import { ApiError } from '../../api/client'
 import type { AppointmentAcknowledgementItem } from '../../api/types'
 import { Alert } from '../../components/Alert'
 import { Button } from '../../components/Button'
@@ -27,12 +28,20 @@ export function AppointmentAcknowledgementGate() {
     refetchInterval: 60_000,
   })
   const acknowledge = useMutation({
-    mutationFn: (id: number) => appointmentsApi.acknowledge(id),
+    // Kutuda gösterilen saat gönderilir; sunucu saatin bu arada değişmediğini denetler
+    mutationFn: (item: AppointmentAcknowledgementItem) =>
+      appointmentsApi.acknowledge(item.id, { date: item.date, startTime: item.startTime }),
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: acknowledgementsKey }),
         queryClient.invalidateQueries({ queryKey: ['notifications'] }),
       ])
+    },
+    onError: async (error) => {
+      // 409: danışman saati yeniden değiştirdi; kutu yeni saatle yenilenir, sunucunun açıklaması üstte kalır
+      if (error instanceof ApiError && error.status === 409) {
+        await queryClient.invalidateQueries({ queryKey: acknowledgementsKey })
+      }
     },
   })
 
@@ -88,7 +97,7 @@ export function AppointmentAcknowledgementGate() {
 
         {acknowledge.isError ? <Alert>{errorText(acknowledge.error, 'Onayınız kaydedilemedi. Tekrar deneyin.')}</Alert> : null}
 
-        <Button fullWidth loading={acknowledge.isPending} onClick={() => acknowledge.mutate(current.id)}>
+        <Button fullWidth loading={acknowledge.isPending} onClick={() => acknowledge.mutate(current)}>
           Okudum, anladım
         </Button>
       </div>

@@ -81,12 +81,16 @@ public class AppointmentsController(IAppointmentService appointments, IAppointme
     public async Task<ActionResult<IReadOnlyList<AppointmentAcknowledgementItem>>> PendingAcknowledgements(CancellationToken cancellationToken) =>
         FromResult(await acknowledgements.ListPendingAsync(cancellationToken));
 
-    /// <summary>Öğrenci onay / saat değişikliği bildirimini okuduğunu onaylar.</summary>
+    /// <summary>
+    /// Öğrenci onay / saat değişikliği bildirimini okuduğunu onaylar. Gövdede kutuda gördüğü saat gelir; saat bu arada
+    /// yeniden değiştiyse 409 döner ve öğrenci yeni saati görür.
+    /// </summary>
     [HttpPost("api/appointments/{id:int}/acknowledge")]
     [Authorize(Roles = Roles.Student)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    public async Task<ActionResult> Acknowledge(int id, CancellationToken cancellationToken) =>
-        FromNoContentResult(await acknowledgements.AcknowledgeAsync(id, cancellationToken));
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult> Acknowledge(int id, AcknowledgeAppointmentRequest request, CancellationToken cancellationToken) =>
+        FromNoContentResult(await acknowledgements.AcknowledgeAsync(id, request, cancellationToken));
 
     /// <summary>Öğrenci danışmanın önerdiği saati kabul eder.</summary>
     [HttpPost("api/appointments/{id:int}/accept")]
