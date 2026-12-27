@@ -5,7 +5,6 @@ import { formatDate } from './format'
 // /api/students/filter-fields); burada yalnızca koşulun okunması, etiketi ve kullanıcının girdisinden koşulun kurulması var.
 // Koşul API ile aynı biçimde tutulur: "alan:işlem:değer" (gpa:gt:3.30, birthProvince:in:42,6, age:between:20..25,
 // housing:empty). Adres çubuğunda "k" anahtarıyla tekrarlanır; liste ve Excel isteğinde "c" olarak gider.
-// Mobilde aynı dosyanın kopyası var (mobile/src/lib/customFilter.ts); değişiklik ikisine de yapılır.
 
 /** Adres çubuğundaki anahtar (tekrarlanır: ?k=gpa:gt:3.30&k=age:gte:25). */
 export const conditionParam = 'k'

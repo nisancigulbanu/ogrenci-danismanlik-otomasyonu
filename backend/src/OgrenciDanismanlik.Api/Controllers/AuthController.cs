@@ -8,7 +8,7 @@ namespace OgrenciDanismanlik.Api.Controllers;
 
 /// <summary>
 /// Giriş ve oturum. Web istemcisi ("X-Auth-Client: web") refresh token'ı httpOnly cookie'de alır/gönderir;
-/// mobil istemci yanıt gövdesinde alır ve istek gövdesinde gönderir.
+/// tarayıcı dışı istemci (ör. kabul betiği) yanıt gövdesinde alır ve istek gövdesinde gönderir.
 /// </summary>
 [Route("api/auth")]
 public class AuthController(IAuthService authService) : ApiControllerBase
@@ -79,7 +79,7 @@ public class AuthController(IAuthService authService) : ApiControllerBase
         return FromAuthResult(await authService.SwitchRoleAsync(CurrentUserId, refreshToken, request.Role, cancellationToken));
     }
 
-    /// <summary>Web: token cookie'den; mobil: istek gövdesinden.</summary>
+    /// <summary>Web: token cookie'den; diğer istemciler: istek gövdesinden.</summary>
     private string? ResolveRefreshToken(RefreshRequest? request) =>
         WebAuthCookies.IsWebClient(Request) ? WebAuthCookies.ReadRefreshToken(Request) : request?.RefreshToken;
 }

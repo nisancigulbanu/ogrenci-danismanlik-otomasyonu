@@ -658,66 +658,92 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 - **Neden:** Uç nokta (`studentId` filtresi) 3.1'den beri hazırdı; görüşme öncesi geçmişi tek sayfada görmek danışmanın işini kolaylaştırır.
 
 ### K-77 · Mobil uygulama üç alt adımda
+> **Geçersiz (10.2):** Mobil uygulama kaldırıldı (K-205).
+
 - **Durum:** Raporda yoktu (yol haritası 3.5 tek adımdı).
 - **Karar:** 3.5 üç alt adıma bölündü: 3.5.1 iskelet, giriş ve kurulum, rol bazlı sekmeler; 3.5.2 öğrenci ekranları; 3.5.3 danışman ekranları. Her birinin ayrı planı, onayı ve commit'i var.
 - **Neden:** Tek adım çok büyük olurdu. Oturum altyapısı önce kendi testleriyle oturursa ekran adımları onun üzerine güvenle kurulur.
 
 ### K-78 · Doğrulama Android emülatöründe, API 10.0.2.2 üzerinden
+> **Geçersiz (10.2):** Mobil uygulama kaldırıldı (K-205).
+
 - **Durum:** Raporda yoktu.
 - **Karar:** Mobil, `Pixel_6_API_34` emülatöründe Expo Go ile denenir. API adresi `EXPO_PUBLIC_API_URL`'den okunur; varsayılanı `http://10.0.2.2:5249`. Bu adres emülatörün bilgisayardaki localhost'a ulaştığı adrestir. Metro `adb reverse tcp:8081 tcp:8081` + `npx expo start --localhost` ile bağlanır.
 - **Neden:** Kurulu emülatör var, fiziksel cihaz ve aynı ağ gerekmez. `--android` bayrağı yavaş emülatörde adb sorgusunda zaman aşımına uğruyordu.
 
 ### K-79 · Gezinme expo-router ile
+> **Geçersiz (10.2):** Mobil uygulama kaldırıldı (K-205).
+
 - **Durum:** Raporda yoktu.
 - **Karar:** Dosya tabanlı gezinme için `expo-router` kullanıldı. Rotalar `src/app/` altında; rol sekmeleri `ogrenci/` ve `danisman/` bölümlerinde. Test dosyaları `src/app`'e konmaz, çünkü expo-router onları rota sayar. Bunu bir test denetler.
 - **Neden:** Expo'nun önerdiği ve web'deki dosya düzenine benzeyen çözüm; rol grupları ve yönlendirme `_layout` dosyalarında kolayca kurulur.
 
 ### K-80 · Mobilde token saklama: access bellekte, refresh SecureStore'da
+> **Geçersiz (10.2):** Mobil uygulama kaldırıldı (K-205).
+
 - **Durum:** K-5 ve K-6'nın mobil tarafı.
 - **Karar:** Access token yalnızca bellekte tutulur, refresh token `expo-secure-store`'da. Mobil `X-Auth-Client` başlığı göndermez; refresh token'ı yenileme ve çıkışta istek gövdesinde gönderir. Giriş, yenileme, şifre değişikliği ve KVKK onayından dönen `AuthResponse` ile yeni token yazılır. Eşzamanlı 401'ler tek yenilemeyi bekler (single-flight). Backend'de değişiklik yapılmadı.
 - **Neden:** Mobilde çerez yok. SecureStore cihazın şifreli deposudur (Android Keystore). Başlık gönderilirse sunucu token'ı çerezde arar ve yenileme bozulur.
 
 ### K-81 · Refresh token yalnızca sunucu açıkça reddedince silinir
+> **Geçersiz (10.2):** Mobil uygulama kaldırıldı (K-205).
+
 - **Durum:** Raporda yoktu (kullanıcı eklemesi, onay sırasında).
 - **Karar:** Yenileme sonucu üç türdür: `ok`, `rejected` (400/401), `unreachable` (ağ hatası, 15 sn zaman aşımı, 5xx). Token yalnızca `rejected`'da silinir. Açılışta `unreachable` olursa "Sunucuya bağlanılamadı" ve "Tekrar dene" gösterilir. Oturum içinde bağlantı koparsa istek `NetworkError` ile düşer, kullanıcı çıkış yaptırılmaz.
 - **Neden:** Mobil ağ sık kopar. Her bağlantı sorununda token silinseydi kullanıcı sürekli yeniden giriş yapmak zorunda kalırdı.
 
 ### K-82 · Yönetici rolleri mobilde "web gerekli" ekranına düşer
+> **Geçersiz (10.2):** Mobil uygulama kaldırıldı (K-205).
+
 - **Durum:** CLAUDE.md ilke 6'nın uygulaması.
 - **Karar:** Giriş sonrası sıra önce şifre değişikliği, sonra KVKK onayı, sonra role göre yönlendirme. `Advisor` `/danisman`'a, `Student` `/ogrenci`'ye gider. `DepartmentAdmin` ve `SystemAdmin` `/web-gerekli`'ye düşer: "Yönetim ekranları web'de" mesajı ve çıkış. Her grubun `_layout`'u yanlış rolü yönlendirir. Bu yalnızca arayüz içindir; yetki kontrolü sunucudadır.
 - **Neden:** Mobil, öğrenci ve danışmanın günlük işlerine odaklanır. Yöneticiye boş ya da yarım ekran göstermek yerine açık bir yönlendirme verilir.
 
 ### K-83 · API tipleri web'deki openapi-typescript ile üretilir
+> **Geçersiz (10.2):** Mobil uygulama kaldırıldı (K-205).
+
 - **Durum:** Raporda yoktu.
 - **Karar:** Mobilde `openapi-typescript` kurulmadı. `npm run api:types` web'deki paketi (`../web/node_modules`) kullanıyor; üretilen `schema.d.ts` web'dekiyle aynı. Test kütüphanelerinin peer çakışması için ayrıca `react-dom` eklendi.
 - **Neden:** Paket, mobilin TypeScript 6 sürümüyle peer çakışması veriyor. Zorla kurmak yerine zaten kurulu olanı kullanmak daha güvenli.
 
 ### K-84 · Yazı tipi yüklemesi için 4 saniye üst sınır
+> **Geçersiz (10.2):** Mobil uygulama kaldırıldı (K-205).
+
 - **Durum:** Raporda yoktu (emülatör denemesinde bulunan hata).
 - **Karar:** IBM Plex Sans yüklenirken `Loading` gösterilir. 4 sn içinde yüklenmezse uygulama sistem yazı tipiyle açılır.
 - **Neden:** Kök düzen yazı tipini sonsuza kadar beklediği için yükleme takılınca uygulama boş ekranda kalıyordu.
 
 ### K-85 · Mobilde formlar ayrı ekran; sayfalama "Daha fazla göster"
+> **Geçersiz (10.2):** Mobil uygulama kaldırıldı (K-205).
+
 - **Durum:** Raporda yoktu.
 - **Karar:** Randevularım ve Belgelerim sekmeleri kendi içinde Stack'tir: liste → talep formu (`randevular/yeni`) ve liste → yükleme (`belgeler/yukle`, düzeltilmiş sürümde `?yerine=`). Geri tuşu listeye döner. "Tüm notlar" sekme çubuğunda görünmeyen ayrı bir ekrandır. Listeler sunucunun `page`/`pageSize` sayfalamasıyla, "Daha fazla göster" düğmesi ve aşağı çekip yenilemeyle gösterilir.
 - **Neden:** Dar ekranda form ile listeyi aynı sayfada tutmak kaydırmayı zorlaştırır. Sayfa numaralı gezinme mobilde alışılmış değildir.
 
 ### K-86 · Öğrenci belgesini telefonda açar: indir + paylaş sayfası
+> **Geçersiz (10.2):** Mobil uygulama kaldırıldı (K-205).
+
 - **Durum:** Raporda yoktu (kullanıcı kararı).
 - **Karar:** "Aç", dosyayı Bearer token'la uygulamanın önbellek klasörüne indirir (`expo-file-system`), sonra telefonun "Birlikte aç / Paylaş" sayfasını açar (`expo-sharing`). Sunucudan gelen dosya adı temizlenir; böylece klasör dışına yazılamaz. İndirme sunucuda zaten audit'lidir.
 - **Neden:** Öğrenci gönderdiği belgeyi kontrol edebilmeli. Uygulamaya PDF görüntüleyici gömmek yerine telefonun kendi uygulamaları kullanılır.
 
 ### K-87 · Mobilde dosya yalnızca dosya seçiciden seçilir
+> **Geçersiz (10.2):** Mobil uygulama kaldırıldı (K-205).
+
 - **Durum:** Raporda yoktu (kullanıcı kararı).
 - **Karar:** Belge `expo-document-picker` ile seçilir (PDF/JPG/PNG). Kamerayla çekme yoktur. Uzantı, boş dosya ve 10 MB istemcide ön kontrol edilir; asıl denetim (dosya imzası dahil) sunucudadır. Yükleme `XMLHttpRequest` ile yapılır (ilerleme çubuğu, iptal); 401'de oturum bir kez yenilenir, bağlantı hatasında token korunur (K-81).
 - **Neden:** Tek paket yeterli ve web'deki akışla aynı. Kamera izni ve görüntü işleme ileride gerekirse eklenir.
 
 ### K-88 · Bildirim bağlantıları mobil ekranlara eşlenir
+> **Geçersiz (10.2):** Mobil uygulama kaldırıldı (K-205).
+
 - **Durum:** Raporda yoktu.
 - **Karar:** Sunucu bildirim bağlantısını web adresi olarak üretir (`/randevularim`). Mobil bunu kendi rotasına çevirir (`lib/notificationLinks.ts`). Karşılığı olmayan adreste kullanıcı bildirimler ekranında kalır. Sunucu değişmez; danışman adresleri 3.5.3'te eklenir.
 - **Neden:** Bildirim kaydına istemciye özel adres yazmak, sunucuyu istemcilerin ekran yapısına bağlardı.
 
 ### K-89 · Mobilde veri tazeliği: rozet 60 sn'de bir, ekranlar odakta yenilenir
+> **Geçersiz (10.2):** Mobil uygulama kaldırıldı (K-205).
+
 - **Durum:** Raporda yoktu (uçtan uca denemede bulunan hata üzerine genişletildi).
 - **Karar:**
   - Okunmamış bildirim sayısı sekme rozetinde gösterilir ("9+" sınırı).
@@ -727,6 +753,8 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 - **Neden:** Sekme ekranları bellekte kaldığı için, danışmanın bu arada yaptığı değişiklik (saat önerisi, belge incelemesi) aksi halde görünmüyordu.
 
 ### K-90 · Mobil `lib` dosyaları web'den kopyalanır
+> **Geçersiz (10.2):** Mobil uygulama kaldırıldı (K-205).
+
 - **Durum:** Raporda yoktu.
 - **Karar:** Biçim ve rozet fonksiyonları (`format`, `appointments`, `documents`, `notifications`, `studentHome`) web'deki dosyalardan kopyalanır, başlarında kopya oldukları yazar. Tarayıcıya bağlı olanlar alınmaz. Yalnız mobilde olanlar dosyanın sonunda ayrı işaretlidir (`responseNoteLabel`).
 - **Neden:** Ortak paket (monorepo workspace) kurmak bu aşamada mimari değişiklik olurdu. Kopyalar küçük ve iki tarafta da birim testli; Hermes'te `Intl` (tr-TR) doğru çalıştığı için biçimler birebir aynı.
@@ -737,6 +765,8 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 - **Neden:** Öğrencinin kendi yazdığı metnin danışmana atfedilmesi yanıltıcıdır.
 
 ### K-92 · Mobilde danışmanın yapabildikleri; yönetim ve planlama işleri web'de
+> **Geçersiz (10.2):** Mobil uygulama kaldırıldı (K-205).
+
 - **Durum:** Rapor Bölüm 12 ve ilke 6'nın danışman tarafı (kullanıcı kararıyla genişletildi).
 - **Karar:**
   - **Mobilde danışman şunları yapar:**
@@ -751,6 +781,8 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 - **Neden:** Not yazmak, talebe yanıt vermek ve belgeye bakmak görüşme sonrasında telefondan yapılan günlük işlerdir. Haftalık plan ve ayrıntılı inceleme ise büyük ekran ister.
 
 ### K-93 · Mobilde tarih girişi paketsiz: hızlı seçim + GG.AA.YYYY
+> **Geçersiz (10.2):** Mobil uygulama kaldırıldı (K-205).
+
 - **Durum:** Raporda yoktu (kullanıcı kararı).
 - **Karar:**
   - Görüşme tarihi "Bugün / Dün" chip'leriyle, sonraki görüşme tarihi "1 hafta / 2 hafta / 1 ay sonra" ile seçilir ya da "GG.AA.YYYY" olarak yazılır.
@@ -949,6 +981,8 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 - **Neden:** Form özel nitelikli veri içerdiği için işlem kayıtları bu verinin ikinci bir kopyası olmamalı. Uzun bir formda tek satırlık hata mesajı kullanılamaz.
 
 ### K-128 · Mobilde form: yeni paket yok, sekme yerine ana sayfa kartı
+> **Geçersiz (10.2):** Mobil uygulama kaldırıldı (K-205).
+
 - **Durum:** 5.4.
 - **Karar:**
   - **Erişim:** Öğrenci formu mobilde de doldurur. Ekran sekme çubuğunda değil, gizli rotada (`/ogrenci/bilgi-formu`) durur ve ana sayfadaki "Bilgi formum" kartından açılır.
@@ -972,6 +1006,8 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 - **Neden:** Hocanın KVKK şartı. Access token yalnızca bellekte olduğu için `<img src>` ile doğrudan istek atılamaz; adresin tahmin edilmesi de bir işe yaramaz.
 
 ### K-132 · Kamera: web'de tarayıcı API'si, mobilde expo-image-picker
+> **Mobil kısmı geçersiz (10.2):** Mobil uygulama kaldırıldı (K-205); web kısmı geçerli.
+
 - **Durum:** 5.6 (yeni paket kullanıcı onaylı).
 - **Karar:** Web'de kamera `getUserMedia` ile açılır, görüntü en fazla 800 px'e küçültülüp JPEG'e çevrilir; paket eklenmedi. Mobilde `expo-image-picker` ile galeri ve kamera kullanılır, fotoğraf 3:4 oranında kırpılır; izin metinleri Türkçe, mikrofon izni istenmez. Fotoğraf formun "Kaydet"inden bağımsız, seçildiği anda yüklenir.
 - **Neden:** Expo'nun resmi paketi kamerayı ve galeriyi tek API'de, izin yönetimiyle birlikte veriyor. Web'de tarayıcının kendi API'si yeterli.
@@ -1095,6 +1131,8 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 - **Neden:** Web ve mobilden aynı çıktı alınır, indirme kayda geçer. Tarayıcıdan yazdırma mobilde olmazdı ve görünüm tarayıcıya göre değişirdi.
 
 ### K-145 · Mobilde PDF "Birlikte aç / Paylaş" ile açılır
+> **Geçersiz (10.2):** Mobil uygulama kaldırıldı (K-205).
+
 - **Durum:** 6.1.
 - **Karar:** Mobilde PDF önbelleğe indirilir ve `expo-sharing` ile açılır (belgelerdeki yöntem). Dosya adına zaman damgası eklenir; böylece form güncellenince eski önbellek dosyası açılmaz. Yeni paket eklenmedi.
 - **Neden:** Belgelerle aynı deneyim; erişim token'ı bellekte olduğu için düz bağlantı kullanılamaz.
@@ -1512,6 +1550,11 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 - **Neden:** Okulun verisi değişebilir; koda gömülü kişi ve metin yanlış bilgi gösterirdi. GANO uyarılarını örnek kayıtlar değil, sistem hesaplar.
 - **Bilinen sınır:** Yalnızca tablolar boşken çalışır; canlıda kapalıdır (`DemoUsers:Enabled`).
 
+### K-205 · Mobil uygulama kaldırıldı, tek istemci web
+- **Karar (27 Ara 2026):** `mobile/` klasörü (Expo) ve mobil belgeler kaldırıldı. Öğrenci ve danışman telefonda da web arayüzünü tarayıcıdan kullanır. Senaryo 3 web üzerinden anlatılır.
+- **Neden:** Mobil uygulama ders için istenmemişti; her özelliğin iki istemcide yapılması ve denenmesi ekibe ek iş yüküydü.
+- **Sonuç:** API ve veritabanı değişmedi. Refresh token'ı gövdede taşıyan giriş yolu, tarayıcı dışı istemciler (kabul betiği, API denemesi) için kaldı. Önceki adım planlarında ve kararlarda geçen "mobil" ifadeleri o günkü durumu anlatır; kod Git geçmişindedir.
+
 ---
 
 ## Sonraki adımlara bırakılanlar
@@ -1521,11 +1564,9 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 | Müsaitlikte belirli bir günü kapatma (izin, toplantı) | ileride |
 | Mail: HTML ve ek dosya; öğrencinin mail geçmişini görmesi; Zimbra SMTP bilgisinin Bilgi İşlem'den alınması (8.7) | ileride |
 | Belgelerde virüs taraması ve saklama süresi (arşiv 8.6'da) | ileride |
-| Mobilde belge arşivi (son gün hatırlatması 8.7'de yapıldı, K-175) | ileride |
 | Gerçek OBİS bağlantısı: Bilgi İşlem erişimi gelince `HttpObisDataSource`'un adresi/sözleşmesi uyarlanır ya da yeni bir `IObisDataSource` yazılır (`Obis:Source`) | ileride |
-| Web'de fotoğraf kırpma; mobil kamera akışının emülatörde denenmesi (5.6) | ileride |
+| Web'de fotoğraf kırpma (5.6) | ileride |
 | Burs satırında düzenleme (şimdilik sil + yeniden ekle) | ileride |
 | Web testlerinde ara sıra düşen `students` / `notifications` testleri (zamanlamaya bağlı, 5.1 öncesinde de var) | ileride |
 | Birden çok sunucuda çalıştırılırsa senkronizasyon kilidinin veritabanına taşınması (K-103) | ileride |
-| Mobil "Randevularım": "Talebiniz iletildi" bilgisi, danışman yanıt verdikten sonra da ekranda kalıyor | ileride |
 | Canlıdan önce: Bilgi İşlem'den OBİS kimlik doğrulama ucunun adresi/sözleşmesi (okulun canlı `/api` servisinde `hesap/dogrula` yok) (K-116) | ileride |

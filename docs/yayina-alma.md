@@ -11,12 +11,12 @@ Uygulamanın üniversite sunucusuna kurulurken dikkat edilmesi gerekenler. Proje
 - Üretimde **kapalı** olması gerekenler (varsayılan `appsettings.json` zaten böyledir): `DemoUsers:Enabled`, `Obis:SyncOnStartup`, `Database:MigrateOnStartup`; `Database:Name` boş.
 - Üretimde **açık** olanlar: `Obis:NightlySync:Enabled = true` (varsayılan saat 02:00, `Academic:TimeZoneId` saat diliminde).
 
-## 2. HTTPS, web ve mobil erişim
+## 2. HTTPS ve web erişimi
 
 - Tüm trafik HTTPS üzerindendir; API HTTP isteklerini HTTPS'e yönlendirir. Refresh token cookie'si `Secure`, `HttpOnly`, `SameSite=Strict` ve yalnızca `/api/auth` yolunda gönderilir; bu yüzden HTTPS olmadan web girişi çalışmaz.
 - `WebAuth:AllowedOrigins`: web arayüzünün yayınlandığı adres (ör. `https://danismanlik.ornek.edu.tr`). Listede olmayan Origin'den gelen web oturum istekleri reddedilir.
 - Web: `cd web && npm run build` ile üretilen `web/dist` klasörü statik olarak sunulur. API aynı alan adında `/api` altında yayınlanırsa ek CORS ayarı gerekmez.
-- Mobil: uygulama `EXPO_PUBLIC_API_URL=https://…` ile derlenir (Expo EAS veya yerel Android derlemesi). Mobil cihazların erişebilmesi için API'nin internete yalnızca HTTPS ile açılması gerekir (rapor Bölüm 15). Mağaza yayını proje kapsamında değildir.
+- Kampüs dışından erişim için sunucu internete yalnızca HTTPS ile açılır (rapor Bölüm 15).
 
 ## 3. Veritabanı
 

@@ -6,10 +6,10 @@ namespace OgrenciDanismanlik.Application.Auth;
 /// </summary>
 public sealed record LoginRequest(string Email, string Password, bool RememberMe = false);
 
-/// <summary>Mobil istemci içindir; web istemcisi refresh token'ı cookie ile gönderir.</summary>
+/// <summary>Tarayıcı dışı istemci içindir (ör. kabul betiği); web istemcisi refresh token'ı cookie ile gönderir.</summary>
 public sealed record RefreshRequest(string? RefreshToken);
 
-/// <summary>Birden çok rolü olan kullanıcının (bölüm başkanı) görünüm değiştirmesi. RefreshToken yalnızca mobilde gövdede gelir.</summary>
+/// <summary>Birden çok rolü olan kullanıcının (bölüm başkanı) görünüm değiştirmesi. RefreshToken yalnızca tarayıcı dışı istemciden gövdede gelir.</summary>
 public sealed record SwitchRoleRequest(string Role, string? RefreshToken = null);
 
 /// <summary>

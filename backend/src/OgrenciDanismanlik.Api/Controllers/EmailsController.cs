@@ -50,7 +50,7 @@ public class EmailsController(IEmailService emails, IEmailTemplateService templa
     /// <summary>
     /// Öğrenci listesi filtreleri sorgu dizesinden, listeyle aynı model bağlayıcıyla okunur. Parametre olarak yazılmaz:
     /// OpenAPI üreticisi POST'taki boş bırakılabilir enum parametresini (FormStatus) paylaşılan şemada "null olabilir"
-    /// yazıyor ve web/mobil tiplerini bozuyordu.
+    /// yazıyor ve web tiplerini bozuyordu.
     /// </summary>
     private async Task<StudentListQuery> ListFilterAsync()
     {

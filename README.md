@@ -1,16 +1,16 @@
 # Öğrenci Danışmanlık Otomasyonu
 
-Akademik danışmanların öğrencilerini takip ettiği; görüşme, randevu ve belge süreçlerini yönettiği web ve mobil uygulama (Selçuk Üniversitesi, bitirme projesi). Ayrıntılı gereksinimler ve senaryolar: [proje raporu](Ogrenci_Danismanlik_Otomasyonu_Proje_Raporu.md).
+Akademik danışmanların öğrencilerini takip ettiği; görüşme, randevu ve belge süreçlerini yönettiği web uygulaması (Selçuk Üniversitesi, bitirme projesi). Ayrıntılı gereksinimler ve senaryolar: [proje raporu](Ogrenci_Danismanlik_Otomasyonu_Proje_Raporu.md).
 
 ![Danışman paneli](docs/senaryolar/web-s1-panel-1440.png)
 
 ## Neler yapılabiliyor
 
-| Rol | Web | Mobil |
-| --- | --- | --- |
-| **Öğrenci** | Ana sayfa (danışman, akademik özet, yaklaşan randevu, belge durumu, paylaşılan notlar), randevu talebi ve önerilen saati kabul, belge yükleme ve düzeltilmiş sürüm, bildirimler | Aynı işler |
-| **Danışman** | Panel (dikkat gerektiren öğrenciler, bekleyen talepler, yaklaşan randevular, planlanan görüşmeler), öğrenci listesi ve detay (OBİS bilgileri, dönem ortalamaları, GANO uyarısı, bilgi formu, burs puanı), görüşme notları, randevu yönetimi ve haftalık müsaitlik, belge inceleme | Panel, öğrenciler, detay, not ekleme/düzenleme, randevular, belgeler, bildirimler |
-| **Bölüm yetkilisi** | Bölüm öğrencilerinin temel listesi, danışman atamalarını görme (salt okunur; atamalar OBİS'ten gelir), bölüm ayarları (GANO eşiği, mezuniyet AKTS'si, burs puanlaması), OBİS bağlantısı ve senkronizasyonu ("Şimdi çalıştır", çalışma geçmişi, hata bildirimi) | — (yönetim yalnızca web) |
+| Rol | Yapabildikleri |
+| --- | --- |
+| **Öğrenci** | Ana sayfa (danışman, akademik özet, yaklaşan randevu, belge durumu, paylaşılan notlar), randevu talebi ve önerilen saati kabul, belge yükleme ve düzeltilmiş sürüm, bildirimler |
+| **Danışman** | Panel (dikkat gerektiren öğrenciler, bekleyen talepler, yaklaşan randevular, planlanan görüşmeler), öğrenci listesi ve detay (OBİS bilgileri, dönem ortalamaları, GANO uyarısı, bilgi formu, burs puanı), görüşme notları, randevu yönetimi ve haftalık müsaitlik, belge inceleme |
+| **Bölüm yetkilisi** | Bölüm öğrencilerinin temel listesi, danışman atamalarını görme (salt okunur; atamalar OBİS'ten gelir), bölüm ayarları (GANO eşiği, mezuniyet AKTS'si, burs puanlaması), OBİS bağlantısı ve senkronizasyonu ("Şimdi çalıştır", çalışma geçmişi, hata bildirimi) |
 
 Tüm senaryoların uçtan uca denenmesi ve ekran görüntüleri: [`docs/senaryolar.md`](docs/senaryolar.md).
 
@@ -18,7 +18,7 @@ Tüm senaryoların uçtan uca denenmesi ve ekran görüntüleri: [`docs/senaryol
 
 1. **OBİS salt okunurdur.** Resmi öğrenci verisinin sahibi OBİS'tir; sistem OBİS'e hiçbir zaman yazmaz. OBİS verisi yalnızca gece senkronizasyonuyla yerel veritabanına kopyalanır.
 2. **Veri kaynağı soyutlanmıştır.** OBİS erişimi `IObisDataSource` arayüzünün arkasındadır. Geliştirmede okulun test servisi (`https://tf.selcuk.edu.tr/testapi`, veriler kurgusal) HTTP ile okunur (`HttpObisDataSource`); canlıya geçerken yalnızca adres değişir. Testler okula istek göndermez.
-3. **Yetki sunucuda denetlenir.** "Danışman yalnızca aktif olarak atanmış öğrencilerini görür" gibi kurallar API'de uygulanır; web ve mobil yalnızca arayüzü gizler.
+3. **Yetki sunucuda denetlenir.** "Danışman yalnızca aktif olarak atanmış öğrencilerini görür" gibi kurallar API'de uygulanır; web yalnızca arayüzü gizler.
 4. **En az yetki ve KVKK.** Öğrenci bilgi formundaki kişisel ve sağlık verileri (TC kimlik no dahil) açık rızayla, yalnızca danışmanlık ve burs değerlendirmesi için tutulur; yalnızca öğrenci, aktif danışmanı ve bölüm başkanı görür, TC Excel'e girmez. Giriş, öğrenci kaydı görüntüleme ve kayıt değişiklikleri işlem kaydına (audit) yazılır; serbest metinler kayda kopyalanmaz.
 5. **Gerçek öğrenci verisi kullanılmaz.** Tüm demo ve test verisi üretilmiştir.
 
@@ -30,7 +30,6 @@ Kararların gerekçeleriyle tam listesi: [`docs/kararlar.md`](docs/kararlar.md) 
 flowchart LR
     subgraph İstemciler
         W["Web<br/>React + TypeScript"]
-        M["Mobil<br/>Expo (React Native)"]
     end
     subgraph Backend["Backend (ASP.NET Core 10)"]
         API["Api<br/>controller, kimlik doğrulama"]
@@ -42,7 +41,6 @@ flowchart LR
     FS[["Belge klasörü"]]
     OBIS["OBİS web servisi<br/>(geliştirmede okulun test servisi)"]
     W -- "REST / JSON" --> API
-    M -- "REST / JSON" --> API
     API --> APP --> DOM
     INF --> APP
     INF --> DB
@@ -58,9 +56,8 @@ flowchart LR
 | `backend/src/*.Infrastructure` | `DbContext`, migration'lar, `IObisDataSource` implementasyonları, senkronizasyon ve gece görevi, dosya depolama |
 | `backend/tests` | xUnit birim testleri ve `WebApplicationFactory` ile API/yetki testleri |
 | `web/` | Vite + React + TypeScript |
-| `mobile/` | Expo (React Native) + TypeScript, expo-router |
 | `tools/kabul-testi/` | Senaryo 1–7 kabul betiği (Python, ek paket yok) |
-| `docs/` | Yol haritası, karar kaydı, adım planları, senaryo sonuçları, yayına alma, sunum |
+| `docs/` | Yol haritası, karar kaydı, adım planları, senaryo sonuçları, yayına alma |
 | `Danışmanlık Otomasyonu Ekranları-png/` | Arayüz tasarım referansları |
 
 ## Gereksinimler
@@ -68,7 +65,6 @@ flowchart LR
 - .NET 10 SDK (yeni migration eklemek için ayrıca `dotnet-ef`: `dotnet tool install --global dotnet-ef`)
 - Node.js 22+
 - Docker Desktop (geliştirme veritabanı için)
-- Mobil için: Android Studio emülatörü (ör. Pixel, API 34) ve emülatörde **Expo Go**
 - İsteğe bağlı: Python 3.10+ (kabul betiği)
 
 ## Kurulum (geliştirme)
@@ -120,17 +116,6 @@ npm install
 npm run dev                   # http://localhost:5173 — /api istekleri Vite proxy ile backend'e gider
 ```
 
-### 5. Mobil (ayrı terminal, backend çalışırken)
-
-```bash
-cd mobile
-npm install
-adb reverse tcp:8081 tcp:8081 # emülatörün Metro'ya ulaşması için
-npx expo start --localhost    # emülatördeki Expo Go'da: exp://localhost:8081
-```
-
-Emülatörde bilgisayarın `localhost`'u `10.0.2.2`'dir; mobil API'ye varsayılan olarak `http://10.0.2.2:5249` ile bağlanır. Fiziksel cihazda `EXPO_PUBLIC_API_URL` ortam değişkeniyle bilgisayarın ağ adresi verilir (ör. `http://192.168.1.20:5249`).
-
 ## Demo hesaplar (yalnızca geliştirme)
 
 Giriş **kurumsal e-posta** ve **OBİS şifresiyle** yapılır. Uygulama şifre saklamaz; geliştirmede şifreyi okulun test servisi doğrular. Hesap ilk girişte otomatik açılır ve KVKK aydınlatma metninin onaylanması istenir. Rol, OBİS'ten gelen kayda göre belirlenir. Kişiler ve şifreler okulun test verileri sayfasındandır, kurgusaldır.
@@ -141,7 +126,7 @@ Giriş **kurumsal e-posta** ve **OBİS şifresiyle** yapılır. Uygulama şifre 
 | `ekaraca@selcuk.edu.tr` (Ecrin Karaca) | Danışman, 8 öğrencisi var | `Danisman2026!` |
 | `oekinci@selcuk.edu.tr` (Onur Ekinci) | Danışman ve bölüm başkanı. Danışman görünümünde açılır; sol alttan "Bölüm başkanı görünümüne geç" | `Kestane73-` |
 
-**Hızlı giriş:** Geliştirme sürümünde (web `npm run dev`, mobil Expo) giriş ekranının altında bu üç hesap için tek tıkla giriş düğmeleri vardır (`web/src/lib/demoAccounts.ts`, `mobile/src/lib/demoAccounts.ts`). Üretim derlemesinde görünmez; derlenmiş sürümde göstermek için `VITE_DEMO_LOGIN=true` / `EXPO_PUBLIC_DEMO_LOGIN=true`.
+**Hızlı giriş:** Geliştirme sürümünde (`npm run dev`) giriş ekranının altında bu üç hesap için tek tıkla giriş düğmeleri vardır (`web/src/lib/demoAccounts.ts`). Üretim derlemesinde görünmez; derlenmiş sürümde göstermek için `VITE_DEMO_LOGIN=true`.
 
 Kaydı silinmiş veya yatay geçişle ayrılmış öğrenci giriş yapamaz.
 
@@ -152,7 +137,6 @@ Kaydı silinmiş veya yatay geçişle ayrılmış öğrenci giriş yapamaz.
 | Backend birim (iş kuralları) | `cd backend && dotnet test tests/OgrenciDanismanlik.UnitTests` | 566 |
 | Backend entegrasyon (API, yetki, okul API'si istemcisi, ilk açılış; Docker'daki SQL Server'da ayrı test veritabanı, okula istek gitmez) | `cd backend && dotnet test tests/OgrenciDanismanlik.IntegrationTests` | 548 |
 | Web (Vitest + Testing Library) | `cd web && npm test` · `npm run lint && npm run build` | 262 |
-| Mobil (Jest) | `cd mobile && npm test` · `npm run lint && npm run typecheck` | 138 |
 | Kabul testi (Senaryo 1–7, `yedek` profiliyle çalışan API'ye karşı) | `python tools/kabul-testi/senaryolar.py` — önce [okuyun](tools/kabul-testi/README.md) | 54 kontrol |
 
 Testlerin gerçekten hata yakaladığı her adımda mutasyonla (koda bilerek hata koyup testin düştüğünü görerek) denendi; sonuçlar `docs/planlar/` altındaki adım planlarında.
@@ -182,7 +166,7 @@ Ayarlar `backend/src/OgrenciDanismanlik.Api/appsettings.json` dosyasında; gizli
 | `Auth:SystemAdminEmails` | boş | Sistem yöneticisi rolü şu an kullanılmıyor; OBİS sayfaları bölüm başkanındadır (K-203) |
 | `Obis:Fake:Password` | yok (`yedek` profilinde `Yedek2026!`) | Yalnızca `Obis:Source = Fake` iken herkes için kabul edilen şifre |
 
-### Mailleri gerçek kutulara göndermek (sunum)
+### Mailleri gerçek kutulara göndermek
 
 Geliştirmede mailler Mailpit'te (http://localhost:8025) kalır. Gerçek kutulara göndermek için bir SMTP hesabı tanımlanır, ör. Gmail (hesapta iki adımlı doğrulama açık olmalı; Google hesabı → Güvenlik → **Uygulama şifreleri** ile 16 haneli şifre alınır). Bilgiler repoya değil user-secrets'a girer (`backend/` içinde):
 
@@ -219,7 +203,6 @@ Sunucuya kurulum için: [`docs/yayina-alma.md`](docs/yayina-alma.md).
 - **Veritabanı boş / giriş yapılamıyor:** API ilk açılışta okula ulaşamadıysa veri gelmez; konsolda "OBİS verisi alınamadı" yazar. İnternet bağlantısını kontrol edip API'yi yeniden başlatın.
 - **Girişten sonra hep KVKK ekranı:** Yeni veritabanında beklenen davranıştır; metni onaylayın.
 - **Web girişte "Sunucuya ulaşılamadı":** Backend 5249 portunda çalışıyor mu? Web, `/api` isteklerini Vite proxy ile oraya yollar.
-- **Mobil bağlanamıyor:** Emülatörde `adb reverse tcp:8081 tcp:8081` yapıldı mı; API adresi `10.0.2.2:5249` mü (fiziksel cihazda `EXPO_PUBLIC_API_URL`)?
 - **Giriş "Kimlik doğrulama servisine ulaşılamıyor" diyor (503):** Şifreyi okulun test servisi doğrular; internet yok ya da servis kapalı olabilir. Beklemek istemiyorsanız `yedek` profilini kullanın (Kurulum, 3. adım).
 - **Giriş "Kurumsal e-posta adresinizle giriş yapın" diyor:** Eski kullanıcı adları (`ayse.kaya`, `220201034`) artık geçmez; e-postanın tamamını yazın.
 - **Senkronizasyon "OBİS servisine ulaşılamadı" hatası veriyor:** Okulun servisi kapalı olabilir. Mevcut veri korunur; servis açılınca bölüm başkanı senkronizasyon ekranından "Şimdi çalıştır"a basar.
@@ -235,4 +218,3 @@ Sunucuya kurulum için: [`docs/yayina-alma.md`](docs/yayina-alma.md).
 | [`docs/planlar/`](docs/planlar/) | Her adımın onaylı planı ve doğrulama sonuçları |
 | [`docs/senaryolar.md`](docs/senaryolar.md) | Senaryoların uçtan uca denenmesi, ekran görüntüleri |
 | [`docs/yayina-alma.md`](docs/yayina-alma.md) | Üretim ortamı notları ve gerçek OBİS'e geçiş |
-| [`docs/sunum.md`](docs/sunum.md) | Sunum ve canlı demo akışı |

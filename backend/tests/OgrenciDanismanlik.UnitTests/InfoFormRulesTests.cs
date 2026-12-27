@@ -237,7 +237,7 @@ public class InfoFormRulesTests
         var form = new StudentInfoForm();
         InfoFormRules.Apply(form, Valid() with { FamilyCountryCode = "AZ", FamilyCity = "Bakü" });
 
-        // Mobil istemci ülke alanını göndermez; ili de boş
+        // Ülkeyi bilmeyen istemci bu alanı göndermez; ili de boş
         InfoFormRules.Apply(form, Valid() with { FamilyCountryCode = null, FamilyProvinceCode = null });
 
         Assert.Equal("AZ", form.FamilyCountryCode);

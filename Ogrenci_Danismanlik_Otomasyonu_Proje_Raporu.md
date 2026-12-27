@@ -4,7 +4,7 @@ Hazırlayan: 233311033 - Gülbanu Nişanci
 
 ## 1. Giriş ve Amaç
 
-Öğrenci Danışmanlık Otomasyonu, akademik danışmanların öğrencilerine ait bilgileri tek bir çatı altında güvenli, düzenli ve kolay erişilebilir biçimde takip edebilmesi ve danışmanlık sürecini yönetebilmesi için tasarlanan bir bilgi sistemidir. Sistem bir **web uygulaması** ve bir **mobil uygulama** olarak iki istemciyle sunulacak; her iki istemci de aynı sunucu uygulamasını ve aynı veritabanını kullanacaktır.
+Öğrenci Danışmanlık Otomasyonu, akademik danışmanların öğrencilerine ait bilgileri tek bir çatı altında güvenli, düzenli ve kolay erişilebilir biçimde takip edebilmesi ve danışmanlık sürecini yönetebilmesi için tasarlanan bir bilgi sistemidir. Sistem, bilgisayar ve telefon tarayıcılarından kullanılabilen bir **web uygulaması** olarak sunulacaktır.
 
 Sistemin temel amacı, danışmanlık sürecinin yürütülmesini kolaylaştırmaktır. Bu sistem sayesinde:
 
@@ -30,7 +30,6 @@ Bu raporda kapsam, sistemin temel işleyişini eksiksiz gösterecek bir ilk sür
 
 - Öğrenci, danışman ve yönetici rolleriyle kullanıcı girişi ve yetkilendirme
 - Web arayüzü (masaüstü ve mobil tarayıcılara uyumlu)
-- Mobil uygulama (Android ve iOS)
 - Öğrenci temel ve akademik bilgilerinin görüntülenmesi (OBİS'ten salt okunur olarak; erişim alınana kadar örnek veriyle)
 - Danışman-öğrenci atama ve değiştirme işlemleri
 - Danışmanlık görüşmesi kaydı oluşturma, düzenleme ve geçmiş görüntüleme
@@ -47,12 +46,12 @@ Bu raporda kapsam, sistemin temel işleyişini eksiksiz gösterecek bir ilk sür
 
 | Rol | Açıklama | Temel yetkiler | Kullanacağı istemci |
 | --- | --- | --- | --- |
-| Öğrenci | Danışmanlık hizmeti alan kullanıcı | Kendi akademik özetini, danışman bilgisini ve kendisiyle paylaşılan görüşme özetlerini görüntüler; randevu talep eder; belge yükler | Ağırlıklı mobil, web |
-| Danışman | Akademik personel | Yalnızca kendisine atanmış öğrencileri görür; görüşme kaydı ekler/düzenler; randevu taleplerini yönetir; belgeleri inceler; uyarıları takip eder | Ağırlıklı web, mobil |
+| Öğrenci | Danışmanlık hizmeti alan kullanıcı | Kendi akademik özetini, danışman bilgisini ve kendisiyle paylaşılan görüşme özetlerini görüntüler; randevu talep eder; belge yükler | Web |
+| Danışman | Akademik personel | Yalnızca kendisine atanmış öğrencileri görür; görüşme kaydı ekler/düzenler; randevu taleplerini yönetir; belgeleri inceler; uyarıları takip eder | Web |
 | Yönetici (Bölüm yetkilisi) | Bölüm başkanlığı / sorumlu personel | Danışman-öğrenci atamalarını yönetir; kullanıcı hesaplarını yönetir; uyarı eşiklerini ve müfredatı ayarlar | Web |
 | Sistem yöneticisi | Teknik sorumlu | Sistem ayarları, yedekleme, log izleme, veri senkronizasyonu yönetimi | Web |
 
-Temel ilke: her kullanıcı yalnızca görevi için gerekli olan veriye erişir (en az yetki ilkesi). Yönetim işlemleri yalnızca web arayüzünde yer alacak, mobil uygulama öğrenci ve danışmanın günlük işlemlerine odaklanacaktır.
+Temel ilke: her kullanıcı yalnızca görevi için gerekli olan veriye erişir (en az yetki ilkesi).
 
 ## 5. Temel Tasarım İlkesi: Resmi Veri ile Danışmanlık Verisinin Ayrılması
 
@@ -77,7 +76,7 @@ Arayüzde de bu ayrım görünür olacaktır: öğrenci detay ekranının üst k
 
 | No | Gereksinim |
 | --- | --- |
-| F1 | Kullanıcı sisteme kullanıcı adı/şifre ile (Bilgi İşlem izin verirse kurumsal hesabıyla) giriş yapabilmelidir; web ve mobil uygulamada aynı hesap geçerli olmalıdır. |
+| F1 | Kullanıcı sisteme kullanıcı adı/şifre ile (Bilgi İşlem izin verirse kurumsal hesabıyla) giriş yapabilmelidir. |
 | F2 | Sistem, kullanıcının rolüne göre farklı menü ve yetkiler sunmalıdır. |
 | F3 | Danışman, kendisine atanmış öğrencilerin listesini görebilmelidir. |
 | F4 | Danışman, öğrenci adı, numarası, sınıfı, not ortalaması veya risk durumuna göre arama ve filtreleme yapabilmelidir. |
@@ -98,7 +97,7 @@ Arayüzde de bu ayrım görünür olacaktır: öğrenci detay ekranının üst k
 - **Kişisel verilerin korunması:** Sistem KVKK ilkelerine (veri minimizasyonu, amaçla sınırlılık, erişim kontrolü) uygun tasarlanmalıdır.
 - **Performans:** Öğrenci listeleri ve arama sonuçları birkaç saniye içinde gelmelidir; sayfalama kullanılmalıdır.
 - **Kullanılabilirlik:** Arayüz sade olmalı, teknik bilgisi olmayan bir danışman ek eğitim almadan kullanabilmelidir.
-- **Platform tutarlılığı:** Web ve mobil uygulama aynı iş kurallarını ve aynı veriyi kullanmalıdır.
+- **Cihaz uyumu:** Web arayüzü bilgisayar ve telefon tarayıcılarında aynı işlevlerle kullanılabilmelidir.
 - **Güvenilirlik ve yedekleme:** Veritabanı düzenli olarak yedeklenmelidir.
 - **Genişletilebilirlik:** Sisteme ileride yeni özellikler, roller veya bölümler mevcut yapı bozulmadan eklenebilmelidir.
 - **Sürdürülebilirlik:** Kod okunabilir ve belgelenmiş olmalı, katmanlı mimari kullanılmalıdır.
@@ -107,7 +106,7 @@ Arayüzde de bu ayrım görünür olacaktır: öğrenci detay ekranının üst k
 
 ### Senaryo 1: Danışmanın giriş yapması ve öğrencilerini görmesi
 
-1. Danışman web arayüzünden veya mobil uygulamadan giriş yapar.
+1. Danışman web arayüzünden giriş yapar.
 2. Sistem kimliği doğrular ve rolünü belirler.
 3. Danışman ana panelde öğrenci sayısını, dikkat gerektiren öğrencileri, bekleyen randevu taleplerini ve yaklaşan randevuları görür.
 4. Arama kutusu veya filtrelerle istediği öğrenciye ulaşır.
@@ -120,12 +119,12 @@ Arayüzde de bu ayrım görünür olacaktır: öğrenci detay ekranının üst k
 4. Gerekirse takip işareti koyar ve sonraki görüşme tarihi belirler.
 5. Kaydeder; sistem kaydı log'lar ve görüşme geçmişine ekler.
 
-### Senaryo 3: Öğrencinin mobil uygulamadan randevu alması
+### Senaryo 3: Öğrencinin web üzerinden randevu alması
 
-1. Öğrenci mobil uygulamaya giriş yapar.
+1. Öğrenci bilgisayar veya telefon tarayıcısından web arayüzüne giriş yapar.
 2. Danışmanının adını ve iletişim bilgisini görür, "Randevu al" ekranını açar.
 3. Danışmanın o haftaki müsait saatlerinden birini seçer; görüşme türünü (yüz yüze/online) ve konusunu girer, talebi gönderir.
-4. Danışman talebi web panelinde veya mobil uygulamada görür; onaylar ya da yeni saat önerir.
+4. Danışman talebi panelinde görür; onaylar ya da yeni saat önerir.
 5. Öğrenci, talebinin sonucunu uygulamadaki bildirimlerinde görür.
 
 ### Senaryo 4: Öğrencinin belge iletmesi
@@ -211,7 +210,7 @@ Bazı veriler kişisel veri içermediği ve üniversitenin web sitesinde zaten y
 **Ağ ve barındırma**
 - Servise erişim IP ile kısıtlı mı? Uygulama sunucusunun IP adresinin izinli listeye eklenmesi veya VPN tanımlanması gerekir mi?
 - Uygulama okulun sunucusunda barındırılabilir mi? Alan adı ve SSL sertifikası sağlanabilir mi?
-- Mobil uygulama kampüs dışından da kullanılacağı için uygulama sunucusunun internete açılmasına izin verilir mi?
+- Sistem kampüs dışından da kullanılacağı için uygulama sunucusunun internete açılmasına izin verilir mi?
 
 **Test ve yasal süreç**
 - Geliştirme ve test aşamasında kullanılmak üzere anonimleştirilmiş/örnek veri sağlanabilir mi?
@@ -222,7 +221,7 @@ Bazı veriler kişisel veri içermediği ve üniversitenin web sitesinde zaten y
 Sistemde iki ayrı bağlantı bulunmaktadır:
 
 - **Sunucu ile Bilgi İşlem arasındaki bağlantı:** OBİS'e yalnızca projenin sunucusu bağlanacaktır; kullanıcıların bilgisayarları ve telefonları OBİS'e hiçbir zaman doğrudan erişmeyecektir. Sunucuya sabit bir IP adresi verilecek ve Bilgi İşlem yalnızca bu IP adresinden gelen isteklere izin verecektir. Servise erişim bilgileri (şifre, anahtar) yalnızca sunucuda saklanacaktır.
-- **Kullanıcılar ile sunucu arasındaki bağlantı:** Web sitesi ve mobil uygulama yalnızca projenin kendi sunucusuyla, şifreli (HTTPS) bağlantı üzerinden konuşacaktır. Mobil uygulama kampüs dışından da kullanılacağı için bu sunucunun internetten erişilebilir olması gerekmektedir.
+- **Kullanıcılar ile sunucu arasındaki bağlantı:** Web sitesi yalnızca projenin kendi sunucusuyla, şifreli (HTTPS) bağlantı üzerinden konuşacaktır. Sistem kampüs dışından da kullanılacağı için bu sunucunun internetten erişilebilir olması gerekmektedir.
 
 Bu düzen sayesinde Bilgi İşlem'in sistemleri internete açılmaz; Bilgi İşlem'in yalnızca tek ve bilinen bir sunucuya güvenmesi yeterli olur.
 
@@ -243,9 +242,9 @@ Geliştirme sürecinde gerçek öğrenci verisi kullanılmayacaktır. Bilgi İş
 
 ## 9. Sistem Mimarisi
 
-Sistem üç parçadan oluşacaktır: kullanıcıların gördüğü **web sitesi ve mobil uygulama**, tüm kuralların çalıştığı **sunucu** ve verilerin tutulduğu **veritabanı**. Web sitesi ve mobil uygulama aynı sunucuya bağlanacağı için "danışman yalnızca kendi öğrencisini görür" gibi kurallar tek bir yerde yazılacak ve iki uygulamada da aynı şekilde geçerli olacaktır.
+Sistem üç parçadan oluşacaktır: kullanıcıların gördüğü **web sitesi**, tüm kuralların çalıştığı **sunucu** ve verilerin tutulduğu **veritabanı**. "Danışman yalnızca kendi öğrencisini görür" gibi kurallar sunucuda, tek bir yerde yazılacak ve bütün ekranlarda aynı şekilde geçerli olacaktır.
 
-> Web sitesi / Mobil uygulama → Sunucu → Veritabanı\
+> Web sitesi → Sunucu → Veritabanı\
 > Sunucu → Bilgi İşlem (OBİS verisi)
 
 Sunucunun OBİS'ten veri çeken kısmı ayrı bir bileşen olarak yazılacaktır. Bilgi İşlem erişimi alınana kadar bu bileşen örnek veriyle çalışacak, erişim alındığında yalnızca bu bileşen değiştirilecektir. Böylece proje, Bilgi İşlem'den gelecek izni beklemeden geliştirilebilecektir.
@@ -254,10 +253,9 @@ Sunucunun OBİS'ten veri çeken kısmı ayrı bir bileşen olarak yazılacaktır
 
 | Alan | Teknoloji | Neden |
 | --- | --- | --- |
-| Sunucu | ASP.NET Core Web API | Okulun izin verdiği seçeneklerden biridir ve üniversitenin öğrenci bilgi sistemiyle aynı ekosistemdedir; bu, Bilgi İşlem'in barındırma ve entegrasyonunu kolaylaştırır. Web ve mobil uygulamanın ortak kullanacağı API'yi ve rol bazlı yetkilendirmeyi hazır sunar. |
+| Sunucu | ASP.NET Core Web API | Okulun izin verdiği seçeneklerden biridir ve üniversitenin öğrenci bilgi sistemiyle aynı ekosistemdedir; bu, Bilgi İşlem'in barındırma ve entegrasyonunu kolaylaştırır. Web arayüzünün kullanacağı API'yi ve rol bazlı yetkilendirmeyi hazır sunar. |
 | Veritabanı | MSSQL | Öğrenci, danışman, ders ve görüşme verileri birbirine bağlı (ilişkisel) bir yapıdadır; MSSQL bu yapıya uygundur ve ASP.NET Core ile birlikte kullanılır. |
-| Web arayüzü | React | Yaygın ve iyi belgelenmiş bir arayüz kütüphanesidir; mobil uygulamayla aynı mantıkta geliştirilir. |
-| Mobil uygulama | React Native (Expo) | React ile aynı mantık ve dili kullanır; tek koddan hem Android hem iOS uygulaması üretilir. |
+| Web arayüzü | React | Yaygın ve iyi belgelenmiş bir arayüz kütüphanesidir. |
 
 ## 11. Veritabanı Tasarımı (Taslak)
 
@@ -304,13 +302,11 @@ Tasarımlarda OBİS'ten gelen veriler gri zeminli ve "OBS" etiketli alanlarda g�
 
 Geliştirme sürecinde eklenecek ekranlar: görüşme notu formu, danışmanın randevu yönetimi, eksik dersler görünümü, öğrenci ana paneli, danışman atama, kullanıcı yönetimi, müfredat ve uyarı eşiği ayarları.
 
-**Mobil uygulama ekranları:** giriş, ana sayfa (öğrenci: danışman bilgisi, yaklaşan randevu, akademik özet; danışman: dikkat gerektiren öğrenciler ve bekleyen talepler), randevu alma/yönetme, belge yükleme, bildirimler ve öğrenci detay (danışman için). Yönetim ekranları mobil uygulamada yer almayacaktır.
-
 ## 13. Test Planı
 
 - **Birim testleri:** İş kurallarının (atama, yetki kontrolü, uyarı kuralları, eksik ders hesabı, randevu çakışması) test edilmesi.
 - **Yetki testleri:** Her rolün yalnızca izinli verilere eriştiğinin doğrulanması (örneğin bir danışmanın başka danışmanın öğrencisini görememesi).
-- **Mobil testler:** Uygulamanın farklı ekran boyutlarında, Android ve iOS cihazlarda denenmesi.
+- **Ekran boyutu testleri:** Web arayüzünün bilgisayar ve telefon genişliklerinde denenmesi.
 - **Kullanıcı kabul testleri:** Raporda tanımlanan senaryoların uçtan uca denenmesi.
 
 ## 14. Geliştirme Sırası
@@ -319,7 +315,7 @@ Geliştirme aşağıdaki sırayla ilerleyecektir:
 
 1. Proje iskeleti, veritabanı, giriş ve rol/yetki altyapısı, örnek veri; öğrenci listesi ve öğrenci detay ekranları
 2. Görüşme notları, danışman atama, uyarı kuralları, eksik ders takibi ve danışman paneli
-3. Randevu sistemi, belge yükleme, sistem içi bildirimler; mobil uygulama ekranları
+3. Randevu sistemi, belge yükleme, sistem içi bildirimler
 4. Testler ve hata düzeltmeleri, Bilgi İşlem veri kaynağının bağlanması (erişim alındıysa), dokümantasyon ve sunum
 
 Bilgi İşlem ile görüşme ve erişim talebi, geliştirmeyle paralel olarak en başta başlatılacaktır. Erişim proje süresi içinde sağlanamazsa sistem örnek veriyle teslim edilecek; gerçek veriye geçiş yalnızca veri çeken bileşenin değiştirilmesini gerektirecektir.
@@ -331,14 +327,14 @@ Bilgi İşlem ile görüşme ve erişim talebi, geliştirmeyle paralel olarak en
 - [ ] Servis yetkilendirme yöntemi bilgisi (API anahtarı/token/kullanıcı)
 - [ ] Uygulama sunucusu IP adresinin izinli listeye eklenmesi veya VPN tanımı
 - [ ] Merkezi giriş altyapısı varsa bağlantı bilgisi
-- [ ] Uygulama sunucusunun mobil erişim için internete (yalnızca HTTPS) açılması izni
+- [ ] Uygulama sunucusunun kampüs dışından erişim için internete (yalnızca HTTPS) açılması izni
 - [ ] Anonimleştirilmiş test verisi
 - [ ] Barındırma ortamı, alan adı ve SSL sertifikası desteği
 - [ ] Kişisel verilerin işlenmesine ilişkin gerekli izin ve protokol belgeleri
 
 ## 16. Sonuç
 
-Öğrenci Danışmanlık Otomasyonu; danışmanların öğrenci bilgilerini kolayca takip edebilmesini, görüşme süreçlerini düzenli biçimde yürütebilmesini, riskli öğrencileri erken fark edebilmesini ve öğrencilerin danışmanlarına web ve mobil üzerinden kolayca ulaşabilmesini hedefleyen bir sistemdir.
+Öğrenci Danışmanlık Otomasyonu; danışmanların öğrenci bilgilerini kolayca takip edebilmesini, görüşme süreçlerini düzenli biçimde yürütebilmesini, riskli öğrencileri erken fark edebilmesini ve öğrencilerin danışmanlarına web üzerinden kolayca ulaşabilmesini hedefleyen bir sistemdir.
 
 Ön araştırma, üniversitenin öğrenci bilgi sisteminin ASP.NET tabanlı olduğuna dair güçlü işaretler ortaya koymuştur; bu nedenle sunucu tarafında ASP.NET Core + MSSQL tercih edilmiştir. Sistemin resmi verileri yalnızca okuması, Bilgi İşlem sistemlerine tek ve bilinen bir sunucu üzerinden bağlanması ve veri çeken kısmın ayrı bir bileşen olarak yazılması sayesinde proje, Bilgi İşlem erişimini beklemeden geliştirilebilecek ve erişim açıldığında gerçek veriye kolayca bağlanabilecektir.
 
