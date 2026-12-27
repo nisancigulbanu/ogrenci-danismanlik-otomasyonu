@@ -82,6 +82,33 @@ public class StudentArchiveApiTests(TestDatabaseFixture fixture) : IAsyncLifetim
     }
 
     [Fact]
+    public async Task Former_advisor_sees_only_documents_uploaded_until_the_end_of_own_term()
+    {
+        // Elif: önce A2 (400–200 gün önce), sonra A1 (200–10 gün önce, son danışman)
+        var duringA2 = await AddDocumentAsync(_seed.Elif, "a2-donemi.pdf", daysAgo: 300);
+        var duringA1 = await AddDocumentAsync(_seed.Elif, "a1-donemi.pdf", daysAgo: 50);
+
+        var former = await TestUsers.ClientForAsync(fixture.Factory, AdvisorA2);
+        var formerView = (await former.GetFromJsonAsync<ArchivedStudentDetail>($"/api/archive/students/{_seed.Elif.Id}", TestUsers.Json))!;
+        Assert.Equal(["a2-donemi.pdf"], formerView.Documents.Select(d => d.OriginalFileName));
+        Assert.Equal(HttpStatusCode.OK,
+            (await former.GetAsync($"/api/archive/students/{_seed.Elif.Id}/documents/{duringA2}/file")).StatusCode);
+        // Kendi döneminden sonra yüklenen belge adresi bilinse de indirilemez
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await former.GetAsync($"/api/archive/students/{_seed.Elif.Id}/documents/{duringA1}/file")).StatusCode);
+
+        var last = await TestUsers.ClientForAsync(fixture.Factory, AdvisorA1);
+        var lastView = (await last.GetFromJsonAsync<ArchivedStudentDetail>($"/api/archive/students/{_seed.Elif.Id}", TestUsers.Json))!;
+        Assert.Equal(["a1-donemi.pdf", "a2-donemi.pdf"], lastView.Documents.Select(d => d.OriginalFileName));
+        Assert.Equal(HttpStatusCode.OK,
+            (await last.GetAsync($"/api/archive/students/{_seed.Elif.Id}/documents/{duringA2}/file")).StatusCode);
+
+        var head = await TestUsers.ClientForAsync(fixture.Factory, Head);
+        var headView = (await head.GetFromJsonAsync<ArchivedStudentDetail>($"/api/archive/students/{_seed.Elif.Id}", TestUsers.Json))!;
+        Assert.Equal(2, headView.Documents.Count);
+    }
+
+    [Fact]
     public async Task Department_head_sees_whole_department_archive_with_all_notes()
     {
         var client = await TestUsers.ClientForAsync(fixture.Factory, Head);
@@ -125,6 +152,26 @@ public class StudentArchiveApiTests(TestDatabaseFixture fixture) : IAsyncLifetim
 
         Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/archive/students")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync($"/api/archive/students/{_seed.Elif.Id}")).StatusCode);
+    }
+
+    /// <summary>Belgeyi doğrudan ekler: dosya test klasörüne, kayıt veritabanına; yüklenme zamanı geçmişte.</summary>
+    private async Task<int> AddDocumentAsync(Student student, string fileName, int daysAgo)
+    {
+        byte[] content = "%PDF-1.4 arsiv"u8.ToArray();
+        var stored = Guid.NewGuid().ToString("N");
+        Directory.CreateDirectory(fixture.Factory.DocumentStoragePath);
+        await File.WriteAllBytesAsync(Path.Combine(fixture.Factory.DocumentStoragePath, stored), content);
+
+        await using var db = fixture.CreateContext();
+        var document = new Document
+        {
+            StudentId = student.Id, Type = DocumentType.Petition, OriginalFileName = fileName, StoredFileName = stored,
+            ContentType = "application/pdf", SizeBytes = content.Length, Status = DocumentStatus.Reviewed,
+            ReviewedAt = DateTime.UtcNow.AddDays(-daysAgo), UploadedAt = DateTime.UtcNow.AddDays(-daysAgo)
+        };
+        db.Documents.Add(document);
+        await db.SaveChangesAsync();
+        return document.Id;
     }
 
     private sealed record Seed(Student Elif, Student Can, Student Ali);

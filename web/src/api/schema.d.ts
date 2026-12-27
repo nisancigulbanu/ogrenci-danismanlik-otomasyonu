@@ -669,7 +669,13 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AcknowledgeAppointmentRequest"];
+                    "text/json": components["schemas"]["AcknowledgeAppointmentRequest"];
+                    "application/*+json": components["schemas"]["AcknowledgeAppointmentRequest"];
+                };
+            };
             responses: {
                 /** @description No Content */
                 204: {
@@ -677,6 +683,17 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
                 };
             };
         };
@@ -4464,6 +4481,12 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AcknowledgeAppointmentRequest: {
+            /** Format: date */
+            date: string;
+            /** Format: time */
+            startTime: string;
+        };
         AdvisorDashboard: {
             advisorFirstName: string;
             /** Format: date */

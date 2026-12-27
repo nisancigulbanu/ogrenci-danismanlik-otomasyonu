@@ -172,7 +172,9 @@ function InfoFormEditor({
   }
 
   const provinceOptions = [{ value: '', label: 'Seçiniz' }, ...provinces.map((p) => ({ value: String(p.code), label: p.name }))]
-  const countryOptions = [{ value: '', label: 'Seçiniz' }, ...countries.map((c) => ({ value: c.code, label: c.name }))]
+  // Boş seçenek yok: ülke varsayılan olarak Türkiye'dir. Boş gönderilirse sunucu kayıtlı yurt dışı bilgisini korur
+  // (ülke sormayan mobil için) ve öğrenci ülkeyi boşalttığını sanırken eski ülke geri gelirdi.
+  const countryOptions = countries.map((c) => ({ value: c.code, label: c.name }))
   const familyInTurkey = draft.familyCountryCode === turkeyCode
   const familyCountry = countries.find((c) => c.code === draft.familyCountryCode)
   const cityOptions = [{ value: '', label: 'Seçiniz' }, ...(familyCountry?.cities ?? []).map((city) => ({ value: city, label: city }))]

@@ -2,6 +2,10 @@ import { X } from 'lucide-react'
 import { useEffect, useId, useRef, type ReactNode } from 'react'
 import styles from './Dialog.module.css'
 
+/** Klavyeyle odaklanabilen öğeler (zorunlu pencerede Tab döngüsü için). */
+const focusableSelector =
+  'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+
 /**
  * Basit pencere (modal). Açılınca kapat düğmesine odaklanır, Esc ve arka plana tıklama kapatır,
  * kapanınca odağı açan öğeye geri verir (klavye kullanıcıları için).
@@ -46,6 +50,17 @@ export function Dialog({
     }
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && dismissibleRef.current) onCloseRef.current()
+      // Zorunlu pencerede Tab odağı pencerenin içinde döndürür: klavyeyle arkadaki sayfaya geçilemez
+      if (event.key === 'Tab' && !dismissibleRef.current && dialogRef.current) {
+        const focusable = Array.from(dialogRef.current.querySelectorAll<HTMLElement>(focusableSelector))
+        const active = document.activeElement
+        const inside = dialogRef.current.contains(active)
+        const edge = event.shiftKey ? focusable[0] : focusable[focusable.length - 1]
+        if (focusable.length === 0 || !inside || active === edge) {
+          event.preventDefault()
+          ;(event.shiftKey ? focusable[focusable.length - 1] : focusable[0])?.focus()
+        }
+      }
     }
     document.addEventListener('keydown', onKeyDown)
     return () => {

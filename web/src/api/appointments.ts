@@ -21,7 +21,12 @@ const post = (id: number, action: string, body: object = {}) =>
 export const appointmentsApi = {
   /** Öğrencinin "Okudum, anladım" demediği onay / saat değişikliği bildirimleri (Salı revizyonu, madde 3). */
   acknowledgements: () => apiFetch<AppointmentAcknowledgementItem[]>('/api/appointments/acknowledgements'),
-  acknowledge: (id: number) => apiFetch<void>(`/api/appointments/${id}/acknowledge`, { method: 'POST' }),
+  /** Kutuda görülen saat de gider: saat bu arada yeniden değiştiyse sunucu 409 döner. */
+  acknowledge: (id: number, seen: { date: string; startTime: string }) =>
+    apiFetch<void>(`/api/appointments/${id}/acknowledge`, {
+      method: 'POST',
+      body: JSON.stringify({ date: seen.date, startTime: seen.startTime }),
+    }),
   slots: (weekStart?: string) =>
     apiFetch<AppointmentSlots>(`/api/appointment-slots${weekStart ? `?weekStart=${weekStart}` : ''}`),
   /**
