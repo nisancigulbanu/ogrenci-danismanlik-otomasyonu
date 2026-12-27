@@ -15,10 +15,10 @@
 ## Temel tasarım ilkeleri (bozulmamalı)
 
 1. **OBİS salt okunurdur.** Resmi öğrenci verisinin sahibi OBİS'tir. Sistem OBİS'e hiçbir zaman veri yazmaz. OBİS kaynaklı tablolar (Departments, Students, Advisors, Terms, StudentTermResults) uygulama tarafından düzenlenmez; yalnızca senkronizasyon servisi günceller.
-2. **Veri kaynağı soyutlanmıştır.** OBİS erişimi `IObisDataSource` arayüzü (Application) arkasındadır; implementasyonlar Infrastructure'da. Geliştirmede `HttpObisDataSource`, OBİS'i taklit eden ayrı servisten (`*.ObisMock`) veri çeker; testlerde aynı sahte veri uygulama içinde üretilir (`FakeObisDataSource`). Gerçek servis gelince yalnızca adres ve sözleşme uyarlanır. OBİS verisi veritabanına yalnızca `ObisSyncService` üzerinden girer.
+2. **Veri kaynağı soyutlanmıştır.** OBİS erişimi `IObisDataSource` arayüzü (Application) arkasındadır; implementasyonlar Infrastructure'da. Geliştirmede `HttpObisDataSource` okulun test servisinden (`https://tf.selcuk.edu.tr/testapi`) veri çeker; testlerde sahte veri uygulama içinde üretilir (`FakeObisDataSource`). Canlıya geçerken yalnızca adres değişir. **Okulun servisine toplu istek atılmaz:** testler ve denemeler ona bağlanmaz. OBİS verisi veritabanına yalnızca `ObisSyncService` üzerinden girer.
 3. **Yetki kontrolü sunucuda yapılır.** "Danışman yalnızca kendisine aktif olarak atanmış öğrencileri görür" gibi kurallar backend'de (Application katmanı / policy) uygulanır; web ve mobil sadece arayüzü gizler, güvenliğe güvenmez.
 4. **En az yetki & KVKK.** Öğrenci bilgi formundaki kişisel ve sağlık verileri (TC kimlik no, fotoğraf, adres, telefon, engel, aile ve gelir) yalnızca danışmanlık ve burs değerlendirmesi için, KVKK metnindeki açık rızayla tutulur; form fakültenin basılı formuyla (TF-ÖİŞL-13) aynıdır, PDF çıktısı bu düzende. TC kimlik no Excel'e girmez. Bu verileri yalnızca öğrencinin kendisi, aktif danışmanı ve bölüm başkanı görür (K-125). Kritik işlemler (giriş, öğrenci kaydı görüntüleme, kayıt değişikliği) `AuditLogs` tablosuna yazılır; formun değerleri log'a yazılmaz.
-5. **Gerçek öğrenci verisi kullanılmaz.** Seed ve test verisi her zaman sahte üretilir (`FakeObisDataSource`).
+5. **Gerçek öğrenci verisi kullanılmaz.** Geliştirme verisi okulun test servisindeki kurgusal kişilerdir; testlerde ve yedekte `FakeObisDataSource`. Örnek görüşme, randevu ve belgeler `Demo*Seeder`'larda yazılır.
 6. **Yönetim ekranları sadece web'de.** Mobil uygulama öğrenci ve danışmanın günlük işlerine (randevu, belge, bildirim, öğrenci detayı) odaklanır.
 7. **Normalize şema.** Veri kopyalanmaz; tek bilinçli istisna OBİS verisinin yerel kopyasıdır (gece senkronizasyonu ile güncellenir).
 8. **Dosyalar diskte.** Yüklenen belgeler ve fotoğraflar (türü içerikten denetlenir, boyut sınırlı) sunucu dosya sisteminde tutulur; veritabanında yalnızca meta bilgi saklanır. Dosyalar hiçbir zaman statik/herkese açık adresten sunulmaz, yalnızca yetki denetimli uçlardan.
@@ -62,8 +62,8 @@ docker compose up -d                       # SQL Server'ı ve Mailpit'i başlat 
 # Backend (backend/ içinde)
 dotnet build
 dotnet test
-dotnet run --project src/OgrenciDanismanlik.ObisMock # sahte OBİS servisi (http://localhost:5250); API'den önce başlatılır
-dotnet run --project src/OgrenciDanismanlik.Api      # API denemesi: http://localhost:5249/scalar (demo hesaplar README'de)
+dotnet run --project src/OgrenciDanismanlik.Api      # http://localhost:5249/scalar; ilk açılışta tabloları kurar, okulun test servisinden veri çeker (~8 istek), örnek kayıt ekler
+dotnet run --project src/OgrenciDanismanlik.Api --launch-profile yedek   # okul servisi kapalıyken: uygulama içi sahte veri, ayrı veritabanı
 dotnet ef migrations add <Ad> --project src/OgrenciDanismanlik.Infrastructure --startup-project src/OgrenciDanismanlik.Api
 dotnet ef database update --project src/OgrenciDanismanlik.Infrastructure --startup-project src/OgrenciDanismanlik.Api
 
@@ -82,7 +82,7 @@ npm run lint && npm run typecheck          # oxlint + tsc
 npm run api:types                          # web'deki openapi-typescript ile src/api/schema.d.ts
 
 # Kabul testi (depo kökünden; API çalışırken, YENİ demo veritabanında — veriyi değiştirir)
-python tools/kabul-testi/senaryolar.py    # Senaryo 1–7, 53 kontrol (sahte OBİS servisi de çalışıyor olmalı)
+python tools/kabul-testi/senaryolar.py    # Senaryo 1–7, 54 kontrol (API `yedek` profiliyle çalışıyor olmalı)
 ```
 
 ## Test beklentileri

@@ -1600,103 +1600,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/dev/obis-source": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "text/plain": components["schemas"]["ObisSourceResponse"];
-                        "application/json": components["schemas"]["ObisSourceResponse"];
-                        "text/json": components["schemas"]["ObisSourceResponse"];
-                    };
-                };
-                /** @description Not Found */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "text/plain": components["schemas"]["ProblemDetails"];
-                        "application/json": components["schemas"]["ProblemDetails"];
-                        "text/json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-            };
-        };
-        put: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["SelectObisSourceRequest"];
-                    "text/json": components["schemas"]["SelectObisSourceRequest"];
-                    "application/*+json": components["schemas"]["SelectObisSourceRequest"];
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "text/plain": components["schemas"]["ObisSourceResponse"];
-                        "application/json": components["schemas"]["ObisSourceResponse"];
-                        "text/json": components["schemas"]["ObisSourceResponse"];
-                    };
-                };
-                /** @description Bad Request */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "text/plain": components["schemas"]["ProblemDetails"];
-                        "application/json": components["schemas"]["ProblemDetails"];
-                        "text/json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description Not Found */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "text/plain": components["schemas"]["ProblemDetails"];
-                        "application/json": components["schemas"]["ProblemDetails"];
-                        "text/json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-            };
-        };
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/document-categories": {
         parameters: {
             query?: never;
@@ -5572,7 +5475,6 @@ export interface components {
             updatedByName: null | string;
             allowedHosts: string[];
             dataSource: string;
-            devSourceLabel: null | string;
         };
         ObisConnectionRequest: {
             baseUrl: string;
@@ -5599,19 +5501,6 @@ export interface components {
             };
             /** Format: int64 */
             elapsedMilliseconds: number;
-        };
-        ObisSourceOptionResponse: {
-            key: string;
-            label: string;
-            baseUrl: string;
-        };
-        ObisSourceResponse: {
-            current: string;
-            options: components["schemas"]["ObisSourceOptionResponse"][];
-            ready: boolean;
-            /** Format: int32 */
-            students: number;
-            message: null | string;
         };
         PagedResultOfAdvisorListItem: {
             items: components["schemas"]["AdvisorListItem"][];
@@ -5870,9 +5759,6 @@ export interface components {
             /** Format: int32 */
             max: number;
             detail: string;
-        };
-        SelectObisSourceRequest: {
-            source: string;
         };
         SentToAdvisorItem: {
             /** Format: int32 */

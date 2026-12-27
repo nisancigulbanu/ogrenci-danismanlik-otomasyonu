@@ -33,8 +33,8 @@ public interface INotificationService
 
 /// <summary>
 /// Kullanıcının bildirimleri. Öğrenci yalnız kendisine, danışman yalnız kendisine gelenleri görür. Danışmanın listesinde,
-/// artık kendisine atanmamış öğrenciyle ilgili bildirimler gizlenir (en az yetki). Bölüm ve sistem yöneticisinin
-/// bildirimi yoktur (sistem yöneticisi bildirimleri 4.2'de); boş liste alırlar.
+/// artık kendisine atanmamış öğrenciyle ilgili bildirimler gizlenir (en az yetki). Bölüm başkanı görünümünde
+/// yalnızca rol kutusu (senkronizasyon hatası) görünür; sistem yöneticisi boş liste alır.
 /// </summary>
 public class NotificationService(
     IApplicationDbContext db,
@@ -112,10 +112,10 @@ public class NotificationService(
             return db.Notifications.Where(n => n.RecipientAdvisorId == advisorId
                 && (n.RelatedStudentId == null || visible.Any(s => s.Id == n.RelatedStudentId)));
         }
-        if (currentUser.IsInRole(Roles.SystemAdmin))
+        if (currentUser.IsInRole(Roles.DepartmentAdmin))
         {
-            // Rol kutusu: kişi kaydı olmayan sistem yöneticileri ortak görür (ör. senkronizasyon hatası)
-            return db.Notifications.Where(n => n.RecipientRole == Roles.SystemAdmin);
+            // Rol kutusu: bölüm başkanı görünümünde görülür (ör. senkronizasyon hatası); danışman görünümünde kişisel bildirimler
+            return db.Notifications.Where(n => n.RecipientRole == Roles.DepartmentAdmin);
         }
         return db.Notifications.Where(_ => false);
     }

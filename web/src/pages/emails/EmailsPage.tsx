@@ -40,7 +40,7 @@ export function EmailsPage() {
       <PageHeader title="Mailler" description="Öğrencilerinize gönderdiğiniz mailler ve mail şablonlarınız" />
       {status.data && !status.data.enabled ? (
         <div className={styles.notice}>
-          <Alert>Mail gönderimi şu anda kapalı; sistem yöneticisinin mail sunucusu ayarlarını yapması gerekiyor.</Alert>
+          <Alert>Mail gönderimi şu anda kapalı; mail sunucusu ayarlarının yapılması gerekiyor.</Alert>
         </div>
       ) : null}
       <div className={styles.tabs} role="tablist" aria-label="Mailler">

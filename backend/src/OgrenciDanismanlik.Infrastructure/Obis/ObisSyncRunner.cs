@@ -7,7 +7,7 @@ using OgrenciDanismanlik.Domain.Enums;
 namespace OgrenciDanismanlik.Infrastructure.Obis;
 
 /// <summary>
-/// Senkronizasyonu tek seferde bir kez çalıştırır: gece görevi ve sistem yöneticisinin "Şimdi çalıştır" düğmesi aynı
+/// Senkronizasyonu tek seferde bir kez çalıştırır: gece görevi ve bölüm başkanının "Şimdi çalıştır" düğmesi aynı
 /// kilidi kullanır. Kilit bellek içidir; uygulama tek sunucuda çalıştığı sürece yeterlidir (birden çok sunucuda
 /// veritabanı kilidi gerekir). Her çalışma kendi DI scope'unda (kendi DbContext'iyle) yürür.
 /// </summary>

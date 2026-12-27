@@ -1,9 +1,7 @@
 import { Check } from 'lucide-react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { ApiError } from '../api/client'
-import { devObisSourceApi, type ObisSourceInfo } from '../api/devObisSource'
 import { landingPathFor } from '../auth/paths'
 import { useAuth } from '../auth/useAuth'
 import { Alert } from '../components/Alert'
@@ -12,7 +10,7 @@ import { Checkbox } from '../components/Checkbox'
 import { Logo } from '../components/Logo'
 import { TextField } from '../components/TextField'
 import { ThemeToggle } from '../components/ThemeToggle'
-import { demoAccountsFor, showDemoLogin, type DemoAccount } from '../lib/demoAccounts'
+import { demoAccounts, showDemoLogin, type DemoAccount } from '../lib/demoAccounts'
 import styles from './LoginPage.module.css'
 
 /**
@@ -22,8 +20,8 @@ import styles from './LoginPage.module.css'
  */
 type AccountType = 'student' | 'staff'
 const accountTypes: Record<AccountType, { label: string; domain: string; placeholder: string }> = {
-  student: { label: 'Öğrenci', domain: 'ogr.selcuk.edu.tr', placeholder: 'Öğrenci numaranız (ör. 220201034)' },
-  staff: { label: 'Akademisyen', domain: 'selcuk.edu.tr', placeholder: 'Kullanıcı adınız (ör. akaya)' },
+  student: { label: 'Öğrenci', domain: 'ogr.selcuk.edu.tr', placeholder: 'Öğrenci numaranız (ör. 233301905)' },
+  staff: { label: 'Akademisyen', domain: 'selcuk.edu.tr', placeholder: 'Kullanıcı adınız (ör. ekaraca)' },
 }
 const ACCOUNT_TYPE_KEY = 'giris-hesap-turu'
 
@@ -59,20 +57,6 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [showForgotInfo, setShowForgotInfo] = useState(false)
-
-  // Geliştirmede OBİS kaynağı seçicisi (7.2): sahte OBİS / okul test servisi. Uç yoksa (404) seçici gösterilmez.
-  const queryClient = useQueryClient()
-  const sourceQuery = useQuery({
-    queryKey: ['dev-obis-source'],
-    queryFn: devObisSourceApi.get,
-    enabled: showDemoLogin,
-    retry: false,
-    staleTime: Infinity,
-  })
-  const source = sourceQuery.data
-  const [switchingTo, setSwitchingTo] = useState<string | null>(null)
-  const [sourceError, setSourceError] = useState<string | null>(null)
-  const demoAccounts = demoAccountsFor(source?.current)
 
   // Zaten giriş yapılmışsa doğru sayfaya geç
   if (status === 'authenticated' && user) {
@@ -117,36 +101,13 @@ export function LoginPage() {
     await signIn(typedFullAddress ? trimmed : `${trimmed}@${accountTypes[accountType].domain}`, password)
   }
 
-  /** Hızlı giriş: seçili kaynaktaki demo hesabın bilgilerini alanlara yazar ve hemen giriş yapar. */
+  /** Hızlı giriş: demo hesabın bilgilerini alanlara yazar ve hemen giriş yapar. */
   const quickLogin = async (account: DemoAccount) => {
     changeEmail(account.email)
     setPassword(account.password)
     setFieldErrors({})
     await signIn(account.email, account.password)
   }
-
-  /** OBİS kaynağını değiştirir; sunucu o kaynağın veritabanına geçer (boşsa senkronizasyon çalışır). */
-  const selectSource = async (key: string) => {
-    if (!source || key === source.current || switchingTo) {
-      return
-    }
-    setSwitchingTo(key)
-    setSourceError(null)
-    setError(null)
-    setEmail('')
-    setPassword('')
-    try {
-      const updated = await devObisSourceApi.select(key)
-      queryClient.setQueryData<ObisSourceInfo>(['dev-obis-source'], updated)
-    } catch (err) {
-      setSourceError(err instanceof ApiError ? err.message : 'Kaynak değiştirilemedi: sunucuya ulaşılamadı.')
-    } finally {
-      setSwitchingTo(null)
-    }
-  }
-
-  const sourceStatusText = (info: ObisSourceInfo) =>
-    info.ready ? `${info.students} aktif öğrenci yüklü.` : (info.message ?? 'Bu kaynağın verisi henüz yüklenmedi.')
 
   const signIn = async (trimmed: string, secret: string) => {
     setError(null)
@@ -265,44 +226,13 @@ export function LoginPage() {
               <h2 id="demo-login-title" className={styles.demoTitle}>
                 Hızlı giriş (demo hesaplar)
               </h2>
-              {source ? (
-                <>
-                  <div className={styles.sourceRow}>
-                    <span id="obis-source-label" className={styles.sourceLabel}>
-                      OBİS kaynağı
-                    </span>
-                    <div className={styles.sourceToggle} role="radiogroup" aria-labelledby="obis-source-label">
-                      {source.options.map((option) => (
-                        <button
-                          key={option.key}
-                          type="button"
-                          role="radio"
-                          aria-checked={option.key === source.current}
-                          title={option.baseUrl}
-                          className={styles.sourceOption}
-                          disabled={submitting || switchingTo !== null}
-                          onClick={() => void selectSource(option.key)}
-                        >
-                          {option.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  <p className={styles.sourceStatus} role="status">
-                    {switchingTo
-                      ? 'Kaynak değiştiriliyor; veri ilk kez yükleniyorsa birkaç saniye sürebilir…'
-                      : sourceStatusText(source)}
-                  </p>
-                  {sourceError ? <Alert>{sourceError}</Alert> : null}
-                </>
-              ) : null}
               <div className={styles.demoButtons}>
                 {demoAccounts.map((account) => (
                   <button
                     key={account.email}
                     type="button"
                     className={styles.demoButton}
-                    disabled={submitting || switchingTo !== null}
+                    disabled={submitting}
                     aria-label={`${account.role} olarak giriş yap (${account.name})`}
                     onClick={() => void quickLogin(account)}
                   >

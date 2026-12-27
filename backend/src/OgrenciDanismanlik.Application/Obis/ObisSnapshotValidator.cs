@@ -8,7 +8,7 @@ namespace OgrenciDanismanlik.Application.Obis;
 /// OBİS'ten gelen verinin yazılmadan önce doğrulanması (rapor 8.6, adım 4): zorunlu alanlar, tekrar eden kayıtlar,
 /// biçim/aralık ve kayıtlar arası referanslar. Saf fonksiyon (birim testli).
 /// Mesajlar kişi bilgisi içermez (öğrenci numarası, ad yok); kural başına etkilenen kayıt sayısını söyler.
-/// Çünkü mesajlar sistem yöneticisinin ekranında görünür ve sistem yöneticisi öğrenci verisi görmez.
+/// Çünkü mesajlar senkronizasyon ekranında ve günlükte görünür.
 /// </summary>
 public static partial class ObisSnapshotValidator
 {

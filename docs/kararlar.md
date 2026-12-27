@@ -1496,6 +1496,22 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 - **Karar:** "Ailenizin yaşadığı ülke" listesinde boş seçenek yoktur, varsayılan Türkiye'dir.
 - **Neden:** Ülke boş gönderilince sunucu (ülke sormayan mobil için) kayıtlı yurt dışı bilgisini koruyor, öğrenci ülkeyi boşalttığını sanırken eski ülke geri geliyordu.
 
+### K-202 · Geliştirmede tek veri kaynağı: okulun test servisi (K-148'deki ObisMock'un ve 7.2'deki seçicinin yerine)
+- **Karar (27 Ara 2026):** Ayrı çalışan sahte OBİS servisi (`OgrenciDanismanlik.ObisMock`) ve giriş ekranındaki kaynak seçici kaldırıldı. Geliştirmede veri `https://tf.selcuk.edu.tr/testapi`'den, birim `033001`'den gelir. Veritabanı adı ayardan verilir (`Database:Name = OgrenciDanismanlik_Okul`); böylece herkes eski sahte veriyle karışmayan temiz bir veritabanıyla başlar.
+- **Yedek:** Uygulama içi `FakeObisDataSource` kalır (testler). Okul servisi kapalıyken `--launch-profile yedek` ile ayrı veritabanında kullanılır.
+- **Neden:** Okul 2.1 sürümünde bölüm başkanını da verdiği için sahte servisin ek bir getirisi kalmadı; iki kaynak iki ayrı hesap listesi ve veritabanı demekti.
+- **Bilinen sınır:** Giriş ve ilk açılış internete ve okulun servisine bağlıdır. Testler okula istek göndermez (`SchoolApiStub`).
+
+### K-203 · OBİS bağlantısı ve senkronizasyonu yalnızca bölüm başkanında (K-186'nın yerine)
+- **Karar (27 Ara 2026):** "OBİS bağlantısı" ve "OBİS senkronizasyonu" sayfaları ile uçları yalnızca bölüm başkanına açıktır; "senkronizasyon başarısız" bildirimi bölüm başkanı görünümüne gider. Sistem yöneticisi hesabı kaldırıldı (`Auth:SystemAdminEmails` boş). Rol kodda durur, hiçbir sayfası yoktur.
+- **Neden:** Hoca API ayarını bölüm başkanında istedi; okulun verisinde sistem yöneticisi yok.
+- **Sonuç:** İlk kurulumda bölüm başkanı henüz olmadığından ilk adres ayar dosyasından okunur.
+
+### K-204 · Örnek kayıtlar öğrencinin durumuna göre, ilk açılışta yazılır
+- **Karar (27 Ara 2026):** Geliştirmede API'nin ilk açılışı tabloları kurar, okulun verisini çeker ve örnek not, randevu, müsaitlik, belge ve bildirimleri iki danışmana yazar: hızlı girişteki danışman ve bölüm başkanı. Metin öğrencinin sınıfına, GANO'suna ve durumuna göre seçilir (ör. "GANO sınırın altında" notu yalnızca eşiğin altındaki öğrenciye; öyle biri yoksa yazılmaz). Hızlı giriş kişileri ayardadır ve yalnızca tercihtir.
+- **Neden:** Okulun verisi değişebilir; koda gömülü kişi ve metin yanlış bilgi gösterirdi. GANO uyarılarını örnek kayıtlar değil, sistem hesaplar.
+- **Bilinen sınır:** Yalnızca tablolar boşken çalışır; canlıda kapalıdır (`DemoUsers:Enabled`).
+
 ---
 
 ## Sonraki adımlara bırakılanlar
@@ -1503,7 +1519,6 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 | Konu | Adım |
 | --- | --- |
 | Müsaitlikte belirli bir günü kapatma (izin, toplantı) | ileride |
-| `tools/kabul-testi/api.py` kabul betiğinin yeni demo şifresine güncellenmesi (8.5 duman testinde görüldü; `Demo*Seeder` 9.4'te düzeltildi) | ileride |
 | Mail: HTML ve ek dosya; öğrencinin mail geçmişini görmesi; Zimbra SMTP bilgisinin Bilgi İşlem'den alınması (8.7) | ileride |
 | Belgelerde virüs taraması ve saklama süresi (arşiv 8.6'da) | ileride |
 | Mobilde belge arşivi (son gün hatırlatması 8.7'de yapıldı, K-175) | ileride |
@@ -1513,4 +1528,4 @@ Bu dosya, geliştirme sırasında alınan kararları ve **nedenlerini** tutar. C
 | Web testlerinde ara sıra düşen `students` / `notifications` testleri (zamanlamaya bağlı, 5.1 öncesinde de var) | ileride |
 | Birden çok sunucuda çalıştırılırsa senkronizasyon kilidinin veritabanına taşınması (K-103) | ileride |
 | Mobil "Randevularım": "Talebiniz iletildi" bilgisi, danışman yanıt verdikten sonra da ekranda kalıyor | ileride |
-| Canlıdan önce: Bilgi İşlem'den OBİS kimlik doğrulama ucunun adresi/sözleşmesi ve sistem yöneticisi e-postaları (K-116) | ileride |
+| Canlıdan önce: Bilgi İşlem'den OBİS kimlik doğrulama ucunun adresi/sözleşmesi (okulun canlı `/api` servisinde `hesap/dogrula` yok) (K-116) | ileride |

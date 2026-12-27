@@ -15,7 +15,7 @@ using OgrenciDanismanlik.Infrastructure.Obis;
 namespace OgrenciDanismanlik.IntegrationTests;
 
 /// <summary>
-/// Gece senkronizasyonu (4.2): sistem yöneticisi ekranının yetkisi, elle çalıştırma, hata bildiriminin rol kutusu
+/// Gece senkronizasyonu (4.2): bölüm başkanı ekranının yetkisi (10.1), elle çalıştırma, hata bildiriminin rol kutusu
 /// ve okunmuş eski bildirimlerin silinmesi (rapor 8.6, Senaryo 7).
 /// </summary>
 [Collection(DatabaseCollection.Name)]
@@ -28,7 +28,7 @@ public class SyncAdminApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
 
     private static readonly DateTimeOffset Now = new(2026, 11, 22, 23, 0, 0, TimeSpan.Zero); // İstanbul 23 Kas 02:00
 
-    private string _sysAdminId = null!;
+    private string _headId = null!;
     private Student _student = null!;
     private Advisor _advisor = null!;
 
@@ -42,8 +42,8 @@ public class SyncAdminApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
         db.AddRange(department, _advisor, _student, TestData.Assignment(_student, _advisor));
         await db.SaveChangesAsync();
 
-        _sysAdminId = (await TestUsers.CreateAsync(fixture.Factory, SysAdmin, Roles.SystemAdmin)).Id;
-        await TestUsers.CreateAsync(fixture.Factory, DeptAdmin, Roles.DepartmentAdmin, departmentId: department.Id);
+        await TestUsers.CreateAsync(fixture.Factory, SysAdmin, Roles.SystemAdmin);
+        _headId = (await TestUsers.CreateAsync(fixture.Factory, DeptAdmin, Roles.DepartmentAdmin, departmentId: department.Id)).Id;
         await TestUsers.CreateAsync(fixture.Factory, AdvisorUser, Roles.Advisor, advisorId: _advisor.Id);
         await TestUsers.CreateAsync(fixture.Factory, StudentUser, Roles.Student, studentId: _student.Id);
     }
@@ -53,8 +53,8 @@ public class SyncAdminApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
     [Theory]
     [InlineData(StudentUser)]
     [InlineData(AdvisorUser)]
-    [InlineData(DeptAdmin)]
-    public async Task Only_system_admin_can_use_sync_endpoints(string userName)
+    [InlineData(SysAdmin)]
+    public async Task Only_department_head_can_use_sync_endpoints(string userName)
     {
         var client = await TestUsers.ClientForAsync(fixture.Factory, userName);
 
@@ -75,7 +75,7 @@ public class SyncAdminApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
                 Run(new DateTime(2026, 11, 21, 23, 0, 0, DateTimeKind.Utc), succeeded: false, SyncTrigger.Scheduled, "OBİS verisi doğrulanamadı"));
             await db.SaveChangesAsync();
         }
-        var client = await TestUsers.ClientForAsync(fixture.Factory, SysAdmin);
+        var client = await TestUsers.ClientForAsync(fixture.Factory, DeptAdmin);
 
         var status = (await client.GetFromJsonAsync<SyncStatus>("/api/admin/sync", TestUsers.Json))!;
         var runs = (await client.GetFromJsonAsync<PagedResult<SyncRunItem>>("/api/admin/sync/runs?pageSize=1", TestUsers.Json))!;
@@ -94,7 +94,7 @@ public class SyncAdminApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
     [Fact]
     public async Task Manual_run_is_recorded_audited_and_a_second_run_is_rejected()
     {
-        var client = await TestUsers.ClientForAsync(fixture.Factory, SysAdmin);
+        var client = await TestUsers.ClientForAsync(fixture.Factory, DeptAdmin);
 
         var first = await client.PostAsync("/api/admin/sync/run", null);
         var second = await client.PostAsync("/api/admin/sync/run", null);
@@ -107,12 +107,12 @@ public class SyncAdminApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
         var run = await db.SyncRuns.SingleAsync();
         Assert.True(run.Succeeded, run.ErrorMessage);
         Assert.Equal(SyncTrigger.Manual, run.Trigger);
-        Assert.Equal(_sysAdminId, run.TriggeredByUserId);
-        Assert.Equal(1, await db.AuditLogs.CountAsync(a => a.Action == AuditActions.SyncTriggered && a.UserId == _sysAdminId));
+        Assert.Equal(_headId, run.TriggeredByUserId);
+        Assert.Equal(1, await db.AuditLogs.CountAsync(a => a.Action == AuditActions.SyncTriggered && a.UserId == _headId));
     }
 
     [Fact]
-    public async Task Failed_sync_notifies_system_admins_once_and_counts_repeats()
+    public async Task Failed_sync_notifies_department_head_once_and_counts_repeats()
     {
         await FailSyncAsync();
         await FailSyncAsync();
@@ -120,7 +120,7 @@ public class SyncAdminApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
         await using (var db = fixture.CreateContext())
         {
             var notification = await db.Notifications.SingleAsync();
-            Assert.Equal(Roles.SystemAdmin, notification.RecipientRole);
+            Assert.Equal(Roles.DepartmentAdmin, notification.RecipientRole);
             Assert.Null(notification.RecipientAdvisorId);
             Assert.Null(notification.RecipientStudentId);
             Assert.Equal(NotificationType.SyncFailed, notification.Type);
@@ -130,14 +130,14 @@ public class SyncAdminApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
             Assert.Equal(2, await db.SyncRuns.CountAsync(r => !r.Succeeded && r.ErrorMessage!.Contains("öğrenci bilinmiyor")));
         }
 
-        var admin = await TestUsers.ClientForAsync(fixture.Factory, SysAdmin);
+        var admin = await TestUsers.ClientForAsync(fixture.Factory, DeptAdmin);
         var list = (await admin.GetFromJsonAsync<NotificationList>("/api/notifications", TestUsers.Json))!;
         var item = Assert.Single(list.Items);
         Assert.Equal("/senkronizasyon", item.Link);
         Assert.Equal(1, (await admin.GetFromJsonAsync<NotificationSummary>("/api/notifications/summary", TestUsers.Json))!.UnreadCount);
 
         // Diğer roller rol kutusunu görmez
-        foreach (var user in new[] { StudentUser, AdvisorUser, DeptAdmin })
+        foreach (var user in new[] { StudentUser, AdvisorUser, SysAdmin })
         {
             var client = await TestUsers.ClientForAsync(fixture.Factory, user);
             Assert.Empty((await client.GetFromJsonAsync<NotificationList>("/api/notifications", TestUsers.Json))!.Items);
@@ -165,7 +165,7 @@ public class SyncAdminApiTests(TestDatabaseFixture fixture) : IAsyncLifetime
             id = (await db.Notifications.SingleAsync()).Id;
         }
 
-        foreach (var user in new[] { StudentUser, AdvisorUser, DeptAdmin })
+        foreach (var user in new[] { StudentUser, AdvisorUser, SysAdmin })
         {
             var client = await TestUsers.ClientForAsync(fixture.Factory, user);
             await client.PostAsync($"/api/notifications/{id}/read", null);

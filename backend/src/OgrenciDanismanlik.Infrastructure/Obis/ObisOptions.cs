@@ -8,8 +8,8 @@ public class ObisOptions
     public const string SectionName = "Obis";
 
     /// <summary>
-    /// Veri kaynağı: "Http" (OBİS web servisi; geliştirmede ayrı çalışan sahte OBİS servisi, ObisMock) veya
-    /// "Fake" (aynı sahte veri uygulamanın içinde üretilir; servis gerektirmeyen testler için).
+    /// Veri kaynağı: "Http" (okulun öğrenci API'si; geliştirmede test servisi) veya "Fake" (sahte veri uygulamanın içinde
+    /// üretilir; testler ve okul servisi kapalıyken kullanılan "yedek" başlatma profili için).
     /// </summary>
     public string Source { get; set; } = "Fake";
 
@@ -40,9 +40,6 @@ public class ObisOptions
 
     public FakeSourceOptions Fake { get; set; } = new();
 
-    /// <summary>"Obis:SourceSwitch": geliştirmede giriş ekranından sahte OBİS / okul test servisi seçimi (7.2).</summary>
-    public ObisSourceSwitchOptions SourceSwitch { get; set; } = new();
-
     /// <summary>İki alan adı da tanımlıysa doğrulamada kullanılacak değer; değilse null (alan adı denetlenmez).</summary>
     public ObisEmailDomains? GetEmailDomains() =>
         string.IsNullOrWhiteSpace(StaffEmailDomain) || string.IsNullOrWhiteSpace(StudentEmailDomain)
@@ -54,8 +51,8 @@ public class ObisOptions
 public class HttpSourceOptions
 {
     /// <summary>
-    /// Servisin kök adresi. Geliştirmede sahte OBİS servisi (http://localhost:5250/testapi), okulun test servisi için
-    /// https://tf.selcuk.edu.tr/testapi. Uç yolları bu adrese eklenir (birim/..., danisman/..., hesap/dogrula).
+    /// Servisin kök adresi. Geliştirmede okulun test servisi (https://tf.selcuk.edu.tr/testapi). Uç yolları bu adrese
+    /// eklenir (birim/..., danisman/..., hesap/dogrula).
     /// </summary>
     public string? BaseUrl { get; set; }
 
@@ -66,7 +63,7 @@ public class HttpSourceOptions
 
     /// <summary>
     /// Senkronizasyonda iki istek arasında beklenecek süre (ms). İstekler zaten sırayla gider; okul sunucusunu yormamak
-    /// (ve engellenmemek) için gerçek servise bağlanırken boşluk bırakılır. Sahte servis için 0 olabilir.
+    /// (ve engellenmemek) için boşluk bırakılır.
     /// </summary>
     public int RequestDelayMilliseconds { get; set; } = 250;
 }
@@ -80,12 +77,12 @@ public class NightlySyncOptions
     public TimeOnly Time { get; set; } = new(2, 0);
 }
 
-/// <summary>"Obis:Fake": yalnızca sahte kaynakla geliştirme ve deneme için.</summary>
+/// <summary>"Obis:Fake": yalnızca uygulama içi sahte kaynak (testler ve "yedek" profili) için.</summary>
 public class FakeSourceOptions
 {
     /// <summary>Doluysa sahte kaynak bu mesajla hata verir (hata bildirimini uçtan uca göstermek için). Üretimde kullanılmaz.</summary>
     public string? FailWith { get; set; }
 
-    /// <summary>Uygulama içi sahte kimlik doğrulamanın kabul ettiği tek şifre (yalnızca testler). Boşsa hiçbir giriş kabul edilmez.</summary>
+    /// <summary>Uygulama içi sahte kimlik doğrulamanın kabul ettiği tek şifre. Boşsa hiçbir giriş kabul edilmez.</summary>
     public string? Password { get; set; }
 }

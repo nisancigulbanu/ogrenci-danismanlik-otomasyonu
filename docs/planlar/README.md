@@ -38,5 +38,6 @@ Her alt adımdan önce hazırlanıp onaylanan ayrıntılı planlar. Genel plan: 
 | 9.1 Okul öğrenci API'sinin yeni sözleşmesi (2.1) | [9.1-okul-api-v2.md](9.1-okul-api-v2.md) |
 | 9.2 OBİS bağlantı ayarları panelden | [9.2-obis-baglantisi-panel.md](9.2-obis-baglantisi-panel.md) |
 | 9.3 KVKK: metinler, maddeli onay, rıza geçmişi ve geri alma | [9.3-kvkk.md](9.3-kvkk.md) |
+| 10.1 Tek veri kaynağı: okulun test servisi; OBİS sayfaları bölüm başkanında | [10.1-tek-kaynak-okul-api.md](10.1-tek-kaynak-okul-api.md) |
 
 Yeni adımın planı onaylanınca buraya `<adım>-<kısa-ad>.md` adıyla eklenir.

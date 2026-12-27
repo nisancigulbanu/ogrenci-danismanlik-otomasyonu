@@ -12,5 +12,5 @@ export function homePathFor(user: UserInfo): string {
   if (roles.includes('Advisor')) return '/panel'
   if (roles.includes('Student')) return '/ana-sayfa'
   if (roles.includes('DepartmentAdmin')) return '/ogrenciler'
-  return '/senkronizasyon'
+  return '/kullanicilar'
 }

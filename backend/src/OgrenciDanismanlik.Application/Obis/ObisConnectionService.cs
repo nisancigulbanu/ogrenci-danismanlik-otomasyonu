@@ -13,8 +13,8 @@ public interface IObisConnectionService
 }
 
 /// <summary>
-/// OBİS bağlantı ayarları (9.2). Bölüm başkanı (hocanın isteği) ve sistem yöneticisi (ilk kurulumda henüz bölüm başkanı
-/// yoktur: başkan OBİS senkronizasyonuyla gelir) görür ve değiştirir. Ayar tüm sistem içindir (tek satır).
+/// OBİS bağlantı ayarları (9.2). Yalnızca bölüm başkanı görür ve değiştirir (hocanın isteği, 10.1). İlk kurulumda henüz bölüm
+/// başkanı yoktur (OBİS senkronizasyonuyla gelir); ilk adres ayar dosyasından okunur. Ayar tüm sistem içindir (tek satır).
 /// Giriş şifreleri bu adrese gönderildiği için adres yalnızca ayar dosyasındaki izinli sunuculara ayarlanabilir.
 /// Değişiklik audit log'a yazılır (IAuditedEntity); API anahtarının değeri yazılmaz, geri de verilmez.
 /// </summary>
@@ -112,11 +112,11 @@ public class ObisConnectionService(
         {
             var f = environment.FileDefaults;
             return new ObisConnectionDto(f.BaseUrl, f.HasApiKey, f.DepartmentCodes, f.RequestDelayMilliseconds, f.TimeoutSeconds,
-                "File", null, null, allowed, environment.DataSource, environment.DevSourceLabel);
+                "File", null, null, allowed, environment.DataSource);
         }
         return new ObisConnectionDto(entity.BaseUrl, entity.ApiKeyProtected is not null,
             entity.DepartmentCodes.Split(',', StringSplitOptions.RemoveEmptyEntries), entity.RequestDelayMilliseconds, entity.TimeoutSeconds,
-            "Panel", entity.UpdatedAt, entity.UpdatedByName, allowed, environment.DataSource, environment.DevSourceLabel);
+            "Panel", entity.UpdatedAt, entity.UpdatedByName, allowed, environment.DataSource);
     }
 
     private async Task<string> CurrentUserNameAsync(CancellationToken cancellationToken)
@@ -127,11 +127,11 @@ public class ObisConnectionService(
         {
             return name.Trim();
         }
-        return currentUser.IsInRole(Roles.SystemAdmin) ? "Sistem yöneticisi" : "Bilinmiyor";
+        return "Bölüm başkanı";
     }
 
-    private bool Allowed() => currentUser.IsInRole(Roles.DepartmentAdmin) || currentUser.IsInRole(Roles.SystemAdmin);
+    private bool Allowed() => currentUser.IsInRole(Roles.DepartmentAdmin);
 
     private static ServiceResult<T> Forbidden<T>() =>
-        ServiceResult<T>.Fail(ServiceError.Forbidden, "OBİS bağlantı ayarlarını yalnızca bölüm başkanı ve sistem yöneticisi görebilir.");
+        ServiceResult<T>.Fail(ServiceError.Forbidden, "OBİS bağlantı ayarlarını yalnızca bölüm başkanı görebilir.");
 }

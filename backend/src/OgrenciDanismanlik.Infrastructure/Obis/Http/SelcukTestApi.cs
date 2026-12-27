@@ -6,8 +6,7 @@ namespace OgrenciDanismanlik.Infrastructure.Obis.Http;
 /// <summary>
 /// Okulun öğrenci API'sinin kuralları (test servisi https://tf.selcuk.edu.tr/testapi, sürüm 2.1; canlı servis
 /// https://tf.selcuk.edu.tr/api aynı uçları ve alanları sunar). Uygulamanın HTTP kaynağı (<see cref="HttpObisDataSource"/>,
-/// <see cref="HttpObisAuthenticator"/>) ve sahte OBİS servisi (ObisMock) aynı kuralları buradan kullanır; böylece ikisi
-/// aynı sözleşmeyi konuşur ve okul servisine geçmek için yalnızca adres değişir.
+/// <see cref="HttpObisAuthenticator"/>) bu kuralları kullanır; canlıya geçmek için yalnızca adres değişir.
 /// </summary>
 public static class SelcukTestApi
 {
@@ -29,9 +28,6 @@ public static class SelcukTestApi
     public const string EducationEvening = "İÖ";
 
     private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
-
-    /// <summary>Servis "Unvan Ad Soyad" alanlarını unvana, sonra ada göre Türkçe alfabeyle sıralar.</summary>
-    public static readonly StringComparer TurkishComparer = StringComparer.Create(Turkish, ignoreCase: false);
 
     /// <summary>Akademik unvanlar; uzun olan önce denenir ("Dr. Öğr. Üyesi", "Dr." den önce).</summary>
     private static readonly string[] Titles =
@@ -109,28 +105,6 @@ public static class SelcukTestApi
         };
     }
 
-    /// <summary>Uygulamanın durumunu servisin değerine çevirir (sahte servisin veri üretimi için).</summary>
-    public static string FormatStatus(StudentStatus status) => status switch
-    {
-        StudentStatus.Active => StatusStudying,
-        StudentStatus.Frozen => StatusFrozen,
-        StudentStatus.Graduated => StatusGraduated,
-        StudentStatus.Erasmus => StatusErasmus,
-        StudentStatus.Farabi => StatusFarabi,
-        StudentStatus.Mevlana => StatusMevlana,
-        StudentStatus.TransferredOut => StatusTransferredOut,
-        StudentStatus.DisciplinarySuspension => StatusSuspended,
-        _ => StatusNoRight
-    };
-
-    /// <summary>
-    /// Hesap aktif mi (sahte servis için)? Öğrencilik hakkı olmayan, mezun, yatay geçişle ayrılan ve uzaklaştırma cezası
-    /// süren öğrencinin hesabı doğrulanmaz.
-    /// </summary>
-    public static bool IsActiveAccount(StudentStatus status) =>
-        status is not (StudentStatus.Withdrawn or StudentStatus.Graduated or StudentStatus.TransferredOut
-            or StudentStatus.DisciplinarySuspension);
-
     /// <summary>Öğretim türü: "NO" normal, "İÖ" ikinci öğretim. Bilinmeyen değerde null.</summary>
     public static EducationType? ParseEducationType(string? text) => Normalize(text) switch
     {
@@ -138,8 +112,6 @@ public static class SelcukTestApi
         EducationEvening or "IO" => EducationType.Evening,
         _ => null
     };
-
-    public static string FormatEducationType(EducationType type) => type == EducationType.Evening ? EducationEvening : EducationDay;
 
     /// <summary>Birim kodu: baştaki sıfır unutulmuşsa 6 haneye tamamlanır (33001 → 033001).</summary>
     public static string NormalizeUnitCode(string code)

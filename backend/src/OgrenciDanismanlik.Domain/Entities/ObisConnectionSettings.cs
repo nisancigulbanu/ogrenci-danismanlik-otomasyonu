@@ -3,7 +3,7 @@ using OgrenciDanismanlik.Domain.Common;
 namespace OgrenciDanismanlik.Domain.Entities;
 
 /// <summary>
-/// OBİS servisine bağlantı ayarları (tek satır, Id = 1). Bölüm başkanı ve sistem yöneticisi panelden değiştirir; canlıya
+/// OBİS servisine bağlantı ayarları (tek satır, Id = 1). Bölüm başkanı panelden değiştirir; canlıya
 /// geçişte adres kodda ya da yalnızca ayar dosyasında kalmasın diye veritabanında tutulur. Kayıt yoksa ayar dosyasındaki
 /// (appsettings "Obis") değerler geçerlidir. Değişiklikler audit log'a yazılır; API anahtarının değeri yazılmaz.
 /// </summary>

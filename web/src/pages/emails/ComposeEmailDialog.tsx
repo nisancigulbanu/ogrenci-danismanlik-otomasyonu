@@ -159,7 +159,7 @@ export function ComposeEmailDialog({
             <span className={styles.text}>{scope}</span>
           </div>
           {disabled ? (
-            <Alert>Mail gönderimi şu anda kapalı; sistem yöneticisinin mail sunucusu ayarlarını yapması gerekiyor.</Alert>
+            <Alert>Mail gönderimi şu anda kapalı; mail sunucusu ayarlarının yapılması gerekiyor.</Alert>
           ) : null}
           {templates.isError ? <Alert>{errorText(templates.error, 'Şablonlar yüklenemedi.')}</Alert> : null}
           <Select

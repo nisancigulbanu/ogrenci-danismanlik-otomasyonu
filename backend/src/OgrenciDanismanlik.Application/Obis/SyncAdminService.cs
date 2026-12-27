@@ -14,7 +14,7 @@ public sealed record SyncRunItem(
     int Id, DateTime StartedAt, DateTime FinishedAt, SyncTrigger Trigger, bool Succeeded,
     int Inserted, int Updated, int Deactivated, string? ErrorMessage);
 
-/// <summary>Sistem yöneticisinin senkronizasyon ekranı (rapor Bölüm 4: veri senkronizasyonu yönetimi). Öğrenci verisi dönmez.</summary>
+/// <summary>Bölüm başkanının senkronizasyon ekranı (veri senkronizasyonu yönetimi, 10.1). Öğrenci verisi dönmez.</summary>
 public interface ISyncAdminService
 {
     Task<ServiceResult<SyncStatus>> GetStatusAsync(CancellationToken cancellationToken = default);
@@ -31,7 +31,7 @@ public class SyncAdminService(IApplicationDbContext db, ISyncRunner runner, ICur
 
     public async Task<ServiceResult<SyncStatus>> GetStatusAsync(CancellationToken cancellationToken = default)
     {
-        if (!IsSystemAdmin())
+        if (!IsDepartmentHead())
         {
             return Forbidden<SyncStatus>();
         }
@@ -46,7 +46,7 @@ public class SyncAdminService(IApplicationDbContext db, ISyncRunner runner, ICur
 
     public async Task<ServiceResult<PagedResult<SyncRunItem>>> GetRunsAsync(int page, int pageSize, CancellationToken cancellationToken = default)
     {
-        if (!IsSystemAdmin())
+        if (!IsDepartmentHead())
         {
             return Forbidden<PagedResult<SyncRunItem>>();
         }
@@ -64,7 +64,7 @@ public class SyncAdminService(IApplicationDbContext db, ISyncRunner runner, ICur
 
     public async Task<ServiceResult<SyncStatus>> TriggerAsync(CancellationToken cancellationToken = default)
     {
-        if (!IsSystemAdmin())
+        if (!IsDepartmentHead())
         {
             return Forbidden<SyncStatus>();
         }
@@ -76,8 +76,8 @@ public class SyncAdminService(IApplicationDbContext db, ISyncRunner runner, ICur
         return await GetStatusAsync(cancellationToken);
     }
 
-    private bool IsSystemAdmin() => currentUser.IsInRole(Roles.SystemAdmin);
+    private bool IsDepartmentHead() => currentUser.IsInRole(Roles.DepartmentAdmin);
 
     private static ServiceResult<T> Forbidden<T>() =>
-        ServiceResult<T>.Fail(ServiceError.Forbidden, "Senkronizasyon ekranı yalnızca sistem yöneticisine açıktır.");
+        ServiceResult<T>.Fail(ServiceError.Forbidden, "Senkronizasyon ekranı yalnızca bölüm başkanına açıktır.");
 }

@@ -7,9 +7,9 @@ namespace OgrenciDanismanlik.Api.Controllers;
 
 /// <summary>
 /// OBİS bağlantı ayarları (9.2): servis adresi, API anahtarı, birim kodları, istekler arası bekleme ve zaman aşımı.
-/// Bölüm başkanı ve sistem yöneticisi görür ve değiştirir. Adres yalnızca izinli sunuculardan biri olabilir.
+/// Yalnızca bölüm başkanı görür ve değiştirir (hocanın isteği, 10.1). Adres yalnızca izinli sunuculardan biri olabilir.
 /// </summary>
-[Authorize(Roles = $"{Roles.DepartmentAdmin},{Roles.SystemAdmin}")]
+[Authorize(Roles = Roles.DepartmentAdmin)]
 [Route("api/settings/obis-connection")]
 public class ObisConnectionController(IObisConnectionService service) : ApiControllerBase
 {

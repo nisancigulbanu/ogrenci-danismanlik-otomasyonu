@@ -222,7 +222,7 @@ export function App() {
         <Route
           path="/obis-baglantisi"
           element={
-            <RequireRole roles={['DepartmentAdmin', 'SystemAdmin']}>
+            <RequireRole roles={['DepartmentAdmin']}>
               <ObisConnectionPage />
             </RequireRole>
           }
@@ -230,7 +230,7 @@ export function App() {
         <Route
           path="/senkronizasyon"
           element={
-            <RequireRole roles={['SystemAdmin']}>
+            <RequireRole roles={['DepartmentAdmin']}>
               <SyncPage />
             </RequireRole>
           }

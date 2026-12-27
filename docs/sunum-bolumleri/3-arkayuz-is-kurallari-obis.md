@@ -17,14 +17,14 @@ REST/JSON API, her modül için bir controller ve bir Application servisi; resm�
    - **Bildirim + e-posta** (`Notifications/`, `Emails/`): olaylarda sistem içi bildirim; e-postalar kuyruğa yazılıp arka plan servisiyle gönderilir.
    - **PDF / Excel** (`Infrastructure/Export/`): bilgi formu fakültenin TF-ÖİŞL-13 düzeninde PDF; öğrenci listesi filtreyle aynı satırları Excel'e verir.
 3. **OBİS entegrasyonu** (`Application/Obis/`, `Infrastructure/Obis/`)
-   - `IObisDataSource` arayüzü; geliştirmede `HttpObisDataSource` ayrı bir **sahte OBİS servisinden** (`OgrenciDanismanlik.ObisMock`, http://localhost:5250) HTTP ile veri çeker, testlerde `FakeObisDataSource`. Gerçek servis gelince yalnızca adres/sözleşme değişir.
-   - **Senkronizasyon** (`ObisSyncService`): veriyi çek → **doğrula** (`ObisSnapshotValidator`) → ekle/güncelle/pasife al → danışman atamasını OBİS'e göre güncelle (eski atama kapanır, geçmiş korunur) → uyarıları yeniden hesapla. Tümü tek transaction; hata olursa eski veri korunur, sistem yöneticisine bildirim gider.
-   - Gece otomatik (`ObisNightlySyncService`, arka plan servisi) + yönetici ekranından "Şimdi çalıştır". Her çalışma `SyncRuns`'a özetlenir.
+   - `IObisDataSource` arayüzü; geliştirmede `HttpObisDataSource` **okulun test servisinden** (`https://tf.selcuk.edu.tr/testapi`) HTTP ile veri çeker, testlerde `FakeObisDataSource`. Gerçek servis gelince yalnızca adres/sözleşme değişir.
+   - **Senkronizasyon** (`ObisSyncService`): veriyi çek → **doğrula** (`ObisSnapshotValidator`) → ekle/güncelle/pasife al → danışman atamasını OBİS'e göre güncelle (eski atama kapanır, geçmiş korunur) → uyarıları yeniden hesapla. Tümü tek transaction; hata olursa eski veri korunur, bölüm başkanına bildirim gider.
+   - Gece otomatik (`ObisNightlySyncService`, arka plan servisi) + bölüm başkanı ekranından "Şimdi çalıştır". Her çalışma `SyncRuns`'a özetlenir.
    - Danışman ataması uygulamada yapılamaz; OBİS kazanır.
 4. **Testler** (`backend/tests/`)
    - **Birim (xUnit):** saf kurallar — atama, uyarı, randevu çakışması, burs puanı, bölüm ayarları, belge, bildirim…
    - **Entegrasyon (WebApplicationFactory):** gerçek API + test veritabanı; her rolün yalnızca izinli veriye eriştiği denetlenir.
-   - **Kabul testi:** `tools/kabul-testi/senaryolar.py`, rapordaki Senaryo 1–7, 53 kontrol.
+   - **Kabul testi:** `tools/kabul-testi/senaryolar.py`, rapordaki Senaryo 1–7, 54 kontrol.
    - Mutasyon denemesi: kural bilerek bozulunca testlerin kırıldığı gösterildi.
 
 ## Gösterilebilecek kod
@@ -33,7 +33,7 @@ REST/JSON API, her modül için bir controller ve bir Application servisi; resm�
 ## Olası sorular
 | Soru | Kısa cevap |
 | --- | --- |
-| OBİS olmadan nasıl geliştirdiniz? | OBİS'i taklit eden ayrı sahte servis; gerçek öğrenci verisi hiç kullanılmadı. |
+| OBİS olmadan nasıl geliştirdiniz? | Önce OBİS'i taklit eden kendi servisimiz, sonra okulun test servisi; gerçek öğrenci verisi hiç kullanılmadı. |
 | Senkronizasyon yarıda kalırsa? | Tek transaction; geri alınır, eski veri kalır, yöneticiye bildirim gider. |
 | Neden her seferinde OBİS'e sormuyorsunuz? | Hız ve OBİS'e yük; yerel kopya gece güncellenir. |
 | İki öğrenci aynı saate randevu alırsa? | Uygulama kontrol eder; yarışta atlansa bile veritabanı benzersiz indeksi ikinciyi reddeder (Veritabanı B). |

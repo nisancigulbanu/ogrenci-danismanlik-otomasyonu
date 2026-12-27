@@ -18,9 +18,7 @@ public sealed record ObisConnectionDto(
     // Adreste kullanılabilecek sunucular (ayar dosyası, Obis:AllowedHosts).
     IReadOnlyList<string> AllowedHosts,
     // Uygulamanın veri kaynağı: "Http" (OBİS servisi) ya da "Fake" (uygulama içi sahte veri; panel ayarı kullanılmaz).
-    string DataSource,
-    // Geliştirmede giriş ekranındaki kaynak seçimi açıksa seçili kaynağın adı (ör. "Okul test API").
-    string? DevSourceLabel);
+    string DataSource);
 
 /// <summary>
 /// Kaydetme isteği. ApiKey: null → değişmez, "" → silinir, değer → yenisi. RemoveApiKey ayrıca açıkça silmek içindir.
@@ -45,12 +43,10 @@ public interface IObisConnectionEnvironment
 {
     IReadOnlyList<string> AllowedHosts { get; }
 
-    /// <summary>Panelde kayıt yokken geçerli olan değerler (ayar dosyası ya da geliştirmede seçili kaynak).</summary>
+    /// <summary>Panelde kayıt yokken geçerli olan değerler (ayar dosyası).</summary>
     ObisConnectionValues FileDefaults { get; }
 
     string DataSource { get; }
-
-    string? DevSourceLabel { get; }
 
     // Panelde kayıt yokken geçerli olan API anahtarı (ayar dosyası). Yalnızca sınamada kullanılır.
     string? FileApiKey { get; }
@@ -114,7 +110,7 @@ public static partial class ObisConnectionRules
         }
         if (allowedHosts.Count == 0)
         {
-            return "İzinli sunucu listesi boş (ayar dosyasında Obis:AllowedHosts); sistem yöneticisine başvurun.";
+            return "İzinli sunucu listesi boş (ayar dosyasında Obis:AllowedHosts); sunucuyu kuran kişiye başvurun.";
         }
         if (!allowedHosts.Any(h => string.Equals(h.Trim(), uri.Host, StringComparison.OrdinalIgnoreCase)))
         {

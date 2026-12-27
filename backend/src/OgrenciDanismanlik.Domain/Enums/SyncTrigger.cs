@@ -9,6 +9,6 @@ public enum SyncTrigger
     /// <summary>Gece görevi.</summary>
     Scheduled,
 
-    /// <summary>Sistem yöneticisinin "Şimdi çalıştır" düğmesi.</summary>
+    /// <summary>Bölüm başkanının "Şimdi çalıştır" düğmesi.</summary>
     Manual
 }

@@ -5,8 +5,8 @@ import urllib.parse
 import urllib.request
 import uuid
 
-# Sahte OBİS servisinin (ObisMock) herkes için kabul ettiği şifre; uygulama şifre saklamaz, OBİS'e doğrulatır
-DEMO_PASSWORD = "Demo123!"
+# API'nin "yedek" profilinde (uygulama içi sahte veri) herkes için kabul edilen şifre: launchSettings.json, Obis__Fake__Password
+DEMO_PASSWORD = "Yedek2026!"
 
 
 def email_for(user: str) -> str:
@@ -29,7 +29,7 @@ class Client:
         self.token = None
         status, body = self.call("POST", "/api/auth/login", {"email": self.user, "password": DEMO_PASSWORD})
         if status != 200:
-            raise SystemExit(f"'{self.user}' ile giriş yapılamadı (HTTP {status}). API ve sahte OBİS servisi çalışıyor mu?")
+            raise SystemExit(f"'{self.user}' ile giriş yapılamadı (HTTP {status}). API yedek profiliyle mi çalışıyor?")
         self._take(body)
         # KVKK onayı yeni token döndürür; eski token'la devam edilirse istekler 403 alır
         if self.me.get("kvkkConsentRequired"):

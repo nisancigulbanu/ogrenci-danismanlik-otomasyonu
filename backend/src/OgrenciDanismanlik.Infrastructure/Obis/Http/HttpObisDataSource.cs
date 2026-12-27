@@ -11,8 +11,8 @@ using OgrenciDanismanlik.Domain.Enums;
 namespace OgrenciDanismanlik.Infrastructure.Obis.Http;
 
 /// <summary>
-/// OBİS verisini okulun öğrenci API'sinin sözleşmesiyle (sürüm 2.1, <see cref="SelcukTestApi"/>) okur. Geliştirmede aynı
-/// sözleşmeyi sunan sahte OBİS servisine (ObisMock) bağlanır. Yalnızca GET istekleri atar; OBİS'e hiçbir zaman yazmaz.
+/// OBİS verisini okulun öğrenci API'sinin sözleşmesiyle (sürüm 2.1, <see cref="SelcukTestApi"/>) okur. Geliştirmede okulun
+/// test servisine bağlanır (verileri kurgusal). Yalnızca GET istekleri atar; OBİS'e hiçbir zaman yazmaz.
 /// Sıra: bölüm ayarları (ad, fakülte, bölüm başkanı) → sistemde tanımlı her birimin danışmanları → her danışmanın
 /// öğrencileri. İstekler sırayla ve aralarında bekleme bırakılarak gönderilir (servisi boğmamak için).
 /// Herhangi bir istek başarısız olursa senkronizasyon hiç başlamaz (eksik veriyle öğrenciler pasife alınmasın).
@@ -23,7 +23,7 @@ namespace OgrenciDanismanlik.Infrastructure.Obis.Http;
 /// normal süreyi aşma, dönemler ve dönem sonuçları, danışmanlığın başlangıç tarihi (ilk görüldüğü gün sayılır).
 /// </summary>
 public sealed class HttpObisDataSource(
-    HttpClient http, IOptionsMonitor<ObisOptions> options, IAppClock clock, IObisSourceSelector? selector = null,
+    HttpClient http, IOptionsMonitor<ObisOptions> options, IAppClock clock,
     IObisConnectionProvider? connection = null) : IObisDataSource
 {
     /// <summary>Servis anahtarının gönderildiği başlık.</summary>
@@ -136,7 +136,7 @@ public sealed class HttpObisDataSource(
                 {
                     continue;
                 }
-                // Hata mesajlarında öğrenci numarası yer almaz: mesaj sistem yöneticisinin ekranında görünür.
+                // Hata mesajlarında öğrenci numarası yer almaz: mesaj senkronizasyon ekranında görünür.
                 // Durum metni kişisel veri değildir; hangi değerin tanınmadığı yazılır ki eşleme eklenebilsin.
                 var status = SelcukTestApi.ParseStatus(s.OgrenimDurumu)
                     ?? throw new InvalidOperationException($"OBİS servisi bilinmeyen bir öğrenim durumu döndürdü: \"{s.OgrenimDurumu}\".");
@@ -188,7 +188,7 @@ public sealed class HttpObisDataSource(
     private static string FirstNonEmpty(params string?[] values) => values.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v))?.Trim() ?? "";
 
     /// <summary>
-    /// Bağlantı: sağlayıcı varsa (uygulamada her zaman) panel / seçili kaynak / ayar dosyası sırasıyla; yoksa (birim
+    /// Bağlantı: sağlayıcı varsa (uygulamada her zaman) panel / ayar dosyası sırasıyla; yoksa (birim
     /// testleri) ayar dosyası ve HttpClient'ın kendi adresi.
     /// </summary>
     private async Task<ObisConnection> ResolveAsync(ObisOptions settings, CancellationToken ct)
@@ -200,11 +200,7 @@ public sealed class HttpObisDataSource(
                 ? throw new InvalidOperationException("OBİS servis adresi tanımlı değil; OBİS bağlantısı sayfasından girin.")
                 : resolved;
         }
-        var selected = selector?.Current;
-        return new ObisConnection(selector?.BaseUri, null,
-            selected is { DepartmentCodes.Count: > 0 } ? selected.DepartmentCodes : settings.DepartmentCodes,
-            selected?.RequestDelayMilliseconds ?? settings.Http.RequestDelayMilliseconds, 0,
-            selected is { DepartmentHeads.Count: > 0 } ? selected.DepartmentHeads : settings.DepartmentHeads);
+        return new ObisConnection(null, null, settings.DepartmentCodes, settings.Http.RequestDelayMilliseconds, 0, settings.DepartmentHeads);
     }
 
     /// <summary>Kayıt tarihi servisten gelmez: sınıfa göre giriş yılının 1 Eylül'ü tahmin edilir.</summary>

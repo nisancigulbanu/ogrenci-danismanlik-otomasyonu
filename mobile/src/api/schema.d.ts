@@ -614,6 +614,95 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/appointments/acknowledgements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["AppointmentAcknowledgementItem"][];
+                        "application/json": components["schemas"]["AppointmentAcknowledgementItem"][];
+                        "text/json": components["schemas"]["AppointmentAcknowledgementItem"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/appointments/{id}/acknowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AcknowledgeAppointmentRequest"];
+                    "text/json": components["schemas"]["AcknowledgeAppointmentRequest"];
+                    "application/*+json": components["schemas"]["AcknowledgeAppointmentRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/appointments/{id}/accept": {
         parameters: {
             query?: never;
@@ -814,6 +903,125 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/archive/students": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    Search?: string;
+                    Status?: components["schemas"]["StudentStatus"];
+                    Page?: number;
+                    PageSize?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["PagedResultOfArchivedStudentItem"];
+                        "application/json": components["schemas"]["PagedResultOfArchivedStudentItem"];
+                        "text/json": components["schemas"]["PagedResultOfArchivedStudentItem"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/archive/students/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ArchivedStudentDetail"];
+                        "application/json": components["schemas"]["ArchivedStudentDetail"];
+                        "text/json": components["schemas"]["ArchivedStudentDetail"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/archive/students/{id}/documents/{documentId}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                    documentId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/octet-stream": components["schemas"]["FileStreamResult"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1381,103 +1589,6 @@ export interface paths {
                         "text/plain": components["schemas"]["DepartmentSettingsUpdateResult"];
                         "application/json": components["schemas"]["DepartmentSettingsUpdateResult"];
                         "text/json": components["schemas"]["DepartmentSettingsUpdateResult"];
-                    };
-                };
-            };
-        };
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/dev/obis-source": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "text/plain": components["schemas"]["ObisSourceResponse"];
-                        "application/json": components["schemas"]["ObisSourceResponse"];
-                        "text/json": components["schemas"]["ObisSourceResponse"];
-                    };
-                };
-                /** @description Not Found */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "text/plain": components["schemas"]["ProblemDetails"];
-                        "application/json": components["schemas"]["ProblemDetails"];
-                        "text/json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-            };
-        };
-        put: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["SelectObisSourceRequest"];
-                    "text/json": components["schemas"]["SelectObisSourceRequest"];
-                    "application/*+json": components["schemas"]["SelectObisSourceRequest"];
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "text/plain": components["schemas"]["ObisSourceResponse"];
-                        "application/json": components["schemas"]["ObisSourceResponse"];
-                        "text/json": components["schemas"]["ObisSourceResponse"];
-                    };
-                };
-                /** @description Bad Request */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "text/plain": components["schemas"]["ProblemDetails"];
-                        "application/json": components["schemas"]["ProblemDetails"];
-                        "text/json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description Not Found */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "text/plain": components["schemas"]["ProblemDetails"];
-                        "application/json": components["schemas"]["ProblemDetails"];
-                        "text/json": components["schemas"]["ProblemDetails"];
                     };
                 };
             };
@@ -2894,6 +3005,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reference/countries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["CountryItem"][];
+                        "application/json": components["schemas"]["CountryItem"][];
+                        "text/json": components["schemas"]["CountryItem"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/kvkk/notice": {
         parameters: {
             query?: never;
@@ -3116,6 +3264,82 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/meeting-notes/{id}/minutes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/pdf": components["schemas"]["FileContentResult"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/students/{studentId}/meeting-notes/minutes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    format?: string;
+                };
+                header?: never;
+                path: {
+                    studentId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/pdf": components["schemas"]["FileContentResult"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4160,6 +4384,12 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AcknowledgeAppointmentRequest: {
+            /** Format: date */
+            date: string;
+            /** Format: time */
+            startTime: string;
+        };
         AdvisorDashboard: {
             advisorFirstName: string;
             /** Format: date */
@@ -4226,6 +4456,29 @@ export interface components {
         };
         /** @enum {unknown} */
         AlertType: "LowGpa";
+        AppointmentAcknowledgementItem: {
+            /** Format: int32 */
+            id: number;
+            kind: components["schemas"]["AppointmentAcknowledgementKind"];
+            status: components["schemas"]["AppointmentStatus"];
+            advisorName: string;
+            meetingType: components["schemas"]["MeetingType"];
+            topic: components["schemas"]["MeetingTopic"];
+            topicTitle: null | string;
+            /** Format: date */
+            date: string;
+            /** Format: time */
+            startTime: string;
+            /** Format: time */
+            endTime: string;
+            /** Format: date */
+            previousDate: null | string;
+            /** Format: time */
+            previousStartTime: null | string;
+            responseNote: null | string;
+        };
+        /** @enum {unknown} */
+        AppointmentAcknowledgementKind: "Approved" | "Rescheduled";
         AppointmentAdvisorInfo: {
             title: string;
             firstName: string;
@@ -4300,6 +4553,66 @@ export interface components {
         ArchiveCategoryResetResult: {
             /** Format: int32 */
             archivedCount: number;
+        };
+        ArchivedAssignmentItem: {
+            advisorName: string;
+            /** Format: date */
+            startDate: string;
+            /** Format: date */
+            endDate: null | string;
+        };
+        ArchivedDocumentItem: {
+            /** Format: int32 */
+            id: number;
+            type: components["schemas"]["DocumentType"];
+            categoryName: null | string;
+            originalFileName: string;
+            /** Format: int64 */
+            sizeBytes: number;
+            status: components["schemas"]["DocumentStatus"];
+            /** Format: date-time */
+            uploadedAt: string;
+        };
+        ArchivedMeetingNoteItem: {
+            /** Format: int32 */
+            id: number;
+            /** Format: date */
+            meetingDate: string;
+            meetingType: components["schemas"]["MeetingType"];
+            topic: components["schemas"]["MeetingTopic"];
+            topicTitle: null | string;
+            summary: string;
+            decision: null | string;
+            nextStep: null | string;
+            author: string;
+        };
+        ArchivedStudentDetail: {
+            student: components["schemas"]["ArchivedStudentItem"];
+            departmentName: string;
+            email: string;
+            /** Format: date */
+            enrolledOn: string;
+            /** Format: int32 */
+            totalEcts: number;
+            ownNotesOnly: boolean;
+            assignments: components["schemas"]["ArchivedAssignmentItem"][];
+            meetingNotes: components["schemas"]["ArchivedMeetingNoteItem"][];
+            documents: components["schemas"]["ArchivedDocumentItem"][];
+        };
+        ArchivedStudentItem: {
+            /** Format: int32 */
+            id: number;
+            studentNumber: string;
+            fullName: string;
+            status: components["schemas"]["StudentStatus"];
+            removedFromObis: boolean;
+            /** Format: int32 */
+            classYear: number;
+            /** Format: double */
+            gpa: null | number;
+            lastAdvisorName: null | string;
+            /** Format: date */
+            leftOn: null | string;
         };
         ArchiveSummary: {
             terms: components["schemas"]["ArchiveTermOption"][];
@@ -4448,6 +4761,11 @@ export interface components {
         ConsentKind: "NoticeRead" | "AdvisorAccess" | "SpecialCategoryData" | "Scholarship" | "StaffConfidentiality";
         /** @enum {unknown} */
         ConsentStatus: "Given" | "Pending" | "Withdrawn";
+        CountryItem: {
+            code: string;
+            name: string;
+            cities: string[];
+        };
         CreateAppointmentRequest: {
             /** Format: date */
             date: string;
@@ -4967,6 +5285,8 @@ export interface components {
             unreportedHealthIssueDescription: null | string;
             isNationalAthlete: null | boolean;
             isDisasterVictim: null | boolean;
+            familyCountryCode?: null | string;
+            familyCity?: null | string;
         };
         InfoFormRequest: {
             fields: components["schemas"]["InfoFormFields"];
@@ -5155,7 +5475,6 @@ export interface components {
             updatedByName: null | string;
             allowedHosts: string[];
             dataSource: string;
-            devSourceLabel: null | string;
         };
         ObisConnectionRequest: {
             baseUrl: string;
@@ -5183,19 +5502,6 @@ export interface components {
             /** Format: int64 */
             elapsedMilliseconds: number;
         };
-        ObisSourceOptionResponse: {
-            key: string;
-            label: string;
-            baseUrl: string;
-        };
-        ObisSourceResponse: {
-            current: string;
-            options: components["schemas"]["ObisSourceOptionResponse"][];
-            ready: boolean;
-            /** Format: int32 */
-            students: number;
-            message: null | string;
-        };
         PagedResultOfAdvisorListItem: {
             items: components["schemas"]["AdvisorListItem"][];
             /** Format: int32 */
@@ -5207,6 +5513,15 @@ export interface components {
         };
         PagedResultOfAppointmentItem: {
             items: components["schemas"]["AppointmentItem"][];
+            /** Format: int32 */
+            totalCount: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+        };
+        PagedResultOfArchivedStudentItem: {
+            items: components["schemas"]["ArchivedStudentItem"][];
             /** Format: int32 */
             totalCount: number;
             /** Format: int32 */
@@ -5444,9 +5759,6 @@ export interface components {
             /** Format: int32 */
             max: number;
             detail: string;
-        };
-        SelectObisSourceRequest: {
-            source: string;
         };
         SentToAdvisorItem: {
             /** Format: int32 */

@@ -31,11 +31,17 @@ function toForm(settings: DepartmentSettings): FormState {
   }
 }
 
+/** Türkçe klavyede ondalık virgülle yazılır; "2,50" ile "2.50" aynıdır. */
+function normalizeGpa(text: string): string {
+  return text.trim().replace(',', '.')
+}
+
 /** İstemci tarafı ön kontrol; aynı kurallar sunucuda da uygulanır. */
 function validate(form: FormState): FieldErrors {
   const errors: FieldErrors = {}
-  const gpa = Number(form.gpaThreshold)
-  if (!form.gpaThreshold || Number.isNaN(gpa) || gpa <= 0 || gpa > MAX_GPA || !/^\d+(\.\d{1,2})?$/.test(form.gpaThreshold)) {
+  const gpaText = normalizeGpa(form.gpaThreshold)
+  const gpa = Number(gpaText)
+  if (!gpaText || Number.isNaN(gpa) || gpa <= 0 || gpa > MAX_GPA || !/^\d+(\.\d{1,2})?$/.test(gpaText)) {
     errors.gpaThreshold = `0.01 ile ${MAX_GPA.toFixed(2)} arasında, en fazla iki ondalıklı bir değer girin.`
   }
   const ects = Number(form.graduationEcts)
@@ -85,7 +91,7 @@ function DepartmentSettingsForm({ settings }: { settings: DepartmentSettings }) 
   const mutation = useMutation({
     mutationFn: () =>
       departmentSettingsApi.update({
-        gpaThreshold: Number(form.gpaThreshold),
+        gpaThreshold: Number(normalizeGpa(form.gpaThreshold)),
         graduationEcts: Number(form.graduationEcts),
       }),
     onSuccess: (result) => {

@@ -10,7 +10,7 @@ using OgrenciDanismanlik.Infrastructure.Obis;
 namespace OgrenciDanismanlik.IntegrationTests;
 
 /// <summary>
-/// OBİS bağlantı ayarları paneli (9.2): bölüm başkanı ve sistem yöneticisi değiştirir, diğer roller göremez; adres yalnızca
+/// OBİS bağlantı ayarları paneli (9.2): yalnızca bölüm başkanı değiştirir (10.1), diğer roller göremez; adres yalnızca
 /// izinli sunuculara; API anahtarı şifreli saklanır ve hiçbir yanıtta ya da işlem kaydında görünmez. Testler dışarıya
 /// istek atmaz (izinli sunucular "obis.test" ve "localhost"; sınamada kapalı bir yerel port kullanılır).
 /// </summary>
@@ -37,7 +37,8 @@ public class ObisConnectionApiTests(TestDatabaseFixture fixture) : IAsyncLifetim
     [Theory]
     [InlineData("danisman")]
     [InlineData("ogrenci")]
-    public async Task Advisor_and_student_cannot_see_or_change_the_connection(string user)
+    [InlineData("yonetici")]
+    public async Task Other_roles_cannot_see_or_change_the_connection(string user)
     {
         var client = await TestUsers.ClientForAsync(fixture.Factory, user);
 
@@ -50,12 +51,10 @@ public class ObisConnectionApiTests(TestDatabaseFixture fixture) : IAsyncLifetim
     public async Task Anonymous_request_is_rejected() =>
         Assert.Equal(HttpStatusCode.Unauthorized, (await fixture.Factory.CreateClient().GetAsync(Url)).StatusCode);
 
-    [Theory]
-    [InlineData("baskan")]
-    [InlineData("yonetici")]
-    public async Task Head_and_system_admin_see_file_defaults_until_saved(string user)
+    [Fact]
+    public async Task Head_sees_file_defaults_until_saved()
     {
-        var dto = await (await TestUsers.ClientForAsync(fixture.Factory, user)).GetFromJsonAsync<ObisConnectionDto>(Url, TestUsers.Json);
+        var dto = await (await TestUsers.ClientForAsync(fixture.Factory, "baskan")).GetFromJsonAsync<ObisConnectionDto>(Url, TestUsers.Json);
 
         Assert.Equal("File", dto!.Origin);
         Assert.Null(dto.UpdatedAt);
@@ -91,12 +90,12 @@ public class ObisConnectionApiTests(TestDatabaseFixture fixture) : IAsyncLifetim
     [Fact]
     public async Task Empty_key_keeps_the_saved_key_and_remove_clears_it()
     {
-        var client = await TestUsers.ClientForAsync(fixture.Factory, "yonetici");
+        var client = await TestUsers.ClientForAsync(fixture.Factory, "baskan");
         await client.PutAsJsonAsync(Url, Valid() with { ApiKey = Secret });
 
         await client.PutAsJsonAsync(Url, Valid() with { ApiKey = null, RequestDelayMilliseconds = 500 });
         var kept = await client.GetFromJsonAsync<ObisConnectionDto>(Url, TestUsers.Json);
-        Assert.Equal((true, 500, "Sistem yöneticisi"), (kept!.HasApiKey, kept.RequestDelayMilliseconds, kept.UpdatedByName));
+        Assert.Equal((true, 500, "Prof. Dr. Bölüm Başkanı"), (kept!.HasApiKey, kept.RequestDelayMilliseconds, kept.UpdatedByName));
         Assert.Equal(Secret, (await Provider()).ApiKey);
 
         await client.PutAsJsonAsync(Url, Valid() with { RemoveApiKey = true });

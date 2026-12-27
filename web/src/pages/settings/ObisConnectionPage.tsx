@@ -47,7 +47,7 @@ function fieldErrorsFrom(error: unknown): FieldErrors {
 }
 
 /**
- * OBİS bağlantısı (9.2): canlıya geçişte servis adresi kodda gömülü kalmasın diye bölüm başkanı ve sistem yöneticisi
+ * OBİS bağlantısı (9.2): canlıya geçişte servis adresi kodda gömülü kalmasın diye bölüm başkanı
  * adresi, API anahtarını, birim kodlarını ve istek ayarlarını buradan değiştirir. Adres yalnızca izinli sunuculardan
  * biri olabilir (giriş şifreleri bu adrese gider). API anahtarı hiçbir zaman ekrana geri gelmez.
  */
@@ -126,12 +126,6 @@ function ObisConnectionForm({ connection }: { connection: ObisConnection }) {
         <Alert variant="info">
           Uygulama şu an uygulama içi sahte veriyle çalışıyor (Obis:Source = {connection.dataSource}); buradaki ayar sahte
           kaynak açıkken kullanılmaz.
-        </Alert>
-      ) : null}
-      {connection.devSourceLabel && connection.origin === 'File' ? (
-        <Alert variant="info">
-          Geliştirme ortamı: değerler giriş ekranında seçili kaynaktan ({connection.devSourceLabel}) geliyor. Kaydederseniz bu
-          kaynağın veritabanında panel ayarı geçerli olur.
         </Alert>
       ) : null}
 
@@ -227,7 +221,7 @@ function ObisConnectionForm({ connection }: { connection: ObisConnection }) {
       <Card title="Bilinmesi gerekenler">
         <ul className={styles.notes}>
           <li>Ayar tüm sistem içindir; kaydettiğiniz anda sonraki girişler ve OBİS senkronizasyonu yeni adresi kullanır.</li>
-          <li>Kullanıcıların giriş şifreleri bu adrese doğrulanmak üzere gönderilir. Bu yüzden adres yalnızca izinli sunuculardan biri olabilir; yeni sunucu sistem yöneticisi tarafından ayar dosyasına eklenir.</li>
+          <li>Kullanıcıların giriş şifreleri bu adrese doğrulanmak üzere gönderilir. Bu yüzden adres yalnızca izinli sunuculardan biri olabilir; yeni sunucu, sistemi kuran kişi tarafından ayar dosyasına eklenir.</li>
           <li>"Bağlantıyı sına" servise tek bir istek atar; şifre ya da öğrenci verisi göndermez.</li>
           <li>Her değişiklik işlem kayıtlarına yazılır. API anahtarı şifreli saklanır, ekranda ve kayıtlarda görünmez.</li>
         </ul>

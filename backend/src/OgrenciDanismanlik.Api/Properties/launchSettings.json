@@ -18,6 +18,19 @@
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development"
       }
+    },
+    "yedek": {
+      "commandName": "Project",
+      "dotnetRunMessages": true,
+      "launchBrowser": false,
+      "applicationUrl": "http://localhost:5249",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "Database__Name": "OgrenciDanismanlik_Yedek",
+        "Obis__Source": "Fake",
+        "Obis__Fake__Password": "Yedek2026!",
+        "Obis__DepartmentCodes__0": "331100"
+      }
     }
   }
 }

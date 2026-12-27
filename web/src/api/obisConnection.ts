@@ -1,7 +1,7 @@
 import { apiFetch } from './client'
 import type { ObisConnection, ObisConnectionRequest, ObisConnectionTestRequest, ObisConnectionTestResult } from './types'
 
-/** OBİS bağlantı ayarları (9.2): bölüm başkanı ve sistem yöneticisi (yetki kontrolü sunucudadır). */
+/** OBİS bağlantı ayarları (9.2): yalnızca bölüm başkanı (yetki kontrolü sunucudadır). */
 export const obisConnectionApi = {
   get: () => apiFetch<ObisConnection>('/api/settings/obis-connection'),
   update: (request: ObisConnectionRequest) =>
