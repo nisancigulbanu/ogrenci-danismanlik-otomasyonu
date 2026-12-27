@@ -24,20 +24,17 @@ public interface IObisConnectionProvider
 }
 
 /// <summary>
-/// Öncelik: panelde kaydedilen ayar (ObisConnectionSettings) → geliştirmede giriş ekranında seçili kaynak
-/// (Obis:SourceSwitch) → ayar dosyası (Obis:Http, Obis:DepartmentCodes). Her kaynağın kendi veritabanı olduğu için
-/// geliştirmede panel ayarı yalnızca seçili kaynağın veritabanında geçerlidir. Bölüm başkanı ayarı panelde değildir.
+/// Öncelik: panelde kaydedilen ayar (ObisConnectionSettings) → ayar dosyası (Obis:Http, Obis:DepartmentCodes).
+/// Bölüm başkanı ayarı (Obis:DepartmentHeads) panelde değildir.
 /// Satır her çağrıda okunur (tek satır, birincil anahtarla); kaydedilen değişiklik hemen geçerli olur.
 /// </summary>
 public sealed class ObisConnectionProvider(
-    AppDbContext db, IOptionsMonitor<ObisOptions> options, IObisSourceSelector selector, ISecretProtector protector,
+    AppDbContext db, IOptionsMonitor<ObisOptions> options, ISecretProtector protector,
     ILogger<ObisConnectionProvider> logger) : IObisConnectionProvider
 {
     public async Task<ObisConnection> GetAsync(CancellationToken cancellationToken = default)
     {
         var settings = options.CurrentValue;
-        var selected = selector.Current;
-        var heads = selected is { DepartmentHeads.Count: > 0 } ? selected.DepartmentHeads : settings.DepartmentHeads;
 
         var saved = await db.ObisConnectionSettings.AsNoTracking().SingleOrDefaultAsync(cancellationToken);
         if (saved is not null)
@@ -50,23 +47,22 @@ public sealed class ObisConnectionProvider(
             }
             return new ObisConnection(ObisConnectionRules.ToBaseUri(saved.BaseUrl), apiKey,
                 saved.DepartmentCodes.Split(',', StringSplitOptions.RemoveEmptyEntries), saved.RequestDelayMilliseconds,
-                saved.TimeoutSeconds, heads);
+                saved.TimeoutSeconds, settings.DepartmentHeads);
         }
 
-        var baseUrl = selected?.BaseUrl ?? settings.Http.BaseUrl;
-        var codes = selected is { DepartmentCodes.Count: > 0 } ? selected.DepartmentCodes : settings.DepartmentCodes;
+        var baseUrl = settings.Http.BaseUrl;
         return new ObisConnection(
             Uri.TryCreate(baseUrl, UriKind.Absolute, out _) ? ObisConnectionRules.ToBaseUri(baseUrl!) : null,
             string.IsNullOrEmpty(settings.Http.ApiKey) ? null : settings.Http.ApiKey,
-            ObisConnectionRules.NormalizeDepartmentCodes(codes),
-            Math.Max(0, selected?.RequestDelayMilliseconds ?? settings.Http.RequestDelayMilliseconds),
+            ObisConnectionRules.NormalizeDepartmentCodes(settings.DepartmentCodes),
+            Math.Max(0, settings.Http.RequestDelayMilliseconds),
             Math.Max(1, settings.Http.TimeoutSeconds),
-            heads);
+            settings.DepartmentHeads);
     }
 }
 
 /// <summary>Panelin ayar dosyasından okuduğu bilgiler.</summary>
-public sealed class ObisConnectionEnvironment(IOptionsMonitor<ObisOptions> options, IObisSourceSelector selector) : IObisConnectionEnvironment
+public sealed class ObisConnectionEnvironment(IOptionsMonitor<ObisOptions> options) : IObisConnectionEnvironment
 {
     public IReadOnlyList<string> AllowedHosts =>
         options.CurrentValue.AllowedHosts.Where(h => !string.IsNullOrWhiteSpace(h)).Select(h => h.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
@@ -76,20 +72,16 @@ public sealed class ObisConnectionEnvironment(IOptionsMonitor<ObisOptions> optio
         get
         {
             var settings = options.CurrentValue;
-            var selected = selector.Current;
-            var codes = selected is { DepartmentCodes.Count: > 0 } ? selected.DepartmentCodes : settings.DepartmentCodes;
             return new ObisConnectionValues(
-                (selected?.BaseUrl ?? settings.Http.BaseUrl ?? "").TrimEnd('/'),
-                ObisConnectionRules.NormalizeDepartmentCodes(codes),
-                Math.Max(0, selected?.RequestDelayMilliseconds ?? settings.Http.RequestDelayMilliseconds),
+                (settings.Http.BaseUrl ?? "").TrimEnd('/'),
+                ObisConnectionRules.NormalizeDepartmentCodes(settings.DepartmentCodes),
+                Math.Max(0, settings.Http.RequestDelayMilliseconds),
                 Math.Max(1, settings.Http.TimeoutSeconds),
                 !string.IsNullOrEmpty(settings.Http.ApiKey));
         }
     }
 
     public string DataSource => options.CurrentValue.Source;
-
-    public string? DevSourceLabel => selector.Current?.Label;
 
     public string? FileApiKey => string.IsNullOrEmpty(options.CurrentValue.Http.ApiKey) ? null : options.CurrentValue.Http.ApiKey;
 }

@@ -4,8 +4,8 @@ import type { SyncRunItem, SyncStatus } from '../../api/types'
 import { syncDuration } from '../../lib/sync'
 import { mockFetch, renderApp, session, user } from '../../test/utils'
 
-const sysAdmin = user({ id: 'u9', userName: 'sistem.admin', displayName: 'Sistem Yöneticisi', roles: ['SystemAdmin'], advisorId: null })
-const sysAdminSession = { 'POST /api/auth/refresh': () => ({ status: 200, body: session(sysAdmin) }) }
+const head = user({ id: 'u2', userName: 'oekinci', displayName: 'Onur Ekinci', roles: ['DepartmentAdmin'], advisorId: 2, departmentId: 1 })
+const headSession = { 'POST /api/auth/refresh': () => ({ status: 200, body: session(head) }) }
 
 function status(overrides: Partial<SyncStatus> = {}): SyncStatus {
   return {
@@ -38,9 +38,9 @@ function run(overrides: Partial<SyncRunItem>): SyncRunItem {
 const page = (items: SyncRunItem[], totalCount = items.length) => ({ status: 200, body: { items, totalCount, page: 1, pageSize: 20 } })
 
 describe('OBİS senkronizasyonu ekranı', () => {
-  it('is the landing page of the system admin and shows status and history', async () => {
+  it('is in the menu of the department head and shows status and history', async () => {
     mockFetch({
-      ...sysAdminSession,
+      ...headSession,
       'GET /api/admin/sync': () => ({ status: 200, body: status() }),
       'GET /api/admin/sync/runs': () =>
         page([
@@ -50,7 +50,7 @@ describe('OBİS senkronizasyonu ekranı', () => {
         ]),
     })
 
-    renderApp('/')
+    renderApp('/senkronizasyon')
 
     expect(await screen.findByRole('heading', { name: 'OBİS senkronizasyonu' })).toBeInTheDocument()
     expect(await screen.findByText('Sahte veri')).toBeInTheDocument()
@@ -70,7 +70,7 @@ describe('OBİS senkronizasyonu ekranı', () => {
 
   it('says when the nightly job is off and warns after a failed run', async () => {
     mockFetch({
-      ...sysAdminSession,
+      ...headSession,
       'GET /api/admin/sync': () => ({ status: 200, body: status({ scheduleEnabled: false, nextScheduledAt: null, lastSucceeded: false }) }),
       'GET /api/admin/sync/runs': () => page([]),
     })
@@ -86,7 +86,7 @@ describe('OBİS senkronizasyonu ekranı', () => {
     let running = false
     let statusCalls = 0
     const calls = mockFetch({
-      ...sysAdminSession,
+      ...headSession,
       'GET /api/admin/sync': () => {
         statusCalls++
         // Başlatıldıktan sonraki ilk sorguda hâlâ çalışıyor, sonra bitmiş
@@ -123,7 +123,7 @@ describe('OBİS senkronizasyonu ekranı', () => {
 
   it('shows the conflict message when a run is already in progress', async () => {
     mockFetch({
-      ...sysAdminSession,
+      ...headSession,
       'GET /api/admin/sync': () => ({ status: 200, body: status() }),
       'GET /api/admin/sync/runs': () => page([]),
       'POST /api/admin/sync/run': () => ({
@@ -141,7 +141,7 @@ describe('OBİS senkronizasyonu ekranı', () => {
 
   it('is not available to other roles', async () => {
     const calls = mockFetch({
-      'POST /api/auth/refresh': () => ({ status: 200, body: session(user({ roles: ['DepartmentAdmin'], advisorId: null, departmentId: 1 })) }),
+      'POST /api/auth/refresh': () => ({ status: 200, body: session(user({ roles: ['Advisor'] })) }),
     })
 
     renderApp('/senkronizasyon')

@@ -127,11 +127,11 @@ describe('giriş ve rol yönlendirmesi', () => {
     })
     const app = await renderApp('/giris')
 
-    await fireEvent.press(await screen.findByRole('button', { name: 'Öğrenci olarak giriş yap (Mehmet Yılmaz)' }))
+    await fireEvent.press(await screen.findByRole('button', { name: 'Öğrenci olarak giriş yap (Elif Yıldırım)' }))
 
     expect(await screen.findByText('Hoş geldiniz, Mehmet')).toBeTruthy()
     expect(app.getPathname()).toBe('/ogrenci')
-    expect(loginBody).toEqual({ email: '220201034@ogr.selcuk.edu.tr', password: 'Demo123!', rememberMe: false })
+    expect(loginBody).toEqual({ email: '233301905@ogr.selcuk.edu.tr', password: 'Ogrenci2026!', rememberMe: false })
   })
 
   it('shows the server message when the login fails', async () => {

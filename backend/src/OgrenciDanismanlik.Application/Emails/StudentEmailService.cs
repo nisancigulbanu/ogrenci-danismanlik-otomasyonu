@@ -73,7 +73,7 @@ public class StudentEmailService(
         if (!options.Value.Enabled)
         {
             return Fail<SentToAdvisorItem>(ServiceError.Conflict,
-                "Mail gönderimi şu anda kapalı; sistem yöneticisinin mail sunucusu ayarlarını yapması gerekiyor.");
+                "Mail gönderimi şu anda kapalı; mail sunucusu ayarlarının yapılması gerekiyor.");
         }
         if (EmailRules.ValidateStudentMessage(request.Subject, request.Body) is { } error)
         {

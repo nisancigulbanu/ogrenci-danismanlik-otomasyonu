@@ -8,38 +8,41 @@ using OgrenciDanismanlik.Infrastructure.Persistence;
 namespace OgrenciDanismanlik.Infrastructure.Identity;
 
 /// <summary>
-/// YALNIZCA GELİŞTİRME İÇİN: demo danışman (ayse.kaya) ve demo öğrenci (220201034) için SAHTE bildirimler ekler;
-/// zil ilk açılışta boş görünmesin. Demo randevu ve belgeler Notifier'dan geçmeden doğrudan eklendiği için bildirimler
+/// YALNIZCA GELİŞTİRME İÇİN: örnek kayıt yazılan danışmanlar ve ilk öğrencileri için kurgusal bildirimler ekler;
+/// zil ilk açılışta boş görünmesin. Örnek randevu ve belgeler Notifier'dan geçmeden doğrudan eklendiği için bildirimler
 /// burada, o kayıtlardan üretilir: tarih, saat ve ad gerçek kayıtla aynıdır; metinler gerçek akıştaki NotificationTexts
 /// fonksiyonlarıyla yazılır (serbest açıklama ve notlar bildirime girmez). Bu yüzden randevu ve belge seed'inden SONRA çalışır.
 /// Kaynak kaydı olmayan bildirim eklenmez.
 /// </summary>
 internal static class DemoNotificationSeeder
 {
-    private const string DemoAdvisorEmailPrefix = "akaya@";
-    private const string LegacyDemoAdvisorEmailPrefix = "ayse.kaya@";
-    private const string DemoStudentNumber = "220201034";
-
-    public static async Task<int> SeedAsync(AppDbContext db, IAppClock clock)
+    public static async Task<int> SeedAsync(AppDbContext db, IAppClock clock, IReadOnlyList<DemoAdvisor> advisors)
     {
         if (await db.Notifications.AnyAsync())
         {
             return 0;
         }
-        var advisor = await db.Advisors.FirstOrDefaultAsync(a =>
-            a.Email.StartsWith(DemoAdvisorEmailPrefix) || a.Email.StartsWith(LegacyDemoAdvisorEmailPrefix));
-        var student = await db.Students.FirstOrDefaultAsync(s => s.StudentNumber == DemoStudentNumber);
-        if (advisor is null || student is null)
+        var notifications = new List<Notification>();
+        foreach (var advisor in advisors)
         {
-            return 0;
+            if (advisor.Students.FirstOrDefault(s => s.IsStudying) is { } student)
+            {
+                notifications.AddRange(await ForAdvisorAsync(db, clock, advisor.Advisor, student.Id));
+            }
         }
+        db.Notifications.AddRange(notifications);
+        await db.SaveChangesAsync();
+        return notifications.Count;
+    }
 
+    private static async Task<List<Notification>> ForAdvisorAsync(AppDbContext db, IAppClock clock, Advisor advisor, int studentId)
+    {
         var today = clock.Today;
         var advisorName = $"{advisor.Title} {advisor.FirstName} {advisor.LastName}";
-        Notification New(NotificationText text, int relatedStudentId, int? studentId, int? advisorId, DateTime createdAt, bool read) => new()
+        Notification New(NotificationText text, int relatedStudentId, int? recipientStudentId, int? recipientAdvisorId, DateTime createdAt, bool read) => new()
         {
-            RecipientStudentId = studentId,
-            RecipientAdvisorId = advisorId,
+            RecipientStudentId = recipientStudentId,
+            RecipientAdvisorId = recipientAdvisorId,
             RelatedStudentId = relatedStudentId,
             Type = text.Type,
             Title = text.Title,
@@ -76,40 +79,38 @@ internal static class DemoNotificationSeeder
 
         // Öğrenciye: danışmanın önerdiği saat (onay bekliyor)
         var proposed = await db.Appointments.AsNoTracking()
-            .Where(a => a.StudentId == student.Id && a.Status == AppointmentStatus.Proposed)
+            .Where(a => a.StudentId == studentId && a.Status == AppointmentStatus.Proposed)
             .OrderByDescending(a => a.RespondedAt)
             .FirstOrDefaultAsync();
         if (proposed is not null)
         {
             notifications.Add(New(NotificationTexts.AppointmentProposed(proposed.Date, proposed.StartTime),
-                student.Id, student.Id, null, proposed.RespondedAt ?? proposed.CreatedAt, read: false));
+                studentId, studentId, null, proposed.RespondedAt ?? proposed.CreatedAt, read: false));
         }
 
         // Öğrenciye: onaylanan en yakın randevu (okunmuş)
         var approved = await db.Appointments.AsNoTracking()
-            .Where(a => a.StudentId == student.Id && a.Status == AppointmentStatus.Approved && a.Date >= today)
+            .Where(a => a.StudentId == studentId && a.Status == AppointmentStatus.Approved && a.Date >= today)
             .OrderBy(a => a.Date).ThenBy(a => a.StartTime)
             .FirstOrDefaultAsync();
         if (approved is not null)
         {
             notifications.Add(New(NotificationTexts.AppointmentApproved(approved.Date, approved.StartTime, advisorName),
-                student.Id, student.Id, null, approved.RespondedAt ?? approved.CreatedAt, read: true));
+                studentId, studentId, null, approved.RespondedAt ?? approved.CreatedAt, read: true));
         }
 
         // Öğrenciye: düzeltme istenen belge (okunmuş)
         var correction = await db.Documents.AsNoTracking()
-            .Where(d => d.StudentId == student.Id && d.Status == DocumentStatus.CorrectionRequested)
+            .Where(d => d.StudentId == studentId && d.Status == DocumentStatus.CorrectionRequested)
             .OrderByDescending(d => d.ReviewedAt)
             .Select(d => new { d.Type, CategoryName = d.DocumentCategory == null ? null : d.DocumentCategory.Name, d.ReviewedAt, d.UploadedAt })
             .FirstOrDefaultAsync();
         if (correction is not null)
         {
             notifications.Add(New(NotificationTexts.DocumentCorrectionRequested(NotificationTexts.DocumentLabel(correction.Type, correction.CategoryName)),
-                student.Id, student.Id, null, correction.ReviewedAt ?? correction.UploadedAt, read: true));
+                studentId, studentId, null, correction.ReviewedAt ?? correction.UploadedAt, read: true));
         }
 
-        db.Notifications.AddRange(notifications);
-        await db.SaveChangesAsync();
-        return notifications.Count;
+        return notifications;
     }
 }

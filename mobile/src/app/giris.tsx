@@ -5,7 +5,7 @@ import { useAuth } from '../auth/AuthContext'
 import { Guard } from '../auth/Guard'
 import { paths } from '../auth/paths'
 import { Alert, AppText, Button, Screen, TextField } from '../components/ui'
-import { DEMO_PASSWORD, demoAccounts, showDemoLogin, type DemoAccount } from '../lib/demoAccounts'
+import { demoAccounts, showDemoLogin, type DemoAccount } from '../lib/demoAccounts'
 import { colors, fontSizes, radii, spacing } from '../theme'
 
 /**
@@ -43,10 +43,10 @@ function LoginForm() {
   /** Hızlı giriş: demo hesabın bilgilerini alanlara yazar ve hemen giriş yapar. */
   async function quickLogin(account: DemoAccount) {
     setEmail(account.email)
-    setPassword(DEMO_PASSWORD)
+    setPassword(account.password)
     setErrors({})
     setServerError(null)
-    await signIn(account.email, DEMO_PASSWORD)
+    await signIn(account.email, account.password)
   }
 
   async function signIn(address: string, secret: string) {

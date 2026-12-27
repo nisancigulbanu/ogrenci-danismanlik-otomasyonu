@@ -100,7 +100,7 @@ public class EmailService(
         if (!options.Value.Enabled)
         {
             return Fail<EmailBatchItem>(ServiceError.Conflict,
-                "Mail gönderimi şu anda kapalı; sistem yöneticisinin mail sunucusu ayarlarını yapması gerekiyor.");
+                "Mail gönderimi şu anda kapalı; mail sunucusu ayarlarının yapılması gerekiyor.");
         }
         var prepared = await PrepareAsync(request, filter, cancellationToken);
         if (prepared.Failure is not null)

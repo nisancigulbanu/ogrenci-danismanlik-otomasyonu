@@ -102,7 +102,7 @@ public static class NotificationTexts
         new(NotificationType.AlertsSummary, "Yeni uyarılar",
             $"{studentCount} öğrencide yeni uyarı: {string.Join(", ", types.Order().Select(AlertWord))}", AttentionLink);
 
-    // --- Senkronizasyon (sistem yöneticisi) ---
+    // --- Senkronizasyon (bölüm başkanı) ---
 
     /// <summary>
     /// OBİS senkronizasyonu başarısız. Hata mesajı bilinçli olarak parametre değildir (bağlantı ayrıntısı içerebilir);

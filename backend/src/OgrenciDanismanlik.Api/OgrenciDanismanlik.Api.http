@@ -7,7 +7,7 @@ GET {{host}}/health
 POST {{host}}/api/auth/login
 Content-Type: application/json
 
-{ "userName": "ayse.kaya", "password": "Demo123!" }
+{ "email": "ekaraca@selcuk.edu.tr", "password": "Danisman2026!" }
 
 ###
 @token = buraya-access-token

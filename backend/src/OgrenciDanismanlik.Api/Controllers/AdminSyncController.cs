@@ -7,11 +7,11 @@ using OgrenciDanismanlik.Domain;
 namespace OgrenciDanismanlik.Api.Controllers;
 
 /// <summary>
-/// Sistem yöneticisinin OBİS senkronizasyonu ekranı (rapor Bölüm 4 ve 8.6). Asıl kurallar SyncAdminService'tedir.
+/// Bölüm başkanının OBİS senkronizasyonu ekranı (rapor 8.6, 10.1). Asıl kurallar SyncAdminService'tedir.
 /// Öğrenci verisi dönmez.
 /// </summary>
 [Route("api/admin/sync")]
-[Authorize(Roles = Roles.SystemAdmin)]
+[Authorize(Roles = Roles.DepartmentAdmin)]
 public class AdminSyncController(ISyncAdminService sync) : ApiControllerBase
 {
     /// <summary>Çalışıyor mu, son başarılı güncelleme, gece görevi ve sonraki planlı çalışma.</summary>

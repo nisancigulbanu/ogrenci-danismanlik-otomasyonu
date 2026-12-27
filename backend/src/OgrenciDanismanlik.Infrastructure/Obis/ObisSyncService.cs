@@ -75,7 +75,7 @@ public class ObisSyncService(
             logger.LogError(ex, "OBİS senkronizasyonu başarısız oldu; mevcut veri korundu.");
 
             db.SyncRuns.Add(NewRun(startedAt, new SyncCounter(), trigger, triggeredByUserId, succeeded: false, error: Truncate(ex.Message, 2000)));
-            // Rapor 8.6 adım 8: sistem yöneticisine bildirim (çalışma kaydıyla aynı kayıtta)
+            // Rapor 8.6 adım 8: bölüm başkanına bildirim (çalışma kaydıyla aynı kayıtta)
             await notifier.SyncFailedAsync(startedAt, cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
             return new ObisSyncResult(false, 0, 0, 0, ex.Message);
@@ -394,7 +394,7 @@ public class ObisSyncService(
     private static TValue Lookup<TKey, TValue>(Dictionary<TKey, TValue> map, TKey key, string kind) where TKey : notnull =>
         map.TryGetValue(key, out var value)
             ? value
-            // Anahtar mesaja yazılmaz: öğrenci numarası olabilir ve mesaj sistem yöneticisinin ekranında görünür.
+            // Anahtar mesaja yazılmaz: öğrenci numarası olabilir ve mesaj senkronizasyon ekranında görünür.
             // Doğrulayıcı bu durumu önceden yakalar; bu yalnızca güvenlik ağıdır.
             : throw new InvalidOperationException($"OBİS verisi tutarsız: bilinmeyen {kind} kaydı.");
 

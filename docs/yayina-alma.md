@@ -8,7 +8,7 @@ Uygulamanın üniversite sunucusuna kurulurken dikkat edilmesi gerekenler. Proje
 - Gizli bilgiler dosyada değil, ortam değişkeninde ya da sunucunun sır yöneticisinde tutulur:
   - `ConnectionStrings__Default`: üretim veritabanı (uygulamaya özel, yalnızca gerekli yetkileri olan bir SQL kullanıcısı; `sa` kullanılmaz).
   - `Jwt__SigningKey`: en az 32 karakterlik rastgele, yalnızca bu sunucuya özel bir anahtar. Değiştirilirse tüm oturumlar düşer.
-- Üretimde **kapalı** olması gerekenler (varsayılan `appsettings.json` zaten böyledir): `DemoUsers:Enabled`, `Obis:SyncOnStartup`.
+- Üretimde **kapalı** olması gerekenler (varsayılan `appsettings.json` zaten böyledir): `DemoUsers:Enabled`, `Obis:SyncOnStartup`, `Database:MigrateOnStartup`; `Database:Name` boş.
 - Üretimde **açık** olanlar: `Obis:NightlySync:Enabled = true` (varsayılan saat 02:00, `Academic:TimeZoneId` saat diliminde).
 
 ## 2. HTTPS, web ve mobil erişim
@@ -37,7 +37,7 @@ Uygulamanın üniversite sunucusuna kurulurken dikkat edilmesi gerekenler. Proje
 
 ## 5. Gece senkronizasyonu ve izleme
 
-- Senkronizasyon her gece çalışır; sonuç sistem yöneticisinin **OBİS senkronizasyonu** ekranında görünür (son başarılı güncelleme, sonraki çalışma, geçmiş). Hata olursa mevcut veri korunur ve sistem yöneticisine bildirim gider.
+- Senkronizasyon her gece çalışır; sonuç bölüm başkanının **OBİS senkronizasyonu** ekranında görünür (son başarılı güncelleme, sonraki çalışma, geçmiş). Hata olursa mevcut veri korunur ve bölüm başkanına bildirim gider.
 - Uygulama **tek sunucu** varsayımıyla tasarlandı: aynı anda tek senkronizasyonu sağlayan kilit bellek içindedir (K-103). Birden çok sunucu çalıştırılırsa gece görevi yalnızca birinde açık bırakılmalı ya da kilit veritabanına taşınmalıdır.
 - Loglar standart ASP.NET Core loglamasıyla yazılır (konsol). Sunucuda bir log hedefine (dosya, Windows olay günlüğü vb.) yönlendirilmesi önerilir. İşlem kayıtları (giriş, öğrenci kaydı görüntüleme, değişiklikler) veritabanındaki `AuditLogs` tablosundadır.
 - Okunmuş bildirimler 90 gün sonra gece görevinde silinir (`Notifications:RetentionDays`).
@@ -57,7 +57,7 @@ Uygulamanın geri kalanı (servisler, ekranlar, testler) değişmez; bu, projeni
 
 Hesap açmak gerekmez (5.2, K-116): OBİS'te kaydı olan öğrenci ve danışman ilk girişte kurumsal e-posta ve OBİS şifresiyle tanınır, hesabı otomatik açılır. Uygulama şifre saklamaz; şifreyi OBİS'in kimlik doğrulama ucu doğrular (OBİS adresi + `hesap/dogrula`; okulun belgesine göre bu uç yalnızca test servisinde var, canlıda giriş yöntemi okulla netleştirilmeli). Bölüm başkanı OBİS'teki bölüm kaydından, sistem yöneticileri `Auth:SystemAdminEmails` ayarından gelir.
 
-Canlıdan önce Bilgi İşlem'den alınması gerekenler: kimlik doğrulama ucunun adresi ve sözleşmesi (yalnızca doğru/yanlış dönmeli), servis anahtarı, sistem yöneticisi e-postaları.
+Canlıdan önce Bilgi İşlem'den alınması gerekenler: kimlik doğrulama ucunun adresi ve sözleşmesi (yalnızca doğru/yanlış dönmeli) ve servis anahtarı. Okulun canlı servisinde (`/api`) `hesap/dogrula` ucu yoktur, yalnızca test servisinde vardır; canlıda girişin nasıl doğrulanacağı okula sorulmalıdır.
 
 ## 8. Kuruluş öncesi kontrol listesi
 
@@ -67,6 +67,7 @@ Canlıdan önce Bilgi İşlem'den alınması gerekenler: kimlik doğrulama ucunu
 - [ ] SSL sertifikası ve alan adı; `WebAuth:AllowedOrigins`
 - [ ] Belge klasörü, izinleri ve yedeği
 - [ ] Veritabanı yedekleme planı
-- [ ] `Auth:SystemAdminEmails` ve OBİS kimlik doğrulama ucu (aşağıdaki 7. bölüm)
+- [ ] OBİS kimlik doğrulama ucu (aşağıdaki 7. bölüm)
+- [ ] İlk OBİS adresi ayar dosyasında ya da ortam değişkeninde doğru (`Obis:Http:BaseUrl`): bölüm başkanı ilk senkronizasyonla geldiği için o çalışana kadar panelden değiştirecek kimse yoktur (K-203)
 - [ ] KVKK metinlerinin (aydınlatma, öğrenci açık rıza, personel gizlilik taahhüdü, çerez; `Api/Content/kvkk-*.md`) hukuk birimince onaylanmış sürümü (`Kvkk:NoticeVersion` artırılır; kullanıcılar yeniden onaylar). Rızanın giriş şartı olması (K-189) hukuk birimine ayrıca sorulmalı
 - [ ] OBİS erişimi geldiyse yeni veri kaynağı ve `Obis:Source`

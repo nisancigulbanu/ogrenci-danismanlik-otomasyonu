@@ -11,7 +11,7 @@ namespace OgrenciDanismanlik.Infrastructure.Obis.Http;
 /// Servise ulaşılamazsa "şifre yanlış" denmez, ayrı bir hata fırlatılır.
 /// </summary>
 public sealed class HttpObisAuthenticator(
-    HttpClient http, IObisSourceSelector? selector = null, IObisConnectionProvider? connection = null) : IObisAuthenticator
+    HttpClient http, IObisConnectionProvider? connection = null) : IObisAuthenticator
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -20,9 +20,9 @@ public sealed class HttpObisAuthenticator(
 
     public async Task<bool> VerifyAsync(string email, string password, CancellationToken cancellationToken = default)
     {
-        // Adres: panel ayarı / geliştirmede seçili kaynak / ayar dosyası (sağlayıcı); sağlayıcı yoksa HttpClient'ın adresi
+        // Adres: panel ayarı / ayar dosyası (sağlayıcı); sağlayıcı yoksa HttpClient'ın adresi
         var resolved = connection is null ? null : await connection.GetAsync(cancellationToken);
-        var baseUri = resolved?.BaseUri ?? selector?.BaseUri;
+        var baseUri = resolved?.BaseUri;
         if (baseUri is null && http.BaseAddress is null)
         {
             throw new ObisAuthenticationUnavailableException("OBİS servis adresi tanımlı değil.");

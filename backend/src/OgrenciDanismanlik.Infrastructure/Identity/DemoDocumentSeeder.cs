@@ -9,42 +9,45 @@ using OgrenciDanismanlik.Infrastructure.Persistence;
 namespace OgrenciDanismanlik.Infrastructure.Identity;
 
 /// <summary>
-/// YALNIZCA GELİŞTİRME İÇİN: demo danışmanın (ayse.kaya) öğrencilerine tasarım 14'teki gibi birkaç SAHTE belge ekler.
-/// 8.6: üç öğrenciye açık bir "Staj defteri" kategorisi de açılır (biri yükledi, ikisi yüklemedi).
+/// YALNIZCA GELİŞTİRME İÇİN: örnek kayıt yazılan danışmanların öğrencilerine tasarım 14'teki gibi birkaç kurgusal belge ve
+/// açık belge kategorileri ekler (8.6: biri yükledi, diğerleri yüklemedi). Üç okuyan öğrencisi olmayan danışman atlanır.
 /// Dosyalar kodda üretilir ("Örnek belge - gerçek veri değildir" yazan tek sayfalık PDF ve 1x1 PNG); gerçek belge içermez.
 /// </summary>
 internal static class DemoDocumentSeeder
 {
-    private const string DemoAdvisorEmailPrefix = "akaya@";
-    private const string LegacyDemoAdvisorEmailPrefix = "ayse.kaya@";
-    private const string DemoStudentNumber = "220201034";
-
     /// <summary>1x1 piksel gri PNG.</summary>
     private static readonly byte[] TinyPng = Convert.FromBase64String(
         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGO4BwAA2ADX4K8MXgAAAABJRU5ErkJggg==");
 
-    public static async Task<int> SeedAsync(AppDbContext db, IDocumentStorage storage, IAppClock clock)
+    public static async Task<int> SeedAsync(
+        AppDbContext db, IDocumentStorage storage, IAppClock clock, IReadOnlyList<DemoAdvisor> advisors)
     {
         if (await db.Documents.AnyAsync())
         {
             return 0;
         }
-        var advisor = await db.Advisors.FirstOrDefaultAsync(a =>
-            a.Email.StartsWith(DemoAdvisorEmailPrefix) || a.Email.StartsWith(LegacyDemoAdvisorEmailPrefix));
-        if (advisor is null)
+        var count = 0;
+        foreach (var advisor in advisors)
+        {
+            count += await SeedAdvisorAsync(db, storage, clock, advisor);
+        }
+        return count;
+    }
+
+    private static async Task<int> SeedAdvisorAsync(AppDbContext db, IDocumentStorage storage, IAppClock clock, DemoAdvisor demo)
+    {
+        var advisor = demo.Advisor;
+        var picker = new DemoStudentPicker(demo.Students.Where(s => s.IsStudying));
+        // Staj belgeleri üst sınıf öğrencilerine
+        var firstStudent = picker.Next(_ => true);
+        var secondStudent = picker.Next(s => s.ClassYear >= 3) ?? picker.Next(_ => true);
+        var thirdStudent = picker.Next(s => s.ClassYear >= 3) ?? picker.Next(_ => true);
+        if (firstStudent is null || secondStudent is null || thirdStudent is null)
         {
             return 0;
         }
-        var studentIds = await db.AdvisorAssignments
-            .Where(a => a.AdvisorId == advisor.Id && a.EndDate == null && a.Student.IsActive)
-            .OrderBy(a => a.Student.StudentNumber == DemoStudentNumber ? 0 : 1).ThenBy(a => a.Student.StudentNumber)
-            .Select(a => a.StudentId)
-            .Take(3)
-            .ToListAsync();
-        if (studentIds.Count < 3)
-        {
-            return 0;
-        }
+        var (first, second, third) = (firstStudent.Id, secondStudent.Id, thirdStudent.Id);
+        var studentIds = new[] { first, second, third };
 
         var now = clock.UtcNow;
         async Task<Document> New(int studentId, string fileName, DocumentType type, string? description, int daysAgo,
@@ -70,12 +73,11 @@ internal static class DemoDocumentSeeder
             };
         }
 
-        var (mehmet, second, third) = (studentIds[0], studentIds[1], studentIds[2]);
         var documents = new List<Document>
         {
-            await New(mehmet, "ders_kaydi_dilekce.pdf", DocumentType.Petition, "Ders kaydı yenileme dilekçesi", 60, DocumentStatus.Reviewed),
-            await New(mehmet, "calisma_plani.pdf", DocumentType.Other, "Haftalık çalışma planı", 1),
-            await New(mehmet, "muafiyet_talebi.png", DocumentType.CourseExemption, null, 20, DocumentStatus.CorrectionRequested,
+            await New(first, "ders_kaydi_dilekce.pdf", DocumentType.Petition, "Ders kaydı yenileme dilekçesi", 60, DocumentStatus.Reviewed),
+            await New(first, "calisma_plani.pdf", DocumentType.Other, "Haftalık çalışma planı", 1),
+            await New(first, "muafiyet_talebi.png", DocumentType.CourseExemption, null, 20, DocumentStatus.CorrectionRequested,
                 "Önceki okulunuzun onaylı transkript sayfası eksik; lütfen ekleyip yeniden gönderin."),
             await New(second, "staj_kabul_yazisi.pdf", DocumentType.Internship, "Yaz stajı kabul yazısı", 2)
         };

@@ -210,7 +210,8 @@ describe('Bölüm ayarları', () => {
     await userEvent.clear(ects)
     await userEvent.type(ects, '236')
     await userEvent.clear(gpa)
-    await userEvent.type(gpa, '2.5')
+    // Virgüllü yazım da geçerli
+    await userEvent.type(gpa, '2,5')
     await userEvent.click(screen.getByRole('button', { name: 'Kaydet' }))
 
     expect(await screen.findByText('Ayarlar kaydedildi. Uyarılar yeniden değerlendirildi: 5 yeni, 2 kapandı.')).toBeInTheDocument()

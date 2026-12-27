@@ -23,7 +23,7 @@ from api import RESULTS, Client, check  # noqa: E402
 parser = argparse.ArgumentParser(description="Senaryo 1–7 kabul testi")
 parser.add_argument("--api", default="http://localhost:5249", help="API adresi")
 parser.add_argument("--head", default="furkan.sari2@selcuk.edu.tr",
-                    help="Bölüm başkanının e-postası (sahte OBİS verisinde P1002; veri üreticisi sabit tohumlu)")
+                    help="Bölüm başkanının e-postası (yedek profilinin verisinde P1002; veri üreticisi sabit tohumlu)")
 args = parser.parse_args()
 Client.base = args.api.rstrip("/")
 HEAD_EMAIL = args.head
@@ -136,11 +136,11 @@ check("danışmana kabul bildirimi", items(advisor.get("/api/notifications?pageS
 
 print("\n== Senaryo 4: belge iletimi, düzeltme isteği, düzeltilmiş sürüm")
 check("yanlış dosya türü reddedilir", student.upload("/api/documents", "notlar.txt", b"duz metin", "text/plain",
-                                                     {"Type": "Internship"})[0] in (400, 415))
+                                                     {"Type": "Other", "Description": "Kabul testi"})[0] in (400, 415))
 check("10 MB üstü reddedilir", student.upload("/api/documents", "buyuk.pdf", BIG_PDF, "application/pdf",
-                                              {"Type": "Internship"})[0] in (400, 413))
+                                              {"Type": "Other", "Description": "Kabul testi"})[0] in (400, 413))
 s, doc = student.upload("/api/documents", "staj-sozlesmesi.pdf", SMALL_PDF, "application/pdf",
-                        {"Type": "Internship", "Description": "Kabul testi staj sözleşmesi"})
+                        {"Type": "Other", "Description": "Kabul testi staj sözleşmesi"})
 check("PDF yüklenir (201)", s == 201, s)
 latest = items(advisor.get("/api/notifications?pageSize=5"))[0]
 check("danışmana belge bildirimi", latest["type"] == "DocumentUploaded")
@@ -150,7 +150,7 @@ check("danışman açıklamalı düzeltme ister", s == 200 and reviewed["status"
 mine = next(x for x in items(student.get("/api/documents")) if x["id"] == doc["id"])
 check("öğrenci durumu ve notu görür", mine["effectiveStatus"] == "CorrectionRequested" and mine["reviewNote"] == "İmza eksik.")
 s, fixed = student.upload("/api/documents", "staj-sozlesmesi-imzali.pdf", SMALL_PDF, "application/pdf",
-                          {"Type": "Internship", "ReplacesDocumentId": str(doc["id"])})
+                          {"Type": "Other", "Description": "Kabul testi", "ReplacesDocumentId": str(doc["id"])})
 check("düzeltilmiş sürüm bağlı gönderilir", s == 201 and fixed["replacesDocumentId"] == doc["id"], s)
 s, done = advisor.post(f"/api/documents/{fixed['id']}/review", {"status": "Reviewed", "note": None})
 check("danışman 'incelendi' der", s == 200 and done["status"] == "Reviewed", s)
@@ -186,16 +186,16 @@ check("görüşme notuyla uyarı 'görüşüldü'", s in (200, 201) and low["dis
 check("danışman eşiği değiştiremez (403)", advisor.put("/api/settings/department", base)[0] == 403)
 check("eşik eski değerine döndü", admin.put("/api/settings/department", base)[0] == 200)
 
-print("\n== Senaryo 7: verilerin OBİS'ten güncellenmesi (sistem yöneticisi)")
-sysadmin = Client("sistem.yonetici")    # Auth:SystemAdminEmails listesinde
+print("\n== Senaryo 7: verilerin OBİS'ten güncellenmesi (bölüm başkanı, 10.1)")
 check("diğer roller senkronizasyon ekranına erişemez (403)",
-      all(c.get("/api/admin/sync")[0] == 403 for c in (advisor, admin, student)))
-s, _ = sysadmin.post("/api/admin/sync/run")
+      all(c.get("/api/admin/sync")[0] == 403 for c in (advisor, other_adv_client, student)))
+s, _ = admin.post("/api/admin/sync/run")
 check("'Şimdi çalıştır' arka planda başlar (202)", s == 202, s)
-check("çalışma biter", wait_idle(sysadmin))
-last_run = sysadmin.get("/api/admin/sync/runs?pageSize=1")[1]["items"][0]
+check("çalışma biter", wait_idle(admin))
+last_run = admin.get("/api/admin/sync/runs?pageSize=1")[1]["items"][0]
 check("çalışma başarılı ve 'elle' olarak kaydedildi", last_run["succeeded"] and last_run["trigger"] == "Manual", last_run)
-check("sistem yöneticisi öğrenci verisi görmez (403)", sysadmin.get("/api/students")[0] == 403)
+check("bölüm başkanı OBİS bağlantı ayarını görür", admin.get("/api/settings/obis-connection")[0] == 200)
+check("danışman OBİS bağlantı ayarını göremez (403)", advisor.get("/api/settings/obis-connection")[0] == 403)
 
 failed = [name for name, ok in RESULTS if not ok]
 print(f"\nToplam {len(RESULTS)} kontrol, {len(RESULTS) - len(failed)} başarılı, {len(failed)} hatalı")

@@ -1,5 +1,7 @@
 # `okul-test-api` dalı: devir notu (yapay zekâ / geliştirici için)
 
+> **Geçmiş kaydı (27 Ara 2026):** Burada anlatılan sahte OBİS servisi (ObisMock) ve kaynak seçici kaldırıldı; güncel durum [10.1](docs/planlar/10.1-tek-kaynak-okul-api.md).
+
 > Bu dosya, bu dalda çalışmaya devam edecek bir yapay zekâ asistanı ya da geliştirici için yazıldı. Dalda ne değiştiğini, neden değiştiğini, hangi sorunlarla karşılaşıldığını ve neyin açık kaldığını anlatır. Ayrıntılı tasarım belgeleri: [`docs/planlar/7.1-okul-test-api.md`](docs/planlar/7.1-okul-test-api.md), [`docs/planlar/7.2-obis-kaynak-secici.md`](docs/planlar/7.2-obis-kaynak-secici.md), [`docs/planlar/7.3-musaitlik-disinda-kalan-randevular.md`](docs/planlar/7.3-musaitlik-disinda-kalan-randevular.md), [`docs/planlar/7.4-gecmis-dilimler-karanlik-mod-logo.md`](docs/planlar/7.4-gecmis-dilimler-karanlik-mod-logo.md), [`docs/planlar/7.5-not-formunda-gecmis-gorusmeler.md`](docs/planlar/7.5-not-formunda-gecmis-gorusmeler.md), [`docs/kararlar.md`](docs/kararlar.md) içinde K-148, K-149 ve K-150. Projenin genel kuralları için önce [`CLAUDE.md`](CLAUDE.md) dosyasını oku.
 
 ## Özet

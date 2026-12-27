@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using OgrenciDanismanlik.Application.Appointments;
 using OgrenciDanismanlik.Application.Archive;
 using OgrenciDanismanlik.Application.Auditing;
@@ -39,10 +40,10 @@ public static class DependencyInjection
                 "ConnectionStrings:Default tanımlı değil. Geliştirmede user-secrets ile ayarlayın (bkz. README).");
 
         services.AddScoped<AuditSaveChangesInterceptor>();
-        // Geliştirmede OBİS kaynağı seçilebilir (Obis:SourceSwitch); her kaynağın kendi veritabanı vardır.
-        // Seçim kapalıysa bağlantı dizesi olduğu gibi kullanılır.
+        services.Configure<DemoOptions>(configuration.GetSection(DemoOptions.SectionName));
+        services.Configure<DatabaseOptions>(configuration.GetSection(DatabaseOptions.SectionName));
         services.AddDbContext<AppDbContext>((serviceProvider, options) => options
-            .UseSqlServer(serviceProvider.GetRequiredService<IObisSourceSelector>().ResolveConnectionString(connectionString))
+            .UseSqlServer(serviceProvider.GetRequiredService<IOptions<DatabaseOptions>>().Value.Resolve(connectionString))
             .AddInterceptors(serviceProvider.GetRequiredService<AuditSaveChangesInterceptor>()));
         services.AddScoped<IApplicationDbContext>(serviceProvider => serviceProvider.GetRequiredService<AppDbContext>());
         services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database");
@@ -100,10 +101,6 @@ public static class DependencyInjection
         var section = configuration.GetSection(ObisOptions.SectionName);
         services.Configure<ObisOptions>(section);
 
-        // Geliştirmede kaynak seçimi (sahte OBİS / okul test servisi); kapalıyken hiçbir şeyi değiştirmez
-        services.AddSingleton<IObisSourceSelector, ObisSourceSelector>();
-        services.AddSingleton<ObisSourceSwitcher>();
-
         var source = section.GetValue<string>(nameof(ObisOptions.Source)) ?? "Fake";
         switch (source)
         {
@@ -117,12 +114,12 @@ public static class DependencyInjection
                 Uri? baseUrl = null;
                 if (!string.IsNullOrWhiteSpace(http.BaseUrl) && !Uri.TryCreate(http.BaseUrl, UriKind.Absolute, out baseUrl))
                 {
-                    throw new InvalidOperationException("Obis:Http:BaseUrl ayarı geçersiz (ör. http://localhost:5250/testapi).");
+                    throw new InvalidOperationException("Obis:Http:BaseUrl ayarı geçersiz (ör. https://tf.selcuk.edu.tr/testapi).");
                 }
                 void Configure(HttpClient client)
                 {
                     // Göreli yollar kök adrese eklensin diye sonda "/" olmalı. Asıl adres, anahtar ve zaman aşımı her istekte
-                    // bağlantı sağlayıcısından (panel / seçili kaynak / ayar dosyası) gelir; buradaki süre yalnızca üst sınırdır.
+                    // bağlantı sağlayıcısından (panel / ayar dosyası) gelir; buradaki süre yalnızca üst sınırdır.
                     if (baseUrl is not null)
                     {
                         client.BaseAddress = new Uri(baseUrl.ToString().TrimEnd('/') + "/");

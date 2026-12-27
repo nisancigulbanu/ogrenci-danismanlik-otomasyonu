@@ -20,7 +20,7 @@ import styles from './SyncPage.module.css'
 const PAGE_SIZE = 20
 
 /**
- * OBİS senkronizasyonu (sistem yöneticisi; rapor Bölüm 4 ve 8.6). Durum, gece görevi, "Şimdi çalıştır" ve çalışma geçmişi.
+ * OBİS senkronizasyonu (bölüm başkanı; rapor 8.6, 10.1). Durum, gece görevi, "Şimdi çalıştır" ve çalışma geçmişi.
  * Çalışma sürerken durum 3 sn'de bir sorulur; bitince geçmiş yenilenir. Öğrenci verisi gösterilmez.
  */
 export function SyncPage() {

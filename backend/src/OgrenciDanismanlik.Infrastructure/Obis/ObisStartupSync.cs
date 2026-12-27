@@ -12,33 +12,8 @@ namespace OgrenciDanismanlik.Infrastructure.Obis;
 public static class ObisStartupSync
 {
     /// <summary>
-    /// Geliştirmede OBİS kaynağı seçimi açıksa (Obis:SourceSwitch) varsayılan kaynağın veritabanını hazırlar: migration'lar
-    /// uygulanır, veritabanı boşsa senkronizasyon çalışır. Hata olursa (ör. servis kapalı) uygulama yine açılır; giriş
-    /// ekranındaki kaynak seçicisinden tekrar denenebilir.
-    /// </summary>
-    public static async Task PrepareObisSourceOnStartupAsync(this IServiceProvider services)
-    {
-        var selector = services.GetRequiredService<IObisSourceSelector>();
-        if (!selector.Enabled)
-        {
-            return;
-        }
-        var logger = services.GetRequiredService<ILoggerFactory>().CreateLogger(nameof(ObisStartupSync));
-        try
-        {
-            var status = await services.GetRequiredService<ObisSourceSwitcher>().PrepareCurrentAsync();
-            logger.LogInformation("OBİS kaynağı {Source}: {Students} aktif öğrenci{Message}.", status.Key, status.Students,
-                status.Message is null ? "" : $" ({status.Message})");
-        }
-        catch (Exception ex)
-        {
-            logger.LogWarning(ex, "OBİS kaynağı {Source} hazırlanamadı.", selector.CurrentKey);
-        }
-    }
-
-    /// <summary>
     /// "Obis:SyncOnStartup" açıksa ve öğrenci tablosu boşsa senkronizasyonu bir kez çalıştırır.
-    /// Geliştirme ortamında boş veritabanını sahte veriyle doldurmak içindir; düzenli çalışma ObisNightlySyncService'tedir.
+    /// Geliştirmede boş veritabanını okulun test servisinden doldurmak içindir; düzenli çalışma ObisNightlySyncService'tedir.
     /// </summary>
     public static async Task SyncObisOnStartupIfEmptyAsync(this IServiceProvider services)
     {
@@ -64,7 +39,13 @@ public static class ObisStartupSync
 
         logger.LogInformation("Öğrenci tablosu boş; OBİS ({Source}) senkronizasyonu başlatılıyor.", options.Source);
         // İlk kurulum: tüm atamalar "yeni" görünür; bildirim üretilmez
-        await scope.ServiceProvider.GetRequiredService<IObisSyncService>().RunAsync(SyncTrigger.Startup, notify: false);
+        var result = await scope.ServiceProvider.GetRequiredService<IObisSyncService>().RunAsync(SyncTrigger.Startup, notify: false);
+        if (!result.Succeeded)
+        {
+            // Veri yokken kimse giriş yapamaz; ne yapılacağı günlükte açıkça yazsın
+            logger.LogError("OBİS verisi alınamadı: {Error} Servis açılınca API'yi yeniden başlatın. Okul servisi kapalıyken "
+                + "denemek için: dotnet run --project src/OgrenciDanismanlik.Api --launch-profile yedek", result.ErrorMessage);
+        }
     }
 
     /// <summary>

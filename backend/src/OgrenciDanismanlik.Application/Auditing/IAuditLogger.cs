@@ -31,7 +31,7 @@ public static class AuditActions
     public const string StudentViewed = "StudentViewed";
     public const string StudentAccessDenied = "StudentAccessDenied";
 
-    /// <summary>Sistem yöneticisi OBİS senkronizasyonunu elle başlattı.</summary>
+    /// <summary>Bölüm başkanı OBİS senkronizasyonunu elle başlattı.</summary>
     public const string SyncTriggered = "SyncTriggered";
 
     /// <summary>Filtrelenmiş öğrenci listesinin Excel'e aktarılması (5.8); detayda satır sayısı ve filtreler.</summary>

@@ -4,7 +4,6 @@ import type { ObisConnection } from '../../api/types'
 import { mockFetch, renderApp, session, user } from '../../test/utils'
 
 const head = user({ id: 'u2', userName: 'fsari', displayName: 'Furkan Sarı', roles: ['DepartmentAdmin'], advisorId: 2, departmentId: 1 })
-const sysAdmin = user({ id: 'u9', userName: 'sistem.admin', displayName: 'Sistem Yöneticisi', roles: ['SystemAdmin'], advisorId: null })
 const asUser = (u: ReturnType<typeof user>) => ({ 'POST /api/auth/refresh': () => ({ status: 200, body: session(u) }) })
 
 function connection(overrides: Partial<ObisConnection> = {}): ObisConnection {
@@ -19,7 +18,6 @@ function connection(overrides: Partial<ObisConnection> = {}): ObisConnection {
     updatedByName: null,
     allowedHosts: ['tf.selcuk.edu.tr'],
     dataSource: 'Http',
-    devSourceLabel: null,
     ...overrides,
   }
 }
@@ -56,7 +54,7 @@ describe('OBİS bağlantısı (9.2)', () => {
 
   it('shows the server field error for an address outside the allowed hosts', async () => {
     mockFetch({
-      ...asUser(sysAdmin),
+      ...asUser(head),
       'GET /api/settings/obis-connection': () => ({ status: 200, body: connection() }),
       'PUT /api/settings/obis-connection': () => ({
         status: 400,

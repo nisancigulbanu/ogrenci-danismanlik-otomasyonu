@@ -36,7 +36,7 @@ public interface INotifier
     Task AlertsOpenedAsync(IReadOnlyCollection<(int StudentId, AlertType Type)> alerts, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Sistem yöneticisi rol kutusuna "senkronizasyon başarısız". Okunmamış hata bildirimi varsa yenisi açılmaz,
+    /// Bölüm başkanı rol kutusuna "senkronizasyon başarısız". Okunmamış hata bildirimi varsa yenisi açılmaz,
     /// ardışık hata sayısıyla güncellenir; okunduysa yenisi açılır.
     /// </summary>
     Task SyncFailedAsync(DateTime startedAtUtc, CancellationToken cancellationToken = default);
@@ -178,7 +178,7 @@ public class Notifier(IApplicationDbContext db, IAppClock clock) : INotifier
 
     public async Task SyncFailedAsync(DateTime startedAtUtc, CancellationToken cancellationToken = default)
     {
-        const string role = Roles.SystemAdmin;
+        const string role = Roles.DepartmentAdmin;
         const string key = NotificationRules.SyncFailedGroup;
         var existing = db.Notifications.Local.FirstOrDefault(n => n.RecipientRole == role && n.GroupKey == key && n.ReadAt == null)
             ?? await db.Notifications.FirstOrDefaultAsync(n => n.RecipientRole == role && n.GroupKey == key && n.ReadAt == null, cancellationToken);

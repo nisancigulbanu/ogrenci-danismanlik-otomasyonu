@@ -16,7 +16,7 @@ public static class NotificationRules
     public const string AlertsGroup = "alerts";
     public const string AssignedGroup = "assigned";
 
-    /// <summary>Sistem yöneticisi rol kutusundaki okunmamış senkronizasyon hatası bildiriminin anahtarı (günlük değil).</summary>
+    /// <summary>Bölüm başkanı rol kutusundaki okunmamış senkronizasyon hatası bildiriminin anahtarı (günlük değil).</summary>
     public const string SyncFailedGroup = "sync-failed";
 
     /// <summary>Okunmuş bildirimlerin silinme süresi (gün), varsayılan.</summary>

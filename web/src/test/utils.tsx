@@ -85,8 +85,6 @@ const defaultHandlers: Record<string, Handler> = {
   'GET /api/terms/current': () => ({ status: 204 }),
   // Öğrenci listesindeki özel filtrenin alan kataloğu (8.3)
   'GET /api/students/filter-fields': () => ({ status: 200, body: filterCatalog }),
-  // Giriş ekranındaki OBİS kaynağı seçicisi (7.2) yalnızca geliştirmede vardır; testlerde yok sayılır
-  'GET /api/dev/obis-source': () => ({ status: 404 }),
   // Üst bardaki zil ve menü rozetleri her sayfada sorulur (3.3)
   // Öğrencinin zorunlu randevu bilgilendirmesi (madde 3): testler aksini vermedikçe yok
   'GET /api/appointments/acknowledgements': () => ({ status: 200, body: [] }),
