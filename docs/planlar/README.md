@@ -13,9 +13,6 @@ Her alt adımdan önce hazırlanıp onaylanan ayrıntılı planlar. Genel plan: 
 | 3.2 Belge yükleme | [3.2-belge-yukleme.md](3.2-belge-yukleme.md) |
 | 3.3 Sistem içi bildirimler | [3.3-bildirimler.md](3.3-bildirimler.md) |
 | 3.4 Öğrenci ana sayfası | [3.4-ogrenci-ana-sayfasi.md](3.4-ogrenci-ana-sayfasi.md) |
-| 3.5.1 Mobil iskelet | [3.5.1-mobil-iskelet.md](3.5.1-mobil-iskelet.md) |
-| 3.5.2 Mobil öğrenci ekranları | [3.5.2-mobil-ogrenci.md](3.5.2-mobil-ogrenci.md) |
-| 3.5.3 Mobil danışman ekranları | [3.5.3-mobil-danisman.md](3.5.3-mobil-danisman.md) |
 | 4.1 Eksik testler, senaryoların uçtan uca denenmesi ([sonuçlar](../senaryolar.md)) | [4.1-testler-senaryolar.md](4.1-testler-senaryolar.md) |
 | 4.2 Gece senkronizasyonu, hata bildirimi, senkronizasyon ekranı | [4.2-gece-senkronizasyonu.md](4.2-gece-senkronizasyonu.md) |
 | 4.3 Dokümantasyon ve sunum hazırlığı | [4.3-dokumantasyon-sunum.md](4.3-dokumantasyon-sunum.md) |
@@ -39,5 +36,6 @@ Her alt adımdan önce hazırlanıp onaylanan ayrıntılı planlar. Genel plan: 
 | 9.2 OBİS bağlantı ayarları panelden | [9.2-obis-baglantisi-panel.md](9.2-obis-baglantisi-panel.md) |
 | 9.3 KVKK: metinler, maddeli onay, rıza geçmişi ve geri alma | [9.3-kvkk.md](9.3-kvkk.md) |
 | 10.1 Tek veri kaynağı: okulun test servisi; OBİS sayfaları bölüm başkanında | [10.1-tek-kaynak-okul-api.md](10.1-tek-kaynak-okul-api.md) |
+| 10.2 Mobil uygulamanın kaldırılması | [10.2-mobil-kaldirma.md](10.2-mobil-kaldirma.md) |
 
 Yeni adımın planı onaylanınca buraya `<adım>-<kısa-ad>.md` adıyla eklenir.

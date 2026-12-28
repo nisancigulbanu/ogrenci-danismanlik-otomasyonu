@@ -6,4 +6,4 @@ Sistem **reklam, analiz ya da izleme çerezi kullanmaz**. Yalnızca hizmetin ça
 - **od_refresh_persist** (çerez): "beni hatırla" seçiminin hatırlanması. Süre: aynı.
 - **odbs-theme** (tarayıcı depolaması): aydınlık / karanlık tema tercihi. Süre: siz silene kadar.
 
-Çıkış yaptığınızda oturum çerezleri silinir. Mobil uygulama oturum bilgisini telefonun güvenli deposunda tutar.
+Çıkış yaptığınızda oturum çerezleri silinir.

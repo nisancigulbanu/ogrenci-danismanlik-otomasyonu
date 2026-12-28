@@ -34,7 +34,7 @@ public sealed record FilterOption(string Value, string Label);
 public sealed record FilterOperatorInfo(string Key, string Label);
 
 /// <summary>
-/// Kataloğun bir alanı (8.3). Web ve mobil alan listesini, işlemleri, seçenekleri ve sınırları buradan alır;
+/// Kataloğun bir alanı (8.3). Web alan listesini, işlemleri, seçenekleri ve sınırları buradan alır;
 /// kendileri tutmaz (tek kaynak). IsObis: OBİS'ten gelen salt okunur veri (arayüzde kilit ikonlu "OBS").
 /// Decimals: sayıda izin verilen ondalık basamak (GANO 2, tutarlar 2, diğerleri 0). Unit: "₺", "%", "yaş" gibi.
 /// </summary>

@@ -34,7 +34,7 @@ public static class StudentFilterCatalog
 
     // Seçenek adları alanlardan ÖNCE tanımlanır: statik alanlar yazıldıkları sırayla başlatılır
     // =====================================================================================================
-    // Türkçe seçenek adları (web ve mobildeki adlarla aynı)
+    // Türkçe seçenek adları (web'deki adlarla aynı)
     // =====================================================================================================
 
     private static readonly Dictionary<StudentStatus, string> StatusLabels = new()

@@ -14,7 +14,7 @@ public class WebAuthOptions
 
 /// <summary>
 /// Web istemcisi için refresh token'ı httpOnly cookie'de taşır (JavaScript okuyamaz; XSS'e karşı korur).
-/// Web istemcisi her istekte "X-Auth-Client: web" başlığını gönderir; başlık yoksa (mobil) token yanıt gövdesinde döner.
+/// Web istemcisi her istekte "X-Auth-Client: web" başlığını gönderir; başlık yoksa (tarayıcı dışı istemci) token yanıt gövdesinde döner.
 /// </summary>
 public class WebAuthCookies(IOptions<WebAuthOptions> options)
 {

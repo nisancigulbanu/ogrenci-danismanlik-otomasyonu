@@ -1,27 +1,28 @@
 # Kullanıcı senaryolarının uçtan uca denenmesi (4.1)
 
-Rapor Bölüm 7'deki senaryoların web ve mobilde gerçekten çalıştığının kaydı. Deneme tarihi: **22 Kasım 2026**.
+Rapor Bölüm 7'deki senaryoların gerçekten çalıştığının kaydı. İlk deneme: **22 Kasım 2026**.
+
+> **Güncelleme (27 Aralık 2026):** Mobil uygulama kaldırıldı (K-205). Senaryo 3 web üzerinden, telefon genişliğinde (390 px) yeniden denendi ve kabul betiği güncel sürümde yeniden çalıştırıldı: **54 kontrolün 54'ü başarılı**. Aşağıdaki diğer gözlemler ve ekran görüntüleri 22 Kasım denemesindendir; o günden sonra değişen kurallar (ör. atamaların yalnızca OBİS'ten gelmesi, K-146; senkronizasyonun bölüm başkanına geçmesi, K-203) karar kaydındadır.
 
 ## Nasıl denendi
 - **Ortam:** Docker'da SQL Server, boş bir deneme veritabanı (`OgrenciDanismanlik_E2E`, deneme sonunda silindi). API, sahte OBİS verisi ve demo hesaplarla açıldı. Gerçek öğrenci verisi kullanılmadı.
 - **Hesaplar:** `ayse.kaya` (danışman), `220201034` Mehmet Yılmaz (öğrenci), `bolum.admin` (bölüm yetkilisi), ayrıca başka bir danışman ve başka öğrenciler (yetki sınırları için).
-- **Üç katman:**
+- **İki katman:**
   1. **API betiği:** her senaryo gerçek rol hesaplarıyla, başlangıçtan sona istek istek yürütüldü; yetki sınırları da aynı akış içinde denendi. Sonuç: **57 kontrolün 57'si başarılı**.
   2. **Web:** headless Edge, 1440 px (masaüstü) ve 390 px (telefon) genişlik. 390 px'te hiçbir sayfada yatay taşma yok (`scrollWidth ≤ 390`).
-  3. **Mobil:** Android emülatörü (Pixel 6, API 34) + Expo Go. Öğrenci ve danışman ekranları dokunarak kullanıldı; sonuçlar API'den ayrıca doğrulandı.
 - **Otomatik testler:** her senaryonun kuralları ayrıca xUnit entegrasyon testleriyle korunuyor (aşağıda adları var).
 
 ## Özet
 
-| # | Senaryo | Web | Mobil | Sonuç |
-|---|---|---|---|---|
-| 1 | Danışmanın giriş yapması ve öğrencilerini görmesi | ✔ | ✔ | Başarılı |
-| 2 | Danışmanlık görüşmesinin kaydedilmesi | ✔ | ✔ | Başarılı |
-| 3 | Öğrencinin mobil uygulamadan randevu alması | ✔ | ✔ | Başarılı |
-| 4 | Öğrencinin belge iletmesi | ✔ | ✔ | Başarılı |
-| 5 | Yöneticinin danışman atamasını yapması | ✔ | yalnızca web (tasarım gereği) | Başarılı |
-| 6 | Riskli öğrencilerin otomatik tespiti | ✔ | panelde görüntüleme | Başarılı |
-| 7 | Verilerin Bilgi İşlem'den güncellenmesi | ✔ (sistem yöneticisi) | — (yönetim yalnızca web) | Başarılı (4.2; kaynak sahte veri) |
+| # | Senaryo | Web | Sonuç |
+|---|---|---|---|
+| 1 | Danışmanın giriş yapması ve öğrencilerini görmesi | ✔ | Başarılı |
+| 2 | Danışmanlık görüşmesinin kaydedilmesi | ✔ | Başarılı |
+| 3 | Öğrencinin web üzerinden randevu alması | ✔ | Başarılı (27 Aralık 2026) |
+| 4 | Öğrencinin belge iletmesi | ✔ | Başarılı |
+| 5 | Yöneticinin danışman atamasını yapması | ✔ | Başarılı |
+| 6 | Riskli öğrencilerin otomatik tespiti | ✔ | Başarılı |
+| 7 | Verilerin Bilgi İşlem'den güncellenmesi | ✔ (sistem yöneticisi) | Başarılı (4.2; kaynak sahte veri) |
 
 ---
 
@@ -29,14 +30,13 @@ Rapor Bölüm 7'deki senaryoların web ve mobilde gerçekten çalıştığının
 
 | Adım | Gözlenen |
 |---|---|
-| Danışman web'den ve mobilden giriş yapar | Rol `Advisor` olarak belirlendi; menü danışman menüsü. |
-| Panelde öğrenci sayısı, dikkat gerektirenler, bekleyen talepler, yaklaşan randevular | Web ve mobil aynı sayıları gösterdi: 30 öğrenci, 5 dikkat gerektiren, 1 bekleyen talep. Panel sayısı, liste uzunluğuyla aynı. |
+| Danışman web'den giriş yapar | Rol `Advisor` olarak belirlendi; menü danışman menüsü. |
+| Panelde öğrenci sayısı, dikkat gerektirenler, bekleyen talepler, yaklaşan randevular | Panel: 30 öğrenci, 5 dikkat gerektiren, 1 bekleyen talep. Panel sayısı, liste uzunluğuyla aynı. |
 | Arama ve filtre | "Yılmaz" / "Mehmet" araması tek öğrenciyi getirdi; "Dikkat" filtresi yalnızca uyarılı 5 öğrenciyi listeledi (panel ile aynı). |
 | Yetki sınırı | Başka danışmanın öğrencisinin detayı **403**. Liste yalnızca aktif atanmış öğrencileri içeriyor. |
 
 ![Web: danışman paneli](senaryolar/web-s1-panel-1440.png)
 ![Web: öğrenci listesinde arama](senaryolar/web-s1-ogrenciler-arama-1440.png)
-![Mobil: panel](senaryolar/mobil-s1-panel.png) ![Mobil: dikkat filtresi](senaryolar/mobil-s1-dikkat-filtresi.png)
 
 **İlgili testler:** `StudentAccessPolicyTests.Advisor_sees_only_actively_assigned_students`, `StudentsApiTests.Advisor_cannot_open_other_advisors_student_and_unknown_student_is_404`, `AdvisorDashboardApiTests.Counts_only_own_active_students`, `AlertsApiTests.Student_list_shows_attention_status_and_filters_by_it`.
 
@@ -45,27 +45,28 @@ Rapor Bölüm 7'deki senaryoların web ve mobilde gerçekten çalıştığının
 | Adım | Gözlenen |
 |---|---|
 | Öğrenci detayı: OBİS bilgileri ve geçmiş görüşmeler | Üstte gri, kilitli "OBS" alanı (GANO, dersler, devamsızlık, eksik zorunlu dersler), altta görüşme geçmişi. |
-| "Not ekle": tarih, tür, konu, özet, karar, paylaşım | Web'de (API) ve mobilde not eklendi; mobilde GANO uyarısı işaretlenip "Öğrenciyle paylaş" seçildi. |
+| "Not ekle": tarih, tür, konu, özet, karar, paylaşım | Not eklendi (API betiği); GANO uyarısı işaretlendi ve not öğrenciyle paylaşıldı. |
 | Takip işareti ve sonraki görüşme tarihi | Takipli not kaydedildi; panelin "Planlanan görüşmeler" kartı en son notu esas alır. |
 | Kayıt log'lanır | Her yeni not için `AuditLogs`'ta kayıt var; öğrenci detayını açmak da (`StudentViewed`) log'landı. |
 | Paylaşım kuralı | Öğrenci paylaşılan notu görüyor, paylaşılmayanı **görmüyor**; danışmanın not listesine erişimi **403**; başka danışman notu düzenleyemiyor (**403**). İşaretlenen uyarı "görüşüldü" oldu. |
 
 ![Web (390 px): öğrenci detayı](senaryolar/web-s2-ogrenci-detay-390.png)
-![Mobil: görüşme notu formu](senaryolar/mobil-s2-not-formu.png)
 
 **İlgili testler:** `MeetingNotesApiTests.Student_sees_only_own_shared_notes_without_advisor_internal_fields`, `Other_advisor_cannot_read_write_or_change_notes_and_denial_is_audited`, `AlertsApiTests.Meeting_note_marks_selected_alerts_as_discussed_and_deleting_it_reopens_them`.
 
-## Senaryo 3: Öğrencinin mobil uygulamadan randevu alması
+## Senaryo 3: Öğrencinin web üzerinden randevu alması
+
+27 Aralık 2026'da Edge'de, telefon genişliğinde (390 px), `yedek` profilinin sahte verisiyle denendi.
 
 | Adım | Gözlenen |
 |---|---|
-| Öğrenci danışmanını ve iletişim bilgisini görür | Ana sayfada danışman kartı (OBS etiketli) ve "Randevu talep et". |
-| Haftalık müsait saatten birini seçer, tür ve konuyu girer | Mobilde Perşembe 13:00, Online, Staj seçildi; talep gönderildi ("Onay bekliyor"). |
-| Danışman talebi görür; onaylar ya da yeni saat önerir | Danışman 13:40'ı önerdi. Ayrıca mobil panelden başka bir öğrencinin talebi **onaylandı** (bekleyen 1 → 0, yaklaşan 4 → 5). |
-| Öğrenci sonucu bildirimlerde görür | Bildirim hemen geldi ("Önerilen saat: 26 Kas 2026, 13:40"); öğrenci kabul etti → "Onaylandı (26 Kas)", danışmana kabul bildirimi. |
-| Kurallar | Başka öğrencinin dolu saati istemesi **409**; en fazla 2 açık talep (**400**). |
+| Öğrenci danışmanını ve iletişim bilgisini görür | Ana sayfada danışman kartı. |
+| Haftalık müsait saatten birini seçer, tür ve konuyu girer | 28 Ara 10:20, Online, Akademik durum seçildi; "Talebiniz danışmanınıza iletildi". |
+| Danışman talebi görür; onaylar ya da yeni saat önerir | Talep danışmanın "Bekleyen talepler" listesinde göründü; danışman 1 Oca 10:40'ı önerdi. |
+| Öğrenci sonucu bildirimlerde görür | "Danışmanınız başka bir saat önerdi · 1 Oca 2027, 10:40" bildirimi ve "Randevu saatiniz değişti" kutusu geldi; öneri kabul edilince talep "Onaylandı" oldu, danışmana "Önerdiğiniz saat kabul edildi" bildirimi gitti. |
+| Kurallar | Başka öğrencinin dolu saati istemesi **409**; en fazla 2 açık talep (**400**); kabul betiğiyle denendi. |
 
-![Mobil: talep formu](senaryolar/mobil-s3-talep-formu.png) ![Mobil: öneri bildirimi](senaryolar/mobil-s3-bildirimler.png) ![Mobil: öneriyi kabul](senaryolar/mobil-s3-oneri.png)
+![Web (390 px): danışmanın önerdiği yeni saat](senaryolar/web-s3-oneri-390.png)
 ![Web: danışmanın randevular ekranı](senaryolar/web-s3-randevular-1440.png)
 ![Web: öğrencinin talepleri (kendi iptal açıklaması "Açıklamanız")](senaryolar/web-s3-randevularim-1440.png)
 
@@ -77,11 +78,10 @@ Rapor Bölüm 7'deki senaryoların web ve mobilde gerçekten çalıştığının
 |---|---|
 | Belge türünü seçip dosya yükler | PDF yüklendi (201). |
 | Sistem tür ve boyutu kontrol eder, danışmana bildirim | `.txt` reddedildi, 11 MB'lık PDF reddedildi; danışmana "Yeni belge" bildirimi. Başka danışman dosyayı açamadı (**403**). |
-| Danışman inceler: "incelendi" ya da açıklamalı "düzeltme istendi" | "İmza eksik." notuyla düzeltme istendi; öğrenci düzeltilmiş sürümü bağlı olarak gönderdi; danışman "incelendi" dedi. Mobilde danışman başka bir belgeyi detay ekranından "İncelendi" yaptı. |
-| Öğrenci durumu takip eder | Web ve mobilde zincir görünüyor: "Yerine yenisi gönderildi" → "İncelendi"; öğrenciye "Belgeniz incelendi" bildirimi. |
+| Danışman inceler: "incelendi" ya da açıklamalı "düzeltme istendi" | "İmza eksik." notuyla düzeltme istendi; öğrenci düzeltilmiş sürümü bağlı olarak gönderdi; danışman "incelendi" dedi. |
+| Öğrenci durumu takip eder | Zincir görünüyor: "Yerine yenisi gönderildi" → "İncelendi"; öğrenciye "Belgeniz incelendi" bildirimi. |
 
 ![Web: Belgelerim](senaryolar/web-s4-belgelerim-1440.png)
-![Mobil: Belgelerim](senaryolar/mobil-s4-belgelerim.png) ![Mobil: danışmanın belge incelemesi](senaryolar/mobil-s4-belge-inceleme.png)
 
 **İlgili testler:** `DocumentsApiTests.Student_sees_and_downloads_only_own_documents`, `Advisor_sees_only_active_students_documents`, `Only_own_correction_requested_documents_can_be_replaced`.
 
@@ -130,4 +130,4 @@ Rapor Bölüm 7'deki senaryoların web ve mobilde gerçekten çalıştığının
 ## Denemede bulunup düzeltilenler
 - **Demo bildirimleri gerçek kayıtlarla uyuşmuyordu** (öneri bildirimi "27 Kas", randevu 25 Kas). Bildirimler artık demo randevu ve belgelerden üretiliyor (K-98).
 - **Web'de öğrencinin kendi iptal açıklaması "Danışman notu" görünüyordu.** Artık "Açıklamanız"; danışman tarafında "Öğrencinin açıklaması" / "Notunuz" (K-97).
-- **Bildirim listesi açılınca rozet eski kalıyordu** (liste "Okunmamış (5)", rozet "4"; 60 sn sonra düzeliyordu). Liste her yenilendiğinde rozet de yenileniyor; web ve mobil (K-100).
+- **Bildirim listesi açılınca rozet eski kalıyordu** (liste "Okunmamış (5)", rozet "4"; 60 sn sonra düzeliyordu). Liste her yenilendiğinde rozet de yenileniyor (K-100).

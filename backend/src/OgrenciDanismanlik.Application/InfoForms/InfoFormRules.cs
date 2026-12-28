@@ -6,7 +6,7 @@ using OgrenciDanismanlik.Domain.Enums;
 namespace OgrenciDanismanlik.Application.InfoForms;
 
 /// <summary>
-/// Bilgi formu doğrulama ve kaydetme kuralları (sunucu tarafı; web ve mobil aynı kuralları yalnızca kolaylık için tekrarlar).
+/// Bilgi formu doğrulama ve kaydetme kuralları (sunucu tarafı; web aynı kuralları yalnızca kolaylık için tekrarlar).
 /// Hatalar alan bazında döner; anahtarlar API'deki JSON alan adlarıdır ("housing", "mother.isAlive" ...).
 /// </summary>
 public static partial class InfoFormRules
@@ -261,7 +261,7 @@ public static partial class InfoFormRules
         form.Housing = f.Housing;
         form.HousingOtherDescription = form.Housing == StudentHousing.Other ? Clean(f.HousingOtherDescription) : null;
         // Türkiye: il kodu; başka ülke: şehir. Diğeri temizlenir (ülke değiştirilince eski değer kalmasın).
-        // Ülke alanını bilmeyen istemci (mobil) ne ülke ne il gönderirse kayıtlı yurt dışı bilgisi korunur.
+        // Ülke alanını bilmeyen istemci ne ülke ne il gönderirse kayıtlı yurt dışı bilgisi korunur.
         var keepAbroad = f.FamilyCountryCode is null && f.FamilyProvinceCode is null && !IsTurkey(form.FamilyCountryCode);
         if (!keepAbroad)
         {

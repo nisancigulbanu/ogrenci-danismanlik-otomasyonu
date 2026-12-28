@@ -13,5 +13,5 @@ npm run api:types    # backend çalışırken: OpenAPI'den src/api/schema.d.ts (
 
 - `src/api/`: API istemcisi ve tipler. Access token yalnızca bellekte, refresh token httpOnly cookie'de (`X-Auth-Client: web`).
 - `src/pages/`: ekranlar (rol başına menü `src/layout/navigation.ts`).
-- `src/lib/`: saf yardımcılar (biçimlendirme, etiketler). Bazıları mobilde kopyalanmıştır; dosya başındaki notlara bakın.
+- `src/lib/`: saf yardımcılar (biçimlendirme, etiketler).
 - Renk ve yazı tipi CSS değişkenlerindedir (`src/styles/tokens.css`), koda gömülmez. OBİS verisi gri zeminde, "OBS" etiketiyle gösterilir.

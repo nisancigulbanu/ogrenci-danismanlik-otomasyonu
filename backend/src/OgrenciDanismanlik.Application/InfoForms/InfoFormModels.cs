@@ -82,7 +82,7 @@ public sealed record InfoFormFields(
     bool? IsNationalAthlete,
     bool? IsDisasterVictim,
     // ---- Salı revizyonu (madde 1): ailenin yaşadığı ülke ve (yurt dışıysa) şehir ----
-    // Sonda ve varsayılanlı: bu alanları göndermeyen istemciler (mobil) için ülke Türkiye sayılır.
+    // Sonda ve varsayılanlı: bu alanları göndermeyen istemciler için ülke Türkiye sayılır.
     string? FamilyCountryCode = null,
     string? FamilyCity = null);
 

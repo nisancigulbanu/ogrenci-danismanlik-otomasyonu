@@ -28,13 +28,13 @@ public sealed record InfoFormCompletionResult(int Percent, int Filled, int Requi
 /// burs puanlamasının kullandığı alanlar, iletişim (öğrenci ve aile telefonu, kişisel e-posta) ve filtrelerin kullandığı
 /// alanlar (doğum tarihi ve yeri, ailenin ili). Koşullu alanlar yalnızca koşulları sağlanınca sayılır (ör. engel oranı
 /// yalnızca "engelliyim" denince). Beyan kutusu yüzdeye girmez.
-/// Tek kaynak burasıdır: gönderme sırasındaki "zorunludur" hataları da buradan üretilir; web ve mobil yüzdeyi hesaplamaz.
+/// Tek kaynak burasıdır: gönderme sırasındaki "zorunludur" hataları da buradan üretilir; web yüzdeyi hesaplamaz.
 /// </summary>
 public static class InfoFormCompletion
 {
     public const int StepCount = 5;
 
-    /// <summary>Adım adları (web ve mobil aynı sırayı kullanır).</summary>
+    /// <summary>Adım adları (web aynı sırayı kullanır).</summary>
     public static readonly IReadOnlyList<string> StepTitles =
     [
         "Kimlik ve iletişim",
